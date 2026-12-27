@@ -1,0 +1,181 @@
+// La toile commune aux dessins à partager. Tout dépend du temps donné, jamais de l'horloge : chaque image se recalcule à l'identique.
+import { h } from '../dom.js';
+import { dessineAvatar } from '../avatar.js';
+import { CELLS } from '../logo.js';
+
+export const TAILLES = { large: [1280, 720], carre: [1080, 1080], haut: [1080, 1920] };
+export const PIC = '#d0ff41', SUR_PIC = '#171714', LIEN = 'github.com/KillermyB/maxxed';
+export const NUIT = { fond: '#131311', encre: '#f2f0e9', sourd: '#9d9a91', eteint: '#23231f', puce: '#262622', barre: '#55534b' };
+export const JOUR = { fond: '#ffffff', encre: '#171714', sourd: '#6e6d66', eteint: '#f0f0ed', puce: '#f2f2f0', barre: '#c9c7bf' };
+
+export const clamp = (x, a = 0, z = 1) => Math.min(z, Math.max(a, x));
+export const mix = (a, z, k) => a + (z - a) * k;
+/** Avancement de a à z, en secondes. */
+export const seg = (t, a, z) => clamp((t - a) / (z - a));
+export const out = (x) => 1 - (1 - x) ** 4;
+export const inout = (x) => (x < 0.5 ? 8 * x ** 4 : 1 - (-2 * x + 2) ** 4 / 2);
+/** Le ressort de climb() : les mêmes rebonds que dans l'app. */
+export const spring = (s) => (s <= 0 ? 0 : s > 0.9 ? 1 : 1 - Math.exp(-7.5 * s) * (Math.cos(9 * s) + (7.5 / 9) * Math.sin(9 * s)));
+/** Hasard qui ne change jamais pour un même rang. */
+export const chance = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+/** Couleurs des sources : celles de la feuille de style, dans le thème de l'image et non dans celui de l'écran. */
+export function inks(light, classes) {
+  const root = h('div', { 'data-couleurs': light ? 'clair' : 'sombre', hidden: true }), of = {};
+  document.body.append(root);
+  for (const c of classes) { const el = h('i', { class: c }); root.append(el); of[c] = getComputedStyle(el).color; }
+  root.remove();
+  return of;
+}
+
+let word = null;
+/** Le logo texte est celui de l'en-tête de la page : une seule source, déjà validée. */
+const letters = () => (word ??= [...document.querySelectorAll('.mot-maxxed path')].map((p) => ({ path: new Path2D(p.getAttribute('d')), last: !!p.closest('.envol'), pic: p.matches('.pic') })));
+
+const widths = new Map();
+/** Place de chaque lettre. L'interlettrage du canvas n'existe que depuis Safari 18.4 : il est calculé ici, pareil partout. */
+function measure(g, s, font, tight) {
+  const key = `${font}|${tight}|${s}`;
+  if (!widths.has(key)) {
+    if (widths.size > 1500) widths.clear();
+    g.font = font;
+    // Entre les milliers, l'espace fine garde sa place même quand les lettres se serrent.
+    const xs = [0], size = parseFloat(font.slice(4)); let more = 0, loose = false;
+    for (let i = 1; i <= s.length; i++) {
+      const thin = s[i - 1] === '\u202f', x = g.measureText(s.slice(0, i)).width;
+      if (thin) { const own = x + more - xs[i - 1], want = Math.max(own, size * 0.17); more += want - own; loose ||= want > own; } else if (s[i] !== ',' && s[i - 1] !== ',') more += tight;
+      xs.push(x + more);
+    }
+    widths.set(key, { xs, w: s.length ? xs.at(-1) - tight : 0, loose });
+  }
+  return widths.get(key);
+}
+
+export function toile({ format, light, ink, avatar, name }) {
+  const [w, hh] = TAILLES[format], C = light ? JOUR : NUIT, wide = format === 'large', mx = wide ? 56 : 72, my = { large: 44, carre: 64, haut: 132 }[format];
+  const layers = new Map();
+  let g;
+  const face = (size, weight, mono) => `${weight} ${size}px ${mono ? '"Geist Mono", ui-monospace, monospace' : 'Geist, Arial, sans-serif'}`;
+  const s = {
+    w, h: hh, C, ink, format, wide, light, mx, my, use(ctx, k) { g = s.g = ctx; s.k = k; },
+    box(x, y, bw, bh, r, color) { if (!(bw > 0 && bh > 0)) return; g.fillStyle = color; g.beginPath(); g.roundRect(x, y, bw, bh, Math.min(r, bw / 2, bh / 2)); g.fill(); },
+    /** Beaucoup de cellules d'une même couleur, en un seul remplissage. */
+    cells(color, list, r) { if (!list.length) return; g.fillStyle = color; g.beginPath(); for (const [x, y, bw, bh] of list) if (r > 1.2) g.roundRect(x, y, bw, bh, Math.min(r, bw / 2, bh / 2)); else g.rect(x, y, bw, bh); g.fill(); },
+    /** Ce qui ne bouge pas est dessiné une fois : des centaines de cellules éteintes coûteraient plus que tout le reste. */
+    layer(key, draw) {
+      if (layers.get(key)?.k !== s.k) { const c = document.createElement('canvas'), was = g; c.width = Math.round(w * s.k); c.height = Math.round(hh * s.k); g = s.g = c.getContext('2d'); g.setTransform(s.k, 0, 0, s.k, 0, 0); draw(); layers.set(key, { k: s.k, c }); g = s.g = was; }
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(layers.get(key).c, 0, 0); g.restore();
+    },
+    width: (text, { size, weight = 500, mono = false, tight = 0 }) => measure(g, text, face(size, weight, mono), tight * size).w,
+    /** La plus grande taille qui tient dans max. */
+    fit(text, max, o) { const width = s.width(text, o); return width > max ? Math.floor((o.size * max) / width) : o.size; },
+    /** Place à laisser sous un nombre : la virgule descend sous la ligne. */
+    dip: (text, size) => (text.includes(',') ? size * 0.09 : 0),
+    /** part : les lettres montent l'une après l'autre. tight : en fraction de la taille. max : coupe avec « … ». */
+    text(text, x, y, { size = 24, weight = 500, color = C.encre, align = 'left', mono = false, tight = 0, max, part = 1, alpha = 1 } = {}) {
+      const font = face(size, weight, mono);
+      let m = measure(g, text, font, tight * size);
+      if (max && m.w > max) { let cut = text; while (cut.length > 1 && measure(g, cut + '…', font, tight * size).w > max) cut = cut.slice(0, -1); text = cut.trimEnd() + '…'; m = measure(g, text, font, tight * size); }
+      const x0 = x - (align === 'right' ? m.w : align === 'center' ? m.w / 2 : 0);
+      if (part <= 0) return m.w;
+      g.font = font; g.fillStyle = color; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      if (part >= 1 && !tight && !m.loose) { g.globalAlpha = alpha; g.fillText(text, x0, y); }
+      else for (let i = 0; i < text.length; i++) {
+        const k = part >= 1 ? 1 : out(clamp(part * (1 + 0.5) - (0.5 * i) / text.length));
+        if (text[i].trim() && k > 0) { g.globalAlpha = alpha * k; g.fillText(text[i], x0 + m.xs[i], y + (1 - k) * size * 0.45); }
+      }
+      g.globalAlpha = 1;
+      return m.w;
+    },
+    /** Compteur : chaque chiffre roule jusqu'au sien, à sa place définitive. t : secondes depuis le départ, lisible après 0,8 s. */
+    count(text, x, y, t, { size, weight = 600, color = C.encre, align = 'left', tight = -0.05 }) {
+      const font = face(size, weight), m = measure(g, text, font, tight * size), x0 = x - (align === 'right' ? m.w : align === 'center' ? m.w / 2 : 0);
+      if (t <= 0) return m.w;
+      const digits = [...text].filter((c) => c >= '0' && c <= '9').length, step = Math.min(0.045, 0.2 / Math.max(1, digits)), high = size * 0.92;
+      g.font = font; g.fillStyle = color; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      if (t < 1.1) { g.save(); g.beginPath(); g.rect(x0 - size, y - size * 0.86, m.w + 2 * size, size * 1.04); g.clip(); }
+      let d = 0;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i], at = x0 + m.xs[i];
+        if (!c.trim()) continue;
+        if (c >= '0' && c <= '9') {
+          const k = 1 - (1 - clamp((t - d * step) / 0.72)) ** 5, spot = k * (10 * (1 + (d % 2)) + +c), low = Math.floor(spot + 1e-6), part = spot - low; d++;
+          if (part < 0.002) { g.globalAlpha = 1; g.fillText(String(low % 10), at, y); continue; }
+          const mid = g.measureText(c).width / 2;
+          for (const [n, dy] of [[low, -part], [low + 1, 1 - part]]) { const q = String(n % 10); g.globalAlpha = 1 - dy * dy; g.fillText(q, at + mid - g.measureText(q).width / 2, y + dy * high); }
+        } else { g.globalAlpha = out(seg(t, d * step, d * step + 0.3)); g.fillText(c, at, y); }
+      }
+      g.globalAlpha = 1;
+      if (t < 1.1) g.restore();
+      return m.w;
+    },
+    /** Mot surligné de l'app : l'encre s'ouvre de gauche à droite, le mot est dessus. Renvoie sa largeur. */
+    mark(text, x, y, t, { size, align = 'left', pad = 0.2, roll = true } = {}) {
+      const o = { size, weight: 600, tight: -0.04 }, tw = s.width(text, o), bw = tw + 2 * pad * size, bh = size * 1.12, left = x - (align === 'right' ? bw : align === 'center' ? bw / 2 : 0), k = out(seg(t, 0, 0.4));
+      if (k <= 0) return bw;
+      s.box(left, y - size * 0.92, bw * k, bh, size * 0.09, C.encre);
+      g.save(); g.beginPath(); g.rect(left, y - size * 0.92, bw * k, bh); g.clip();
+      if (roll) s.count(text, left + pad * size, y, t - 0.05, { ...o, color: C.fond }); else s.text(text, left + pad * size, y, { ...o, color: C.fond });
+      g.restore();
+      return bw;
+    },
+    /** Étiquette citron, réservée au sommet et à ce qui vient de tomber. */
+    pill(text, x, y, t, { size = 24, align = 'center', turn = 0 } = {}) {
+      const k = spring(t); if (k <= 0) return 0;
+      const bw = s.width(text, { size, weight: 600, tight: -0.02 }) + size * 0.9, bh = size * 1.55, cx = align === 'center' ? x : align === 'right' ? x - bw / 2 : x + bw / 2;
+      g.save(); g.translate(cx, y); g.rotate(turn * (2 - k)); g.scale(mix(0.4, 1, k), mix(0.4, 1, k)); g.globalAlpha = clamp(t / 0.08);
+      s.box(-bw / 2, -bh / 2, bw, bh, bh * 0.3, PIC); g.restore();
+      if (t > 0.06) { g.save(); g.translate(cx, y); g.rotate(turn * (2 - k)); g.scale(mix(0.4, 1, k), mix(0.4, 1, k)); s.text(text, 0, size * 0.35, { size, weight: 600, tight: -0.02, color: SUR_PIC, align: 'center' }); g.restore(); }
+      return bw;
+    },
+    /** Jeton du logo, en une encre. */
+    token(x, y, side, t) {
+      g.save(); g.translate(x, y); g.scale(side / 612, side / 612); g.beginPath(); g.arc(306, 306, 306, 0, 7); g.clip();
+      const on = [], off = [];
+      for (const k of CELLS) (k.on && spring(t - k.c * 0.03) * 12 > k.r ? on : off).push([k.x, k.y, k.w, k.h]);
+      s.cells(C.encre, on, 9); g.globalAlpha = 0.16; s.cells(C.encre, off, 9);
+      g.restore();
+    },
+    /** Le nom : les lettres poussent, le bout du d touche le plafond. pull : le d s'étire. */
+    word(x, base, high, t, { color = C.encre, align = 'left', pull = 0 } = {}) {
+      const k = high / 612, ww = 2017.58 * k; let i = 0;
+      const left = align === 'center' ? x - ww / 2 : align === 'right' ? x - ww : x;
+      for (const l of letters()) {
+        const up = spring(t - (l.last ? 5 : i++) * 0.045) * (l.last ? 1 + pull * 0.16 : 1); if (up <= 0) continue;
+        g.save(); g.translate(left, base); g.scale(k, k * up); g.translate(0, -612); g.fillStyle = l.pic ? PIC : color; g.fill(l.path, 'evenodd'); g.restore();
+      }
+      return ww;
+    },
+    /** Haut : qui, et quelle période. */
+    head(period, t, { side: place = 'right', from = 0 } = {}) {
+      const y = my, side = wide ? 64 : 88, size = wide ? 24 : 32, k = out(seg(t, 0, 0.4));
+      if (avatar) {
+        const blink = [1.35, 1.6, 4.4].reduce((n, at) => Math.min(n, Math.abs(t - at) < 0.09 ? Math.abs(t - at) / 0.09 : 1), 1);
+        g.save(); g.translate(mx + side / 2, y + side / 2); g.scale(mix(0.7, 1, spring(t + 0.1)), mix(0.7, 1, spring(t + 0.1)));
+        dessineAvatar(g, -side / 2, -side / 2, side, { theme: light ? 'clair' : 'sombre', part: clamp(spring(t), 0, 1.08), yeux: blink }); g.restore();
+      }
+      const base = y + side / 2 + size * 0.35;
+      let x = mx + (avatar ? side + size * 0.7 : 0);
+      if (name) x += s.text(name, x, base, { size: size * 1.08, weight: 600, tight: -0.02, max: w * 0.4, alpha: k }) + size * 0.6;
+      const left = place === 'left' || (!avatar && !name);
+      s.text(period, left ? x : w - mx, base, { size, color: C.sourd, align: left ? 'left' : 'right', max: left ? w - mx - x : w * 0.42, alpha: out(seg(t, from, from + 0.4)) });
+    },
+    /** Bas : la signature. */
+    foot(t, pull = 0) {
+      const base = hh - my, high = wide ? 30 : 42, size = wide ? 18 : 25;
+      s.token(mx, base - high * 0.84, high * 0.84, t); s.word(mx + high * 1.12, base, high, t, { pull });
+      s.text(LIEN, w - mx, base - 1, { size, mono: true, color: C.sourd, align: 'right', alpha: out(seg(t, 0.1, 0.5)) });
+    },
+    legend(items, x, y, t, { size = 22, align = 'left', gap = 1.3, max = w } = {}) {
+      const full = items.reduce((n, i) => n + size * 1.09 + s.width(i.name, { size }), (items.length - 1) * size * gap); if (full > max) size *= max / full;
+      const dot = size * 0.64, each = items.map((i) => dot + size * 0.45 + s.width(i.name, { size })), all = each.reduce((n, v) => n + v, 0) + (items.length - 1) * size * gap;
+      let at = x - (align === 'right' ? all : align === 'center' ? all / 2 : 0);
+      items.forEach((it, i) => {
+        const k = seg(t, i * 0.09, i * 0.09 + 0.35); if (k > 0) { const z = spring(k * 0.9); s.box(at + (dot * (1 - z)) / 2, y - dot + (dot * (1 - z)) / 2, dot * z, dot * z, dot * 0.24, it.color); s.text(it.name, at + dot + size * 0.45, y, { size, color: C.sourd, part: k }); }
+        at += each[i] + size * gap;
+      });
+      return all;
+    },
+  };
+  return s;
+}

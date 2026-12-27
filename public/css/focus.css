@@ -1,0 +1,46 @@
+/* Focus, avec Prométhée : tout est en encre, la couleur reste aux fournisseurs. */
+.focus .onde-tete { margin-bottom: 22px; }
+.focus-prix .mot-valeur { font-size: 56px; }
+.focus-corps .sessions { margin-top: -4px; }
+.focus-rien { font-size: 17px; font-weight: 500; letter-spacing: -.01em; }
+.focus-rien + .phrase { margin-top: 4px; }
+.focus .plaque > .note { margin-top: 14px; }
+
+.temps { fill: var(--encre); }
+.taux-heure line { stroke: var(--pale); stroke-width: 1.5; }
+.taux-heure circle { fill: var(--encre); }
+.taux-heure text { fill: var(--encre); font: 500 12px var(--donnees); }
+.taux-heure text, .duree { paint-order: stroke; stroke: var(--fond); stroke-width: 5px; stroke-linejoin: round; }
+.etage { fill: var(--encre); font: 500 12px var(--texte); }
+.sol { stroke: var(--filet); }
+.onde[data-entree] .taux-heure { animation: pose 420ms var(--sortie) 380ms backwards; }
+.bulle-focus { margin-top: 4px; }
+
+/* Sessions de focus */
+.focus-tri { justify-content: space-between; }
+.session:has(.focus-detail) small:last-child { justify-content: flex-end; }
+.session .focus-detail { flex-wrap: wrap; gap: 1px 14px; }
+.focus-detail > span, .focus-avec .sources { flex: none; max-width: 100%; }
+.session .focus-avec { display: flex; align-items: center; gap: 7px; flex: 0 1 auto; min-width: 0; }
+
+/* Liaison */
+.promethee { display: grid; gap: 18px; }
+.promethee .message:empty { display: none; }
+#promethee[aria-busy] .actions { opacity: .5; }
+.promethee .analyse { flex-wrap: nowrap; } .promethee .analyse p { max-width: 64ch; text-wrap: pretty; } .promethee .pilule { flex: none; }
+.liaison { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; }
+.liaison b { font-size: 15px; } .liaison p { max-width: 52ch; color: var(--sourdine); text-wrap: pretty; }
+.liaison .actions { gap: 6px; }
+.bilan-choix { display: grid; gap: 6px; padding-top: 18px; border-top: 1px solid var(--filet); }
+.temoin.attend { border-color: var(--encre); animation: attend 1.2s ease-in-out infinite alternate; }
+@keyframes attend { from { opacity: .25; } }
+.bilan { margin: 0; }
+.bilan figcaption { color: var(--sourdine); font-size: 13px; }
+.bilan blockquote { margin: 8px 0 0; padding: 12px 16px; border-radius: 4px; background: var(--puce); overflow-wrap: anywhere; }
+
+@media (max-width: 720px) {
+  .focus-prix .mot-valeur { font-size: 48px; }
+  .liaison { grid-template-columns: auto minmax(0, 1fr); }
+  .liaison .actions { grid-column: 2; margin-top: 6px; }
+  .promethee .analyse { flex-wrap: wrap; }
+}

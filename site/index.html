@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maxxed</title>
+<meta name="description" content="L’app Mac gratuite qui chiffre ton usage de Claude Code et de Codex au tarif API, et le compare au prix de tes abonnements.">
+<meta name="claude:search" content="Site de présentation de Maxxed, une app Mac qui compare l'usage de Claude Code et de Codex au prix des abonnements. Ouverture typographique avec un mot étirable, puis démos interactives : graphique en cellules, multiple, widget de barre des menus, quotas et mode anonyme.">
+<meta property="og:title" content="Maxxed">
+<meta property="og:description" content="Combien vaut vraiment ton abonnement IA ? L’app Mac qui compte tes tokens.">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/icone.svg" type="image/svg+xml">
+<link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>
+(function(){var h=document.documentElement,t;try{t=localStorage.getItem("maxxed-theme")}catch(_){}
+if(t!=="dark"&&t!=="light")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";
+h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
+</script>
+</head>
+<body>
+<header class="hero">
+  <div class="barre" data-enter>
+    <div class="mono barre-mots"><span data-t="b1">App Mac</span><span data-t="b2">Gratuite</span><span data-t="open">Code ouvert</span></div>
+    <div class="controls">
+      <button class="theme son" id="son" type="button" aria-pressed="false" aria-label="Activer le son"><span class="theme-face son-face" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
+      <div class="lang" role="group" aria-label="Langue / Language">
+        <span class="lang-thumb" aria-hidden="true"></span>
+        <button type="button" data-lang-set="fr" aria-pressed="true"><span>FR</span></button>
+        <button type="button" data-lang-set="en" aria-pressed="false"><span>EN</span></button>
+      </div>
+      <button class="theme" id="theme" type="button" aria-label="Changer de thème">
+        <span class="theme-face" aria-hidden="true">
+          <svg class="moon" viewBox="0 0 24 24"><path d="M20.1 15.3A8.7 8.7 0 0 1 8.7 3.9 8.8 8.8 0 1 0 20.1 15.3Z"/></svg>
+          <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.3"/><path d="M12 2v2.1M12 19.9V22M4.9 4.9l1.5 1.5M17.6 17.6l1.5 1.5M2 12h2.1M19.9 12H22M4.9 19.1l1.5-1.5M17.6 6.4l1.5-1.5"/></svg>
+        </span>
+      </button>
+    </div>
+  </div>
+  <div class="une">
+    <p class="titre" data-enter data-t="q">Ton abonnement IA,<br>tu en tires combien&nbsp;?</p>
+    <div class="affiche" id="affiche">
+      <h1 class="logo"><span class="sr">Maxxed</span><svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 1959.64 624" aria-hidden="true"><g class="lettres" fill="currentColor" fill-rule="evenodd"><path class="lettre" id="m" d="M0 586L0 474.02C0 463.03 7.54 452.54 17.95 449.04C39.62 441.46 61.29 432.87 82.96 423.86C104.63 414.85 126.29 405.42 147.96 396.16C169.63 386.89 191.3 377.79 212.97 369.43C234.64 361.07 256.31 353.47 277.98 347.18C313.84 336.8 340.75 340.65 358.68 355.13C376.62 369.61 385.57 394.13 385.58 426.4L385.58 586C385.58 601.08 374.66 612 359.58 612L309.36 612C294.28 612 283.36 601.08 283.36 586L283.36 444.36C283.36 429.48 276.23 426.79 266.39 437.96L255.98 449.63C252.1 453.95 249.28 461.28 249.28 467.09L249.28 586C249.28 601.08 238.36 612 223.28 612L173.06 612C157.98 612 147.06 601.08 147.06 586L147.06 479.96C147.06 465.86 140 463.02 130.24 473.21L120.87 482.64C116.3 487.11 112.98 494.99 112.98 501.38L112.98 586C112.98 601.08 102.06 612 86.98 612L26 612C10.92 612 0 601.08 0 586Z"/><path class="lettre" id="a" d="M412.48 555.68L412.48 473.03C412.48 457.27 423.87 446.61 439.59 447.65C462.6 449.64 485.6 452.74 508.6 456.22C531.6 459.71 554.61 463.58 577.61 467.11C583.77 468.04 588.24 464.2 588.24 457.97C588.24 451.73 583.79 446.45 577.65 445.38C554.23 441.24 530.81 436.7 507.39 432.64C483.98 428.58 460.56 424.98 437.14 422.75C422.84 421.69 412.48 410.55 412.48 396.2L412.48 358.42C412.48 342.18 424.17 331.73 440.31 333.55C461.08 336.63 481.85 341.24 502.62 346.46C523.39 351.68 544.15 357.52 564.92 363.08C603.77 373.49 632.92 386.89 652.35 403.64C671.78 420.39 681.48 441.51 681.49 469.56L681.49 586C681.49 601.08 670.57 612 655.49 612L475.25 612C454.33 612 438.64 607.39 428.18 598C417.71 588.6 412.49 574.45 412.48 555.68ZM494.98 526.42C494.98 519.56 499.93 515.03 506.77 515.66L577.54 522.54C583.74 523.12 588.24 528.06 588.24 534.29C588.24 540.52 583.73 544.72 577.52 544.28L506.79 539.07C499.94 538.6 494.98 533.29 494.98 526.42Z"/><path class="lettre" id="x1" d="M740.76 569.83C748.26 559.85 755.76 549.66 763.26 539.18C770.77 528.7 778.27 517.92 785.77 506.75C791.86 497.55 791.17 484.72 784.13 476.22L741.47 425.98C722.29 402.75 730.02 383.22 759.87 379.49C772.57 376.78 785.26 373.31 797.95 369.22C810.65 365.13 823.34 360.43 836.04 355.26C843.14 352.29 852.08 354.22 857.32 359.86C862.48 365.58 868.74 364.75 872.23 357.88L880.17 341.92C882.48 337.19 887.58 332.1 892.31 329.8C904.26 323.96 916.2 317.9 928.14 311.75C940.08 305.6 952.02 299.36 963.96 293.15C998.8 275.54 1013.19 288.9 998.22 324.95C992.08 339.35 985.94 353.46 979.8 367.26C973.66 381.06 967.52 394.54 961.38 407.69C955.24 420.84 949.1 433.65 942.96 446.13C939.01 454.06 939.72 465.14 944.64 472.5C954.64 487.72 964.64 503.83 974.64 520.83C984.64 537.84 994.64 555.74 1004.64 574.52C1015.89 596.26 1006.31 612 981.83 612L898.48 612C890.17 612 880.9 606.93 876.42 599.93L875.28 598.17C870.02 590.22 862.49 590.28 857.34 598.3L855.94 600.44C851.5 607.15 842.46 612 834.42 612L761.55 612C730.72 612 721.99 594.29 740.76 569.83Z"/><path class="lettre" id="x2" d="M1049.6 574.22C1056.8 559.08 1064.01 543.55 1071.21 527.7C1078.42 511.84 1085.63 495.65 1092.83 479.2C1100.04 462.75 1107.24 446.04 1114.45 429.14C1117.14 422.82 1116.9 413.78 1113.88 407.61C1106.46 392.55 1099.04 377.91 1091.62 363.73C1084.2 349.55 1076.78 335.84 1069.36 322.63C1061.95 309.43 1054.53 296.74 1047.11 284.58C1037.89 269.96 1042.61 254.19 1058.36 247.05C1074 240.28 1089.64 234.13 1105.28 228.88C1120.92 223.63 1136.56 219.28 1152.2 216.11C1163.16 214.24 1174.49 220.18 1179.17 230.26L1180.13 232.35C1185.29 243.68 1192.58 243.6 1197.48 232.15L1200.2 225.84C1204.12 216.82 1214.09 210.53 1223.92 210.88C1239.25 211.98 1254.58 214.53 1269.91 217.92C1285.24 221.3 1300.57 225.53 1315.9 230C1333.85 235.31 1340.4 251.08 1331.5 267.55C1323.99 281.65 1316.47 296.05 1308.95 310.8C1301.43 325.54 1293.91 340.62 1286.4 356.05C1278.88 371.48 1271.36 387.26 1263.84 403.35C1261.02 409.43 1260.87 418.29 1263.49 424.45C1270.83 441.68 1278.18 458.82 1285.52 475.77C1292.86 492.73 1300.2 509.5 1307.54 526.02C1314.88 542.54 1322.22 558.82 1329.56 574.82C1339.59 596.38 1329.63 612 1305.84 612L1223.97 612C1214.11 612 1204.1 605.46 1200.14 596.42L1198.01 591.53C1192.8 579.67 1185.27 579.67 1180.08 591.55L1177.92 596.47C1173.96 605.48 1163.97 612 1154.13 612L1073.22 612C1048.86 612 1038.93 596.13 1049.6 574.22Z"/><path class="lettre" id="e" d="M1490.32 612C1464.42 611.99 1442.83 607.23 1425.56 597.38C1408.29 587.54 1395.34 572.53 1386.7 552.26C1378.07 532 1373.76 506.49 1373.75 476.35L1373.75 382.44C1373.76 352.3 1378.07 328 1386.7 309.86C1395.34 291.72 1408.29 279.86 1425.56 272.47C1442.83 265.08 1464.42 261.84 1490.32 258.63C1505.27 256.77 1520.21 253.58 1535.16 249.25C1550.1 244.92 1565.05 239.46 1579.99 233.06C1600.91 224.12 1616.61 222.18 1627.07 230.17C1637.53 238.17 1642.76 256.06 1642.76 283.43L1642.76 423.51C1642.76 435.46 1634.33 446.03 1622.68 448.67C1598.58 453.93 1574.49 458.41 1550.4 461.75C1526.31 465.1 1502.22 467.31 1478.13 468.04C1471.68 468.18 1467.01 472.95 1467.01 479.4C1467.01 485.85 1471.68 490.44 1478.13 490.33C1500.38 489.75 1522.63 488.11 1544.87 485.64C1567.12 483.17 1589.37 479.86 1611.62 475.94C1629.68 472.55 1642.76 483.4 1642.76 501.78L1642.76 586C1642.76 601.08 1631.84 612 1616.76 612L1490.32 612ZM1467.01 370.91C1467.01 364.25 1471.82 359.26 1478.47 359.01C1490.15 358.38 1501.82 357.13 1513.5 355.34C1525.18 353.55 1536.85 351.23 1548.53 348.43C1555.34 346.71 1560.26 350.54 1560.26 357.56C1560.26 364.58 1555.31 370.81 1548.47 372.38C1536.8 374.92 1525.13 377.04 1513.47 378.66C1501.8 380.28 1490.14 381.41 1478.47 381.99C1471.82 382.21 1467.01 377.56 1467.01 370.91Z"/></g><g class="envol" id="envol" fill-rule="evenodd"><path class="lettre" id="d" fill="currentColor" d="M1786.23 612C1760.33 611.99 1738.74 606.67 1721.47 597.16C1704.2 587.65 1691.25 573.94 1682.61 555.98C1673.98 538.02 1669.67 515.81 1669.66 488.33L1669.66 402.72C1669.67 375.24 1673.98 350.96 1682.61 328.68C1691.25 306.4 1704.2 286.08 1721.47 267.33C1738.74 248.58 1760.33 231.34 1786.23 216.92L1831.74 191.77C1839.67 187.48 1845.42 177.84 1845.42 168.83L1845.42 161.5C1862.45 150.16 1879.49 139 1896.53 128.28C1913.56 117.57 1930.6 107.3 1947.64 97.74L1947.64 586C1947.64 601.08 1936.72 612 1921.64 612L1786.23 612ZM1766.51 489.41L1766.51 350.81C1766.51 340.62 1773.35 330.48 1782.8 326.67L1783.54 326.37C1793.42 322.38 1800.58 327.21 1800.58 337.87L1800.58 484.21C1800.58 494.21 1793.42 502.54 1783.54 504.05C1773.66 505.55 1766.51 499.4 1766.51 489.41Z"/><path class="pic" id="pic" fill="#d0ff41" d="M1845.42 164.19L1845.42 77.42C1845.42 69.5 1850.15 60.52 1856.69 56.05C1865.58 50.02 1874.46 44.1 1883.34 38.34C1892.22 32.58 1901.1 26.98 1909.99 21.58C1931.82 9.06 1947.64 18.23 1947.64 43.41L1947.64 100.43C1930.6 110 1913.56 120.27 1896.53 130.99C1879.49 141.71 1862.45 152.86 1845.42 164.19Z"/></g></svg>
+</h1>
+      <span class="cote haut" aria-hidden="true"></span>
+      <span class="tire" aria-hidden="true"></span>
+    </div>
+  </div>
+  <div class="article">
+    <p data-enter data-t="p1">Chaque mois, tu paies le même prix. Derrière, chaque demande à Claude Code ou à Codex consomme des tokens, et ces tokens ont un tarif public.</p>
+    <p data-enter data-t="p2">Maxxed lit cet usage sur ton Mac, le chiffre au tarif API et te rend un seul nombre : combien de fois tu as rentabilisé tes abonnements.</p>
+  <div class="agir" data-enter>
+  <p class="fil"><span data-t="fil1">À 100 $ par mois, déjà</span> <b id="fil">0,0000 $</b> <span data-t="fil2">depuis ton arrivée</span></p>
+  <div class="actions">
+    <a class="xb" href="#installer" data-magnetic="0.25" data-roll="cta">Installer</a>
+    <button class="sp" type="button" data-magnetic="0.2">
+      <span class="sp-dot" aria-hidden="true"></span>
+      <span class="sp-swap" data-inner><span data-t="free">Gratuit</span><span data-t="mit" aria-hidden="true">Licence MIT</span></span>
+    </button>
+  </div>
+  </div>
+  </div>
+</header>
+
+<canvas class="eclats" id="eclats" aria-hidden="true" hidden></canvas>
+
+<section class="vitrine" id="app">
+  <div class="tile app" id="demo">
+    <div class="app-g">
+      <div class="seg" id="periodes" role="group" aria-label="Période">
+        <span class="seg-mark" aria-hidden="true"></span>
+        <button type="button" aria-pressed="false" data-n="4" data-t="m1">1 mois</button>
+        <button type="button" aria-pressed="false" data-n="13" data-t="m3">3 mois</button>
+        <button type="button" aria-pressed="true" data-n="26" data-t="m6">6 mois</button>
+      </div>
+      <dl class="chiffres">
+        <div><dd class="gros"><span id="v-api">0</span></dd><dt data-t="api">au tarif API</dt></div>
+        <div><dd class="gros pale"><span id="v-abo">0</span></dd><dt data-t="abo">d’abonnements</dt></div>
+        <div><dd class="gros badge"><span id="v-x">× 1</span></dd><dt data-t="renta">rentabilisés</dt></div>
+      </dl>
+      <ul class="plans" id="plans"></ul>
+    </div>
+    <div class="graph" id="graph"><div class="cols" id="cols"></div><div class="axe mono" id="axe"></div><div class="tip" id="tip" role="status"></div></div>
+  </div>
+  <div class="caption"><h2 id="c1">Par semaine · ChatGPT en bas, Claude au-dessus</h2><span data-t="ex">Chiffres d’exemple</span></div>
+</section>
+
+<div class="split">
+
+<aside class="aside">
+  <div class="topline" data-enter>
+    <button class="icon-tile" id="icone" type="button" aria-label="Faire danser l’icône"><svg class="jeton-svg" viewBox="206 206 612 612" aria-hidden="true"><defs><clipPath id="j1"><circle cx="512" cy="512" r="306"/></clipPath></defs><g class="jeton" clip-path="url(#j1)"><g class="colonne"><rect class="eteinte" x="213" y="493.96" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="213" y="446.88" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="213" y="399.81" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="213" y="352.73" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="213" y="305.65" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="213" y="258.58" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="213" y="211.5" width="73.43" height="36.08" rx="9"/><rect class="allumee" x="213" y="776.42" width="73.43" height="36.08" rx="9" style="--c:0;--r:0"/><rect class="allumee" x="213" y="729.35" width="73.43" height="36.08" rx="9" style="--c:0;--r:1"/><rect class="allumee" x="213" y="682.27" width="73.43" height="36.08" rx="9" style="--c:0;--r:2"/><rect class="allumee" x="213" y="635.19" width="73.43" height="36.08" rx="9" style="--c:0;--r:3"/><rect class="allumee" x="213" y="588.12" width="73.43" height="36.08" rx="9" style="--c:0;--r:4"/><rect class="allumee" x="213" y="541.04" width="73.43" height="36.08" rx="9" style="--c:0;--r:5"/></g><g class="colonne"><rect class="eteinte" x="300.43" y="541.04" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="300.43" y="493.96" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="300.43" y="446.88" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="300.43" y="399.81" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="300.43" y="352.73" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="300.43" y="305.65" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="300.43" y="258.58" width="73.43" height="36.08" rx="9"/><rect class="allumee" x="300.43" y="729.35" width="73.43" height="36.08" rx="9" style="--c:1;--r:1"/><rect class="allumee" x="300.43" y="682.27" width="73.43" height="36.08" rx="9" style="--c:1;--r:2"/><rect class="allumee" x="300.43" y="635.19" width="73.43" height="36.08" rx="9" style="--c:1;--r:3"/><rect class="allumee" x="300.43" y="588.12" width="73.43" height="36.08" rx="9" data-k="o" style="--c:1;--r:4"/></g><g class="colonne"><rect class="eteinte" x="387.86" y="399.81" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="387.86" y="352.73" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="387.86" y="305.65" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="387.86" y="258.58" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="387.86" y="211.5" width="73.43" height="36.08" rx="9"/><rect class="allumee" x="387.86" y="776.42" width="73.43" height="36.08" rx="9" style="--c:2;--r:0"/><rect class="allumee" x="387.86" y="729.35" width="73.43" height="36.08" rx="9" style="--c:2;--r:1"/><rect class="allumee" x="387.86" y="682.27" width="73.43" height="36.08" rx="9" style="--c:2;--r:2"/><rect class="allumee" x="387.86" y="635.19" width="73.43" height="36.08" rx="9" style="--c:2;--r:3"/><rect class="allumee" x="387.86" y="588.12" width="73.43" height="36.08" rx="9" style="--c:2;--r:4"/><rect class="allumee" x="387.86" y="541.04" width="73.43" height="36.08" rx="9" style="--c:2;--r:5"/><rect class="allumee" x="387.86" y="493.96" width="73.43" height="36.08" rx="9" data-k="o" style="--c:2;--r:6"/><rect class="allumee" x="387.86" y="446.88" width="73.43" height="36.08" rx="9" data-k="o" style="--c:2;--r:7"/></g><g class="colonne"><rect class="eteinte" x="475.29" y="446.88" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="475.29" y="399.81" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="475.29" y="352.73" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="475.29" y="305.65" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="475.29" y="258.58" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="475.29" y="211.5" width="73.43" height="36.08" rx="9"/><rect class="allumee" x="475.29" y="776.42" width="73.43" height="36.08" rx="9" style="--c:3;--r:0"/><rect class="allumee" x="475.29" y="729.35" width="73.43" height="36.08" rx="9" style="--c:3;--r:1"/><rect class="allumee" x="475.29" y="682.27" width="73.43" height="36.08" rx="9" style="--c:3;--r:2"/><rect class="allumee" x="475.29" y="635.19" width="73.43" height="36.08" rx="9" style="--c:3;--r:3"/><rect class="allumee" x="475.29" y="588.12" width="73.43" height="36.08" rx="9" style="--c:3;--r:4"/><rect class="allumee" x="475.29" y="541.04" width="73.43" height="36.08" rx="9" style="--c:3;--r:5"/><rect class="allumee" x="475.29" y="493.96" width="73.43" height="36.08" rx="9" style="--c:3;--r:6"/></g><g class="colonne"><rect class="eteinte" x="562.71" y="258.58" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="562.71" y="211.5" width="73.43" height="36.08" rx="9"/><rect class="allumee" x="562.71" y="776.42" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:0"/><rect class="allumee" x="562.71" y="729.35" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:1"/><rect class="allumee" x="562.71" y="682.27" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:2"/><rect class="allumee" x="562.71" y="635.19" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:3"/><rect class="allumee" x="562.71" y="588.12" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:4"/><rect class="allumee" x="562.71" y="541.04" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:5"/><rect class="allumee" x="562.71" y="493.96" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:6"/><rect class="allumee" x="562.71" y="446.88" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:7"/><rect class="allumee" x="562.71" y="399.81" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:8"/><rect class="allumee" x="562.71" y="352.73" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:9"/><rect class="allumee" x="562.71" y="305.65" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:10"/></g><g class="colonne"><rect class="eteinte" x="650.14" y="352.73" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="650.14" y="305.65" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="650.14" y="258.58" width="73.43" height="36.08" rx="9"/><rect class="allumee" x="650.14" y="729.35" width="73.43" height="36.08" rx="9" style="--c:5;--r:1"/><rect class="allumee" x="650.14" y="682.27" width="73.43" height="36.08" rx="9" style="--c:5;--r:2"/><rect class="allumee" x="650.14" y="635.19" width="73.43" height="36.08" rx="9" style="--c:5;--r:3"/><rect class="allumee" x="650.14" y="588.12" width="73.43" height="36.08" rx="9" style="--c:5;--r:4"/><rect class="allumee" x="650.14" y="541.04" width="73.43" height="36.08" rx="9" style="--c:5;--r:5"/><rect class="allumee" x="650.14" y="493.96" width="73.43" height="36.08" rx="9" data-k="o" style="--c:5;--r:6"/><rect class="allumee" x="650.14" y="446.88" width="73.43" height="36.08" rx="9" data-k="o" style="--c:5;--r:7"/><rect class="allumee" x="650.14" y="399.81" width="73.43" height="36.08" rx="9" data-k="o" style="--c:5;--r:8"/></g><g class="colonne"><rect class="eteinte" x="737.57" y="399.81" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="737.57" y="352.73" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="737.57" y="305.65" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="737.57" y="258.58" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="737.57" y="211.5" width="73.43" height="36.08" rx="9"/><rect class="allumee" x="737.57" y="776.42" width="73.43" height="36.08" rx="9" style="--c:6;--r:0"/><rect class="allumee" x="737.57" y="729.35" width="73.43" height="36.08" rx="9" style="--c:6;--r:1"/><rect class="allumee" x="737.57" y="682.27" width="73.43" height="36.08" rx="9" style="--c:6;--r:2"/><rect class="allumee" x="737.57" y="635.19" width="73.43" height="36.08" rx="9" style="--c:6;--r:3"/><rect class="allumee" x="737.57" y="588.12" width="73.43" height="36.08" rx="9" style="--c:6;--r:4"/><rect class="allumee" x="737.57" y="541.04" width="73.43" height="36.08" rx="9" style="--c:6;--r:5"/><rect class="allumee" x="737.57" y="493.96" width="73.43" height="36.08" rx="9" style="--c:6;--r:6"/><rect class="allumee" x="737.57" y="446.88" width="73.43" height="36.08" rx="9" data-k="o" style="--c:6;--r:7"/></g></g></svg></button>
+  </div>
+
+  <nav class="sommaire" id="sommaire" aria-label="Sommaire" data-enter>
+    <a href="#methode"><span data-t="s1">Comment ça marche</span><i></i></a>
+    <a href="#multiple"><span data-t="s2">Le multiple</span><i></i></a>
+    <a href="#bureau"><span data-t="s3">Barre des menus</span><i></i></a>
+    <a href="#quotas"><span data-t="s4">Quotas et partage</span><i></i></a>
+    <a href="#analyse"><span data-t="s5">Analyse</span><i></i></a>
+    <a href="#lancement"><span data-t="s8">Premier lancement</span><i></i></a>
+    <a href="#installer"><span data-t="s6">Installer</span><i></i></a>
+    <a href="#questions"><span data-t="s7">Questions</span><i></i></a>
+  </nav>
+
+
+
+  <div class="dots" data-enter>
+    <div class="dots-head mono"><span id="dots-jour">Activité par jour</span><span id="dots-val"></span></div>
+    <canvas id="points" aria-hidden="true"></canvas>
+  </div>
+
+
+  <div class="foot-left" data-enter>
+    <div class="rule"></div>
+    <div class="mono spread"><span>Apple Silicon · Intel</span><span data-t="open">Code ouvert</span></div>
+  </div>
+</aside>
+
+<main class="main">
+
+  <section class="card" data-enter>
+    <div class="tile method" id="methode">
+      <div class="words" role="radiogroup" aria-label="Comment ça marche">
+        <span class="mark" aria-hidden="true"></span>
+        <button type="button" role="radio" aria-checked="true" data-t="w1">Lire.</button>
+        <button type="button" role="radio" aria-checked="false" data-t="w2">Chiffrer.</button>
+        <button type="button" role="radio" aria-checked="false" data-t="w3">Comparer.</button>
+      </div>
+      <canvas class="formes" id="formes" aria-hidden="true"></canvas>
+      <div class="note">
+        <p data-on="true"><span class="mono">01 / 03</span><span data-t="n1">Claude Code et Codex notent déjà leur usage sur ton Mac. Maxxed lit ces journaux, sans rien à brancher.</span></p>
+        <p><span class="mono">02 / 03</span><span data-t="n2">Chaque token est compté au tarif API public du modèle que tu as utilisé.</span></p>
+        <p><span class="mono">03 / 03</span><span data-t="n3">Le total se mesure au prix de tes abonnements, au prorata des jours suivis.</span></p>
+      </div>
+    </div>
+    <div class="caption"><h2 data-t="c2">Comment ça marche</h2><span data-t="c2b">Trois étapes</span></div>
+  </section>
+
+  <section class="card" data-enter>
+    <div class="tile multiple" id="multiple">
+      <div class="mul-top">
+        <div><p class="mul-api" id="mul-api"></p><p class="mul-abo" id="mul-abo"></p></div>
+        <span class="badge" id="mul-x">× 14</span>
+      </div>
+      <div class="mul-grid" id="mul-grid" aria-hidden="true"></div>
+      <input class="sr-range" id="mul-range" type="range" min="1" max="24" value="14" aria-label="Multiple">
+      <div class="seg small" id="prix" role="group" aria-label="Prix de l’abonnement">
+        <span class="seg-mark" aria-hidden="true"></span>
+        <button type="button" aria-pressed="false" data-p="20"></button>
+        <button type="button" aria-pressed="true" data-p="100"></button>
+        <button type="button" aria-pressed="false" data-p="200"></button>
+      </div>
+    </div>
+    <div class="caption"><h2 data-t="c4">Le multiple · Une colonne vaut un abonnement</h2><span data-t="c4b">Glisse pour essayer</span></div>
+  </section>
+
+  <section class="card" data-enter>
+    <div class="tile bureau" id="bureau">
+      <div class="menubar"><span class="mb-app"><svg class="jeton-mini" viewBox="206 206 612 612" aria-hidden="true"><defs><clipPath id="j2"><circle cx="512" cy="512" r="306"/></clipPath></defs><g class="jeton" clip-path="url(#j2)"><g class="colonne"><rect class="eteinte" x="213" y="493.96" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="213" y="446.88" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="213" y="399.81" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="213" y="352.73" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="213" y="305.65" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="213" y="258.58" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="213" y="211.5" width="73.43" height="36.08" rx="9"/><rect class="allumee" x="213" y="776.42" width="73.43" height="36.08" rx="9" style="--c:0;--r:0"/><rect class="allumee" x="213" y="729.35" width="73.43" height="36.08" rx="9" style="--c:0;--r:1"/><rect class="allumee" x="213" y="682.27" width="73.43" height="36.08" rx="9" style="--c:0;--r:2"/><rect class="allumee" x="213" y="635.19" width="73.43" height="36.08" rx="9" style="--c:0;--r:3"/><rect class="allumee" x="213" y="588.12" width="73.43" height="36.08" rx="9" style="--c:0;--r:4"/><rect class="allumee" x="213" y="541.04" width="73.43" height="36.08" rx="9" style="--c:0;--r:5"/></g><g class="colonne"><rect class="eteinte" x="300.43" y="541.04" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="300.43" y="493.96" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="300.43" y="446.88" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="300.43" y="399.81" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="300.43" y="352.73" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="300.43" y="305.65" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="300.43" y="258.58" width="73.43" height="36.08" rx="9"/><rect class="allumee" x="300.43" y="729.35" width="73.43" height="36.08" rx="9" style="--c:1;--r:1"/><rect class="allumee" x="300.43" y="682.27" width="73.43" height="36.08" rx="9" style="--c:1;--r:2"/><rect class="allumee" x="300.43" y="635.19" width="73.43" height="36.08" rx="9" style="--c:1;--r:3"/><rect class="allumee" x="300.43" y="588.12" width="73.43" height="36.08" rx="9" data-k="o" style="--c:1;--r:4"/></g><g class="colonne"><rect class="eteinte" x="387.86" y="399.81" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="387.86" y="352.73" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="387.86" y="305.65" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="387.86" y="258.58" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="387.86" y="211.5" width="73.43" height="36.08" rx="9"/><rect class="allumee" x="387.86" y="776.42" width="73.43" height="36.08" rx="9" style="--c:2;--r:0"/><rect class="allumee" x="387.86" y="729.35" width="73.43" height="36.08" rx="9" style="--c:2;--r:1"/><rect class="allumee" x="387.86" y="682.27" width="73.43" height="36.08" rx="9" style="--c:2;--r:2"/><rect class="allumee" x="387.86" y="635.19" width="73.43" height="36.08" rx="9" style="--c:2;--r:3"/><rect class="allumee" x="387.86" y="588.12" width="73.43" height="36.08" rx="9" style="--c:2;--r:4"/><rect class="allumee" x="387.86" y="541.04" width="73.43" height="36.08" rx="9" style="--c:2;--r:5"/><rect class="allumee" x="387.86" y="493.96" width="73.43" height="36.08" rx="9" data-k="o" style="--c:2;--r:6"/><rect class="allumee" x="387.86" y="446.88" width="73.43" height="36.08" rx="9" data-k="o" style="--c:2;--r:7"/></g><g class="colonne"><rect class="eteinte" x="475.29" y="446.88" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="475.29" y="399.81" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="475.29" y="352.73" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="475.29" y="305.65" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="475.29" y="258.58" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="475.29" y="211.5" width="73.43" height="36.08" rx="9"/><rect class="allumee" x="475.29" y="776.42" width="73.43" height="36.08" rx="9" style="--c:3;--r:0"/><rect class="allumee" x="475.29" y="729.35" width="73.43" height="36.08" rx="9" style="--c:3;--r:1"/><rect class="allumee" x="475.29" y="682.27" width="73.43" height="36.08" rx="9" style="--c:3;--r:2"/><rect class="allumee" x="475.29" y="635.19" width="73.43" height="36.08" rx="9" style="--c:3;--r:3"/><rect class="allumee" x="475.29" y="588.12" width="73.43" height="36.08" rx="9" style="--c:3;--r:4"/><rect class="allumee" x="475.29" y="541.04" width="73.43" height="36.08" rx="9" style="--c:3;--r:5"/><rect class="allumee" x="475.29" y="493.96" width="73.43" height="36.08" rx="9" style="--c:3;--r:6"/></g><g class="colonne"><rect class="eteinte" x="562.71" y="258.58" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="562.71" y="211.5" width="73.43" height="36.08" rx="9"/><rect class="allumee" x="562.71" y="776.42" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:0"/><rect class="allumee" x="562.71" y="729.35" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:1"/><rect class="allumee" x="562.71" y="682.27" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:2"/><rect class="allumee" x="562.71" y="635.19" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:3"/><rect class="allumee" x="562.71" y="588.12" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:4"/><rect class="allumee" x="562.71" y="541.04" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:5"/><rect class="allumee" x="562.71" y="493.96" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:6"/><rect class="allumee" x="562.71" y="446.88" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:7"/><rect class="allumee" x="562.71" y="399.81" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:8"/><rect class="allumee" x="562.71" y="352.73" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:9"/><rect class="allumee" x="562.71" y="305.65" width="73.43" height="36.08" rx="9" data-k="l" style="--c:4;--r:10"/></g><g class="colonne"><rect class="eteinte" x="650.14" y="352.73" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="650.14" y="305.65" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="650.14" y="258.58" width="73.43" height="36.08" rx="9"/><rect class="allumee" x="650.14" y="729.35" width="73.43" height="36.08" rx="9" style="--c:5;--r:1"/><rect class="allumee" x="650.14" y="682.27" width="73.43" height="36.08" rx="9" style="--c:5;--r:2"/><rect class="allumee" x="650.14" y="635.19" width="73.43" height="36.08" rx="9" style="--c:5;--r:3"/><rect class="allumee" x="650.14" y="588.12" width="73.43" height="36.08" rx="9" style="--c:5;--r:4"/><rect class="allumee" x="650.14" y="541.04" width="73.43" height="36.08" rx="9" style="--c:5;--r:5"/><rect class="allumee" x="650.14" y="493.96" width="73.43" height="36.08" rx="9" data-k="o" style="--c:5;--r:6"/><rect class="allumee" x="650.14" y="446.88" width="73.43" height="36.08" rx="9" data-k="o" style="--c:5;--r:7"/><rect class="allumee" x="650.14" y="399.81" width="73.43" height="36.08" rx="9" data-k="o" style="--c:5;--r:8"/></g><g class="colonne"><rect class="eteinte" x="737.57" y="399.81" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="737.57" y="352.73" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="737.57" y="305.65" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="737.57" y="258.58" width="73.43" height="36.08" rx="9"/><rect class="eteinte" x="737.57" y="211.5" width="73.43" height="36.08" rx="9"/><rect class="allumee" x="737.57" y="776.42" width="73.43" height="36.08" rx="9" style="--c:6;--r:0"/><rect class="allumee" x="737.57" y="729.35" width="73.43" height="36.08" rx="9" style="--c:6;--r:1"/><rect class="allumee" x="737.57" y="682.27" width="73.43" height="36.08" rx="9" style="--c:6;--r:2"/><rect class="allumee" x="737.57" y="635.19" width="73.43" height="36.08" rx="9" style="--c:6;--r:3"/><rect class="allumee" x="737.57" y="588.12" width="73.43" height="36.08" rx="9" style="--c:6;--r:4"/><rect class="allumee" x="737.57" y="541.04" width="73.43" height="36.08" rx="9" style="--c:6;--r:5"/><rect class="allumee" x="737.57" y="493.96" width="73.43" height="36.08" rx="9" style="--c:6;--r:6"/><rect class="allumee" x="737.57" y="446.88" width="73.43" height="36.08" rx="9" data-k="o" style="--c:6;--r:7"/></g></g></svg><b id="mb-total">0</b></span><span class="mono" id="heure"></span></div>
+      <div class="fenetre" aria-hidden="true"><div class="f-bar"><i></i><i></i><i></i></div><ol id="journal"></ol></div>
+      <div class="widget">
+        <div class="w-head"><div><b data-t="today">Aujourd’hui</b><span class="live"><i></i><span id="w-live">À jour</span></span></div>
+          <button class="round" id="prompt" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5A8 8 0 1 0 18 17M20 5.5v6h-6"/></svg><span class="tooltip" data-t="send">Relire les journaux</span></button></div>
+        <div class="w-total"><span id="w-total">0</span><span class="plus" id="plus"></span></div>
+        <div class="w-bar"><i class="g" id="w-g"></i><i class="c" id="w-c"></i></div>
+        <div class="w-leg"><span><i class="g"></i>ChatGPT <b id="w-gv"></b></span><span><i class="c"></i>Claude <b id="w-cv"></b></span></div>
+        <div class="w-days" id="w-days" aria-hidden="true"></div>
+      </div>
+    </div>
+    <div class="caption"><h2 data-t="c5">Barre des menus · Les dollars tombent en direct</h2><span data-t="ex">Chiffres d’exemple</span></div>
+  </section>
+
+  <div class="pair">
+    <section class="card" data-enter>
+      <div class="tile quotas" id="quotas">
+        <div class="quota"><span class="q-name"><i class="g"></i>ChatGPT</span><b class="q-val" data-q="22">0</b><div class="q-bar g" data-q="22" data-now="38"></div></div>
+        <div class="quota"><span class="q-name"><i class="c"></i>Claude</span><b class="q-val" data-q="61">0</b><div class="q-bar c" data-q="61" data-now="38"></div></div>
+      </div>
+      <div class="caption"><h2 data-t="c6">Quotas de la semaine</h2><span data-t="c6b">Le trait : le temps passé</span></div>
+    </section>
+    <section class="card" data-enter>
+      <div class="tile anon" id="anon">
+        <ul>
+          <li><span class="nom" data-a="Projet 1" data-t="pr1">Boutique en ligne</span><b data-usd="412"></b></li>
+          <li><span class="nom" data-a="Projet 2" data-t="pr2">App de recettes</span><b data-usd="268"></b></li>
+          <li><span class="nom" data-a="Projet 3" data-t="pr3">Site du club</span><b data-usd="97"></b></li>
+        </ul>
+        <button class="switch" id="anon-btn" type="button" role="switch" aria-checked="false"><span class="knob"></span><span data-t="anon">Mode anonyme</span></button>
+      </div>
+      <div class="caption"><h2 data-t="c7">Partager sans tout dire</h2><span data-t="c7b">Noms masqués</span></div>
+    </section>
+  </div>
+
+  <section class="card" data-enter>
+    <div class="tile index" id="analyse">
+      <ul>
+        <li><span data-t="a1">Jour le plus cher</span><i></i><em data-t="a1v">mercredi 14</em></li>
+        <li><span data-t="a2">Créneau le plus chargé</span><i></i><em data-t="a2v">dimanche, 21 h</em></li>
+        <li><span data-t="a3">Relecture du cache</span><i></i><em data-t="a3v">44 % du coût</em></li>
+        <li><span data-t="a4">Projet qui pèse le plus</span><i></i><em data-t="a4v">Boutique en ligne</em></li>
+        <li><span data-t="a5">Fin du mois, à ce rythme</span><i></i><em id="a5v"></em></li>
+      </ul>
+    </div>
+    <div class="caption"><h2 data-t="c8">Analyse · Où partent tes tokens</h2><span data-t="ex">Chiffres d’exemple</span></div>
+  </section>
+
+  <section class="card" data-enter>
+    <div class="tile lancement" id="lancement">
+      <ol>
+        <li><span class="mono">01</span><h3 data-t="l1">Trouver</h3>
+          <div class="l-c"><p class="trouve"><i class="c"></i>Claude Code <b data-t="found">trouvé</b></p><p class="trouve"><i class="g"></i>Codex <b data-t="found">trouvé</b></p>
+            <p class="l-n" data-t="l1n">Nouveau, pas encore vérifié chez quelqu’un qui les utilise : Gemini CLI, OpenCode, Qwen Code et Pi.</p></div></li>
+        <li><span class="mono">02</span><h3 data-t="l2">Choisir</h3>
+          <div class="l-c"><div class="l-p"><span>Claude</span><div class="seg" id="abo-c" role="group" aria-label="Claude"><span class="seg-mark" aria-hidden="true"></span><button type="button" aria-pressed="false" data-p="20"></button><button type="button" aria-pressed="true" data-p="100"></button><button type="button" aria-pressed="false" data-p="200"></button></div></div>
+            <div class="l-p"><span>ChatGPT</span><div class="seg deux" id="abo-g" role="group" aria-label="ChatGPT"><span class="seg-mark" aria-hidden="true"></span><button type="button" aria-pressed="true" data-p="20"></button><button type="button" aria-pressed="false" data-p="200"></button></div></div></div></li>
+        <li><span class="mono">03</span><h3 data-t="l3">Savoir</h3>
+          <div class="l-c l-x"><span class="badge" id="l-x"></span><label class="avatar"><input class="sr" type="file" accept="image/*" id="photo"><span class="rond" id="rond"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></span><span data-t="photo">Avec ta photo<br>ou ton avatar</span></label></div></li>
+      </ol>
+    </div>
+    <div class="caption"><h2 data-t="c10">Premier lancement · Trois étapes</h2><span data-t="ex">Chiffres d’exemple</span></div>
+  </section>
+
+  <section class="card" id="installer" data-enter>
+    <div class="tile install">
+      <p class="big" data-t="i1">Une ligne dans le Terminal, et c’est installé.</p>
+      <div class="term"><code id="commande" data-t="soon">La commande arrive avec la première version publique.</code><button class="chipbtn" id="copier" type="button" hidden data-t="copy">Copier</button></div>
+      <p class="small" data-t="i2">macOS 13.5 ou plus récent, rien d’autre à préparer. Le script vérifie le fichier téléchargé, place Maxxed dans Applications et n’utilise jamais sudo. La même ligne sert à mettre à jour.</p>
+      <p class="small" data-t="i3">Maxxed n’est pas validée par Apple, d’où le passage par le Terminal. Le code est ouvert : tu peux le lire avant.</p>
+    </div>
+    <div class="caption"><h2 data-t="c9">Installer · Mac Apple Silicon et Intel</h2><span id="etat" data-t="soonb">Bientôt</span></div>
+  </section>
+
+  <section class="faq" id="questions" data-enter>
+    <details name="faq"><summary data-t="f1">J’économise vraiment cet argent ?</summary><p data-t="f1a">Non, c’est une comparaison. Maxxed estime ce que le même usage aurait coûté au tarif API public. Ce n’est pas une facture.</p></details>
+    <details name="faq"><summary data-t="f6">Quels agents sont lus ?</summary><p data-t="f6a">Claude Code et Codex, vérifiés sur de vrais journaux. Gemini CLI, OpenCode, Qwen Code et Pi viennent d’arriver : leur lecture n’a pas encore été vérifiée avec quelqu’un qui les utilise.</p></details>
+    <details name="faq"><summary data-t="f2">Qu’est-ce qui n’est pas compté tout seul ?</summary><p data-t="f2a">Ce qui tourne dans le cloud. Pour les projets Claude, tu colles leur rapport d’usage dans l’app et le montant reste une estimation. Les sessions Codex dans le cloud ne sont pas couvertes.</p></details>
+    <details name="faq"><summary data-t="f5">D’où viennent les quotas ?</summary><p data-t="f5a">Celui de Claude demande l’app de bureau Claude, installée sur ton Mac. Celui de ChatGPT date de ton dernier usage de Codex. Maxxed les lit sur place, sans requête internet.</p></details>
+    <details name="faq"><summary data-t="f4">Qu’est-ce qui sort de mon Mac ?</summary><p data-t="f4a">Rien sur ton usage, ton nom ou tes projets. Tes journaux, ta base et ta photo de profil restent sur ton Mac. Au lancement puis une fois par jour, Maxxed lit deux fichiers publics sur GitHub : les tarifs et le numéro de la dernière version. GitHub voit alors ton adresse IP, comme pour toute visite. Tu peux couper ça dans les réglages.</p></details>
+    <details name="faq"><summary data-t="f3">Et sur Windows, sur Linux ou en anglais ?</summary><p data-t="f3a">Maxxed existe seulement sur Mac, et son interface est en français.</p></details>
+  </section>
+
+</main>
+</div>
+
+<section class="fin" id="fin">
+  <div class="fin-haut" data-enter>
+    <p class="titre" data-t="fin">Et toi,<br>tu es à combien&nbsp;?</p>
+    <a class="xb" href="#installer" data-magnetic="0.25" data-roll="cta">Installer</a>
+  </div>
+  <div class="affiche" id="affiche-fin" aria-hidden="true"><span class="cote haut"></span><span class="tire"></span></div>
+  <footer class="foot">
+    <a class="myrak" href="https://myrak.ch" target="_blank" rel="noopener" aria-label="Myrak, myrak.ch"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 286 87"><g fill="currentColor"><path d="M58.7062 47.9748C57.428 59.9668 50.8886 68.7826 38.3279 67.5561C30.9698 66.8361 25.1386 61.7169 23.9295 54.3446C22.0226 42.7142 28.4135 30.4259 35.1498 20.7524C33.1669 20.711 31.7471 21.5757 30.5 22.7505C25.3597 27.5907 23.0382 32.9925 20.4888 39.538C17.7597 47.9989 15.8217 56.3427 14.6472 65.3651L0 65.3823V1.56028L14.661 1.58095L14.8994 18.0515C17.8253 14.5514 20.7859 11.2476 24.5824 8.94292C31.3671 4.82614 39.3988 4.74691 45.8243 9.83517C50.9888 5.52203 56.6093 2.52488 63.0071 0.81272C73.3706-1.9605 83.6962 2.47666 88.4876 12.1399C94.7023 24.8416 95.0616 42.0528 93.4449 56.198L92.1805 67.2736L77.6473 64.8725L78.6215 56.1876L79.1259 49.022C79.7719 39.8687 79.2675 27.7216 75.7715 19.6086C74.0339 15.5711 70.4377 13.8348 66.1334 15.1232C61.9811 16.3669 58.2018 18.582 54.692 21.5551C58.1811 30.0539 59.67 38.9075 58.7027 47.9748H58.7062ZM42.8395 51.5093C44.8915 46.3832 44.5426 40.506 43.4821 35.2627C40.4214 39.9858 36.573 49.4354 38.9705 52.4739C40.0621 53.8554 42.0865 52.97 42.8361 51.5128L42.8395 51.5093Z" /><path d="M140.333 67.8943C138.015 82.9317 124.968 88.8536 110.925 85.884C100.562 83.693 95.3072 74.6912 96.3436 64.3425L106.624 64.2977C100.62 61.4487 97.3143 56.7566 96.2503 50.4936L96.2261 16.7119H111.461L111.495 47.5825C112.031 51.093 114.172 52.7397 117.492 52.7328C121.765 52.7259 125.344 49.932 125.106 45.4122V16.7188L140.351 16.7154L140.327 67.8977L140.333 67.8943ZM117.292 73.0135C120.37 73.2065 122.594 71.9697 124.073 69.4411C124.968 67.35 125.272 64.9936 125.051 62.5786C120.698 65.3277 115.796 66.4646 110.759 65.314C110.182 69.5651 112.901 72.7414 117.292 73.0135Z" /><path d="M242.031 44.9744C244.908 49.6699 249.309 55.0407 252.498 51.2098C253.773 49.6803 254.284 47.6202 254.737 45.2913L268.213 45.2397C267.808 50.5691 266.199 55.7331 262.758 59.8534C257.766 65.8235 249.869 67.5943 242.777 64.3594C238.469 62.3958 235.415 59.1988 232.51 55.2267L232.4 65.1586L217.338 65.107V1.70177L232.375 1.68799L232.168 20.3013L232.03 35.8107L245.544 21.8998L265.694 21.9205L254.913 32.5621L242.027 44.9744H242.031Z" /><path d="M215.31 33.8676L214.595 28.6106C212.857 15.8262 196.03 13.4112 183.929 16.9389C177.649 18.7682 173.334 23.8358 172.778 30.2331L172.391 34.6738L186.865 34.6634C187.135 32.6998 187.38 30.3503 189.042 29.2789C192.99 26.733 200.145 28.1799 199.626 31.6111C199.499 32.4586 198.262 33.6713 197.236 33.847L185.287 35.9071C181.68 36.5272 178.046 37.9017 175.303 40.4579C171.99 43.5481 171.248 47.6476 171.082 51.8161C170.854 57.5313 173.534 62.6816 179.038 64.845C186.026 67.5873 194.065 66.9052 200.342 62.9296L201.302 65.3928L215.348 65.3859L215.31 33.8745V33.8676ZM193.391 54.1552C191.284 54.7857 189.114 54.951 187.325 53.6488C186.371 52.9564 186.244 50.662 186.627 49.5389C186.986 48.4882 188.42 47.1584 189.878 46.8105L199.592 44.4954C200.456 49.0497 197.782 52.8461 193.395 54.1552H193.391Z" /><path d="M157.989 65.3619L142.351 65.3894V16.7185L157.108 16.7116L157.326 18.913C159.81 17.1526 162.528 15.716 165.71 15.6471L172.177 15.5059L172.125 31.3735C169.261 30.8774 166.38 30.5364 163.413 31.253C160.307 32.004 158.518 34.4396 157.993 37.5642L157.982 65.355L157.989 65.3619Z" /></g><path class="point" d="M278.266 65.2895C273.909 65.2895 270.559 62.0753 270.559 57.7036C270.559 53.3319 273.989 50.1177 278.266 50.1177C282.542 50.1177 285.976 53.3319 285.976 57.6519C285.976 61.9719 282.573 65.2895 278.266 65.2895Z" /></svg></a>
+    <p data-t="g1">Maxxed est un projet indépendant. Il n’est ni affilié à Anthropic, à OpenAI ou aux autres éditeurs cités, ni approuvé par eux. Les noms et les marques appartiennent à leurs propriétaires.</p>
+    <div>
+      <p data-t="g2">Les montants sont des estimations au tarif API public, pas des factures. Les chiffres de cette page sont des exemples.</p>
+      <p><span data-t="g3">© 2026 Maxxed · Gratuit, licence MIT</span><a id="depot" hidden>GitHub</a></p>
+    </div>
+  </footer>
+</section>
+<script src="app.js"></script>
+</body>
+</html>

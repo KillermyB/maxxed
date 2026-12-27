@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr" data-widget>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Maxxed, aujourd’hui</title>
+<link rel="icon" href="/img/icone.png">
+<script src="/js/theme.js"></script>
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/widget.css">
+<script type="module" src="/js/widget.js"></script>
+</head>
+<body>
+<main id="widget" class="widget">
+  <header><h1>Aujourd’hui</h1><p id="etat" role="status"></p>
+    <button id="relancer" class="rond" type="button" aria-label="Actualiser" title="Actualiser"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-.9 4.7M20 5v6h-6"/></svg></button>
+  </header>
+  <p id="jour" class="jour"></p>
+  <div id="parts" class="parts"></div>
+  <div id="semaine" class="semaine"></div>
+  <dl id="lignes" class="lignes"></dl>
+  <footer><button id="ouvrir" class="pilule pleine" type="button">Ouvrir l’app</button><button id="analyse" class="pilule" type="button">Analyse</button><button id="quitter" class="lien-widget" type="button">Quitter</button></footer>
+</main>
+</body>
+</html>

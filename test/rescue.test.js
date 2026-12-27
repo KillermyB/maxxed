@@ -1,0 +1,121 @@
+// Base abîmée, occupée, interdite ou sans place : ce qui se répare, et ce qui ne doit surtout pas l'être.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { chmodSync, closeSync, existsSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync, writeSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { explain, openStore } from '../src/store.js';
+import { keepCopy, openSafely } from '../src/rescue.js';
+
+const price = () => ({ cost: 1, parts: {}, noCacheCost: 1, priced: true });
+const ev = (i, o = {}) => ({ id: `cc:msg_${String((i * 7919) % 100_000).padStart(6, '0')}`, ts: Date.UTC(2026, 10, 1 + (i % 40), 10), source: 'claude-code', provider: 'anthropic', sessionId: `s${i % 9}`, sessionTitle: 'Essai', output: 10, ...o });
+const place = (t) => { const dir = mkdtempSync(join(tmpdir(), 'maxxed-base-')); t.after(() => { chmodSync(dir, 0o700); rmSync(dir, { recursive: true, force: true }); }); return { dir, path: join(dir, 'data.db') }; };
+const count = (s) => s.db.prepare('SELECT COUNT(*) n FROM events').get().n;
+const aside = (dir) => readdirSync(dir).filter((n) => /abimee-\d{4}-\d\d-\d\d-\d{6}$/.test(n));
+function fill(path, n) {
+  const s = openStore(path);
+  s.importEvents(Array.from({ length: n }, (_, i) => ev(i)), '/a', price);
+  s.set('settings', { displayCurrency: 'CHF', profile: { name: 'Essai' } });
+  s.set('lastScan', 1);
+  s.saveReport({ project: 'Cloud', ts: 1, threads: [] });
+  s.db.exec("CREATE TABLE IF NOT EXISTS focus_sessions (id TEXT PRIMARY KEY, task TEXT) WITHOUT ROWID; INSERT INTO focus_sessions VALUES ('f', 'Titre très privé')");
+  s.set('promethee', { lastSync: 1, secret: 'Titre très privé' });
+  s.refresh();
+  return s;
+}
+/** Écrase une page d'appels sur `step`, ou une seule au milieu. */
+function damage(path, step = Infinity) {
+  const db = new DatabaseSync(path), size = db.prepare('PRAGMA page_size').get().page_size;
+  db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+  db.close();
+  const file = readFileSync(path), pages = Array.from({ length: file.length / size }, (_, p) => p).filter((p) => p && file.subarray(p * size, (p + 1) * size).includes('cc:msg_'));
+  const fd = openSync(path, 'r+');
+  for (let i = Math.min(step, pages.length >> 1); i < pages.length; i += step) writeSync(fd, Buffer.alloc(size, 0x41), 0, size, pages[i] * size);
+  closeSync(fd);
+}
+
+test('base abîmée, sans copie : ce qui se lit est gardé, l’ancienne reste à côté', (t) => {
+  const { dir, path } = place(t);
+  fill(path, 6000).close();
+  damage(path, 10);
+  const old = readFileSync(path), s = openSafely(path);
+  assert.deepEqual([s.get('settings').displayCurrency, s.reports()[0].project, s.get('lastScan')], ['CHF', 'Cloud', null]);
+  assert.ok(count(s) > 3000 && count(s) < 6000, `${count(s)} appels repris sur 6000`);
+  s.refresh();
+  assert.equal(s.summary()[0].title, 'Essai');
+  assert.equal(s.summary().reduce((n, r) => n + r.calls, 0), count(s));
+  assert.equal(aside(dir).length, 1);
+  assert.deepEqual(readFileSync(join(dir, aside(dir)[0])), old);
+  assert.match(s.get('avis'), new RegExp(`^Ta base était abîmée\\. .*${aside(dir)[0]}\\.$`));
+  // Repris à moitié, l'historique de Prométhée garderait un trou : il se relit chez lui.
+  assert.equal(s.get('promethee'), null);
+  assert.deepEqual(readdirSync(dir).filter((n) => /brouillon/.test(n)), []);
+  s.close();
+  const again = openSafely(path);
+  assert.equal(aside(dir).length, 1);
+  again.close();
+});
+
+test('base abîmée, avec copie : tout revient, plus ce qui a changé depuis', (t) => {
+  const { dir, path } = place(t), s = fill(path, 6000);
+  assert.equal(keepCopy(s, path), true);
+  assert.equal(keepCopy(s, path), false); // une par jour
+  s.set('settings', { displayCurrency: 'EUR' });
+  s.close();
+  damage(path, 10);
+  const back = openSafely(path);
+  assert.equal(count(back), 6000);
+  assert.equal(back.get('settings').displayCurrency, 'EUR');
+  assert.match(back.get('avis'), /copie de secours du \d/);
+  back.close();
+  // Copie illisible elle aussi, et base qui n'en est plus une : on repart de rien, sans bloquer.
+  writeFileSync(`${path}.secours`, 'x'.repeat(9000));
+  writeFileSync(path, 'x'.repeat(9000));
+  for (const x of ['-wal', '-shm']) rmSync(path + x, { force: true });
+  const empty = openSafely(path);
+  assert.equal(count(empty), 0);
+  assert.ok(aside(dir).length >= 1);
+  empty.close();
+});
+
+test('la copie de secours ne garde rien de Prométhée, et une base abîmée ne la remplace pas', (t) => {
+  const { dir, path } = place(t), copy = `${path}.secours`, s = fill(path, 6000);
+  keepCopy(s, path);
+  assert.equal(readFileSync(copy).includes('Titre très privé'), false);
+  assert.deepEqual(readdirSync(dir).filter((n) => n.includes('brouillon')), []);
+  s.close();
+  damage(path);
+  utimesSync(copy, 1, 1);
+  const before = readFileSync(copy), sick = openStore(path);
+  assert.throws(() => keepCopy(sick, path), { kind: 'abimee' });
+  assert.deepEqual(readFileSync(copy), before);
+  sick.close();
+});
+
+test('occupée, interdite ou pleine : rien n’est renommé, et la vraie cause est dite', (t) => {
+  const { dir, path } = place(t), sql = (errcode) => explain({ code: 'ERR_SQLITE_ERROR', errcode }, dir).kind;
+  assert.deepEqual([5, 6, 261, 517, 13, 8, 14, 1032, 11, 26, 267, 1, 19].map(sql),
+    ['occupee', 'occupee', 'occupee', 'occupee', 'pleine', 'refusee', 'refusee', 'refusee', 'abimee', 'abimee', 'abimee', undefined, undefined]);
+  assert.equal(explain(Object.assign(new Error(), { code: 23 })).kind, undefined); // code d'une autre famille d'erreurs
+  const s = fill(path, 50);
+  // Base au maximum de sa taille : SQLite annule seul, et l'échec du ROLLBACK ne doit pas cacher la cause.
+  s.db.exec(`PRAGMA max_page_count=${s.db.prepare('PRAGMA page_count').get().page_count}`);
+  assert.throws(() => s.importEvents(Array.from({ length: 5000 }, (_, i) => ev(100 + i)), '/b', price), { kind: 'pleine', status: 507, message: /^Disque plein, / });
+  assert.equal(count(s), 50);
+  // Un jour qui ne peut pas être résumé n'empêche pas de lire les autres.
+  s.db.exec("INSERT OR IGNORE INTO stale_days SELECT DISTINCT day FROM events; CREATE TRIGGER plein BEFORE DELETE ON stale_days BEGIN INSERT INTO kv VALUES ('gros', zeroblob(9000000)); END");
+  s.refresh();
+  assert.equal(s.summary().reduce((n, r) => n + r.calls, 0), 50);
+  s.db.exec('DROP TRIGGER plein');
+  s.close();
+  chmodSync(dir, 0o500);
+  assert.throws(() => openSafely(path), { kind: 'refusee' });
+  chmodSync(dir, 0o700);
+  assert.deepEqual(aside(dir), []);
+  // Coupée net, elle est abîmée pour de bon.
+  truncateSync(path, Math.floor(statSync(path).size / 8192) * 4096);
+  openSafely(path).close();
+  assert.equal(aside(dir).length, 1);
+  assert.equal(existsSync(path), true);
+});

@@ -1,0 +1,102 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { openStore } from '../src/store.js';
+import { cloudReports, group, listGroups, measured, overview, sessions, ungroup } from '../src/queries.js';
+import { checkDates, parseReports, saveReports } from '../src/cloud.js';
+import { costOf, loadPricing, PRICING_FILE, resolveModel } from '../src/pricing.js';
+
+const pricing = loadPricing(PRICING_FILE), ctx = { pricing, resolveModel, settings: { subscriptions: [] } };
+const report = (at, extra = '') => `Project usage report (${at})
+Project: Essai - Projet
+
+Threads: 3
+Tokens: 3.2M (1K in / 30K out / 3M cache read / 200K cache write)
+
+By current model:
+- Opus (2): 1K in / 20K out / 2M cache read / 100K cache write
+- Fable (1): 0 in / 10K out / 1M cache read / 100K cache write
+
+Threads:
+- Même titre [Opus]: 1M tokens (50%) · cache hit 98% · 500 in / 10K out / 1M cache read / 50K cache write
+- Même titre [Opus] (archived): 1M tokens (50%) · cache hit 98% · 500 in / 10K out / 1M cache read / 50K cache write
+${extra}
+Note: rien.`;
+const fable = '- Vu [sur Mac] [Fable]: 1M tokens (1%) · cache hit 97% · 0 in / 10K out / 1M cache read / 100K cache write';
+const q = (o) => new URLSearchParams({ from: '2026-12-01', to: '2026-12-27', ...o });
+
+test('rapport : titres en double, archivé, crochets, fil manquant', () => {
+  const [r] = parseReports(report('2026-12-27T10:00:00Z', fable));
+  assert.deepEqual(r.threads.map((t) => [t.name, t.model, t.output]), [['Même titre', 'Opus', 10000], ['Même titre', 'Opus', 10000], ['Vu [sur Mac]', 'Fable', 10000]]);
+  const cut = parseReports(report('2026-12-27T10:00:00Z'))[0].threads.at(-1);
+  assert.deepEqual([cut.name, cut.model, cut.output, cut.cacheRead], [null, 'Fable', 10000, 1e6]);
+  assert.equal(parseReports(report('2026-12-27T10:00:00Z') + '\n' + report('2026-12-27T11:00:00Z')).length, 2);
+  // Fil sans usage ou non chargé, titre avec deux-points, modèle « Other » vide.
+  const odd = parseReports(report('2026-12-27T10:00:00Z', `- Refondre : loader [Fable]: 1M tokens (1%) · cache hit 97% · 0 in / 10K out / 1M cache read / 100K cache write
+- Rien [Opus]: no usage reported\n- Un titre coupé…: not loaded`).replace('By current model:', 'By current model:\n- Other (1): 0 in / 0 out / 0 cache read / 0 cache write'))[0];
+  assert.deepEqual(odd.threads.map((t) => t.name), ['Même titre', 'Même titre', 'Refondre : loader']);
+  assert.throws(() => parseReports('bonjour'), /non reconnu/);
+});
+
+test('coût, remplacement, période et fil déjà mesuré sur le Mac', () => {
+  const s = openStore(':memory:');
+  saveReports(s, parseReports(report('2026-12-26T10:00:00Z')));
+  saveReports(s, parseReports(report('2026-12-27T10:00:00Z', fable)));
+  // Opus : 1K×4 + 20K×20 + 2M×0,2 + 100K×8 = 1,604 ; Fable : 10K×40 + 1M×0,2 + 100K×16 = 2,2 (USD par million)
+  const all = overview(s, q({ cloud: '1' }), ctx);
+  assert.ok(Math.abs(all.totals.cost - 3.804) < 1e-9);
+  assert.equal(all.totals.estimatedCost, all.totals.cost);
+  assert.equal(all.totals.sessions, 3);
+  assert.equal(all.daily.reduce((n, d) => n + d.cost, 0), 0);
+  assert.equal(overview(s, q(), ctx).totals.cost, 0);
+  assert.throws(() => saveReports(s, parseReports(report('2026-12-25T10:00:00Z'))), /plus récent/);
+
+  s.commit('claude-code', { file: { path: '/a', size: 1, mtimeMs: 1, offset: 1 }, events: [{ id: '1', ts: Date.parse('2026-12-20T10:00:00Z'), source: 'claude-code', provider: 'anthropic',
+    model: 'claude-fable-5-2', project: 'P', sessionId: 'x', sessionTitle: 'Vu [sur Mac]', input: 0, cacheRead: 1001234, cacheWrite1h: 100100, output: 10010 }] }, (e) => costOf(pricing, e));
+  assert.equal(cloudReports(s, pricing)[0].onMac, 1);
+  assert.equal(overview(s, q({ cloud: '1' }), ctx).totals.sessions, 3);
+  assert.equal(sessions(s, q({ cloud: '1', source: 'claude-cloud' }), ctx).total, 2);
+  // Le fil continue sur le Mac après le rapport : il reste reconnu.
+  s.commit('claude-code', { file: { path: '/b', size: 1, mtimeMs: 1, offset: 1 }, events: [{ id: '2', ts: Date.parse('2026-12-27T15:00:00Z'), source: 'claude-code', provider: 'anthropic',
+    model: 'claude-fable-5-2', project: 'P', sessionId: 'x', sessionTitle: 'Vu [sur Mac]', input: 0, cacheRead: 9e6, cacheWrite1h: 0, output: 90000 }] }, (e) => costOf(pricing, e));
+  assert.equal(cloudReports(s, pricing)[0].onMac, 1);
+  const subs = overview(s, q({ cloud: '1' }), { ...ctx, settings: { subscriptions: [{ provider: 'anthropic', monthlyUsd: 100 }] } }).subscriptions[0];
+  assert.ok(Math.abs(subs.undatedCost - 1.604) < 1e-9 && subs.apiCost > subs.undatedCost);
+  s.deleteReport('Essai - Projet');
+  assert.equal(overview(s, q({ cloud: '1' }), ctx).cloud.projects, 0);
+});
+
+test('regrouper des projets additionne sans rien effacer', () => {
+  const s = openStore(':memory:');
+  saveReports(s, parseReports(report('2026-12-27T10:00:00Z', fable)));
+  const names = () => overview(s, q({ cloud: '1' }), ctx).byProject.map((p) => p.key);
+  group(s, 'Essai - Projet', 'Dossier');
+  assert.deepEqual(names(), ['Dossier']);
+  assert.equal(cloudReports(s, pricing)[0].tokens > 0, true);
+  group(s, 'Dossier', 'Final');
+  assert.deepEqual(listGroups(s), [{ from: 'Dossier', to: 'Final' }, { from: 'Essai - Projet', to: 'Final' }]);
+  assert.throws(() => group(s, 'Final', 'Dossier'), /déjà ensemble/);
+  ungroup(s, 'Essai - Projet');
+  assert.deepEqual(names(), ['Essai - Projet']);
+});
+
+test('fils datés : répartis par jour, comptés dans la période, le reste sans date', () => {
+  const s = openStore(':memory:');
+  saveReports(s, parseReports(report('2026-12-27T10:00:00Z', fable)));
+  const before = overview(s, q({ cloud: '1' }), ctx).totals.cost;
+  s.set('cloudDates', checkDates({ 'Essai - Projet': [{ name: 'Même titre', from: '2026-12-10', to: '2026-12-13' }, { name: 'Vu [sur Mac]', from: '2026-12-20' }] }));
+  const all = overview(s, q({ cloud: '1' }), ctx), day = (d) => all.daily.find((x) => x.date === d).cost;
+  assert.ok(Math.abs(all.totals.cost - before) < 1e-9);
+  assert.ok(Math.abs(day('2026-12-10') - 0.802 / 4) < 1e-9 && Math.abs(day('2026-12-20') - 2.2) < 1e-9);
+  // Le deuxième fil du même titre n'a pas de date : il reste hors des jours.
+  assert.ok(Math.abs(all.cloud.undated - 0.802) < 1e-9);
+  assert.equal(all.totals.sessions, 3);
+  assert.equal(all.heatmap.length, 0);
+  assert.ok(Math.abs(overview(s, q(), ctx).totals.cost - 3.002) < 1e-9);
+  // Dates à la semaine près : rien sous sept jours, et cloud=0 écarte tout.
+  const short = overview(s, q({ from: '2026-12-10', to: '2026-12-11' }), ctx);
+  assert.equal(short.totals.cost, 0);
+  assert.equal(short.cloud.skipped, true);
+  assert.equal(overview(s, q({ cloud: '0' }), ctx).totals.cost, 0);
+  assert.deepEqual(measured(s, pricing), { openai: 0, anthropic: 0, google: 0, autre: 0 });
+  assert.throws(() => checkDates({ P: [{ name: 'x', from: '2026-12-10', to: '2026-12-09' }] }), /illisibles/);
+});

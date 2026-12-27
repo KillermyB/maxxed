@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<title>Maxxed</title>
+<link rel="icon" href="/img/icone.png">
+<link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/js/theme.js"></script>
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/focus.css">
+<link rel="stylesheet" href="/css/accueil.css">
+<link rel="stylesheet" href="/css/partage.css">
+<link rel="modulepreload" href="/js/analyse.js">
+<link rel="modulepreload" href="/js/anon.js">
+<link rel="modulepreload" href="/js/api.js">
+<link rel="modulepreload" href="/js/avatar.js">
+<link rel="modulepreload" href="/js/charts.js">
+<link rel="modulepreload" href="/js/dom.js">
+<link rel="modulepreload" href="/js/focus.js">
+<link rel="modulepreload" href="/js/format.js">
+<link rel="modulepreload" href="/js/forms.js">
+<link rel="modulepreload" href="/js/gain.js">
+<link rel="modulepreload" href="/js/gestes.js">
+<link rel="modulepreload" href="/js/jeton.js">
+<link rel="modulepreload" href="/js/logo.js">
+<link rel="modulepreload" href="/js/partage.js">
+<link rel="modulepreload" href="/js/portrait.js">
+<link rel="modulepreload" href="/js/profil.js">
+<link rel="modulepreload" href="/js/sources.js">
+<link rel="modulepreload" href="/js/state.js">
+<link rel="modulepreload" href="/js/topo.js">
+<link rel="modulepreload" href="/js/views.js">
+<script type="module" src="/js/main.js"></script>
+</head>
+<body>
+<a class="saut" href="#contenu">Aller au détail</a>
+<div id="plein" class="plein" hidden></div>
+<div id="cadre" class="cadre" hidden>
+  <aside class="reponse" aria-label="Synthèse">
+    <header class="tete">
+      <button id="portrait" class="portrait" type="button" aria-label="Changer d’avatar ou de prénom"></button>
+      <div class="identite"><h1 aria-label="Maxxed"><svg class="mot-maxxed" viewBox="0 0 2017.58 612" aria-hidden="true"><path class="lettre" d="M0 586L0 474.22C0 463.12 7.65 452.6 18.21 449.17C39.85 441.87 61.5 433.63 83.15 424.98C104.8 416.32 126.44 407.26 148.09 398.3C169.74 389.34 191.39 380.5 213.04 372.28C234.68 364.07 256.33 356.49 277.98 350.06C313.84 339.43 340.75 342.53 358.68 356.43C376.62 370.32 385.57 394.48 385.58 426.7L385.58 586C385.58 601.08 374.66 612 359.58 612L323.71 612C308.63 612 297.71 601.08 297.71 586L297.71 449.62C297.71 431.22 287.56 426.54 273.56 438.47L258.64 451.06C253.21 455.6 249.28 464 249.28 471.07L249.28 586C249.28 601.08 238.36 612 223.28 612L187.41 612C172.33 612 161.41 601.08 161.41 586L161.41 483.85C161.41 465.92 151.36 461.16 137.48 472.51L123.42 483.49C117.37 488.06 112.98 496.86 112.98 504.44L112.98 586C112.98 601.08 102.06 612 86.98 612L26 612C10.92 612 0 601.08 0 586Z"/><path class="lettre" d="M426.83 555.68L426.83 480.49C426.83 464.8 438.17 454.11 453.84 455.04C475.76 456.74 497.67 459.35 519.59 462.34C541.51 465.32 563.43 468.68 585.34 471.86C595.34 473.29 602.58 467.01 602.58 456.91C602.58 446.81 595.38 438.21 585.44 436.43C563.12 432.36 540.8 428.07 518.47 424.28C496.15 420.49 473.83 417.19 451.51 415.1C437.2 414.06 426.83 402.92 426.83 388.57L426.83 358.28C426.83 342.1 438.48 331.62 454.57 333.33C475.35 336.24 496.14 340.58 516.92 345.56C537.7 350.53 558.49 356.13 579.27 361.54C618.12 371.66 647.27 385.32 666.7 402.41C686.13 419.5 695.83 440.93 695.84 469.07L695.84 586C695.84 601.08 684.92 612 669.84 612L489.6 612C468.68 612 452.98 607.39 442.52 597.99C432.06 588.59 426.84 574.45 426.83 555.68ZM509.33 526.17C509.33 515.08 517.32 507.81 528.35 508.85L585.25 514.62C595.31 515.62 602.58 523.66 602.58 533.76C602.58 543.86 595.28 550.71 585.2 550.08L528.4 546.41C517.34 545.75 509.33 537.25 509.33 526.17Z"/><path class="lettre" d="M769.41 569.82C776.92 559.82 784.43 549.62 791.93 539.13C799.44 528.64 806.95 517.86 814.46 506.71C820.55 497.52 819.88 484.7 812.86 476.19L769.94 425.47C750.89 402.47 758.52 383.07 788.12 379.29C800.86 376.63 813.6 373.25 826.35 369.3C839.09 365.35 851.84 360.82 864.58 355.84C871.77 352.96 880.77 355 886.01 360.71C891.17 366.48 897.48 365.68 901.02 358.79L908.75 343.45C911.12 338.65 916.36 333.54 921.22 331.28C933.11 325.7 945 319.91 956.9 314.02C968.79 308.13 980.68 302.14 992.58 296.16C1027.47 279 1041.81 292.53 1026.73 328.37C1020.63 342.49 1014.52 356.34 1008.41 369.87C1002.3 383.4 996.2 396.63 990.09 409.54C983.98 422.45 977.87 435.03 971.76 447.3C967.76 455.26 968.45 466.4 973.41 473.81C983.36 488.88 993.3 504.79 1003.24 521.56C1013.19 538.33 1023.13 555.96 1033.07 574.42C1044.47 596.22 1034.92 612 1010.32 612L927.14 612C918.85 612 909.6 606.95 905.11 599.98L903.97 598.23C898.72 590.31 891.18 590.36 886.03 598.35L884.64 600.47C880.2 607.16 871.16 612 863.13 612L790.23 612C759.41 612 750.67 594.29 769.41 569.82Z"/><path class="lettre" d="M1090.74 574.28C1097.96 559.07 1105.17 543.5 1112.39 527.6C1119.61 511.71 1126.83 495.5 1134.04 479.04C1141.26 462.58 1148.48 445.86 1155.7 428.97C1158.39 422.66 1158.16 413.63 1155.15 407.46C1147.72 392.31 1140.29 377.55 1132.86 363.23C1125.43 348.92 1118 335.05 1110.57 321.67C1103.14 308.28 1095.7 295.39 1088.27 283.01C1079.1 268.19 1084.04 252.44 1100.05 245.52C1115.62 239.11 1131.19 233.29 1146.76 228.31C1162.33 223.33 1177.9 219.19 1193.47 216.13C1204.42 214.31 1215.73 220.27 1220.4 230.34L1221.38 232.45C1226.54 243.78 1233.82 243.69 1238.71 232.25L1241.51 225.75C1245.4 216.78 1255.28 210.46 1265.05 210.7C1280.37 211.6 1295.69 213.87 1311.01 216.98C1326.32 220.09 1341.64 224.03 1356.96 228.27C1375.02 233.4 1381.69 249.11 1372.84 265.67C1365.31 279.96 1357.78 294.55 1350.24 309.47C1342.71 324.4 1335.18 339.66 1327.65 355.25C1320.12 370.85 1312.59 386.78 1305.06 403.01C1302.25 409.07 1302.12 417.92 1304.74 424.07C1312.09 441.3 1319.45 458.45 1326.8 475.44C1334.15 492.43 1341.5 509.25 1348.86 525.83C1356.21 542.42 1363.56 558.78 1370.92 574.87C1380.88 596.41 1370.91 612 1347.19 612L1265.22 612C1255.35 612 1245.35 605.46 1241.39 596.42L1239.25 591.54C1234.05 579.68 1226.52 579.68 1221.33 591.55L1219.17 596.47C1215.21 605.48 1205.22 612 1195.38 612L1114.37 612C1090.06 612 1080.14 596.16 1090.74 574.28Z"/><path class="lettre" d="M1545.92 612C1520.02 611.99 1498.42 607.22 1481.15 597.41C1463.88 587.59 1450.93 572.65 1442.3 552.48C1433.66 532.32 1429.35 506.95 1429.35 476.94L1429.35 383.44C1429.35 353.43 1433.66 329.19 1442.3 310.99C1450.93 292.78 1463.88 280.71 1481.15 273.02C1498.42 265.33 1520.02 261.67 1545.92 258.37C1560.86 256.46 1575.81 253.32 1590.75 249.12C1605.7 244.92 1620.64 239.66 1635.59 233.54C1656.5 224.96 1672.2 223.39 1682.66 231.58C1693.13 239.77 1698.35 257.69 1698.36 284.93L1698.36 416.32C1698.36 428.26 1689.92 438.83 1678.27 441.48C1655.32 446.49 1632.37 450.8 1609.42 454.12C1586.47 457.44 1563.52 459.77 1540.57 460.83C1530.15 461.15 1522.6 468.94 1522.6 479.36C1522.6 489.79 1530.15 497.16 1540.57 496.91C1561.76 496.17 1582.95 494.6 1604.14 492.37C1625.33 490.15 1646.53 487.27 1667.72 483.9C1685.49 480.89 1698.36 491.76 1698.36 509.79L1698.36 586C1698.36 601.08 1687.43 612 1672.35 612L1545.92 612ZM1522.6 370.84C1522.6 360.1 1530.37 351.9 1541.09 351.31C1550.39 350.56 1559.69 349.45 1568.99 348.01C1578.28 346.57 1587.58 344.8 1596.88 342.74C1607.89 340.07 1615.86 346.34 1615.86 357.67C1615.86 369 1607.83 378.87 1596.74 381.18C1587.46 382.94 1578.19 384.44 1568.92 385.67C1559.65 386.9 1550.37 387.85 1541.1 388.49C1530.37 389 1522.6 381.58 1522.6 370.84Z"/><g class="envol"><path d="M1856.18 612C1830.28 611.99 1808.68 606.63 1791.41 596.99C1774.14 587.35 1761.19 573.44 1752.56 555.22C1743.92 536.99 1739.61 514.44 1739.6 486.58L1739.6 399.74C1739.61 371.88 1743.92 347.28 1752.56 324.8C1761.19 302.33 1774.14 281.93 1791.41 263.29C1808.68 244.66 1830.28 227.72 1856.18 213.81L1901.31 189.79C1909.46 185.54 1915.36 175.82 1915.36 166.64L1915.36 159.06C1932.4 148.15 1949.43 137.43 1966.47 127.13C1983.51 116.83 2000.55 106.95 2017.58 97.74L2017.58 586C2017.58 601.08 2006.66 612 1991.58 612L1856.18 612ZM1836.45 481.22L1836.45 348.5C1836.45 338.18 1843.41 328 1853.02 324.26L1860.65 321.28C1874.7 315.84 1884.87 322.8 1884.87 337.87L1884.87 476.08C1884.87 489.13 1875.52 499.94 1862.62 501.83L1860.66 502.12C1846.62 504.19 1836.45 495.41 1836.45 481.22Z"/><path class="pic" d="M1915.36 161.75L1915.36 75.29C1915.36 67.19 1920.26 58.1 1927.03 53.65C1935.89 47.87 1944.76 42.21 1953.62 36.69C1962.48 31.18 1971.34 25.81 1980.2 20.63C2001.88 8.66 2017.58 17.93 2017.58 42.7L2017.58 100.43C2000.55 109.65 1983.51 119.53 1966.47 129.83C1949.43 140.13 1932.4 150.85 1915.36 161.75Z"/></g></svg></h1><p id="etat" role="status"></p></div>
+      <button id="theme" class="rond" type="button">
+        <svg class="de-jour" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+        <svg class="de-nuit" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+      </button>
+      <button id="anonyme" class="rond" type="button" aria-label="Masquer les noms de projets" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/><path class="barre-oeil" d="M5 19L19 5"/></svg>
+      </button>
+      <button id="relancer" class="rond" type="button" aria-label="Relancer l’analyse" title="Relancer l’analyse">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-.9 4.7M20 5v6h-6"/></svg>
+      </button>
+    </header>
+    <div id="periode" class="periode"></div>
+    <div id="verdict" class="verdict" aria-live="polite"></div>
+    <div id="abos" class="abos"></div>
+    <div id="points" class="points"></div>
+    <footer id="pied" class="pied"></footer>
+  </aside>
+  <main id="contenu" class="detail" tabindex="-1">
+    <div class="barre"><div id="onglets" class="onglets" role="tablist" aria-label="Sections"></div><div id="filtres" class="filtres"></div><button id="partager" class="pilule" type="button">Partager</button></div>
+    <div id="alerte" role="alert"></div>
+    <div id="vue" class="vue" role="tabpanel"></div>
+  </main>
+</div>
+<div id="bulle" class="bulle" role="status" hidden></div>
+<dialog id="fiche" class="fiche" aria-labelledby="fiche-titre"></dialog>
+<noscript>Maxxed a besoin de JavaScript.</noscript>
+</body>
+</html>

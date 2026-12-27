@@ -1,0 +1,690 @@
+{
+"use strict";
+
+/* Passer live à true une fois le dépôt public et l'installation testée : la commande, le bouton Copier et le lien apparaissent. */
+const RELEASE = {
+  live: false,
+  version: "1.13.0",
+  command: "curl -fsSL https://raw.githubusercontent.com/KillermyB/maxxed/main/install.sh | bash",
+  repo: "https://github.com/KillermyB/maxxed",
+};
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const root = document.documentElement;
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* sans stockage */ } } };
+
+/* ---------------------------------------------------------------- Langue */
+const EN = {
+  b1: "Mac app", b2: "Free", cta: "Install", free: "Free", mit: "MIT license", open: "Open source",
+  fin: "And you,<br>what’s your number?",
+  fil1: "At $100 a month, already", fil2: "since you got here", q: "How much do you get<br>out of your AI plan?",
+  p1: "Every month, you pay the same price. Behind it, each request to Claude Code or Codex burns tokens, and those tokens have a public rate.",
+  p2: "Maxxed reads that usage on your Mac, prices it at API rates and gives you one number: how many times over your plans have paid for themselves.",
+  s1: "How it works", s2: "The multiple", s3: "Menu bar", s4: "Quotas and sharing", s5: "Analysis", s6: "Install", s7: "Questions", s8: "First launch",
+  l1: "Find", l2: "Choose", l3: "Know", found: "found", l1n: "New, not yet checked with someone who uses them: Gemini CLI, OpenCode, Qwen Code and Pi.", photo: "With your photo<br>or your avatar", c10: "First launch · Three steps",
+  f6: "Which agents does it read?", f6a: "Claude Code and Codex, checked against real logs. Gemini CLI, OpenCode, Qwen Code and Pi just arrived: reading them hasn’t been checked yet with someone who uses them.",
+  m1: "1 month", m3: "3 months", m6: "6 months", api: "at API rates", abo: "in plans", renta: "paid back",
+  ex: "Sample figures",
+  w1: "Read.", w2: "Price.", w3: "Compare.",
+  n1: "Claude Code and Codex already log their usage on your Mac. Maxxed reads those logs, nothing to connect.",
+  n2: "Every token is counted at the public API rate of the model you used.",
+  n3: "The total is set against the price of your plans, prorated to the days tracked.",
+  c2: "How it works", c2b: "Three steps", c4: "The multiple · One column is one plan", c4b: "Drag to try",
+  today: "Today", send: "Read the logs again", c5: "Menu bar · Watch the dollars land live",
+  c6: "Weekly quotas", c6b: "The line: time elapsed", c7: "Share without telling all", c7b: "Names hidden", anon: "Anonymous mode",
+  pr1: "Online store", pr2: "Recipe app", pr3: "Club website",
+  a1: "Most expensive day", a1v: "Wednesday 14", a2: "Busiest slot", a2v: "Sunday, 9 pm", a3: "Cache reads", a3v: "44% of cost", a4: "Heaviest project", a4v: "Online store", a5: "Month end, at this pace",
+  c8: "Analysis · Where your tokens go",
+  i1: "One line in the Terminal and it’s installed.", soon: "The command arrives with the first public release.", copy: "Copy",
+  i2: "macOS 13.5 or later, nothing else to set up. The script checks the downloaded file, puts Maxxed in Applications and never uses sudo. The same line updates it.",
+  i3: "Maxxed isn’t notarized by Apple, which is why it installs from the Terminal. The code is open, so you can read it first.",
+  c9: "Install · Apple Silicon and Intel Macs", soonb: "Soon",
+  f1: "Am I really saving that money?", f1a: "No, it’s a comparison. Maxxed estimates what the same usage would have cost at public API rates. It isn’t a bill.",
+  f2: "What isn’t counted automatically?", f2a: "Whatever runs in the cloud. For Claude projects, you paste their usage report into the app and the amount stays an estimate. Codex cloud sessions aren’t covered.",
+  f5: "Where do the quotas come from?", f5a: "Claude’s needs the Claude desktop app on your Mac. ChatGPT’s dates from your last Codex use. Maxxed reads both locally, with no internet request.",
+  f4: "What leaves my Mac?", f4a: "Nothing about your usage, your name or your projects. Your logs, database and profile picture stay on your Mac. At launch, then once a day, Maxxed reads two public files on GitHub: the prices and the latest version number. GitHub then sees your IP address, as with any visit. You can turn this off in the settings.",
+  f3: "What about Windows, Linux or English?", f3a: "Maxxed only exists on Mac, and its interface is in French.",
+  g1: "Maxxed is an independent project. It isn’t affiliated with or endorsed by Anthropic, OpenAI or the other companies mentioned. Names and trademarks belong to their owners.",
+  g2: "Amounts are estimates at public API rates, not bills. The figures on this page are examples.", g3: "© 2026 Maxxed · Free, MIT license",
+};
+const FR = { cta: "Installer" };
+$$("[data-t]").forEach((el) => { FR[el.dataset.t] ??= el.innerHTML; });
+const UI = {
+  fr: { day: "Activité par jour", ok: "À jour", now: "à l’instant", copied: "Copié", at: "au tarif API", plan: "d’abonnement", theme: ["Passer au thème sombre", "Passer au thème clair"], days: ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"], ini: "LMMJVSD", w: "semaine", s: "S", d: "Jour", ds: "J", by: ["Par semaine · ChatGPT en bas, Claude au-dessus", "Par jour · ChatGPT en bas, Claude au-dessus"], sub: "Abonnements", anon: "Projet", son: ["Activer le son", "Couper le son"], mul: (n) => `${n} fois le prix de l’abonnement` },
+  en: { day: "Activity by day", ok: "Up to date", now: "just now", copied: "Copied", at: "at API rates", plan: "plan", theme: ["Switch to dark theme", "Switch to light theme"], days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], ini: "MTWTFSS", w: "week", s: "W", d: "Day", ds: "D", by: ["By week · ChatGPT below, Claude on top", "By day · ChatGPT below, Claude on top"], sub: "Plans", anon: "Project", son: ["Turn sound on", "Turn sound off"], mul: (n) => `${n} times the price of the plan` },
+};
+let lang = store.get("maxxed-lang") || (/^fr/i.test(navigator.language) ? "fr" : "en");
+const t = () => UI[lang];
+const num = (v, d = 0) => v.toLocaleString(lang === "fr" ? "fr-CH" : "en-US", { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/['’\u202f]/g, "\u202f");
+const dec = (v, d) => (lang === "fr" ? num(v, d).replace(".", ",") : num(v, d));
+const usd = (v, d = 0) => (lang === "fr" ? `${dec(v, d)}\u00a0$` : `$${dec(v, d)}`);
+const big = (v, d = 0) => (lang === "fr" ? `${dec(v, d)}<small>$</small>` : `<small>$</small>${dec(v, d)}`);
+const times = (x) => `×\u2009${x < 10 ? dec(x, 1) : num(Math.round(x))}`;
+
+/* ---------------------------------------------------------------- Outils */
+/** Fait courir une valeur jusqu'à sa cible, et repart de là où elle en est. */
+function runner(draw, ms = 700) {
+  let value = 0, frame = 0;
+  const run = (to, instant) => {
+    cancelAnimationFrame(frame);
+    const from = value, start = performance.now();
+    if (instant || still) { value = to; draw(value); return; }
+    frame = requestAnimationFrame(function tick(now) {
+      const p = Math.min(1, Math.max(0, (now - start) / ms));
+      value = p === 1 ? to : from + (to - from) * (1 - (1 - p) ** 4);
+      draw(value);
+      if (p < 1) frame = requestAnimationFrame(tick);
+    });
+  };
+  run.redraw = () => draw(value);
+  return run;
+}
+const once = (el, fn, threshold = 0.35) => {
+  const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); fn(); } }, { threshold });
+  io.observe(el);
+};
+const watch = (el, fn) => new IntersectionObserver(([e]) => fn(e.isIntersecting), { threshold: 0.4 }).observe(el);
+function segment(group, onPick) {
+  const buttons = $$("button", group);
+  const pick = (i) => { group.style.setProperty("--on", i); buttons.forEach((b, k) => b.setAttribute("aria-pressed", k === i)); };
+  buttons.forEach((b, i) => { b.addEventListener("click", () => { pick(i); onPick(b); }); if (b.getAttribute("aria-pressed") === "true") pick(i); });
+}
+
+/* ---------------------------------------------------------------- 1. Aperçu */
+const WEEKS = [[14, 0], [22, 0], [31, 6], [26, 18], [40, 12], [18, 30], [52, 24], [61, 38], [44, 55], [70, 42], [58, 80], [36, 96], [82, 74], [90, 110], [64, 132], [48, 168], [77, 150], [102, 196], [85, 240], [60, 215], [94, 288], [120, 264], [88, 330], [72, 386], [110, 402], [96, 468]];
+const cols = $("#cols"), tip = $("#tip"), ROWS = 20;
+/* Sur un mois, l'app montre les jours : chaque semaine se répartit sur sept jours, au dollar près. */
+const SHARE = [0.16, 0.12, 0.22, 0.09, 0.18, 0.05, 0.18];
+const DAYS = WEEKS.slice(-4).flatMap((pair, w) => {
+  const days = SHARE.map((_, i) => pair.map((v) => Math.floor(v * SHARE[(i + w * 3) % 7])));
+  pair.forEach((v, k) => { days[2][k] += v - days.reduce((s, x) => s + x[k], 0); });
+  return days;
+});
+let shown = WEEKS;
+const daily = () => shown === DAYS;
+const drawApi = runner((v) => { $("#v-api").innerHTML = big(Math.round(v)); });
+const drawAbo = runner((v) => { $("#v-abo").innerHTML = big(Math.round(v)); });
+const drawX = runner((v) => { $("#v-x").textContent = times(v); });
+function preview(n, instant) {
+  shown = n === 4 ? DAYS : WEEKS.slice(-n);
+  const max = Math.max(...shown.map(([g, c]) => g + c)), unit = max / ROWS;
+  const total = shown.reduce((s, [g, c]) => s + g + c, 0), abo = { 4: 120, 13: 360, 26: 720 }[n];
+  if (n === 13) cols.style.setProperty("--gap", "8px"); else cols.style.removeProperty("--gap");
+  cols.replaceChildren(...shown.map(([g, c], k) => {
+    const col = document.createElement("div"); col.className = "col";
+    const lit = Math.max(1, Math.round((g + c) / unit)), green = Math.min(lit, Math.max(g ? 1 : 0, Math.round(g / unit)));
+    for (let r = 0; r < ROWS; r++) {
+      const cell = document.createElement("i");
+      cell.dataset.k = r < green ? "g" : r < lit ? "c" : "";
+      cell.style.setProperty("--d", still ? 0 : k * (320 / shown.length) + r * 16);
+      col.append(cell);
+    }
+    return col;
+  }));
+  const light = () => $$("i", cols).forEach((c) => { if (c.dataset.k) c.classList.add(c.dataset.k); });
+  if (still) light(); else requestAnimationFrame(() => requestAnimationFrame(light));
+  setTimeout(() => $$("i", cols).forEach((c) => c.style.setProperty("--d", 0)), 1000);
+  axis(); plans();
+  drawApi(total, instant); drawAbo(abo, instant); drawX(total / abo, instant);
+}
+/* Exemple : 100 $ de Claude et 20 $ de ChatGPT par mois. */
+function plans() {
+  const months = daily() ? 1 : shown.length / 13 * 3;
+  $("#plans").innerHTML = [["c", "Claude", 1, 100], ["g", "ChatGPT", 0, 20]].map(([k, name, i, price]) => {
+    const value = shown.reduce((s, p) => s + p[i], 0), paid = price * months;
+    return `<li><i class="${k}"></i>${name}<u></u><span>${lang === "fr" ? `${usd(value)} pour ${usd(paid)}` : `${usd(value)} for ${usd(paid)}`}</span><b>${times(value / paid)}</b></li>`;
+  }).join("");
+}
+function axis() {
+  const marks = daily() ? [1, 7, 14, 21, 28] : shown.length > 20 ? [1, 7, 13, 20, 26] : [14, 18, 22, 26];
+  $("#c1").textContent = t().by[+daily()];
+  $("#axe").replaceChildren(...marks.map((m) => Object.assign(document.createElement("span"), { textContent: `${daily() ? t().ds : t().s}${m}` })));
+}
+let hot = -1;
+function point(e) {
+  const box = cols.getBoundingClientRect();
+  const i = Math.max(0, Math.min(shown.length - 1, Math.floor(((e.clientX - box.left) / box.width) * shown.length)));
+  if (i === hot) return;
+  hot = i;
+  note(shown[i][0] + shown[i][1], Math.max(...shown.map(([g, c]) => g + c)));
+  cols.classList.add("hot");
+  [...cols.children].forEach((c, k) => c.classList.toggle("hot", k === i));
+  const [g, c] = shown[i], when = daily() ? `${t().d} ${i + 1}` : `${t().w[0].toUpperCase() + t().w.slice(1)} ${26 - shown.length + i + 1}`;
+  tip.innerHTML = `<b>${usd(g + c)}</b><em>${when}</em><p><i class="c"></i>Claude<span>${usd(c)}</span></p><p><i class="g"></i>ChatGPT<span>${usd(g)}</span></p>`;
+  const x = ((i + 0.5) / shown.length) * box.width;
+  tip.style.setProperty("--tx", `${Math.max(0, Math.min(box.width - 172, x < box.width / 2 ? x + 16 : x - 188))}px`);
+  tip.classList.add("on");
+}
+function unpoint() { hot = -1; cols.classList.remove("hot"); tip.classList.remove("on"); }
+cols.addEventListener("pointermove", point);
+cols.addEventListener("pointerdown", point);
+cols.addEventListener("pointerleave", unpoint);
+segment($("#periodes"), (b) => { unpoint(); preview(+b.dataset.n); });
+
+/* ---------------------------------------------------------------- 2. Méthode */
+const words = $$(".words button"), notes = $$(".note p"), mark = $(".mark");
+let step = 0, held = false, forms = null;
+function say(i) {
+  step = i;
+  words.forEach((w, k) => { w.setAttribute("aria-checked", k === i); w.tabIndex = k === i ? 0 : -1; });
+  notes.forEach((n, k) => { n.dataset.on = k === i; n.setAttribute("aria-hidden", k !== i); });
+  forms?.go(i);
+  const w = words[i];
+  for (const [k, v] of [["--w", w.offsetWidth], ["--h", w.offsetHeight], ["--mx", w.offsetLeft], ["--my", w.offsetTop]]) mark.style.setProperty(k, `${v}px`);
+}
+words.forEach((w, i) => {
+  w.addEventListener("click", () => { held = true; say(i); });
+  if (fine) w.addEventListener("pointerenter", () => { held = true; say(i); });
+  w.addEventListener("keydown", (e) => {
+    const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (!d) return;
+    e.preventDefault(); held = true; say((i + d + 3) % 3); words[step].focus();
+  });
+});
+new ResizeObserver(() => say(step)).observe($(".words"));
+let methodSeen = false;
+watch($("#methode"), (v) => { methodSeen = v; });
+if (!still) setInterval(() => { if (methodSeen && !held && !document.hidden) say((step + 1) % 3); }, 3600);
+
+/* ---------------------------------------------------------------- 3. Multiple */
+const grid = $("#mul-grid"), range = $("#mul-range"), N = 24, SPLIT = 0.36;
+let price = 100, mult = 0;
+for (let c = 0; c <= N; c++) {
+  const col = document.createElement("div");
+  for (let r = 0; r < 10; r++) { const i = document.createElement("i"); i.style.setProperty("--r", 9 - r); col.append(i); }
+  grid.append(col);
+}
+const drawMul = runner((v) => { $("#mul-api").innerHTML = `≈ <b>${usd(Math.round(v))}</b> ${t().at}`; }, 420);
+function multiple(n, instant) {
+  mult = n; range.value = n; range.setAttribute("aria-valuetext", t().mul(n));
+  const green = Math.max(1, Math.round(n * SPLIT));
+  [...grid.children].forEach((c, k) => { if (k) c.className = k <= green && k <= n ? "g" : k <= n ? "c" : ""; if (k === n) c.classList.add("cur"); });
+  $("#mul-x").textContent = `×\u2009${n}`;
+  $("#mul-abo").textContent = lang === "fr" ? `pour ${usd(price)} d’abonnement` : `for a ${usd(price)} plan`;
+  drawMul(n * price, instant);
+}
+let dragging = false, touched = false;
+const slide = (e) => {
+  const a = grid.children[1].getBoundingClientRect(), b = grid.children[N].getBoundingClientRect();
+  const n = Math.max(1, Math.min(N, Math.ceil(((e.clientX - a.left) / (b.right - a.left)) * N)));
+  touched = true;
+  if (n !== mult) { multiple(n); note(n, N); }
+};
+grid.addEventListener("pointerdown", (e) => { dragging = true; if (e.pointerType === "mouse") grid.setPointerCapture(e.pointerId); slide(e); });
+grid.addEventListener("pointermove", (e) => { if (dragging || e.pointerType === "mouse") slide(e); });
+for (const n of ["pointerup", "pointercancel"]) grid.addEventListener(n, () => { dragging = false; });
+range.addEventListener("input", () => { touched = true; multiple(+range.value); });
+segment($("#prix"), (b) => { price = +b.dataset.p; multiple(mult); });
+multiple(1, true);
+once($("#multiple"), () => {
+  if (still) return multiple(14, true);
+  let n = 1;
+  const id = setInterval(() => { if (touched || n >= 14) return clearInterval(id); multiple(++n); }, 65);
+});
+
+/* ---------------------------------------------------------------- Premier lancement */
+/* Même mois d'exemple que l'aperçu : seul le prix des abonnements change. */
+const MONTH = 5484 / 6;
+const abo = { c: 100, g: 20 };
+const drawL = runner((v) => { $("#l-x").textContent = times(v); }, 500);
+const launch = (instant) => drawL(MONTH / (abo.c + abo.g), instant);
+for (const k of ["c", "g"]) segment($(`#abo-${k}`), (b) => { abo[k] = +b.dataset.p; launch(); });
+once($("#lancement"), () => { $("#lancement").classList.add("in"); launch(); }, 0.3);
+/* La photo choisie reste dans la page : elle n'est ni envoyée ni gardée. */
+let photo = "";
+$("#photo").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  URL.revokeObjectURL(photo);
+  photo = URL.createObjectURL(file);
+  const img = new Image(); img.alt = ""; img.src = photo;
+  $("#rond").replaceChildren(img);
+});
+
+/* ---------------------------------------------------------------- 4. Barre des menus */
+const day = { g: 11.42, c: 18.96 };
+const drawDay = runner((v) => { $("#w-total").innerHTML = big(v, 2); $("#mb-total").textContent = usd(v, 2); }, 900);
+const week = [[3, 0], [0, 2], [2, 3], [1, 0], [4, 3], [1, 5]];
+let last = 0;
+function paintDay(instant) {
+  $("#w-g").style.flexGrow = day.g; $("#w-c").style.flexGrow = day.c;
+  $("#w-gv").textContent = usd(day.g, 2); $("#w-cv").textContent = usd(day.c, 2);
+  drawDay(day.g + day.c, instant);
+  const today = [Math.round(day.g / 5), Math.round(day.c / 5)];
+  while (today[0] + today[1] > 10) today[today[0] > today[1] ? 0 : 1]--;
+  $("#w-days").innerHTML = [...week, today].map(([g, c], k) => `<div>${Array.from({ length: 10 }, (_, r) => `<i class="${r < g ? "g" : r < g + c ? "c" : ""}"></i>`).join("")}<span>${t().ini[k]}</span></div>`).join("");
+}
+$("#w-days").style.setProperty("--n", 7);
+function earn() {
+  const kind = Math.random() < 0.4 ? "g" : "c", gain = Math.round((0.18 + Math.random() * 1.7) * 100) / 100;
+  if (day.g + day.c > 62) { day.g = 11.42; day.c = 18.96; }
+  day[kind] += gain; last = gain;
+  asked.push([kind, asked.at(-1)[1] + 1]); log();
+  paintDay();
+  $("#w-live").textContent = `+${usd(gain, 2)} ${t().now}`;
+  if (still) return;
+  note(5, 10); setTimeout(note, 90, 8, 10);
+  const plus = $("#plus");
+  plus.textContent = `+${usd(gain, 2)}`;
+  plus.classList.remove("go"); void plus.offsetWidth; plus.classList.add("go");
+  for (let i = 0; i < 9; i++) {
+    const coin = document.createElement("span"), a = Math.PI * (0.95 + (i / 8) * 1.1);
+    coin.className = "coin"; coin.textContent = "$"; coin.style.color = `var(--${kind === "g" ? "gpt" : "claude"})`;
+    coin.style.left = "120px"; coin.style.top = "18px";
+    for (const [k, v] of [["--sx", `${Math.cos(a) * (90 + (i % 3) * 22)}px`], ["--sy", `${Math.sin(a) * (54 + (i % 4) * 12) - 10}px`], ["--ro", `${(i - 4) * 14}deg`], ["--del", `${i * 35}ms`]]) coin.style.setProperty(k, v);
+    coin.addEventListener("animationend", () => coin.remove());
+    $(".w-total").append(coin);
+  }
+}
+/* Fenêtre de terminal : chaque demande y laisse une ligne. */
+const ASKS = { fr: ["corrige le menu mobile", "ajoute le mode sombre", "écris les tests du panier", "range les composants", "traduis la page d’accueil", "trouve la fuite mémoire"], en: ["fix the mobile menu", "add dark mode", "write the cart tests", "tidy up the components", "translate the home page", "find the memory leak"] };
+const asked = [["c", 0], ["g", 1], ["c", 2], ["c", 3], ["g", 4]];
+const log = () => { $("#journal").innerHTML = asked.slice(-7).map(([k, i]) => `<li><b class="${k}">${k === "g" ? "codex " : "claude"}</b><span>${ASKS[lang][i % 6]}</span></li>`).join(""); };
+let turn = 0, deskSeen = false, nextGain = 0;
+$("#prompt").addEventListener("click", (e) => { e.currentTarget.style.setProperty("--rot", `${++turn * 360}deg`); nextGain = Date.now() + 5200; earn(); });
+watch($("#bureau"), (v) => { deskSeen = v; if (v) nextGain = Date.now() + 900; });
+const clock = () => { $("#heure").textContent = new Date().toLocaleTimeString(lang === "fr" ? "fr-CH" : "en-US", { hour: "2-digit", minute: "2-digit" }); };
+setInterval(() => { clock(); if (!still && deskSeen && !document.hidden && Date.now() > nextGain) { nextGain = Date.now() + 5200; earn(); } }, 500);
+
+/* ---------------------------------------------------------------- 5. Quotas, mode anonyme */
+$$(".q-bar").forEach((bar) => {
+  const q = +bar.dataset.q;
+  for (let i = 0; i < 30; i++) { const c = document.createElement("i"); c.style.setProperty("--i", i); if (i < Math.round(q * 0.3)) c.dataset.f = ""; bar.append(c); }
+  const line = document.createElement("u"); line.style.left = `${bar.dataset.now}%`; bar.append(line);
+});
+const drawQ = $$(".q-val").map((el) => [runner((v) => { el.textContent = `${Math.round(v)}${lang === "fr" ? "\u00a0" : ""}%`; }, 800), +el.dataset.q]);
+drawQ.forEach(([run]) => run(0, true));
+once($("#quotas"), () => { $("#quotas").classList.add("in"); drawQ.forEach(([run, v]) => run(v)); });
+
+let hidden = false;
+const project = (el, i) => (hidden ? `${t().anon} ${i + 1}` : (lang === "fr" ? FR : EN)[el.dataset.t]);
+$("#anon-btn").addEventListener("click", (e) => {
+  hidden = !hidden;
+  e.currentTarget.setAttribute("aria-checked", hidden);
+  $$(".nom").forEach((el, i) => {
+    el.classList.add("mue");
+    setTimeout(() => { el.textContent = project(el, i); el.classList.remove("mue"); }, still ? 0 : 200 + i * 50);
+  });
+});
+
+/* ---------------------------------------------------------------- 6. Analyse */
+const rows = $$(".index li");
+const heat = (li) => rows.forEach((r) => r.classList.toggle("hot", r === li));
+rows.forEach((li) => { li.addEventListener("pointerenter", () => heat(li)); li.addEventListener("click", () => heat(li)); });
+once($(".index"), () => heat(rows[0]));
+
+/* ---------------------------------------------------------------- 7. Installer */
+function release() {
+  if (!RELEASE.live) return;
+  $("#commande").textContent = RELEASE.command;
+  $("#copier").hidden = false;
+  $("#depot").href = RELEASE.repo; $("#depot").hidden = false;
+  const state = $("#etat");
+  state.innerHTML = `Version ${RELEASE.version} · <a href="${RELEASE.repo}">GitHub</a>`;
+}
+$("#copier").addEventListener("click", async (e) => {
+  const b = e.currentTarget;
+  try { await navigator.clipboard.writeText(RELEASE.command); } catch { getSelection().selectAllChildren($("#commande")); return; }
+  b.classList.add("ok"); b.textContent = t().copied;
+  setTimeout(() => { b.classList.remove("ok"); b.innerHTML = (lang === "fr" ? FR : EN).copy; }, 1800);
+});
+
+/* ---------------------------------------------------------------- Grille de points */
+const canvas = $("#points"), ctx = canvas.getContext("2d");
+let dots = [], W = 0, H = 0, ink = [23, 23, 20], dark = false, seenDots = false, born = 0;
+const mouse = { x: -1e4, y: -1e4, i: -1 }, DW = 40;
+const seed = (n) => { const x = Math.sin(n * 91.7) * 43758.5; return x - Math.floor(x); };
+const LEVELS = Array.from({ length: DW * 7 }, (_, i) => {
+  const c = Math.floor(i / 7), r = i % 7, trend = c / DW, v = seed(i + 3) * (0.35 + trend) * (r > 4 ? 0.6 : 1);
+  return v < 0.16 ? 0 : v < 0.34 ? 1 : v < 0.55 ? 2 : v < 0.82 ? 3 : 4;
+});
+function size() {
+  const b = canvas.getBoundingClientRect(), q = Math.min(2, devicePixelRatio || 1);
+  W = b.width - 16; H = b.height - 8;
+  canvas.width = b.width * q; canvas.height = b.height * q; ctx.setTransform(q, 0, 0, q, 8 * q, 4 * q);
+  dots = LEVELS.map((l, i) => { const ox = (Math.floor(i / 7) / (DW - 1)) * W, oy = ((i % 7 + 0.5) / 7) * H; return { l, ox, oy, x: ox, y: oy, vx: 0, vy: 0, e: 0 }; });
+  if (still) paint(performance.now());
+}
+function paint(now) {
+  ctx.clearRect(-8, -8, W + 24, H + 24);
+  born ||= now;
+  const intro = still ? 1 : Math.min(1, (now - born) / 1200);
+  dots.forEach((d, i) => {
+    const dx = d.ox - mouse.x, dy = d.oy - mouse.y, dist = Math.hypot(dx, dy) || 1;
+    let fx = 0, fy = 0;
+    if (dist < 48) { const k = 1 - dist / 48; fx = (dx / dist) * k * k * 5; fy = (dy / dist) * k * k * 5; d.e = Math.max(d.e, k * 0.4); }
+    d.vx = (d.vx + (d.ox + fx - d.x) * 0.16) * 0.72; d.vy = (d.vy + (d.oy + fy - d.y) * 0.16) * 0.72; d.x += d.vx; d.y += d.vy;
+    d.e *= 0.93;
+    const breathe = still ? 0 : Math.max(0, Math.sin(d.ox * 0.012 - d.oy * 0.03 - now / 770)) ** 8 * 0.22, e = Math.max(d.e, breathe), on = i === mouse.i;
+    const appear = Math.max(0, Math.min(1, (intro * (DW + 8) - Math.floor(i / 7)) / 8));
+    const mix = dark ? Math.min(1, e * 0.9 + (on ? 1 : 0)) : 0, rgb = ink.map((v, k) => Math.round(v + ([208, 255, 65][k] - v) * mix));
+    ctx.fillStyle = `rgba(${rgb},${Math.min(1, [0.2, 0.4, 0.58, 0.76, 0.92][d.l] + e * 0.5 + (on ? 1 : 0)) * appear})`;
+    ctx.beginPath(); ctx.arc(d.x, d.y, ([1, 1.5, 2, 2.6, 3.3][d.l] * (1 + e * 0.6) + (on ? 1.6 : 0)) * appear, 0, 7); ctx.fill();
+  });
+}
+let running = false;
+function loop(now) { if (!seenDots || document.hidden) { running = false; return; } paint(now); requestAnimationFrame(loop); }
+function wake() { if (!still && !running && seenDots && !document.hidden) { running = true; requestAnimationFrame(loop); } }
+new IntersectionObserver(([e]) => { seenDots = e.isIntersecting; wake(); }).observe(canvas);
+document.addEventListener("visibilitychange", wake);
+new ResizeObserver(size).observe(canvas);
+canvas.addEventListener("pointermove", (e) => {
+  const b = canvas.getBoundingClientRect(); mouse.x = e.clientX - b.left - 8; mouse.y = e.clientY - b.top - 4;
+  const c = Math.max(0, Math.min(DW - 1, Math.round((mouse.x / W) * (DW - 1)))), r = Math.max(0, Math.min(6, Math.floor((mouse.y / H) * 7)));
+  mouse.i = c * 7 + r;
+  $("#dots-jour").textContent = `${t().days[r]}, ${t().w} ${c + 1}`;
+  $("#dots-val").textContent = usd([0, 4, 11, 23, 41][LEVELS[mouse.i]] + (LEVELS[mouse.i] ? Math.floor(seed(mouse.i) * 6) : 0));
+  if (still) paint(performance.now());
+});
+const dotsRest = () => { mouse.x = mouse.y = -1e4; mouse.i = -1; $("#dots-jour").textContent = t().day; $("#dots-val").textContent = (lang === "fr" ? FR : EN).ex; };
+canvas.addEventListener("pointerleave", dotsRest);
+
+/* ---------------------------------------------------------------- Thème */
+const themeBtn = $("#theme");
+const readTheme = () => { dark = root.dataset.theme === "dark"; ink = dark ? [242, 240, 233] : [23, 23, 20]; themeBtn.setAttribute("aria-label", t().theme[+dark]); if (still && W) paint(performance.now()); };
+themeBtn.addEventListener("click", () => {
+  const next = root.dataset.theme === "dark" ? "light" : "dark";
+  const commit = () => { root.dataset.theme = next; root.style.colorScheme = next; store.set("maxxed-theme", next); readTheme(); forms?.tint(); };
+  if (!document.startViewTransition || still) return commit();
+  const b = themeBtn.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+  root.style.setProperty("--tx", `${x}px`); root.style.setProperty("--ty", `${y}px`);
+  root.style.setProperty("--tr", `${Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))) + 8}px`);
+  const v = document.startViewTransition(() => { root.classList.add("swap"); commit(); });
+  const end = () => root.classList.remove("swap");
+  v.ready.catch(() => {}); v.finished.then(end, end);
+});
+
+/* ---------------------------------------------------------------- Boutons */
+const pill = $(".sp"), ctas = $$(".xb");
+function roll() {
+  const label = (lang === "fr" ? FR : EN).cta;
+  ctas.forEach((cta) => {
+    cta.setAttribute("aria-label", label);
+    cta.innerHTML = `<span class="roll" data-inner aria-hidden="true">${[...label].map((c, i) => `<span style="--i:${i}">${c}</span>`).join("")}</span>`;
+  });
+}
+function hug() { const s = $(".sp-swap"), [a, b] = s.children; s.style.setProperty("--w0", `${Math.ceil(a.scrollWidth)}px`); s.style.setProperty("--w1", `${Math.ceil(b.scrollWidth)}px`); }
+ctas.forEach((cta) => {
+  const from = (e) => { const r = cta.getBoundingClientRect(); cta.style.setProperty("--x", `${e.clientX - r.left}px`); cta.style.setProperty("--y", `${e.clientY - r.top}px`); };
+  if (fine) {
+    cta.addEventListener("pointerenter", (e) => { from(e); cta.classList.add("on"); });
+    cta.addEventListener("pointerleave", (e) => { from(e); cta.classList.remove("on"); });
+  }
+  cta.addEventListener("pointerdown", (e) => { if (still) return; const r = cta.getBoundingClientRect(), d = document.createElement("i"); d.className = "ripple"; d.style.left = `${e.clientX - r.left}px`; d.style.top = `${e.clientY - r.top}px`; cta.append(d); d.addEventListener("animationend", () => d.remove()); });
+});
+if (fine) {
+  pill.addEventListener("pointerenter", () => pill.classList.add("on"));
+  pill.addEventListener("pointerleave", () => pill.classList.remove("on"));
+} else pill.addEventListener("click", () => pill.classList.toggle("on"));
+for (const b of [...ctas, pill]) { b.addEventListener("focus", () => { if (b.matches(":focus-visible")) b.classList.add("on"); }); b.addEventListener("blur", () => b.classList.remove("on")); }
+/* Contenu aimanté : le bouton ne bouge pas, son libellé frémit vers le pointeur. */
+if (fine && !still) $$("[data-magnetic]").forEach((el) => {
+  const c = (v) => Math.max(-2.5, Math.min(2.5, v)), f = el.dataset.magnetic * 0.5;
+  el.addEventListener("pointermove", (e) => {
+    const r = el.getBoundingClientRect(), inner = $("[data-inner]", el);
+    inner.style.transition = "translate 260ms cubic-bezier(.23,1,.32,1), width .42s cubic-bezier(.23,1,.32,1)";
+    inner.style.translate = `${c((e.clientX - r.left - r.width / 2) * f)}px ${c((e.clientY - r.top - r.height / 2) * f)}px`;
+  }, { passive: true });
+  el.addEventListener("pointerleave", () => { $("[data-inner]", el).style.translate = ""; });
+});
+
+const token = $("#icone"), jeton = $(".jeton-svg");
+const dance = () => { jeton.classList.remove("dance"); void jeton.getBoundingClientRect(); jeton.classList.add("dance"); };
+token.addEventListener("click", dance);
+if (fine) token.addEventListener("pointerenter", dance);
+
+/* ---------------------------------------------------------------- Moteur : une seule boucle, qui s'arrête quand tout est posé */
+const acts = new Set();
+let beat = 0, before = 0;
+function pulse(now) {
+  const dt = Math.min(0.032, (now - before) / 1000 || 0.016); before = now;
+  acts.forEach((fn) => { if (!fn(now, dt)) acts.delete(fn); });
+  beat = acts.size && !document.hidden ? requestAnimationFrame(pulse) : 0;
+}
+const act = (fn) => { acts.add(fn); if (!beat && !document.hidden) { before = performance.now(); beat = requestAnimationFrame(pulse); } };
+document.addEventListener("visibilitychange", () => { if (!document.hidden && acts.size && !beat) { before = performance.now(); beat = requestAnimationFrame(pulse); } });
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const spring = (o, to, k, c, dt) => { o.v += ((to - o.s) * k - o.v * c) * dt; o.s += o.v * dt; return Math.abs(to - o.s) > 0.0008 || Math.abs(o.v) > 0.004; };
+
+/* ---------------------------------------------------------------- Son, éteint par défaut */
+const sound = $("#son");
+let audio = null, loud = false, rung = 0;
+const SCALE = [0, 2, 4, 7, 9];
+function note(value = 1, max = 1) {
+  if (!loud) return;
+  const now = audio.currentTime;
+  if (now - rung < 0.035) return;
+  rung = now;
+  const n = Math.round(clamp(value / max) * 14), o = audio.createOscillator(), g = audio.createGain();
+  o.type = "triangle"; o.frequency.value = 220 * 2 ** ((SCALE[n % 5] + 12 * Math.floor(n / 5)) / 12);
+  g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.11, now + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+  o.connect(g).connect(audio.destination); o.start(now); o.stop(now + 0.26);
+}
+function hear() { sound.setAttribute("aria-pressed", loud); sound.setAttribute("aria-label", t().son[+loud]); }
+sound.addEventListener("click", () => {
+  loud = !loud; hear();
+  if (!loud) return;
+  audio ||= new AudioContext(); audio.resume();
+  [5, 8, 12].forEach((n, i) => setTimeout(note, i * 80, n, 14));
+});
+
+/* ---------------------------------------------------------------- Le mot : chaque lettre est une barre sur ressort, en haut comme en bas de page */
+const logo = $(".logo"), hero = $(".logo svg"), endHost = $("#affiche-fin");
+{
+  const copy = hero.cloneNode(true);
+  $$("[id]", copy).forEach((el) => el.removeAttribute("id"));
+  endHost.prepend(copy);
+}
+const VIEW = { x: 6, w: 1959.64 };
+/* Quand on tire le d, les autres lettres suivent de moins en moins, de droite à gauche. */
+const REACH = [0.05, 0.09, 0.16, 0.28, 0.52, 1];
+
+/** Anime un mot. `rest(i, now)` donne la hauteur de repos de la lettre i, ou null tant qu'elle attend son tour. */
+function wordmark(host, from, rest) {
+  const svg = $("svg", host), handle = $(".tire", host), label = $(".haut", host), title = $(".titre", host.parentElement);
+  const bars = [...$$(".lettres > .lettre", svg), $(".envol", svg)].map((el, i) => ({ el, i, s: from, v: 0, x: 0, w: 1 }));
+  const d = bars[5], set = (l) => { l.el.style.transform = `scaleY(${Math.max(0.01, l.s).toFixed(4)})`; };
+  let box = { left: 0, top: 0, width: 1, height: 1 }, near = null, pull = 0, y0 = 0, held = false, tried = false, speaks = false;
+  bars.forEach(set);
+  if (still) return () => {};
+  function measure() {
+    const b = svg.getBoundingClientRect(), u = b.width / VIEW.w;
+    box = { left: b.left, top: b.top + scrollY, width: b.width, height: b.height };
+    bars.forEach((l) => { const g = l.el.getBBox(); l.x = b.left + (g.x + VIEW.x + g.width / 2) * u; l.w = g.width * u; });
+  }
+  function move(now, dt) {
+    let busy = held;
+    bars.forEach((l) => {
+      const base = rest(l.i, now, box);
+      if (base === null) { busy = true; return; }
+      const k = near === null ? 0 : Math.max(0, 1 - Math.abs(near - l.x) / (l.w * 1.7)), to = base + base * (k * k * 0.09 + pull * REACH[l.i]);
+      if (spring(l, to, held ? 520 : 190, held ? 34 : 11, dt)) busy = true; else { l.s = to; l.v = 0; }
+      set(l);
+    });
+    /* Le multiple n'apparaît que pendant qu'on tire. */
+    if (speaks) {
+      label.style.translate = `0 ${((1 - d.s) * box.height).toFixed(1)}px`;
+      label.textContent = times((MONTH / 120) * Math.max(0.1, d.s) ** 3);
+      if (!busy) { speaks = false; label.classList.remove("on"); }
+    }
+    return busy;
+  }
+  const go = () => act(move);
+  new ResizeObserver(() => { measure(); go(); }).observe(svg);
+  if (fine) {
+    host.addEventListener("pointerenter", measure);
+    host.addEventListener("pointermove", (e) => { near = e.clientX; go(); }, { passive: true });
+    host.addEventListener("pointerleave", () => { near = null; go(); });
+  }
+  handle.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); handle.setPointerCapture(e.pointerId); measure();
+    y0 = e.clientY; held = tried = speaks = true; label.classList.add("on"); go();
+  });
+  handle.addEventListener("pointermove", (e) => {
+    if (!held) return;
+    /* Plus on tire, plus ça résiste, et jamais sur le titre ni au-delà du haut de la section. */
+    const t = title.getBoundingClientRect(), sky = host.closest(".hero, .fin").getBoundingClientRect().top + scrollY + 64;
+    const roof = t.right > innerWidth * 0.8 ? t.bottom + scrollY + 14 : sky, room = clamp((box.top - roof) / box.height, 0.14, 0.6), raw = (y0 - e.clientY) / box.height;
+    const next = raw > 0 ? room * (1 - Math.exp(-raw / room)) : -0.4 * (1 - Math.exp(raw / 0.4));
+    if (Math.abs(next - pull) > 0.012) note(clamp(0.45 + next), 1);
+    pull = next; go();
+  });
+  const drop = () => {
+    if (!held) return;
+    held = false;
+    if (pull > 0.08) { spray(box.left + box.width * 0.97, box.top - scrollY + box.height * (1 - d.s) + 30, clamp(box.width / 80, 7, 16)); [6, 9, 11, 14].forEach((n, i) => setTimeout(note, i * 60, n, 14)); }
+    pull = 0; go();
+  };
+  handle.addEventListener("pointerup", drop); handle.addEventListener("pointercancel", drop);
+  /* Un petit sursaut de temps en temps, tant que personne n'a essayé. */
+  const nudge = setInterval(() => {
+    if (tried) return clearInterval(nudge);
+    const b = svg.getBoundingClientRect();
+    if (document.hidden || near !== null || b.top < 0 || b.bottom > innerHeight) return;
+    d.v += 1.1; bars[4].v += 0.4; go();
+  }, 5200);
+  measure(); go();
+  return go;
+}
+
+/* Quelques cellules lime sautent quand on lâche la pointe. */
+const sky = $("#eclats"), pen = sky.getContext("2d");
+let sparks = [];
+function spray(x, y, w) {
+  const q = Math.min(2, devicePixelRatio || 1);
+  sky.hidden = false; sky.width = innerWidth * q; sky.height = innerHeight * q; pen.setTransform(q, 0, 0, q, 0, 0);
+  for (let i = 0; i < 18; i++) {
+    const a = -Math.PI / 2 + (Math.random() - 0.62) * 2.2, f = 320 + Math.random() * 460;
+    sparks.push({ x, y, a, w: w * (0.5 + Math.random() * 0.7), vx: Math.cos(a) * f, vy: Math.sin(a) * f, va: (Math.random() - 0.5) * 14, life: 0.75 + Math.random() * 0.5 });
+  }
+  act(fall);
+}
+function fall(now, dt) {
+  pen.clearRect(0, 0, innerWidth, innerHeight); pen.fillStyle = "#d0ff41";
+  for (const k of sparks) {
+    k.vy += 1500 * dt; k.x += k.vx * dt; k.y += k.vy * dt; k.a += k.va * dt; k.life -= dt;
+    pen.globalAlpha = clamp(k.life * 1.6); pen.save(); pen.translate(k.x, k.y); pen.rotate(k.a); pen.fillRect(-k.w / 2, -k.w / 3, k.w, k.w * 0.66); pen.restore();
+  }
+  sparks = sparks.filter((k) => k.life > 0);
+  sky.hidden = !sparks.length;
+  return sparks.length > 0;
+}
+
+/* En haut, les lettres montent l'une après l'autre au chargement. */
+let birth = 0;
+wordmark($("#affiche"), still ? 1 : 0.04, (i, now) => { birth ||= now; return now - birth < 120 + i * 65 ? null : 1; });
+logo.classList.add("pret");
+/* Le prix d'un abonnement à 100 $, au fil des secondes passées sur la page. */
+const tally = () => { $("#fil").textContent = usd((100 / (30.44 * 86400)) * (performance.now() / 1000), 4); };
+setInterval(() => { if (!document.hidden && scrollY < innerHeight * 1.5) tally(); }, 200);
+/* En bas, elles repoussent au défilement. */
+const regrow = wordmark(endHost, still ? 1 : 0.03, (i, now, box) => clamp(clamp((innerHeight + scrollY - box.top - box.height * 0.3) / (box.height * 0.75)) * 1.5 - i * 0.1, 0.03, 1));
+let growing = 0;
+new IntersectionObserver(([e]) => { growing = e.isIntersecting; regrow(); }, { rootMargin: "200px" }).observe(endHost);
+addEventListener("scroll", () => { if (growing) regrow(); }, { passive: true });
+
+/* ---------------------------------------------------------------- Lire, chiffrer, comparer : les mêmes 64 cellules, trois formes */
+forms = (() => {
+  const cv = $("#formes"), g = cv.getContext("2d"), N = 64;
+  let w = 0, h = 0, q = 1, mode = 0, seen = false, tone = {}, lines = [], since = 0;
+  const cells = Array.from({ length: N }, (_, i) => ({ i, x: 0, y: 0, vx: 0, vy: 0, w: 8, h: 8, tx: 0, ty: 0, tw: 8, th: 8, c: 0, k: "ink", a: 1 }));
+  /* 1 : des lignes de journal. */
+  const LINE = [[3, 2, 4], [2, 5], [4, 1, 2], [6], [2, 3, 3], [5, 2], [3, 4, 2], [2, 2, 1], [6, 2]];
+  const spots = LINE.flatMap((parts, r) => { let x = 0; return parts.flatMap((n) => { const out = Array.from({ length: n }, (_, k) => ({ r, x: x + k })); x += n + 0.8; return out; }); }).slice(0, N);
+  const HEIGHTS = [3, 4, 6, 5, 8, 9, 7, 10, 12];
+  function place() {
+    const u = w / 11, v = h / 12;
+    cells.forEach((c, i) => {
+      if (mode === 0) { const s = spots[i] || spots[i % spots.length]; Object.assign(c, { tx: s.x * u, ty: s.r * (h / 9), tw: u * 0.98, th: Math.min(5, h / 26), k: "ink", row: s.r }); }
+      if (mode === 1) {
+        let n = i, k = 0; while (k < HEIGHTS.length - 1 && n >= HEIGHTS[k]) n -= HEIGHTS[k++];
+        const cw = w / HEIGHTS.length; Object.assign(c, { tx: k * cw, ty: h - (n + 1) * v, tw: cw - 4, th: v - 3, k: n < HEIGHTS[k] * 0.35 ? "g" : "c" });
+      }
+      if (mode === 2) {
+        const k = Math.floor(i / 8), n = i % 8, cw = w / 8.7, hh = h / 8; Object.assign(c, { tx: k * cw + (k ? cw * 0.7 : 0), ty: h - (n + 1) * hh, tw: cw - 4, th: hh - 4, k: k === 0 ? "ink" : k < 3 ? "g" : "c" });
+      }
+    });
+  }
+  function tint() { const css = getComputedStyle(root); tone = { ink: css.getPropertyValue("--ink"), g: css.getPropertyValue("--gpt"), c: css.getPropertyValue("--claude"), lime: css.getPropertyValue("--signal") }; if (still) paintForms(); else act(run); }
+  function paintForms(now = 0) {
+    g.setTransform(q, 0, 0, q, 0, 0); g.clearRect(0, 0, w, h);
+    const head = ((now - since) / 170) % 14;
+    cells.forEach((c) => {
+      let a = 1;
+      if (mode === 0 && !still) { const d = head - c.row; a = d >= 0 && d < 1 ? 1 : 0.22 + 0.5 * clamp(d / 3) * clamp(3.4 - d / 3); if (d >= 0 && d < 1) { g.globalAlpha = 1; g.fillStyle = tone.lime; g.fillRect(c.x - 2, c.y - 4, c.w + 4, c.h + 8); } }
+      g.globalAlpha = clamp(a, 0.2, 1); g.fillStyle = mode === 0 && a === 1 ? (dark ? "#171714" : tone.ink) : tone[c.k];
+      g.beginPath(); g.roundRect(c.x, c.y, Math.max(1, c.w), Math.max(1, c.h), Math.min(2.5, c.h / 2)); g.fill();
+    });
+    g.globalAlpha = 1;
+  }
+  function run(now, dt) {
+    if (!seen) return false;
+    let busy = mode === 0;
+    cells.forEach((c) => {
+      if (now < since + (c.i % 16) * 14) { busy = true; return; }
+      c.vx += ((c.tx - c.x) * 150 - c.vx * 17) * dt; c.vy += ((c.ty - c.y) * 150 - c.vy * 17) * dt; c.x += c.vx * dt; c.y += c.vy * dt;
+      const e = 1 - Math.exp(-dt * 11); c.w += (c.tw - c.w) * e; c.h += (c.th - c.h) * e;
+      if (Math.abs(c.vx) + Math.abs(c.vy) + Math.abs(c.tx - c.x) + Math.abs(c.th - c.h) > 0.2) busy = true;
+    });
+    paintForms(now);
+    return busy;
+  }
+  function fit() {
+    const b = cv.getBoundingClientRect(); if (!b.width) return;
+    q = Math.min(2, devicePixelRatio || 1); w = b.width; h = b.height; cv.width = w * q; cv.height = h * q;
+    place(); cells.forEach((c) => Object.assign(c, { x: c.tx, y: c.ty, w: c.tw, h: c.th, vx: 0, vy: 0 })); paintForms(performance.now());
+  }
+  new ResizeObserver(fit).observe(cv);
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen && !still) act(run); }).observe(cv);
+  tint();
+  return { tint, go(i) { if (i === mode && w) return; mode = i; since = performance.now(); if (!w) return; place(); if (still) { cells.forEach((c) => Object.assign(c, { x: c.tx, y: c.ty, w: c.tw, h: c.th })); paintForms(); } else act(run); } };
+})();
+
+/* Sommaire : le lime suit la tuile en cours de lecture. */
+const links = $$("#sommaire a"), targets = links.map((a) => $(a.getAttribute("href")));
+let ticking = 0;
+const follow = () => {
+  ticking = 0;
+  let now = 0;
+  targets.forEach((el, i) => { if (el.getBoundingClientRect().top < innerHeight * 0.45) now = i; });
+  if (scrollY + innerHeight > root.scrollHeight - 4) now = targets.length - 1;
+  links.forEach((a, i) => { if (i === now) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
+};
+addEventListener("scroll", () => { ticking ||= requestAnimationFrame(follow); }, { passive: true });
+follow();
+
+/* ---------------------------------------------------------------- Appliquer la langue */
+function speak(next, first) {
+  lang = next; root.lang = next;
+  if (!first) store.set("maxxed-lang", next);
+  const dict = next === "fr" ? FR : EN;
+  $$("[data-t]").forEach((el) => { el.innerHTML = dict[el.dataset.t] ?? el.innerHTML; });
+  $(".lang").style.setProperty("--on", next === "fr" ? 0 : 1);
+  $$("[data-lang-set]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.langSet === next));
+  if (!first) { document.body.classList.remove("lang-fade"); void document.body.offsetWidth; document.body.classList.add("lang-fade"); }
+  [drawApi, drawAbo, drawX, drawMul, drawDay].forEach((r) => r.redraw()); drawQ.forEach(([r]) => r.redraw());
+  $$("#prix button, #lancement .seg button").forEach((b) => { b.textContent = usd(+b.dataset.p); });
+  $$("[data-usd]").forEach((b) => { b.textContent = usd(+b.dataset.usd); });
+  $("#a5v").textContent = usd(1180);
+  $$(".nom").forEach((el, i) => { el.textContent = project(el, i); });
+  $("#w-live").textContent = last ? `+${usd(last, 2)} ${t().now}` : t().ok;
+  multiple(mult, true); paintDay(true); log(); axis(); plans(); unpoint(); dotsRest(); roll(); hug(); clock(); release(); readTheme(); say(step); hear(); tally();
+}
+$$("[data-lang-set]").forEach((b) => b.addEventListener("click", () => { if (b.dataset.langSet !== lang) speak(b.dataset.langSet); }));
+
+/* ---------------------------------------------------------------- Départ */
+speak(lang, true);
+document.fonts?.ready.then(() => { hug(); say(step); });
+let batch = 0, timer = 0;
+const enter = new IntersectionObserver((list) => list.forEach((e) => {
+  if (!e.isIntersecting) return;
+  enter.unobserve(e.target);
+  e.target.style.setProperty("--k", batch++); e.target.classList.add("in");
+  clearTimeout(timer); timer = setTimeout(() => { batch = 0; }, 120);
+}), { rootMargin: "0px 0px -6% 0px" });
+$$("[data-enter]").forEach((el) => enter.observe(el));
+once($("#demo"), () => preview(26), 0.15);
+}

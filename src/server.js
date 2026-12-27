@@ -1,0 +1,291 @@
+import { createServer } from 'node:http';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdtemp, open, readdir, readFile, realpath, rm, stat } from 'node:fs/promises';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+import { pipeline } from 'node:stream/promises';
+import { Transform } from 'node:stream';
+import { Worker } from 'node:worker_threads';
+import { once } from 'node:events';
+import { extname, join, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { dataDir, explain, PHRASES } from './store.js';
+import { keepCopy, openSafely } from './rescue.js';
+import { cloudReports, group, listGroups, measured, overview, sessions, span, ungroup } from './queries.js';
+import { checkDates, parseReports, saveReports } from './cloud.js';
+import { costOf, loadPricing, resolveModel } from './pricing.js';
+import { changeSettings, deletePhoto, imageType, MAX_PHOTO, readPhoto, readPortrait, readSettings, savePhoto } from './settings.js';
+import { checkDue, checkUpdates, updatesState } from './updates.js';
+import { openPromethee } from './promethee.js';
+import { readers } from './readers/index.js';
+import { importFile as importClaude } from './readers/claude-export.js';
+import { importFile as importChatgpt } from './readers/chatgpt-export.js';
+
+const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg',
+  '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf', '.ico': 'image/x-icon' };
+const fail = (status, message) => Object.assign(new Error(message), { status });
+
+const store = openSafely();
+let pricing = loadPricing();
+const settings = () => readSettings(store);
+
+const status = { scanning: false, progress: 0, lastScan: store.get('lastScan'), error: null };
+const promethee = openPromethee({ store, settings, scan: () => status });
+let took = 0, watched = 0;
+// Base réparée à l'ouverture : dit une fois, le temps qu'une fenêtre l'affiche. Base trouvée abîmée en marche : dit jusqu'à la relance.
+let notice = store.get('avis'), noticed = 0, hurt = null;
+function tell(seen) {
+  if (notice && seen && !status.scanning && !noticed) { noticed = Date.now(); try { store.set('avis', null); } catch (e) { console.error(e); } }
+  if (noticed && Date.now() - noticed > 600_000) notice = null;
+  return status.error ?? hurt ?? notice;
+}
+function saveCopy() { try { keepCopy(store); } catch (e) { if (e.kind === 'abimee') hurt = e.message; else if (!e.kind) console.error(e); } }
+/** quiet : lecture automatique, que l'interface ne signale pas. */
+function rescan(quiet = false) {
+  if (status.scanning) { if (!quiet) status.quiet = false; return; }
+  if (store.alone) { status.error = PHRASES[0]; return; } // disque plein à l'ouverture : la base est en lecture jusqu'à la relance
+  Object.assign(status, { scanning: true, progress: 0, quiet });
+  const w = new Worker(new URL('./scan-worker.js', import.meta.url), { workerData: { db: join(dataDir(), 'data.db') } });
+  let finished = false;
+  const end = (error) => {
+    if (finished) return;
+    finished = true;
+    const now = Date.now();
+    // Disque plein ou base occupée : l'app reste ouverte et le dit, la lecture suivante réessaie.
+    if (!error) try { store.set('lastScan', now); } catch (e) { error = e.message; }
+    Object.assign(status, { scanning: false, error: PHRASES.find((p) => error?.includes(p)) ?? error }); // une seule cause, répétée par chaque lecteur
+    if (!error) { status.progress = 1; status.lastScan = now; if (!status.quiet || now - took > 55_000) { took = now; setTimeout(() => { takeInventory(); saveCopy(); }, 1500); } }
+  };
+  w.on('message', (m) => { if (m.done) end(m.error); else status.progress = m.progress; });
+  w.on('error', (e) => { console.error(e); end(e.message); });
+  w.on('exit', () => end("L'analyse s'est arrêtée avant la fin."));
+}
+
+/** Garde au plus max octets, mais laisse le navigateur finir d'envoyer : coupé en route, il ne verrait pas la réponse. */
+async function readBody(req, max, message = 'Requête trop grosse.') {
+  const parts = [];
+  let size = 0;
+  for await (const c of req) if ((size += c.length) <= max) parts.push(c); else if (size > max + 1e8) break;
+  if (size > max) throw fail(413, message);
+  return Buffer.concat(parts);
+}
+async function readJson(req, max = 1e5) {
+  const body = await readBody(req, max);
+  try { return JSON.parse(body.toString('utf8')); } catch { throw fail(400, 'JSON illisible.'); }
+}
+
+const run = promisify(execFile);
+async function importExport(path, workDir) {
+  if (!(await stat(path).catch(() => null))?.isFile()) throw fail(400, 'Fichier introuvable.');
+  const fd = await open(path).catch(() => { throw fail(400, 'Maxxed n’a pas le droit de lire ce fichier.'); });
+  const head = Buffer.alloc(4);
+  await fd.read(head, 0, 4, 0).finally(() => fd.close());
+  let files = [path];
+  if (head.toString('latin1', 0, 2) === 'PK') {
+    const { stdout } = await run('/usr/bin/unzip', ['-Z1', path], { maxBuffer: 64e6 }).catch(() => { throw fail(400, 'Archive illisible.'); });
+    const names = stdout.split('\n').filter((n) => /(^|\/)conversations(-\d+)?\.json$/.test(n));
+    if (!names.length) throw fail(400, "Pas de conversations.json dans cette archive. Est-ce bien l'export ChatGPT ou claude.ai ?");
+    files = [];
+    for (const [i, name] of names.entries()) {
+      const out = join(workDir, `c${i}.json`);
+      // unzip lit [ ] * ? comme un motif, même dans un nom exact. Le ? doit le rester : c'est lui que unzip écrit à la place d'un accent.
+      const p = spawn('/usr/bin/unzip', ['-p', path, name.replace(/[[\]*\\]/g, '\\$&')], { stdio: ['ignore', 'pipe', 'ignore'] }), closed = once(p, 'close');
+      await pipeline(p.stdout, createWriteStream(out));
+      const [code] = await closed;
+      if (code > 1) throw fail(400, code === 82 || code === 5 ? 'Archive protégée par un mot de passe. Décompresse-la, puis importe conversations.json.' : 'Archive abîmée. Télécharge l’export à nouveau.');
+      files.push(out);
+    }
+  }
+  let imported = 0, source = null;
+  for (const f of files) {
+    let probe = '';
+    for await (const c of createReadStream(f, { encoding: 'utf8', end: 4e6 })) {
+      probe += c;
+      if (/"(mapping|chat_messages)"\s*:/.test(probe)) break;
+    }
+    const m = /"(mapping|chat_messages)"\s*:/.exec(probe);
+    if (!m) throw fail(400, "Format non reconnu : il faut l'export ChatGPT ou claude.ai.");
+    source = m[1] === 'mapping' ? 'chatgpt' : 'claude-ai';
+    let batch = [];
+    const flush = () => { store.importEvents(batch, `import:${source}`, (e) => costOf(pricing, e)); imported += batch.length; batch = []; };
+    for await (const e of (source === 'chatgpt' ? importChatgpt : importClaude)(f)) if (batch.push(e) >= 2000) flush();
+    flush();
+  }
+  return { imported, source };
+}
+
+async function handleImport(req) {
+  const dir = await mkdtemp(join(dataDir(), 'import-'));
+  try {
+    if (req.headers['content-type']?.startsWith('application/json')) return await importExport(String((await readJson(req)).path || ''), dir);
+    const path = join(dir, 'upload');
+    let size = 0;
+    const cap = new Transform({ transform(c, _, cb) { (size += c.length) > 4e9 ? cb(fail(413, 'Fichier trop gros.')) : cb(null, c); } });
+    await pipeline(req, cap, createWriteStream(path, { mode: 0o600 }));
+    return await importExport(path, dir);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+}
+
+/** Un import ou une copie de secours coupés par un arrêt laissent un brouillon : il est effacé le lendemain, avec le verrou d'une réparation. */
+async function clearImports() {
+  for (const name of await readdir(dataDir())) {
+    const path = join(dataDir(), name);
+    if (/^(import-|data\.db\.(brouillon-|verrou))/.test(name) && Date.now() - (await stat(path)).mtimeMs > 864e5) await rm(path, { recursive: true, force: true });
+  }
+}
+
+// L'inventaire des sources relit des journaux : il est refait en tâche de fond après chaque analyse, jamais pendant une requête.
+// Il attend que la page ait redemandé ses chiffres.
+let inventory = null, pending = null;
+const ask = (job, broken = () => []) => Promise.all(readers.map(async (r) => {
+  try { return await r[job]?.({}) ?? []; } catch (e) { console.error(e); return broken(r); }
+})).then((l) => l.flat());
+function takeInventory() {
+  ask('limits').then((l) => store.set('limits', l)).catch((e) => console.error(e));
+  return pending ??= ask('coverage', ({ id, agent }) => [{ id: `${id}-erreur`, label: agent.label, provider: agent.provider, status: 'uncovered', detail: 'Contrôle de couverture impossible.', action: null }])
+    .then((list) => (inventory = list)).finally(() => { pending = null; });
+}
+const sources = () => inventory ?? takeInventory();
+async function agents() {
+  return Promise.all(readers.map(async ({ id, agent: { label, provider, url }, detect }) => {
+    const d = await detect().catch((e) => { console.error(e); return {}; });
+    return { id, label, provider, url, found: Boolean(d.found), sessions: d.sessions ?? 0, lastUsed: d.lastUsed ?? null };
+  }));
+}
+
+const updates = () => updatesState(store, settings().updates, pricing);
+async function lookForUpdates() {
+  // Nouveaux tarifs : l'analyse suivante recalcule les coûts, voir scan-worker.js.
+  if (settings().updates && await checkUpdates(store, pricing)) { pricing = loadPricing(); if (!process.env.TMT_NO_SCAN) rescan(true); }
+  return updates();
+}
+const lookQuietly = () => { lookForUpdates().catch((e) => console.error(e)); };
+// Pendant une analyse, la page garde ses chiffres : résumer ici des jours à moitié relus ferait attendre toutes les réponses.
+let known = null;
+const state = () => {
+  if (!known || !status.scanning) { const { version, firstEvent } = span(store, pricing); known = { version, firstEvent }; }
+  return { ...status, ...known };
+};
+
+const api = {
+  'GET /api/overview': (_, q) => overview(store, q, { settings: settings(), pricing, resolveModel }),
+  'GET /api/sessions': (_, q) => sessions(store, q, { pricing }),
+  'GET /api/total': () => ({ ...measured(store, pricing), at: status.lastScan }),
+  'GET /api/coverage': async () => {
+    const items = [...await sources()];
+    const reports = cloudReports(store, pricing), cloud = items.findIndex((i) => i.id === 'claude-code-cloud');
+    if (cloud >= 0) {
+      const add = { label: 'Coller un rapport d’usage', kind: 'cloud' };
+      if (reports.length) items.splice(cloud, 0, { id: 'claude-cloud-reports', label: 'Projets Claude importés', provider: 'anthropic', status: 'estimated', action: add,
+        detail: `${reports.length} ${reports.length > 1 ? 'projets' : 'projet'}, ${reports.reduce((n, r) => n + r.threads, 0)} fils, d’après les rapports collés. Tokens arrondis, datés à la semaine quand elle est connue, sans version exacte du modèle ; un rapport ne se met pas à jour seul.` });
+      const at = items.findIndex((i) => i.id === 'claude-code-cloud'), rest = items[at] = { ...items[at] };
+      rest.action = add;
+      if (reports.length) rest.label = 'Autres projets et sessions Claude Code dans le cloud';
+    }
+    const { firstEvent, lastEvent, imported } = span(store, pricing);
+    return { items, imported, firstEvent, lastEvent };
+  },
+  // Un relevé plus vieux que sa propre fenêtre ne dit plus rien.
+  'GET /api/limits': () => store.get('limits', []).filter((l) => Date.now() - l.at < l.minutes * 60000),
+  'GET /api/pricing': () => pricing,
+  'GET /api/agents': agents,
+  'GET /api/settings': settings,
+  'PUT /api/settings': async (req) => {
+    const patch = await readJson(req), was = settings().updates, s = changeSettings(store, patch);
+    if (s.updates && !was) lookQuietly();
+    return s;
+  },
+  'GET /api/avatar': readPhoto,
+  'PUT /api/avatar': async (req) => savePhoto(store, await readBody(req, MAX_PHOTO, 'Image trop grosse : 2 Mo au maximum.')),
+  'DELETE /api/avatar': () => deletePhoto(store),
+  'GET /api/updates': updates,
+  'POST /api/updates': lookForUpdates,
+  'GET /api/status': (_, q) => { if (q.get('vue')) watched = Date.now(); return status.scanning && !status.lastScan ? status : { ...state(), error: tell(q.get('vue')) }; },
+  'POST /api/rescan': () => { rescan(); return status; },
+  'GET /api/promethee': promethee.state,
+  'PUT /api/promethee': async (req) => promethee.setNote((await readJson(req))?.note),
+  'DELETE /api/promethee': promethee.forget,
+  'POST /api/promethee/connect': () => promethee.connect(server.address().port),
+  'POST /api/promethee/sync': promethee.refresh,
+  'GET /api/focus': (_, q) => promethee.focus(q),
+  'POST /api/import': handleImport,
+  'GET /api/groups': () => ({ groups: listGroups(store) }),
+  'POST /api/groups': async (req) => { const { from, to } = await readJson(req); group(store, from, to); return { groups: listGroups(store) }; },
+  'DELETE /api/groups': (_, q) => { ungroup(store, q.get('from')); return { groups: listGroups(store) }; },
+  'GET /api/cloud': () => ({ reports: cloudReports(store, pricing) }),
+  'POST /api/cloud': async (req) => {
+    const reports = parseReports((await readJson(req, 5e6)).text ?? '');
+    const names = new Set(saveReports(store, reports));
+    return { imported: cloudReports(store, pricing).filter((r) => names.has(r.project)) };
+  },
+  'PUT /api/cloud/dates': async (req) => { store.set('cloudDates', checkDates((await readJson(req, 5e6)).dates)); return { reports: cloudReports(store, pricing) }; },
+  'DELETE /api/cloud': (_, q) => { store.deleteReport(q.get('project') ?? ''); return { reports: cloudReports(store, pricing) }; },
+};
+
+const server = createServer(async (req, res) => {
+  const headers = {
+    'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'",
+    'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store', 'Cross-Origin-Resource-Policy': 'same-origin',
+  };
+  const json = (code, body) => { res.writeHead(code, { ...headers, 'Content-Type': TYPES['.json'] }); res.end(JSON.stringify(body)); };
+  try {
+    // Un site web ouvert dans le navigateur ne doit pouvoir ni lire ni modifier ces données (DNS rebinding, CSRF).
+    const port = server.address().port;
+    const hosts = [`127.0.0.1:${port}`, `localhost:${port}`];
+    if (!hosts.includes(req.headers.host)) throw fail(403, 'Accès refusé.');
+    // Seule exception aux deux contrôles suivants : la page de connexion de Prométhée renvoie ici le navigateur. Sans demande en cours et son `state`, rien ne se passe.
+    if (req.method === 'GET' && req.url.startsWith('/promethee/retour?') && ['navigate', undefined].includes(req.headers['sec-fetch-mode']) && ['document', undefined].includes(req.headers['sec-fetch-dest'])) {
+      const { code, html } = await promethee.land(new URL(req.url, `http://${hosts[0]}`).searchParams);
+      res.writeHead(code, { ...headers, 'Content-Type': TYPES['.html'] });
+      return res.end(html);
+    }
+    if (req.headers.origin && !hosts.some((h) => req.headers.origin === `http://${h}`)) throw fail(403, 'Accès refusé.');
+    if (req.headers['sec-fetch-site'] && !['same-origin', 'none'].includes(req.headers['sec-fetch-site'])) throw fail(403, 'Accès refusé.');
+    const url = new URL(req.url, `http://${hosts[0]}`);
+    if (url.pathname.startsWith('/api/')) {
+      const portrait = req.method === 'GET' && /^\/api\/portrait\/([\w.-]+)$/.exec(url.pathname)?.[1];
+      const h = portrait ? () => readPortrait(portrait) : api[`${req.method} ${url.pathname}`];
+      if (!h) throw fail(404, 'Adresse inconnue.');
+      const out = await h(req, url.searchParams);
+      if (!Buffer.isBuffer(out)) return json(200, out);
+      const type = imageType(out);
+      if (!type) throw fail(404, 'Image introuvable.');
+      res.writeHead(200, { ...headers, 'Content-Type': type });
+      return res.end(out);
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') throw fail(405, 'Méthode refusée.');
+    const root = await realpath(PUBLIC);
+    const path = await realpath(join(root, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname))).catch(() => null);
+    if (!path || !path.startsWith(root + sep) || !(await stat(path)).isFile()) throw fail(404, 'Page introuvable.');
+    res.writeHead(200, { ...headers, 'Content-Type': TYPES[extname(path)] || 'application/octet-stream' });
+    res.end(req.method === 'HEAD' ? undefined : await readFile(path));
+  } catch (err) {
+    const e = explain(err), code = e.status || (e instanceof RangeError || e instanceof URIError || e.code === 'ERR_INVALID_URL' ? 400 : 500);
+    if (code === 500) console.error(e);
+    if (!res.headersSent) json(code, { error: code === 500 ? 'Erreur interne, voir le journal du serveur.' : e.message });
+    else res.destroy();
+  }
+});
+
+let port = Number(process.env.TMT_PORT ?? 4747);
+server.on('error', (e) => {
+  if (e.code === 'EADDRINUSE' && port !== 0) { port = 0; server.listen(0, '127.0.0.1'); } else throw e;
+});
+server.on('listening', () => {
+  console.log(`Maxxed : http://127.0.0.1:${server.address().port}`);
+  lookQuietly();
+  setInterval(() => { if (checkDue()) lookQuietly(); }, 15 * 60_000);
+  setInterval(async () => { try { await promethee.tick(Date.now() - watched < 15_000); } catch (e) { if (!explain(e).kind) console.error(e); } }, 10_000);
+  clearImports().catch((e) => console.error(e));
+  if (process.env.TMT_NO_SCAN) return;
+  rescan();
+  // Fenêtre ou widget à l'écran : une lecture toutes les 10 s, pour que les dollars s'ajoutent en direct. Sinon une par minute.
+  setInterval(() => { const now = Date.now(); if (now - watched < 15_000 || now - (status.lastScan ?? 0) > 58_000) rescan(true); }, 10_000);
+});
+server.requestTimeout = 0;
+server.listen(port, '127.0.0.1');
+
+// Lancé par l'app Mac : s'arrêter avec elle, même si elle plante.
+if (process.env.TMT_PARENT) { process.stdin.on('end', () => process.exit(0)); process.stdin.resume(); }

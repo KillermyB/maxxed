@@ -1,0 +1,16 @@
+{
+  "name": "maxxed",
+  "version": "1.13.0",
+  "private": true,
+  "type": "module",
+  "description": "Compte les tokens de tes agents de code et les compare, au tarif API, au prix de tes abonnements",
+  "license": "MIT",
+  "repository": "github:KillermyB/maxxed",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js",
+    "app": "bash macos/build.sh",
+    "release": "bash macos/release.sh"
+  }
+}

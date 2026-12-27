@@ -1,0 +1,187 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+// Ce que les modules de la page demandent au navigateur, réduit au strict nécessaire.
+const said = [];
+const bad = (args) => args.some((v) => typeof v === 'number' && !Number.isFinite(v));
+function context() {
+  const special = { measureText: (s) => ({ width: [...s].length * 9 }), fillText(s, x, y) { assert.ok(!bad([x, y]), `texte « ${s} » mal placé`); if (this.globalAlpha > 0) said.push(s); } };
+  return new Proxy(special, { get: (t, k) => (k in t ? t[k] : (...args) => assert.ok(!bad(args), `${String(k)}(${args})`)), set: (t, k, v) => { assert.ok(!bad([v]), String(k)); t[k] = v; return true; } });
+}
+const element = (tag) => ({ tag, append() {}, remove() {}, setAttribute() {}, addEventListener() {}, style: { setProperty() {} }, getContext: context });
+const store = new Map();
+Object.assign(globalThis, {
+  document: { createElement: element, createElementNS: (_, tag) => element(tag), getElementById: () => null, querySelectorAll: () => [], addEventListener() {}, body: element('body'), documentElement: element('html') },
+  window: { theme: { dark: false } }, getComputedStyle: () => ({ color: 'rgb(1, 2, 3)' }), matchMedia: () => ({ matches: false, addEventListener() {} }), Path2D: class {},
+  ResizeObserver: class { observe() {} }, IntersectionObserver: class { observe() {} unobserve() {} }, localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
+});
+const { DESSINS, loopLength, loopTime, scene, START } = await import('../public/js/partage/dessins.js');
+const { facts, fileName, streak } = await import('../public/js/partage/faits.js');
+const { TAILLES } = await import('../public/js/partage/toile.js');
+const { bare } = await import('../public/js/partage/fabrique.js');
+const { mp4, undate } = await import('../public/js/partage/mp4.js');
+const { gif, lzw, palette } = await import('../public/js/partage/gif.js');
+const { setOn } = await import('../public/js/anon.js');
+const { state } = await import('../public/js/state.js');
+
+const SECRETS = ['Coffre-Zebulon', 'client-mirabelle'];
+const day = (n) => new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10);
+/** Un résumé inventé, de la même forme que GET /api/overview. */
+function usage({ days = 30, k = 1, paid = [20, 100], only = false } = {}) {
+  const daily = Array.from({ length: days }, (_, i) => { const a = i % 4 === 3 ? 0 : k * (1.37 + (i % 7)), b = only || i % 3 ? 0 : k * 0.83; return { date: day(i), cost: a + b, tokens: (a + b) * 1e6, bySource: { ...(a && { 'claude-code': { cost: a, tokens: a * 1e6 } }), ...(b && { codex: { cost: b, tokens: b * 1e6 } }) } }; });
+  const total = (key) => daily.reduce((n, d) => n + (d.bySource[key]?.cost ?? 0), 0), claude = total('claude-code'), codex = total('codex'), cost = claude + codex;
+  const sub = (provider, monthlyUsd, apiCost) => ({ provider, monthlyUsd, periodUsd: monthlyUsd && (monthlyUsd * days) / 30, apiCost, ratio: monthlyUsd ? apiCost / ((monthlyUsd * days) / 30) : null });
+  const main = {
+    range: { from: day(0), to: day(days - 1), days }, totals: { cost, tokens: cost * 1e6, calls: 420 }, daily, heatmap: [[1, 9, cost]], cloud: { included: false, cost: 0 },
+    bySource: [{ key: 'claude-code', label: 'Claude Code', cost: claude, tokens: claude * 1e6 }, ...(codex ? [{ key: 'codex', label: 'Codex', cost: codex, tokens: codex * 1e6 }] : [])],
+    byModel: [{ label: 'Claude Opus 5.5', cost: claude }, { label: 'GPT-6 Astra', cost: codex }], byProject: SECRETS.map((s) => ({ key: s, label: s, cost: cost / 2 })),
+    subscriptions: [sub('openai', paid[0], codex), sub('anthropic', paid[1], claude)],
+  };
+  return { main, base: main };
+}
+const CASES = { mois: usage(), jour: usage({ days: 1 }), semaine: usage({ days: 7 }), trimestre: usage({ days: 90 }), annee: usage({ days: 365 }), 'montants énormes': usage({ k: 90000 }), 'sous le prix payé': usage({ k: 0.2 }), 'sans abonnement': usage({ paid: [null, null] }), 'un seul fournisseur': usage({ only: true, paid: [null, 100] }), 'presque rien': usage({ days: 1, k: 0.0004 }) };
+const spoken = (paint) => { said.length = 0; paint(); return said.join('').replace(/\s/g, ''); };
+const every = (fn) => { for (const d of DESSINS) for (const format in TAILLES) for (const light of [true, false]) fn(d, { format, light }, `${d.id}, ${format}, ${light ? 'clair' : 'sombre'}`); };
+
+test('dessins : chaque cas limite se dessine, à tout instant, sans nombre impossible', () => {
+  for (const [name, data] of Object.entries(CASES)) every((d, o, label) => {
+    const s = scene(d, data, { ...o, name: 'Camille' });
+    for (const t of [0, START, 0.5, 1, 1.7, 3, d.ready, d.length]) assert.doesNotThrow(() => s.paint(context(), t), `${name} : ${label} à ${t} s`);
+  });
+});
+
+test('vie privée : aucun vrai nom de projet, aucun montant masqué, prénom seulement si voulu', () => {
+  for (const anonymous of [false, true]) {
+    setOn(anonymous);
+    every((d, o, label) => {
+      const shown = scene(d, CASES.mois, { ...o, name: 'Camille' }), hidden = scene(d, CASES.mois, { ...o, amounts: false, name: null });
+      for (const t of [1, 2.5, d.length]) {
+        const a = spoken(() => shown.paint(context(), t)), b = spoken(() => hidden.paint(context(), t));
+        for (const s of SECRETS) for (const x of [a, b]) assert.ok(!x.toLowerCase().includes(s.toLowerCase()), `${label} montre un projet`);
+        assert.ok(!/[$€]|CHF|£/.test(b), `${label} montre un montant : ${b}`);
+        assert.ok(a.includes('Camille') && !b.includes('Camille'), label);
+        assert.ok(a.includes('github.com/KillermyB/maxxed'), label);
+      }
+    });
+    assert.ok(!SECRETS.some((s) => JSON.stringify(facts(CASES.mois).projects).includes(s)));
+  }
+  setOn(false);
+});
+
+test('dessins : le même instant donne la même image', () => {
+  every((d, o, label) => { const s = scene(d, CASES.mois, o); const a = spoken(() => s.paint(context(), 1)); s.paint(context(), 5); assert.equal(spoken(() => s.paint(context(), 1)), a, label); });
+});
+
+test('durées : la vidéo tient entre 6 et 10 s avec une fin posée, et la boucle du GIF se referme', () => {
+  for (const d of DESSINS) {
+    assert.ok(d.length >= 6 && d.length <= 10 && d.length - d.ready >= 2, d.id);
+    const end = loopLength(d);
+    assert.equal(loopTime(d, 0), d.length); assert.equal(loopTime(d, end - 0.01), d.length);
+    for (let t = 0; t < end; t += 0.04) assert.ok(loopTime(d, t) >= START - 1e-9 && loopTime(d, t) <= d.length);
+  }
+});
+
+test('nom du fichier : le dessin et la période, rien d’autre', () => {
+  const name = (periode, data) => { state.periode = periode; const n = fileName('ticket', facts(data)); state.periode = '30j'; return n; };
+  assert.equal(name('30j', CASES.mois), 'maxxed-ticket-30-jours');
+  assert.equal(name('mois', CASES.mois), 'maxxed-ticket-2026-01');
+  assert.equal(name('dates', CASES.semaine), 'maxxed-ticket-2026-01-01-au-2026-01-07');
+  assert.equal(name('dates', CASES.jour), 'maxxed-ticket-2026-01-01');
+});
+
+test('plus longue série', () => {
+  const list = (s) => [...s].map((c) => ({ cost: +c }));
+  assert.deepEqual(streak(list('1101110')), { from: 3, n: 3 });
+  assert.deepEqual(streak(list('000')), { from: 0, n: 0 });
+});
+
+const join = (parts) => new Uint8Array(Buffer.concat(parts));
+/** Toutes les boîtes d'un MP4 : { type: [{ at, size, body }] }. */
+function boxes(bytes, from = 0, end = bytes.length, out = {}) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset);
+  for (let at = from; at < end;) {
+    const size = v.getUint32(at), type = String.fromCharCode(...bytes.subarray(at + 4, at + 8)); assert.ok(size >= 8 && at + size <= end, `boîte ${type}`);
+    (out[type] ??= []).push({ at, size, body: new DataView(bytes.buffer, bytes.byteOffset + at + 8, size - 8) });
+    if (['moov', 'trak', 'mdia', 'minf', 'stbl', 'edts', 'dinf'].includes(type)) boxes(bytes, at + 8, at + size, out);
+    at += size;
+  }
+  return out;
+}
+const film = (order) => ({ width: 1280, height: 720, fps: 60, avcC: Uint8Array.of(1, 100, 0, 32), color: { primaries: 'bt709', transfer: 'bt709', matrix: 'bt709', fullRange: true }, samples: order.map((frame, i) => ({ frame, key: i === 0, data: new Uint8Array(5 + i).fill(i + 1) })) });
+
+test('MP4 : index avant les images, tailles et positions justes, ni date ni auteur', () => {
+  const m = film([0, 1, 2, 3]), bytes = join(mp4(m)), b = boxes(bytes);
+  assert.ok(b.moov[0].at < b.mdat[0].at);
+  assert.equal(b.stco[0].body.getUint32(8), b.mdat[0].at + 8);
+  assert.deepEqual(m.samples.map((_, i) => b.stsz[0].body.getUint32(12 + 4 * i)), [5, 6, 7, 8]);
+  assert.equal(b.mdat[0].size, 8 + 5 + 6 + 7 + 8);
+  assert.equal(b.mdhd[0].body.getUint32(16) / b.mdhd[0].body.getUint32(12), 4 / 60);
+  assert.deepEqual([b.tkhd[0].body.getUint32(76) >> 16, b.tkhd[0].body.getUint32(80) >> 16], [1280, 720]);
+  for (const type of ['mvhd', 'tkhd', 'mdhd']) assert.deepEqual([b[type][0].body.getUint32(4), b[type][0].body.getUint32(8)], [0, 0], type);
+  for (const type of ['udta', 'meta', 'uuid', 'ctts', 'elst', 'soun']) assert.equal(b[type], undefined, type);
+  assert.ok(Buffer.from(bytes).includes(Buffer.from('avcC')) && Buffer.from(bytes).includes(Buffer.from([...'nclx'].map((c) => c.charCodeAt(0)).concat(0, 1, 0, 1, 0, 1, 0))), 'plage vidéo');
+});
+
+test('MP4 : des images rendues dans le désordre gardent leur heure', () => {
+  const b = boxes(join(mp4(film([0, 3, 1, 2])))), v = b.ctts[0].body, shift = [];
+  for (let i = 0; i < v.getUint32(4); i++) for (let n = v.getUint32(8 + 8 * i); n > 0; n--) shift.push(v.getUint32(12 + 8 * i) / 512);
+  assert.deepEqual(shift.map((s, i) => s + i - b.elst[0].body.getUint32(12) / 512), [0, 3, 1, 2]);
+});
+
+test('MP4 enregistré : les dates sont effacées, le reste ne bouge pas', () => {
+  const bytes = join(mp4(film([0, 1]))), dated = bytes.slice(), b = boxes(dated);
+  for (const type of ['mvhd', 'tkhd', 'mdhd']) b[type][0].body.setUint32(4, 0xdeadbeef);
+  assert.notDeepEqual(dated, bytes); assert.deepEqual(undate(dated), bytes);
+});
+
+test('PNG : seuls les pixels et leur espace de couleur restent', async () => {
+  const chunk = (type, n) => { const b = Buffer.alloc(12 + n, 7); b.writeUInt32BE(n); b.write(type, 4, 'latin1'); return b; }, sign = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const out = Buffer.from(await bare(new Uint8Array(Buffer.concat([sign, chunk('IHDR', 13), chunk('eXIf', 30), chunk('sRGB', 1), chunk('tEXt', 9), chunk('IDAT', 40), chunk('IEND', 0)]))).arrayBuffer());
+  assert.deepEqual(out, Buffer.concat([sign, chunk('IHDR', 13), chunk('sRGB', 1), chunk('IDAT', 40), chunk('IEND', 0)]));
+});
+
+function unlzw(data, min = 8) {
+  const out = []; let size = min + 1, bits = 0, held = 0, table, before = null; const reset = () => { table = Array.from({ length: 258 }, (_, i) => (i < 256 ? [i] : [])); size = 9; before = null; }; reset();
+  for (const byte of data) { held |= byte << bits; bits += 8;
+    while (bits >= size) { const code = held & ((1 << size) - 1); held >>>= size; bits -= size;
+      if (code === 256) { reset(); continue; } if (code === 257) return out;
+      const run = code < table.length ? table[code] : [...before, before[0]]; assert.ok(run, 'code inconnu'); for (const v of run) out.push(v);
+      if (before && table.length < 4096) { table.push([...before, run[0]]); if (table.length === 1 << size && size < 12) size++; } before = run; } }
+  assert.fail('fin absente');
+}
+const blocks = (d, at) => { const out = []; while (d[at]) { out.push(...d.subarray(at + 1, at + 1 + d[at])); at += d[at] + 1; } return [out, at + 1]; };
+/** Rejoue un GIF comme un navigateur : la liste des images composées et leur durée. */
+function play(d) {
+  const w = d[6] | d[7] << 8, h = d[8] | d[9] << 8, colors = d.subarray(13, 13 + 768), screen = new Uint8Array(w * h * 4), frames = []; let at = 781, delay = 0, clear = -1, loop = null;
+  for (;;) {
+    if (d[at] === 0x3b) return { w, h, frames, loop };
+    if (d[at] === 0x21) { const [body, next] = blocks(d, at + 2); if (d[at + 1] === 0xf9) { delay = body[1] | body[2] << 8; clear = body[0] & 1 ? body[3] : -1; } else loop = body.at(-1) | body.at(-2) << 8; at = next; continue; }
+    assert.equal(d[at], 0x2c); const [x, y, fw, fh] = [1, 3, 5, 7].map((o) => d[at + o] | d[at + o + 1] << 8), [body, next] = blocks(d, at + 11), px = unlzw(body, d[at + 10]);
+    assert.equal(px.length, fw * fh);
+    px.forEach((v, i) => { if (v !== clear) screen.set([colors[v * 3], colors[v * 3 + 1], colors[v * 3 + 2], 255], ((y + Math.floor(i / fw)) * w + x + (i % fw)) * 4); });
+    frames.push({ px: screen.slice(), delay }); at = next;
+  }
+}
+const picture = (w, h, at) => { const p = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < w * h; i++) p.set([...at(i % w, Math.floor(i / w)), 255], i * 4); return p; };
+
+test('GIF : chaque image revient à l’identique, la boucle est sans fin, les images fixes ne coûtent rien', () => {
+  const W = 40, H = 30, flat = (n) => picture(W, H, (x, y) => (x >= n && x < n + 8 && y > 5 && y < 20 ? [217, 119, 87] : y > 25 ? [16, 163, 127] : [19, 19, 17]));
+  const list = [flat(2), flat(2), flat(9), flat(20)], g = gif({ width: W, height: H, colors: palette(list) });
+  for (const p of list) g.add(p.slice(), 4);
+  const film = play(join(g.end()));
+  assert.equal(film.loop, 0); assert.deepEqual(film.frames.map((f) => f.delay), [8, 4, 4]);
+  [list[0], list[2], list[3]].forEach((p, i) => assert.deepEqual(film.frames[i].px, new Uint8Array(p)));
+});
+
+test('GIF : au-delà de 255 couleurs, les aplats restent exacts et les dégradés proches', () => {
+  const W = 128, H = 96, p = picture(W, H, (x, y) => (y < 48 ? [208, 255, 65] : [x * 2, 255 - x * 2, (y * 5) & 255])), colors = palette([p]), g = gif({ width: W, height: H, colors }); g.add(p.slice(), 4);
+  assert.ok(colors.length <= 255); const out = play(join(g.end())).frames[0].px; let off = 0;
+  for (let i = 0; i < p.length; i++) { if (i < W * 48 * 4) assert.equal(out[i], p[i]); else off += Math.abs(out[i] - p[i]); }
+  assert.ok(off / (W * 48 * 3) < 14, `écart moyen ${off / (W * 48 * 3)}`);
+});
+
+test('GIF : la compression tient quand la table de codes déborde', () => {
+  let s = 7; const px = Uint8Array.from({ length: 60000 }, () => (s = (s * 1103515245 + 12345) & 0x7fffffff) >> 16 & 255), [body] = blocks(lzw(px), 0);
+  assert.deepEqual(Uint8Array.from(unlzw(body)), px);
+  assert.deepEqual(unlzw(blocks(lzw(Uint8Array.of(4)), 0)[0]), [4]);
+});

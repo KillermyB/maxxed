@@ -1,0 +1,58 @@
+/* Fenêtre de partage : le dessin à gauche, les réglages à droite. Rien ne bouge de place quand on change de format. */
+.fiche.large-fiche.fiche-partage { width: min(1060px, calc(100vw - 32px)); }
+.partage .note { margin-top: 6px; }
+.partage-corps { display: grid; grid-template-columns: minmax(0, 1fr) 248px; gap: 28px; margin-top: 20px; }
+.partage fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.partage legend:not(.cache-visuel) { margin-bottom: 8px; padding: 0; color: var(--sourdine); font-size: 12px; }
+
+.partage-scene { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100dvh - 392px); min-height: 180px; overflow: hidden; border-radius: 12px; background: var(--puce); box-shadow: 0 0 0 1px var(--filet); }
+.partage-scene canvas { display: block; }
+.partage-legende { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 32px; margin-top: 10px; }
+.fiche .partage-lire { position: relative; inset: auto; width: 32px; height: 32px; }
+.partage-lire svg { width: 16px; height: 16px; }
+.partage-lire[hidden] { display: none; }
+.partage-fichier { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--sourdine); font: 400 12px/18px var(--donnees); }
+
+.partage-dessins { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.partage .partage-dessins { margin-top: 12px; }
+.partage-dessins label { cursor: pointer; }
+.partage-dessins input { position: absolute; opacity: 0; pointer-events: none; }
+.partage-dessins canvas { display: block; width: 100%; height: auto; border-radius: 7px; box-shadow: 0 0 0 1px var(--filet); transition: box-shadow 180ms ease, transform 140ms var(--sortie); }
+.partage-dessins span { display: block; margin-top: 7px; color: var(--sourdine); font-size: 12px; font-weight: 500; text-align: center; transition: color 180ms ease; }
+.partage-dessins input:checked + canvas { box-shadow: 0 0 0 2px var(--fond), 0 0 0 4px var(--encre); }
+.partage-dessins input:checked ~ span { color: var(--encre); }
+.partage-dessins input:focus-visible + canvas { outline: 2px solid var(--encre); outline-offset: 6px; }
+.partage-dessins label:active canvas { transform: scale(.97); }
+
+.partage-reglages { display: grid; align-content: start; gap: 20px; }
+.partage-reglages .segment { display: grid; }
+.partage-reglages input:disabled + span { opacity: .4; cursor: default; }
+.partage-dessins:disabled label, .partage-lire:disabled { opacity: .4; }
+.partage-reglages .note { margin: 0; }
+.partage-reglages .avis:empty { display: none; }
+.fiche .partage-fin .message { min-height: 20px; margin: 12px 0 0; }
+.partage :disabled { cursor: default; }
+
+/* La progression prend la place exacte des boutons. */
+.fiche .partage-fin .actions { display: grid; grid-auto-flow: column; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 4px; }
+.partage .actions .pilule[hidden], .partage .actions:not([data-fabrique]) :is(.partage-avancee, .partage-avancee + .pilule), .partage .actions[data-fabrique] > .pilule:not(.partage-avancee + .pilule) { display: none; }
+.partage-avancee { position: relative; isolation: isolate; display: grid; place-items: center; height: 40px; overflow: hidden; border-radius: 999px; background: var(--puce); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.partage-avancee i { position: absolute; z-index: -1; inset: 0; background: var(--survol); transform: scaleX(0); transform-origin: 0 50%; }
+
+@media (hover: hover) and (pointer: fine) {
+  .partage-dessins label:hover span { color: var(--encre); }
+}
+@media (max-width: 860px) {
+  .partage-corps { display: flex; flex-direction: column; gap: 22px; }
+  .partage-reglages { display: contents; }
+  .partage-scene { max-height: 46dvh; }
+  /* Les boutons restent sous le pouce pendant qu'on règle. */
+  .partage-fin { position: sticky; z-index: 1; bottom: 0; margin: 0 -30px -30px; padding: 12px 30px 18px; background: var(--fond); }
+  .fiche .partage-fin .actions { margin: 0; }
+  .fiche .partage-fin .message { min-height: 0; margin-top: 8px; } .partage-fin .message:empty { display: none; }
+}
+@media (max-width: 560px) {
+  .partage.fiche-corps { padding: 22px 18px 18px; }
+  .partage-dessins { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
+  .partage-fin { margin: 0 -18px -18px; padding-inline: 18px; }
+}

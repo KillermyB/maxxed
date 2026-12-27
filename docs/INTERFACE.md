@@ -1,0 +1,113 @@
+# Interface
+
+HTML, CSS et modules ES servis tels quels depuis `public/`, sans build ni dépendance. Le serveur doit envoyer `text/javascript` pour les `.js`, sinon rien ne s'exécute.
+
+| Fichier | Rôle |
+| --- | --- |
+| `js/main.js` | démarrage, suivi de l'analyse, chargement, cadre permanent |
+| `js/accueil.js`, `css/accueil.css` | premier lancement en trois étapes, chargé seulement quand il sert |
+| `js/sources.js` | nom, couleur et ordre des fournisseurs et de leurs agents ; ratio des abonnements |
+| `js/state.js` | période, filtres et vue, conservés dans l'URL |
+| `js/views.js` | synthèse, aperçu, sessions, couverture, réglages |
+| `js/analyse.js` | vue Analyse : à retenir, mois par mois, hausses et baisses, rendement des modèles |
+| `js/anon.js` | mode anonyme : remplace projets et titres dès la réponse du service, donc aussi dans l'adresse et les bulles |
+| `js/partage.js`, `js/partage/`, `css/partage.css` | fenêtre de partage : cinq dessins animés, en vidéo, GIF ou image ; chargée au premier clic |
+| `js/theme.js` | clair (par défaut), sombre ou comme le Mac ; pose `data-theme` avant l'affichage, et la fenêtre Mac suit |
+| `js/portrait.js` | l'avatar de l'en-tête : photo, jeton ou portrait animé ; il s'endort après 22 s sans geste, puis se réveille |
+| `js/jeton.js` | les huit avatars « jeton », dessinés en SVG |
+| `js/avatar.js` | le même avatar dessiné dans un canvas, pour le partage |
+| `js/profil.js` | choix de l'avatar, recadrage de la photo, prénom |
+| `js/charts.js` | égaliseur par jour, calendrier de points, heures |
+| `js/focus.js` | avec Prométhée : coût d'une heure de focus, sessions de focus, liaison dans les réglages |
+| `js/forms.js` | abonnements, devise, import, tarifs, mises à jour |
+| `js/topo.js` | carte de la première analyse |
+| `js/format.js` | montants, tokens, dates en français |
+| `js/dom.js` | création d'éléments : tout texte passe par des nœuds texte |
+
+## Règles
+
+- **La couleur appartient aux fournisseurs.** ChatGPT et Codex sont en vert `#10a37f`, Claude en corail `#d97757`, une teinte plus claire pour le cloud. Gemini CLI et les agents sans fournisseur unique (OpenCode, Qwen Code, Pi) sont en tons d'encre. Ces valeurs sont celles que des sites de palettes attribuent à ces deux marques. Tout le reste est en encre : la réponse et la sélection s'inversent (noir sur clair, clair sur noir), et le ratio n'est surligné que si les abonnements sont rentabilisés.
+- **Aucune liste de fournisseurs en dur dans une vue.** `sides()` regroupe les sources par fournisseur, `present()` dit lesquels montrer : un agent trouvé, un usage connu ou un prix saisi. Un fournisseur absent ne prend pas de place, même dans la couverture. Un lecteur récent y porte « nouveau » tant qu'il n'a pas été comparé au compteur de l'outil (`FRESH`, dans `views.js`). Un agent ajouté dans `src/readers/index.js` apparaît sans toucher à l'interface ; il prend un ton d'encre s'il n'est pas dans `sources.js`.
+- **Un multiple ne compte que les abonnements payés** et les outils qu'ils couvrent (`balance()`). « Aucun » est une réponse, pas un prix.
+- **`PUT /api/settings` ne reçoit que les clés changées** : un formulaire n'écrase pas l'autre.
+- **Une liste garde ses autres lignes quand elle filtre l'écran** : elle est chargée sans son propre filtre. Une journée seule demande aussi une vue par source, pour répartir les heures.
+- **Pas de `style="…"` ni de script en ligne** : la CSP de `index.html` les bloque. Les styles dynamiques passent par `element.style`.
+- **Fenêtre macOS** : si le user-agent contient `MaxxedApp`, `data-app` libère 28 px en haut. Le sélecteur de fichier de l'import demande `runOpenPanelWith` côté WKWebView.
+
+## URL
+
+`vue`, `periode` (`jour`, `7j`, `30j`, `mois`, `tout`, `dates` avec `du` et `au`), `source`, `projet`, `modele`, `mesure`, `q`, `tri`, `liste` (`focus` : les sessions de focus dans la vue Sessions). Une valeur par défaut n'apparaît pas. `accueil` (1 à 3) est l'étape du premier lancement.
+
+## Origine
+
+Le langage visuel vient de killermy.ch : tuiles à légende basse, mots surlignés, index à points de conduite, égaliseur, grille de points, courbes de niveau. L'icône de l'app se redessine avec `swift macos/icone.swift sortie.png`. Geist et Geist Mono sont sous licence OFL (`public/fonts/OFL.txt`).
+
+## Gestes
+
+`public/js/gestes.js` et la fin de `public/css/app.css` portent les interactions : thème qui s'ouvre en cercle depuis le bouton, sections qui entrent et sortent dans le flou, chiffres lettre à lettre quand ils changent, fond qui s'ouvre sous la souris, onde au clic, points qui s'écartent. Aucune boucle JavaScript ne tourne au repos, et tout s'arrête avec « Réduire les animations ».
+
+## Premier lancement
+
+`main.js` ouvre l'accueil si `settings.welcomed` est faux, ou avec « Revoir l'accueil » dans les réglages. Trois étapes : les agents trouvés pendant que les journaux se lisent (`progress` de `/api/status` allume l'égaliseur), les formules, puis le multiple. L'étape est dans l'adresse et dans `localStorage` (`maxxed:accueil`) : elle survit à un rechargement. Entrée continue, Échap et le retour du navigateur reculent. Pendant l'accueil, la page derrière ne se redessine pas.
+
+`verdict()` choisit ce que la dernière étape a le droit de dire : un multiple surligné, un multiple gris sous 1 (en pourcentage sous 0,1), le montant au tarif API sans abonnement, « Ça commence à peine » sous un dollar ou trop peu de jours, ou rien à compter. Sans usage sur 30 jours, tout l'historique répond. Si l'analyse n'est pas finie, son avancement tient la place du chiffre.
+
+## Avatar
+
+`profile.avatar` vaut `photo`, `jeton:0` à `jeton:7`, `portrait` ou `null`. Une photo est lue par le navigateur (HEIC compris dans l'app Mac), recadrée au carré et réduite à 512 px dans la page, puis envoyée en PNG. Un jeton reprend les cellules du logo : les colonnes font la coiffure, les yeux clignent, et rien ne bouge au repos. Un portrait animé rangé dans `<données>/portrait/` remplace le jeton par défaut ; ses fichiers ne sont pas dans le dépôt.
+
+## Partage
+
+`openShare({ main, base, hours? })` est le seul point d'entrée. `partage/faits.js` prépare tout ce qu'un dessin a le droit de montrer : les projets y sont toujours anonymes, les montants deviennent des parts s'ils sont masqués. **Un dessin ne lit jamais la réponse du service directement.**
+
+Un dessin (`multiple`, `ticket`, `egaliseur`, `jours`, `resume`) est `{ id, name, pitch, length, ready, draw(s, F, t) }`, où `draw` ne dépend que de l'instant `t` : aperçu, vidéo, GIF et image viennent du même code. Pour en ajouter un, l'écrire puis l'inscrire dans `partage/dessins.js`. Le chiffre principal est lisible à 1 s, l'instant que beaucoup de réseaux prennent comme vignette.
+
+| Fichier | Taille | Fabrication |
+| --- | --- | --- |
+| MP4 H.264, 60 i/s, sans son | 1280 × 720, 1080 × 1080, 1080 × 1920 | `VideoEncoder` image par image, puis `partage/mp4.js` écrit le fichier |
+| GIF, 25 i/s, en boucle | 800 × 450, 600 × 600, 486 × 864 | `partage/gif.js` dans un worker, ou dans la page s'il est refusé |
+| PNG | le double de la vidéo | canvas, puis les blocs superflus sont retirés |
+
+`VideoEncoder` existe depuis Safari 16.4 (macOS 13.3, [données MDN](https://github.com/mdn/browser-compat-data)). Avant, `MediaRecorder` enregistre le dessin en vrai temps ; sans lui, la fenêtre propose le GIF et l'image. WebKit annonce une vidéo en plage complète alors qu'elle est en plage vidéo : `mp4.js` écrit la bonne valeur, sinon les noirs sont gris. Aucun fichier ne porte de date, de nom ni de logiciel.
+
+## Mises à jour
+
+La tuile des réglages montre la version, la date des tarifs et la ligne d'installation à copier. Une nouvelle version ajoute une ligne au pied de la synthèse, rien de plus. `pricing.error` est une information, jamais une alerte : les tarifs déjà là continuent de servir.
+
+## Dollars ajoutés
+
+`public/js/gain.js` garde le dernier total mesuré, par fournisseur, et le compare à `GET /api/total` après une actualisation. Le « +23 $ » est donc un vrai écart, jamais une estimation du cloud ; s'il n'y a rien, l'en-tête dit « Rien de nouveau depuis… » sans animation. Avec les animations réduites, seul le texte s'affiche.
+
+## Widget de la barre des menus
+
+`public/widget.html` est une page de 320 px servie comme le reste et affichée dans un petit panneau par `macos/main.swift`. Il s'ouvre en cliquant l'icône, avec ⌘3 dans l'app ou ⌃⌥T depuis n'importe où ; si l'icône est cachée, il s'accroche en haut à droite de l'écran. L'app appelle `window.ouvre()` à chaque ouverture ; la page répond par messages (`ouvrir`, `analyse`, `quitter`, `chiffres`, ou sa hauteur). Le jour et les sept colonnes ne comptent que ce Mac (`cloud=0`), le mois compte aussi le cloud daté.
+
+## Barres
+
+`climb()` (`public/js/gestes.js`) fait monter les colonnes cellule par cellule avec un léger rebond : depuis zéro à l'ouverture et au retour dans l'Aperçu, depuis la hauteur du moment quand la période ou un filtre change, même en plein mouvement. `grow()` fait la même chose pour les barres horizontales, quand elles arrivent à l'écran. Rien ne bouge si « Réduire les animations » est activé, et une mise à jour de fond ne relance pas l'entrée.
+
+## Logo
+
+Un jeton rond découpé dans une grille d'égaliseur : cellules éteintes pour le disque, courbe d'usage blanche et orange, pic citron. Dans la barre des menus et l'image à partager, il est en une seule encre (`public/js/logo.js`).
+
+Le logo texte : « maxxed » en lettres dessinées pour l'app, pleines, fendues et arrondies, dont le haut monte comme une courbe d'usage. Une seule encre, sauf le bout du d, en citron. À l'ouverture, les lettres poussent l'une après l'autre ; à chaque gain, le d s'étire. L'en-tête reprend `maxxed-texte-petit-*`, et l'image à partager relit ce tracé dans la page.
+
+Le citron (`--pic`) reste une touche, réservée à ce qui touche le plafond ou vient de tomber : le bout du d dans le nom, l'étiquette du plus haut jour, la pastille « +X $ ». Pas ailleurs. Sources dans `brand/`, dessinées par `macos/icone.swift`.
+
+## Quotas
+
+La tuile « Quotas » montre la part déjà utilisée de chaque abonnement, sans lien avec la période choisie. ChatGPT : dernier `rate_limits` des journaux Codex, avec la remise à zéro, donc un rythme. Claude : la réponse d'usage que l'app Claude garde dans son cache web (`src/readers/claude-quota.js`), sur tout le compte, avec la remise à zéro ; son historique (`plan-usage-history.json`) prend le relais s'il est plus récent. Un relevé de plus de 15 minutes affiche son heure ; plus vieux que sa fenêtre, il n'est plus montré. Le trait vertical est le temps passé.
+
+## Dollars en direct
+
+Fenêtre ou widget à l'écran, le service lit les journaux toutes les 10 s (`/api/status?vue=1`), sans l'annoncer. Ce qui s'ajoute s'affiche en pastille ; les pièces ne tombent qu'à partir d'un dollar. Une bulle du graphique ouverte retient le redessin.
+
+## Focus, avec Prométhée
+
+Facultatif : sans liaison, il n'y a qu'une tuile dans les réglages, et la page ne redemande jamais l'état. Ce qui est lu, écrit et gardé : `docs/PROMETHEE.md`. L'écran est dans `public/js/focus.js` et `public/css/focus.css`.
+
+- **Aperçu.** Le grand chiffre est le coût total divisé par les heures de la période, pas la moyenne des jours ; la ligne pointillée le reprend. Deux étages sur les mêmes jours : le coût d'une heure en points, les heures de focus en cases. Un jour sans focus garde sa colonne éteinte, et sa bulle dit ce qu'il a coûté. Sous cinq minutes, pas de coût par heure.
+- **Sessions.** « Agents » et « Focus » sont deux listes du même onglet : une session de focus peut couvrir plusieurs fils. Un filtre porte sur le coût, jamais sur le temps de focus, que Prométhée ne relie à aucun outil.
+- **Encre seulement.** Le focus n'a pas de couleur à lui ; les pastilles restent celles des outils.
+- **Liaison.** L'état est relu toutes les 2 s pendant l'attente et la première lecture, toutes les 30 s ensuite. Expirée, elle laisse affiché ce qui a déjà été lu. Aucun bouton n'est désactivé pendant une action : il perdrait le focus du clavier.
+- **Mode anonyme.** Les titres de tâches deviennent « Tâche 1 », « Tâche 2 », dans `js/anon.js` comme les projets.

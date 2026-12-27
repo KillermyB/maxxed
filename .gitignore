@@ -1,0 +1,14 @@
+.DS_Store
+node_modules/
+
+# Produits par macos/build.sh et macos/release.sh
+build/
+dist/
+
+# Données de Maxxed : jamais dans le dépôt
+*.db
+*.db-*
+*.db.*
+
+# Essais de logo
+brand/pistes/

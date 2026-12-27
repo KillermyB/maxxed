@@ -1,0 +1,104 @@
+// Rapports d'usage des projets Claude (réglages du projet > Usage), collés tels quels par l'utilisateur.
+// Un rapport est un cumul à une date donnée : le suivant remplace le précédent. Il ne contient ni dates par fil,
+// ni version exacte du modèle, ni durée du cache.
+import { costOf } from './pricing.js';
+import { localDay } from './store.js';
+
+export const CLOUD = 'claude-cloud';
+// La version n'est pas indiquée : on chiffre au tarif de la version actuelle de chaque famille.
+const FAMILY = { opus: 'claude-opus-5-6', fable: 'claude-fable-5-2', sonnet: 'claude-sonnet-5-6', haiku: 'claude-haiku-5-5' };
+const UNIT = { '': 1, K: 1e3, M: 1e6, B: 1e9 };
+const NUM = String.raw`([\d.,]+)([KMB]?)`;
+const USAGE = String.raw`${NUM} in / ${NUM} out / ${NUM} cache read / ${NUM} cache write`;
+const count = (n, u) => Math.round(Number(n.replaceAll(',', '')) * UNIT[u]);
+const KEYS = ['input', 'output', 'cacheRead', 'cacheWrite'];
+const usage = (m, at) => Object.fromEntries(KEYS.map((k, i) => [k, count(m[at + 2 * i], m[at + 1 + 2 * i])]));
+const bad = (message) => Object.assign(new Error(message), { status: 400 });
+
+export const looksLikeReport = (text) => /Project usage report \(/.test(text);
+
+export function parseReports(text) {
+  const blocks = String(text).replaceAll('\r', '').split(/(?=Project usage report \()/).filter(looksLikeReport);
+  if (!blocks.length) throw bad('Rapport non reconnu. Il doit commencer par « Project usage report ».');
+  return blocks.map((block) => {
+    const ts = Date.parse(/Project usage report \(([^)]+)\)/.exec(block)[1]);
+    const project = /^\s*Project:\s*(.+?)\s*$/m.exec(block)?.[1];
+    if (!project || !Number.isFinite(ts)) throw bad('Rapport incomplet : la date ou le nom du projet manque.');
+    const total = new RegExp(String.raw`^\s*Tokens:.*\(${USAGE}\)`, 'm').exec(block);
+    const models = [...block.matchAll(new RegExp(String.raw`^\s*[-•*] (.+?) \((\d+)\): ${USAGE}\s*$`, 'gm'))]
+      .map((m) => ({ model: m[1], ...usage(m, 3) }));
+    const threads = [...block.matchAll(new RegExp(String.raw`^\s*[-•*] (.+) \[([^\]]+)\](?: \([^)]*\))*: .*· ${USAGE}\s*$`, 'gm'))]
+      .map((m) => ({ name: m[1], model: m[2], ...usage(m, 3) }));
+    if (!threads.length && !models.length) throw bad(`Aucun fil lisible dans le rapport « ${project} ».`);
+    // Rapport coupé au collage : ce qui manque par rapport aux totaux par modèle est gardé sur une ligne à part.
+    for (const m of models) {
+      const rest = { name: null, model: m.model };
+      let missing = false;
+      for (const k of KEYS) {
+        const got = threads.filter((t) => t.name && t.model === m.model).reduce((s, t) => s + t[k], 0);
+        rest[k] = Math.max(0, m[k] - got);
+        if ((k === 'output' || k === 'cacheRead') && rest[k] > m[k] * 0.03) missing = true;
+      }
+      if (missing) threads.push(rest);
+    }
+    return { project, ts, total: total && usage(total, 1), threads };
+  });
+}
+
+export function saveReports(store, reports) {
+  // Collage de plusieurs rapports : le plus récent de chaque projet compte, les plus anciens sont ignorés.
+  const known = new Map(store.reports().map((r) => [r.project, r.ts])), latest = new Map();
+  for (const r of reports) if (r.ts >= (latest.get(r.project)?.ts ?? known.get(r.project) ?? 0)) latest.set(r.project, r);
+  if (!latest.size) throw Object.assign(new Error('Des rapports plus récents de ces projets sont déjà importés.'), { status: 409 });
+  for (const r of latest.values()) store.saveReport(r);
+  return [...latest.keys()];
+}
+
+const near = (a, b, tol) => Math.abs(a - b) <= tol * Math.max(a, b);
+/** Un fil lancé sur ce Mac figure aussi dans le rapport du projet : il est déjà mesuré par les journaux.
+ *  Même titre et volume proche, ou les trois compteurs identiques à l'arrondi près. */
+export function localTwin(thread, locals) {
+  return locals.find((l) => (thread.name && l.title?.trim() === thread.name.trim() && near(l.output, thread.output, 0.25) && near(l.cacheRead, thread.cacheRead, 0.25))
+    || (thread.output > 1000 && ['output', 'cacheRead', 'cacheWrite'].every((k) => near(l[k], thread[k], 0.006)))) ?? null;
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** Dates par fil, connues à part des rapports : { projet: [{ name, from, to }] }. */
+export function checkDates(dates) {
+  if (!dates || typeof dates !== 'object' || Array.isArray(dates)) throw bad('Dates des fils manquantes.');
+  return Object.fromEntries(Object.entries(dates).map(([project, list]) => {
+    if (!Array.isArray(list)) throw bad(`Dates illisibles pour « ${project} ».`);
+    return [project, list.map(({ name, from, to = from }) => {
+      if (typeof name !== 'string' || !DAY.test(from) || !DAY.test(to) || Number.isNaN(Date.parse(from)) || Number.isNaN(Date.parse(to)) || from > to) throw bad(`Dates illisibles pour « ${name} ».`);
+      return { name: name.trim(), from, to };
+    })];
+  }));
+}
+const SPREAD = ['cost', 'input', 'cacheRead', 'cacheWrite', 'output', 'pInput', 'pRead', 'pWrite', 'pOutput', 'cacheSavings', 'estimatedCost', 'unpricedTokens'];
+/** Un fil daté est réparti à parts égales entre son premier et son dernier jour. */
+function spread(row, span) {
+  const days = [];
+  for (let d = new Date(`${span.from}T12:00:00`); localDay(d) <= span.to && days.length < 3660; d.setDate(d.getDate() + 1)) days.push([localDay(d), +d]);
+  return days.map(([day, ts]) => ({ ...row, day, start: ts, end: ts, ...Object.fromEntries(SPREAD.map((k) => [k, row[k] / days.length])) }));
+}
+
+/** Lignes au format du résumé de queries.js, sans jour quand la date du fil est inconnue : le rapport n'en donne pas. */
+export function cloudRows(reports, localsAt, pricing, ttl = '1h', dates = {}) {
+  return reports.flatMap((r) => { const locals = localsAt(r.ts), known = [...(Object.hasOwn(dates, r.project) ? dates[r.project] : [])]; return r.threads.flatMap((t, i) => {
+    // Deux fils peuvent porter le même titre : chaque date ne sert qu'une fois.
+    const at = t.name ? known.findIndex((d) => d.name === t.name.trim()) : -1, span = at < 0 ? null : known.splice(at, 1)[0];
+    const twin = localTwin(t, locals);
+    const family = t.model.toLowerCase().split(/[\s-]/)[0];
+    const c = costOf(pricing, { aggregate: true, model: FAMILY[family] ?? t.model, ts: r.ts, input: t.input, cacheRead: t.cacheRead, output: t.output,
+      cacheWrite1h: ttl === '1h' ? t.cacheWrite : 0, cacheWrite5m: ttl === '1h' ? 0 : t.cacheWrite });
+    const row = {
+      day: null, source: CLOUD, provider: 'anthropic', model: `cloud:${t.model}`, project: r.project, kind: 'cloud', sessionId: `${r.project}#${i}`,
+      title: t.name ?? 'Fils absents du rapport collé', start: r.ts, end: r.ts, twin,
+      cost: c.cost, input: t.input, cacheRead: t.cacheRead, cacheWrite: t.cacheWrite, output: t.output, reasoning: 0, calls: 0,
+      pInput: c.parts.input, pRead: c.parts.cacheRead, pWrite: c.parts.cacheWrite, pOutput: c.parts.output, pOther: 0,
+      cacheSavings: c.noCacheCost - c.cost, estimatedCost: c.cost, unpricedTokens: c.priced ? 0 : t.input + t.cacheRead + t.cacheWrite + t.output,
+      approx: 0, priced: c.priced ? 1 : 0,
+    };
+    return span && !twin ? spread(row, span) : [row];
+  }); });
+}

@@ -1,0 +1,55 @@
+# Prométhée dans Maxxed
+
+Facultatif. Chacun relie son propre compte depuis les réglages. Tant que ce n'est pas fait, Maxxed n'envoie rien à Prométhée et marche comme avant.
+
+Une fois relié, Maxxed croise tes sessions de focus avec les tokens mesurés sur ce Mac : ce que coûte une heure de focus, jour par jour et session par session.
+
+## Ce que Maxxed lit et écrit
+
+| | Quoi | Quand |
+| --- | --- | --- |
+| Lit | tes sessions de focus : titre de la tâche, début, fin, durée sans les pauses | dès que tu es relié, puis toutes les 10 minutes si une fenêtre de Maxxed est ouverte, toutes les heures sinon, et quand tu cliques sur « Relire » |
+| Lit | tes notes des trois derniers jours, pour ne pas écrire un bilan deux fois | seulement si le bilan est activé, juste avant de l'écrire. Rien n'en est gardé |
+| Écrit | une ligne à la fin de la note d'hier | seulement si le bilan est activé, une fois par jour, à partir de 4 h |
+
+La première lecture remonte jusqu'à ton premier usage connu sur ce Mac, dix ans au plus. Les suivantes ne relisent que les trois derniers jours.
+
+Maxxed n'envoie à Prométhée ni projet, ni titre, ni conversation, ni nom de modèle. Sans le bilan, il n'envoie que des dates de début et de fin de lecture. Le bilan contient un temps et des montants :
+
+> Maxxed : 3 h 10 de focus, 142 $ de tokens pendant ce temps (45 $/h), 180 $ sur la journée.
+
+Il ajoute toujours, il ne remplace jamais ta note. Il commence le jour où tu l'actives, sans rattraper les jours d'avant, et n'écrit rien un jour sans focus. Si la réponse de Prométhée se perd en route, Maxxed ne renvoie pas le bilan : il peut en manquer un, il n'y en aura pas deux.
+
+## Où c'est gardé
+
+Dans le dossier de données de Maxxed, sur ce Mac :
+
+- `promethee.json` : la connexion. Lisible par ta session seulement. Ce fichier n'est ni affiché, ni recopié dans la base ou un journal ;
+- `data.db` : les sessions lues et la date des bilans écrits. Le titre d'une tâche ne sort pas de là : il n'est pas dans l'image à partager.
+
+## Couper
+
+- **Le bilan** : coupe « Ajouter un bilan à ma note du jour » dans les réglages. Plus rien n'est écrit.
+- **Tout** : « Délier » dans les réglages. La connexion, les sessions et les titres sont effacés du disque tout de suite. Les lignes déjà ajoutées à tes notes restent chez Prométhée. Cas rare : si Maxxed a dû réparer sa base, l'ancienne (`data.db.abimee-…`, dans son dossier de données) peut encore contenir des titres ; tu peux la jeter.
+
+Prométhée n'annonce pas d'adresse pour rendre une connexion : Maxxed oublie la sienne, mais ne peut pas la faire annuler là-bas.
+
+Relier un autre compte efface les sessions du précédent.
+
+## Comment c'est compté
+
+- Seuls les tokens mesurés sur ce Mac comptent : ni cloud, ni import, ni estimation.
+- Un appel compte pour la session pendant laquelle il part. Si deux sessions se chevauchent, il va à celle commencée en dernier, et le temps commun n'est compté qu'une fois.
+- Les pauses ne comptent pas dans la durée. Prométhée ne dit pas quand elles ont eu lieu : elles sont étalées sur la session, et un appel fait pendant une pause compte.
+- Une session qui passe minuit est partagée entre les deux jours.
+- Sous cinq minutes de focus, pas de coût par heure.
+- Un filtre (outil, projet, modèle) réduit le coût, pas le temps : Prométhée ne sait pas quel outil a servi.
+
+## Pour qui touche au code
+
+`src/promethee/auth.js` (connexion et jeton), `src/promethee/mcp.js` (appels), `src/promethee/focus.js` (calcul), `src/promethee.js` (lectures, bilan, effacement).
+
+- **Adresses** : `https://mcp.promethee.io/mcp`, et pour la connexion `https://qnnqnfitlaffcadtunuk.supabase.co` ou `https://auth.promethee.io`. Elles sont dans le code. Si Prométhée en annonce d'autres, ou répond par une redirection, Maxxed s'arrête sans rien envoyer.
+- **Connexion** : OAuth 2.1 avec PKCE et `state`, dans le navigateur. Seul droit de profil demandé : `offline_access`, ni e-mail ni profil.
+- **Limites** : 15 secondes et 4 Mo par réponse, 100 pages de 100 sessions par tranche de 92 jours. Un échec attend le tour suivant, sans insister.
+- **Essayer sans compte** : `node outils/faux-promethee.mjs`, puis le service avec `TMT_PROMETHEE=http://127.0.0.1:4766`. Cette variable n'accepte qu'une adresse de ce Mac. `node outils/demo.mjs --promethee` fait les deux.

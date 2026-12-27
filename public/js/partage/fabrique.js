@@ -1,0 +1,110 @@
+// La fabrique : image, vidéo ou GIF, calculés dans la page, image par image et sans attendre l'horloge.
+import { scene, loopLength, loopTime, START } from './dessins.js';
+import { mp4, undate } from './mp4.js';
+import { TAILLES } from './toile.js';
+
+const FPS = 60, GIF_FPS = 25;
+// Prométhée reprend sans conversion un H.264 jusqu'à 1280 × 720 et 4 Mb/s : la vidéo large reste dessous.
+const RATE = { large: 3.6e6, carre: 5e6, haut: 8e6 }, LEVEL = { large: '20', carre: '2a', haut: '2a' }, GIF_SCALE = { large: 0.625, carre: 5 / 9, haut: 0.45 };
+const sizes = (k) => Object.fromEntries(Object.entries(TAILLES).map(([f, [w, h]]) => [f, [Math.round(w * k(f)), Math.round(h * k(f))]]));
+/** Dimensions de chaque fichier, par format. */
+export const SIZES = { video: TAILLES, gif: sizes((f) => GIF_SCALE[f]), image: sizes(() => 2) };
+/** Laisse la page respirer sans subir le ralentissement des minuteries d'une fenêtre en arrière-plan. */
+const breathe = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+const stopped = (signal) => { if (signal?.aborted) throw signal.reason; };
+
+const config = (format, w, h, profile) => ({ codec: `avc1.${profile}00${LEVEL[format]}`, width: w, height: h, bitrate: RATE[format], bitrateMode: 'variable', framerate: FPS, latencyMode: 'quality', avc: { format: 'avc' } });
+/** Le réglage que ce Mac accepte, ou null : WebCodecs n'existe que depuis Safari 16.4 (macOS 13.3). */
+async function codec(format, w, h) {
+  if (typeof VideoEncoder === 'undefined') return null;
+  for (const profile of ['64', '4d', '42']) { const c = config(format, w, h, profile); if ((await VideoEncoder.isConfigSupported(c).catch(() => null))?.supported) return c; }
+  return null;
+}
+/** Un enregistreur n'est retenu que s'il écrit du H.264 : c'est ce que les réseaux relisent partout. */
+const recordable = () => (typeof MediaRecorder !== 'undefined' && HTMLCanvasElement.prototype.captureStream ? ['avc1.640020', 'avc1.42E01E', 'avc1'].map((c) => `video/mp4;codecs=${c}`).find((x) => MediaRecorder.isTypeSupported(x)) : null) ?? null;
+/** Comment ce Mac fait une vidéo : 'calcul', 'direct' (enregistrée pendant qu'elle joue) ou null. */
+export const videoWay = async () => ((await codec('large', 1280, 720)) ? 'calcul' : recordable() ? 'direct' : null);
+
+/** Un PNG sans autre chose que ses pixels et son espace de couleur : WebKit y ajoute un bloc Exif. */
+export function bare(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset), parts = [bytes.subarray(0, 8)];
+  for (let at = 8; at < bytes.length;) { const end = at + 12 + view.getUint32(at); if (['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'sRGB'].includes(String.fromCharCode(...bytes.subarray(at + 4, at + 8)))) parts.push(bytes.subarray(at, end)); at = end; }
+  return new Blob(parts, { type: 'image/png' });
+}
+export async function image(design, data, o) {
+  const s = scene(design, data, o), c = canvasOf(...SIZES.image[o.format]);
+  s.paint(c.getContext('2d'), s.length, 2);
+  const blob = await new Promise((ok) => c.toBlob(ok, 'image/png'));
+  return { blob: bare(new Uint8Array(await blob.arrayBuffer())), ext: 'png', width: c.width, height: c.height, F: s.F };
+}
+
+export async function video(design, data, o, { onProgress = () => {}, signal } = {}) {
+  const s = scene(design, data, o), c = canvasOf(s.w, s.h), g = c.getContext('2d'), n = Math.round(s.length * FPS), about = { ext: 'mp4', width: s.w, height: s.h, seconds: s.length, F: s.F };
+  const settings = await codec(o.format, s.w, s.h);
+  if (!settings) { if (!recordable()) throw new Error('Ce Mac ne sait pas fabriquer de vidéo MP4.'); return { ...about, blob: await record(c, g, s, o.format, onProgress, signal) }; }
+  const samples = []; let head = null, failed = null;
+  const encoder = new VideoEncoder({
+    output(chunk, meta) { if (meta?.decoderConfig?.description) head ??= meta.decoderConfig; const bytes = new Uint8Array(chunk.byteLength); chunk.copyTo(bytes); samples.push({ data: bytes, key: chunk.type === 'key', frame: Math.round((chunk.timestamp * FPS) / 1e6) }); },
+    error(e) { failed = e; },
+  });
+  try {
+    encoder.configure(settings);
+    let slice = performance.now();
+    for (let i = 0; i < n; i++) {
+      s.paint(g, START + i / FPS);
+      const frame = new VideoFrame(c, { timestamp: Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS), alpha: 'discard' });
+      encoder.encode(frame, { keyFrame: i % FPS === 0 }); frame.close();
+      if (encoder.encodeQueueSize > 8 || performance.now() - slice > 14) { do await breathe(); while (encoder.encodeQueueSize > 8 && !failed && !signal?.aborted); slice = performance.now(); onProgress((i + 1) / n); }
+      stopped(signal); if (failed) throw failed;
+    }
+    await encoder.flush(); stopped(signal); if (failed) throw failed;
+  } finally { if (encoder.state !== 'closed') encoder.close(); }
+  const view = head.description, avcC = ArrayBuffer.isView(view) ? new Uint8Array(view.buffer, view.byteOffset, view.byteLength) : new Uint8Array(view);
+  return { ...about, blob: new Blob(mp4({ width: s.w, height: s.h, fps: FPS, avcC, color: head.colorSpace, samples }), { type: 'video/mp4' }) };
+}
+
+/** Sans WebCodecs : le dessin joue une fois, en vrai temps, et le navigateur l'enregistre. */
+async function record(canvas, g, s, format, onProgress, signal) {
+  s.paint(g, START);
+  const stream = canvas.captureStream(FPS), recorder = new MediaRecorder(stream, { mimeType: recordable(), videoBitsPerSecond: RATE[format] }), parts = [];
+  recorder.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
+  const done = new Promise((ok, no) => { recorder.onstop = ok; recorder.onerror = (e) => no(e.error ?? new Error('L’enregistrement a échoué.')); });
+  try {
+    recorder.start(); const start = performance.now();
+    await new Promise((ok, no) => { const tick = () => { const t = (performance.now() - start) / 1000; if (signal?.aborted) return no(signal.reason); s.paint(g, START + Math.min(t, s.length)); onProgress(Math.min(1, t / s.length)); if (t < s.length) requestAnimationFrame(tick); else ok(); }; tick(); });
+  } finally { if (recorder.state !== 'inactive') recorder.stop(); await done; for (const t of stream.getTracks()) t.stop(); }
+  return new Blob([undate(new Uint8Array(await new Blob(parts).arrayBuffer()))], { type: 'video/mp4' });
+}
+
+/** Le calcul du GIF, dans un worker ; à défaut, dans la page. */
+async function studio() {
+  let worker;
+  try { worker = new Worker(new URL('./gif-worker.js', import.meta.url), { type: 'module' }); } catch { worker = null; }
+  const ask = (m, move = []) => new Promise((ok, no) => { worker.onmessage = (e) => ok(e.data); worker.onerror = (e) => { e.preventDefault(); no(new Error(e.message || 'worker')); }; worker.postMessage(m, move); });
+  let film = null;
+  return {
+    async open(m) {
+      if (worker) try { await ask(m); return; } catch { worker.terminate(); worker = null; }
+      const { gif, palette } = await import('./gif.js'); film = gif({ width: m.width, height: m.height, colors: palette(m.samples) });
+    },
+    async add(frame, delay) { if (worker) await ask({ frame, delay }, [frame.buffer]); else { film.add(frame, delay); await breathe(); } },
+    async end() { return worker ? (await ask({ end: true })).parts : film.end(); },
+    close() { worker?.terminate(); },
+  };
+}
+export async function gifFilm(design, data, o, { onProgress = () => {}, signal } = {}) {
+  const s = scene(design, data, o), k = GIF_SCALE[o.format], [w, h] = SIZES.gif[o.format], c = canvasOf(w, h), g = c.getContext('2d', { willReadFrequently: true }), n = Math.round(loopLength(design) * GIF_FPS);
+  const shot = (t) => { s.paint(g, t, k); return g.getImageData(0, 0, w, h).data; };
+  // Les images qui se répètent sont regroupées : une seule, plus longue.
+  const plan = []; for (let i = 0; i < n; i++) { const t = loopTime(design, i / GIF_FPS); if (plan.at(-1)?.t === t) plan.at(-1).delay += 100 / GIF_FPS; else plan.push({ t, delay: 100 / GIF_FPS }); }
+  const work = await studio();
+  try {
+    await work.open({ samples: [s.length, START, 0.6, 1, design.ready * 0.5, design.ready * 0.75].map(shot), width: w, height: h });
+    let sent = Promise.resolve();
+    for (const [i, p] of plan.entries()) { const px = shot(p.t); await sent; stopped(signal); sent = work.add(px, p.delay); sent.catch(() => {}); onProgress((i + 1) / plan.length); await breathe(); }
+    await sent; stopped(signal);
+    return { blob: new Blob(await work.end(), { type: 'image/gif' }), ext: 'gif', width: w, height: h, seconds: n / GIF_FPS, F: s.F };
+  } finally { work.close(); }
+}
+export const FABRIQUES = { video, gif: gifFilm, image };

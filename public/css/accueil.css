@@ -1,0 +1,70 @@
+/* Premier lancement : la même grille que l'app, une idée à gauche, sa preuve à droite. */
+.plein[data-type="accueil"] { display: block; place-items: normal; padding: 0; }
+.accueil { display: grid; grid-template-columns: clamp(430px, 39vw, 580px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); max-width: 1760px; min-height: 100dvh; margin: 0 auto; padding: calc(var(--marge) + var(--haut)) var(--marge) var(--marge); }
+body:has(.accueil) .saut { display: none; }
+.accueil-tete { grid-column: 1 / -1; display: flex; align-items: flex-end; gap: 20px; min-height: 40px; }
+.accueil-tete .mot-maxxed { width: 132px; margin: 0; }
+.accueil-tete .rond { margin-left: 4px; }
+/* L'étape se lit comme une petite courbe d'usage : une, deux, trois cases. */
+.etapes { display: flex; align-items: flex-end; gap: 4px; margin-left: auto; padding-bottom: 2px; }
+.etapes i { display: grid; gap: 3px; } .etapes b { width: 18px; height: 6px; border-radius: 1.5px; background: var(--puce-forte); transition: background-color 320ms ease; }
+.etapes .faite b { background: var(--encre); }
+
+.accueil-texte { container-type: inline-size; display: flex; flex-direction: column; justify-content: center; gap: 16px; min-width: 0; padding: 32px var(--marge) 7vh 0; }
+.accueil-texte h1 { font-size: clamp(32px, 9.6cqi, 52px); font-weight: 600; letter-spacing: -.05em; line-height: 1.04; text-wrap: balance; outline: none; }
+.accueil-texte > p:not(.geant, .message, .nota) { max-width: 44ch; color: var(--sourdine); font-size: 16px; line-height: 1.5; text-wrap: pretty; }
+.accueil-texte .actions { margin-top: 12px; }
+.accueil-texte .pilule { min-height: 46px; padding: 0 24px; font-size: 15px; }
+.accueil-texte .nota { margin: 0; } .accueil-texte .message:empty, .accueil-texte .nota:empty { display: none; }
+.accueil-texte .geant ~ h1 { font-size: clamp(24px, 6.2cqi, 34px); letter-spacing: -.04em; line-height: 1.12; }
+.accueil-import { margin-top: 8px; } .accueil-import .depot { margin: 0; }
+.accueil-import .pilule { min-height: 40px; padding: 0 18px; font-size: 13px; }
+
+/* La réponse remplit la colonne, quelle que soit sa longueur. */
+.geant { margin: 0 0 8px -.02em; font-size: min(200px, 100cqi / (var(--n) * .58)); font-weight: 600; letter-spacing: -.06em; line-height: .98; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.geant > span { display: inline-block; padding: 0 .08em .03em .03em; }
+.geant.gagne > span { padding-left: .06em; background: var(--signal); color: var(--sur-signal); }
+.geant.perdu > span { padding-left: .06em; background: var(--puce-forte); }
+.geant.decimale { letter-spacing: -.035em; line-height: 1.08; }
+.geant.attend { color: color-mix(in srgb, var(--sourdine) 55%, var(--pale)); }
+
+.accueil-scene { display: flex; flex-direction: column; justify-content: center; gap: 28px; min-width: 0; padding: 32px 0 7vh; }
+.accueil-scene .tuile { flex: none; }
+.lecture { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 8px 22px; }
+.lecture > p:last-child { display: grid; padding-bottom: 8px; color: var(--sourdine); text-wrap: pretty; } .lecture b { color: var(--encre); font-size: 17px; }
+.lecture-valeur { margin-left: -.04em; font-size: clamp(56px, 7vw, 104px); font-weight: 600; letter-spacing: -.055em; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lecture-onde { display: block; width: 100%; height: auto; margin: 26px 0 20px; }
+.lecture-onde .allumee { fill: var(--encre); }
+.accueil .tuile > .plaque > .lecture-onde:only-child { margin: 0; }
+.agents li { display: flex; align-items: center; gap: 10px; min-height: 38px; }
+.agents li + li { border-top: 1px solid var(--filet); }
+.agents b { font-size: 15px; } .agents li > span { color: var(--sourdine); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.agents li:not([data-trouve]) { color: var(--sourdine); } .agents li:not([data-trouve]) .pastille { background: none; box-shadow: inset 0 0 0 1.5px var(--pale); }
+.agents .lien { white-space: nowrap; text-decoration-color: transparent; }
+.devise { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; padding-top: 18px; border-top: 1px solid var(--filet); } .devise > span { font-weight: 500; }
+.accueil .formulaire { gap: 24px; } .accueil .formulaire legend { font-size: 17px; letter-spacing: -.01em; }
+.accueil .choix span { min-height: 38px; padding: 9px 14px; font-size: 14px; }
+.accueil .formulaire > .lien { justify-self: start; }
+.accueil-scene .cles { margin: -8px 0 12px; }
+.toi { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 20px; } .toi > .pilule { margin-left: auto; }
+
+.accueil[data-sortie] > section { opacity: 0; filter: blur(8px); transform: translateY(-6px); transition: opacity 200ms ease, filter 200ms ease, transform 200ms ease; pointer-events: none; }
+@media (hover: hover) and (pointer: fine) { .agents .lien:hover { color: var(--encre); text-decoration-color: currentColor; } }
+
+@media (max-width: 1080px) {
+  .accueil { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
+  .accueil-texte { padding: 48px 0 32px; } .accueil-scene { justify-content: flex-start; padding: 0; }
+  .geant { font-size: min(180px, 100cqi / (var(--n) * .58)); }
+  /* Les formules d'abord : le bouton attend en dessous. */
+  .accueil[data-etape="2"] { row-gap: 14px; grid-template-rows: none; align-content: start; } .accueil[data-etape="2"] .accueil-texte { display: contents; }
+  .accueil[data-etape="2"] h1 { margin-top: 48px; font-size: clamp(32px, 7vw, 52px); } .accueil[data-etape="2"] .accueil-scene { margin: 12px 0 4px; }
+  .accueil[data-etape="2"] .accueil-texte > :is(.actions, .message, .nota) { order: 1; }
+}
+@media (max-width: 720px) {
+  .accueil[data-etape="2"] h1 { margin-top: 18px; }
+  .accueil-texte { padding: 34px 0 26px; gap: 12px; } .accueil-texte > p:not(.geant, .message, .nota) { font-size: 15px; }
+  .accueil-texte .actions { gap: 8px; } .accueil-texte .pilule { padding: 0 20px; }
+  .accueil .plaque { padding: 18px 16px; } .lecture { grid-template-columns: minmax(0, 1fr); } .lecture > p:last-child { padding: 0; }
+  .agents li { flex-wrap: wrap; gap: 2px 10px; padding: 7px 0; } .agents .conduite { min-width: 10px; }
+  .toi > .pilule { margin-left: 0; }
+}
