@@ -12,8 +12,11 @@ export const symbol = () => SYMBOL[money.currency];
 export const toUsd = (v) => v / money.rate;
 export const fromUsd = (v) => v * money.rate;
 
+/** Au-delà de dix millions, un montant se lit et se range mieux arrondi : 25,4 Md. */
+const compact = (v) => { const [div, unit] = Math.abs(v) >= 999.5e6 ? [1e9, 'Md'] : [1e6, 'M'], x = v / div; return (Math.abs(x) >= 100 ? n0 : n1).format(x) + SP + unit; };
 export function amount(usd) {
   const v = (Number(usd) || 0) * money.rate, a = Math.abs(v);
+  if (a >= 1e7) return compact(v);
   if (a === 0) return '0';
   if (a < 0.01) return '< 0,01';
   return (a >= 100 ? n0 : n2).format(v);
@@ -25,6 +28,7 @@ export const usd = (v) => (Number.isInteger(v) ? n0 : n2).format(v) + SP + '$';
 export const rate = (v) => n3.format(v);
 export function axisCost(v) {
   const x = v * money.rate;
+  if (x >= 1e6) return compact(x) + SP + symbol();
   return (x >= 10 || Number.isInteger(Math.round(x * 1e6) / 1e6) ? n0 : n2).format(x) + SP + symbol();
 }
 

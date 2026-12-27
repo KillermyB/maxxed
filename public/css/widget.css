@@ -25,7 +25,7 @@ html:not([data-natif]) body { background: var(--fond); }
 .semaine .colonne { cursor: pointer; } .semaine .prise { fill: transparent; }
 .semaine[data-lecture] .colonne:not(.visee) { opacity: .4; }
 .semaine text { fill: var(--sourdine); font: 400 11px var(--donnees); } .semaine .ici { fill: var(--encre); font-weight: 500; }
-.lignes { display: grid; gap: 7px; padding-top: 14px; border-top: 1px solid var(--filet); font-size: 13px; }
+.lignes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; padding-top: 14px; border-top: 1px solid var(--filet); font-size: 13px; }
 .lignes div { display: flex; justify-content: space-between; gap: 16px; }
 .lignes dt { color: var(--sourdine); white-space: nowrap; } .lignes dd { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-variant-numeric: tabular-nums; }
 .widget footer { display: flex; align-items: center; gap: 6px; } .widget .pilule { min-height: 34px; padding: 0 14px; }

@@ -104,11 +104,11 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
 
 /* Le verdict : trois grandes lignes, seule la réponse est surlignée */
 .verdict { display: grid; gap: 2px; }
-.mot { display: flex; align-items: center; gap: 18px; min-width: 0; }
+.mot { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; min-width: 0; }
 .mot-valeur { font-weight: 600; font-size: clamp(40px, 14.6cqi, 78px); line-height: 1.06; letter-spacing: -.055em; white-space: nowrap; }
 .mot-valeur > span { display: inline-block; margin-left: -.1em; padding: 0 .1em .02em; }
 .mot-valeur small { font-size: .5em; letter-spacing: -.02em; }
-.mot-texte { display: grid; min-width: 0; font-size: 13px; line-height: 1.4; color: var(--sourdine); }
+.mot-texte { display: grid; flex: 1 1 128px; min-width: 0; font-size: 13px; line-height: 1.4; color: var(--sourdine); }
 .mot-texte b { color: var(--encre); }
 .paye .mot-valeur { color: color-mix(in srgb, var(--sourdine) 58%, var(--pale)); }
 .decimale .mot-valeur { letter-spacing: -.03em; }
@@ -133,8 +133,8 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
   .abos ul .mono { grid-column: 2; grid-row: 2; }
   .abos ul li > b { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
 }
-.abo-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.abos .mono { color: var(--sourdine); white-space: nowrap; }
+.abo-nom { min-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.abos .mono { flex: none; min-width: 0; overflow: hidden; color: var(--sourdine); text-overflow: ellipsis; white-space: nowrap; }
 .conduite { flex: 1 1 16px; min-width: 16px; border-bottom: 1px dotted var(--pale); }
 
 .pastille { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
@@ -178,7 +178,7 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
 .cles { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .cle { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; font-weight: 500; }
 .cle .mono { color: var(--sourdine); }
-.outils { display: flex; align-items: center; gap: 8px; }
+.outils { display: flex; flex: none; align-items: center; gap: 8px; }
 .onde-corps { min-height: 340px; }
 .onde { cursor: crosshair; border-radius: 4px; touch-action: pan-y; }
 .gradue { fill: var(--sourdine); font: 400 11px var(--donnees); }
@@ -204,7 +204,7 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
 
 /* Index à points de conduite */
 .index > .pilule, .plaque > .pilule.discrete, .sessions-hote > .pilule { margin-top: 14px; }
-.index-ligne { display: grid; grid-template-columns: minmax(0, 11fr) minmax(40px, 9fr) 88px 72px; align-items: center; gap: 14px; width: 100%; min-height: 36px; }
+.index-ligne { display: grid; grid-template-columns: minmax(0, 11fr) minmax(40px, 9fr) minmax(88px, max-content) 72px; align-items: center; gap: 14px; width: 100%; min-height: 36px; }
 .index-nom { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 17px; font-weight: 500; letter-spacing: -.02em; }
 .surligne { min-width: 0; margin-left: -6px; padding: 1px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background-color 180ms ease, color 180ms ease; }
 [aria-pressed="true"] .surligne { background: var(--signal); color: var(--sur-signal); }
@@ -235,7 +235,7 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
 .constats strong { justify-self: start; margin-left: -.08em; padding: 0 .08em; font-size: 40px; font-weight: 600; letter-spacing: -.05em; line-height: 1.12; white-space: nowrap; }
 .constats .cle-constat { background: var(--signal); color: var(--sur-signal); }
 .constats p { color: var(--sourdine); text-wrap: pretty; } .constats b { color: var(--encre); }
-.mois li { display: grid; grid-template-columns: 84px minmax(0, 1fr) 84px 56px; align-items: center; gap: 14px; min-height: 40px; font-variant-numeric: tabular-nums; }
+.mois li { display: grid; grid-template-columns: 84px minmax(0, 1fr) minmax(84px, max-content) minmax(56px, max-content); align-items: center; gap: 14px; min-height: 40px; font-variant-numeric: tabular-nums; }
 .mois > li > :nth-child(n+3) { text-align: right; }
 .mois-barre { display: flex; gap: 2px; height: 14px; }
 .mois-barre i { min-width: 2px; border-radius: 3px; background: currentColor; }
@@ -427,21 +427,21 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
   .tete { grid-column: 1; } .periode { grid-column: 2; } .verdict { grid-column: 1; grid-row: 2 / span 2; }
   .abos { grid-column: 2; } .points { grid-column: 2; } .pied { grid-column: 1 / -1; }
   .abos:has(form) { grid-row: 2 / span 2; } .abos:has(form) + .points { grid-column: 1; grid-row: 3; } .verdict:has(+ .abos form) { grid-row: 2; }
-  .mot-valeur { font-size: clamp(40px, 8cqi, 72px); }
+  .mot-valeur { font-size: clamp(40px, 8cqi, 72px); } .mot.long .mot-valeur { font-size: clamp(34px, 6.8cqi, 72px); }
 }
 @media (max-width: 720px) {
   :root { --marge: 18px; }
   .tuiles { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .plaque { padding: 18px 16px; }
   .portrait { width: 58px; height: 58px; } .tete { gap: 10px; } .tete .rond { width: 36px; height: 36px; }
-  .mot { gap: 12px; } .mot-valeur { font-size: clamp(38px, 14cqi, 64px); }
+  .mot { gap: 0 12px; } .mot-valeur { font-size: clamp(38px, 14cqi, 64px); }
   .onglets { width: 100%; } .onglets > button { padding: 0 4px; }
   .segment > button, .segment > label > span, .onglets > button { min-height: 36px; }
   .onde-tete { flex-direction: column; } .onde-corps { min-height: 260px; }
   .index-ligne { grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; min-height: 48px; padding: 5px 0; }
   .index-nom { font-size: 16px; } .index-tokens { display: none; } .index-trait { grid-column: 1 / -1; grid-row: 2; }
   .constats, .duo { grid-template-columns: minmax(0, 1fr); gap: 22px; }
-  .mois li { grid-template-columns: 62px minmax(0, 1fr) 66px 42px; gap: 8px; }
+  .mois li { grid-template-columns: 62px minmax(0, 1fr) minmax(66px, max-content) minmax(42px, max-content); gap: 8px; }
   .cle { flex-wrap: wrap; } .filtres:empty { display: none; } #partager { margin-left: 0; } .rapport-fin { flex-wrap: wrap; }
   .recherche { flex-direction: column; align-items: stretch; } .champ { min-height: 40px; font-size: 16px; }
   .couverture li { grid-template-columns: auto minmax(0, 1fr); } .couverture li > :nth-child(3) { grid-column: 2; justify-self: start; margin-top: 6px; }

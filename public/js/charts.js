@@ -54,13 +54,18 @@ export function wave(host, { daily, hours, undated, measure, labels, onPick, onS
   const signature = [field, !!hours, !!undated, daily[0].date, daily.at(-1).date, Object.keys(labels).join()].join();
   if (signature !== lastDrawn) { host.dataset.entree = ''; lastDrawn = signature; }
   onWidth(host, (W) => {
-    const H = W < 480 ? 260 : 340, top = 36, bottom = H - 28, x0 = 56, right = W;
-    const data = hours ?? bins(daily, Math.floor((right - x0) / 8.5));
+    const H = W < 480 ? 260 : 340, top = 36, bottom = H - 28, right = W;
+    const data = hours ?? bins(daily, Math.floor((right - 56) / 8.5));
     onSize?.(data.size ?? 1);
     for (const b of data) b.total = Object.values(b.by).reduce((s, v) => s + v[field], 0);
     const peakValue = Math.max(...data.map((b) => b.total)), sum = data.reduce((s, b) => s + b.total, 0);
     const rows = Math.floor((bottom - top) / 8), side = aside(undated?.[field], peakValue || 0, rows, data.length);
     const unit = side.unit || 1 / rows, max = unit * rows, gutter = side.columns ? Math.max(12, W * 0.025) : 0;
+    const mean = sum / data.length, showMean = !hours && data.length > 2 && mean > 0;
+    const factor = field === 'cost' ? f.fromUsd(1) : 1, step = niceStep((max * factor) / 4) / factor, steps = [];
+    for (let v = 0; v <= max; v += step) steps.push(v);
+    // La marge suit la plus longue graduation, sinon un montant à six chiffres passe sur les colonnes.
+    const x0 = Math.max(56, 8 + 6.6 * Math.max(...[...steps, ...(showMean ? [mean] : [])].map((v) => axis(v).length)));
     const slot = (right - x0 - gutter) / (data.length + side.columns), end = x0 + slot * data.length, bw = Math.min(30, slot - Math.max(1.6, Math.min(7, slot * 0.26)));
     const pitch = (bottom - top) / rows, ch = pitch - 2.2, r = Math.min(2, ch / 2, bw / 3);
     const y = (v) => bottom - (v / max) * (bottom - top), mid = (i) => x0 + slot * (i + 0.5);
@@ -82,9 +87,7 @@ export function wave(host, { daily, hours, undated, measure, labels, onPick, onS
       cell(end + gutter + slot * (Math.floor(n / rows) + 0.5) - bw / 2, bottom - ((n % rows) + 1) * pitch + 1.1, bw, ch, r)).join('') }));
     if (block) columns.push(block);
 
-    const mean = sum / data.length, showMean = !hours && data.length > 2 && mean > 0;
-    const factor = field === 'cost' ? f.fromUsd(1) : 1, step = niceStep((max * factor) / 4) / factor, marks = [];
-    for (let v = 0; v <= max; v += step) if (!showMean || Math.abs(y(v) - y(mean)) > 14) marks.push(h('text', { class: 'gradue', x: 0, y: y(v) + 4 }, axis(v)));
+    const marks = steps.filter((v) => !showMean || Math.abs(y(v) - y(mean)) > 14).map((v) => h('text', { class: 'gradue', x: 0, y: y(v) + 4 }, axis(v)));
     const average = showMean && h('g', { class: 'moyenne' }, h('line', { x1: x0, x2: end, y1: y(mean), y2: y(mean) }), h('text', { x: 0, y: y(mean) + 4 }, axis(mean)));
 
     const top1 = data.findIndex((b) => b.total === peakValue), text = show(peakValue), tw = text.length * 7 + 16;
@@ -93,7 +96,8 @@ export function wave(host, { daily, hours, undated, measure, labels, onPick, onS
 
     const every = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor((end - x0) / 84))));
     const crowded = side.columns && slot * side.columns < 80;
-    const ticks = data.map((b, i) => (data.length - 1 - i) % every || (crowded && mid(i) > end - 40) ? null : h('text', { class: 'gradue', x: Math.min(end - 22, mid(i)), y: H - 6, 'text-anchor': 'middle' }, b.tick ?? (daily.length > 200 ? f.monthYear(b.from) : f.dayShort(b.from))));
+    const tick = (b) => b.tick ?? (daily.length > 200 ? f.monthYear(b.from) : f.dayShort(b.from));
+    const ticks = data.map((b, i) => (data.length - 1 - i) % every || (crowded && mid(i) > end - 40) ? null : h('text', { class: 'gradue', x: Math.min(end - 3.3 * tick(b).length, mid(i)), y: H - 6, 'text-anchor': 'middle' }, tick(b)));
     const wide = slot * side.columns, sideLabel = side.columns && h('text', { class: 'gradue', x: right - wide / 2, y: H - 6, 'text-anchor': 'middle' }, wide > 120 ? undated.label : 'sans date');
     const svg = h('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' }, h('defs', null, matrix), h('rect', { x: x0, y: top, width: end - x0, height: bottom - top, fill: 'url(#cellules)' }), columns, average, marks, ticks, sideLabel, peak);
     fill(host, svg);

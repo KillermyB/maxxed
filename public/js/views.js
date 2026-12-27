@@ -237,7 +237,7 @@ export function renderVerdict({ main, base }, ctx) {
   const guessed = t.estimatedCost - (hasFilter() ? 0 : cloudIn);
   const outside = !hasFilter() && paid > 0 ? f.gap(t.cost, covered) : 0;
   const notes = [outside > 0.5 && `dont ${f.cost(outside)} hors abonnement`, guessed > 0.01 && `dont ${f.cost(guessed)} estimés`, main.byModel.some((m) => m.approx && m.cost > 0) && `dont ${f.cost(main.byModel.filter((m) => m.approx).reduce((s, m) => s + m.cost, 0))} au tarif approché`, t.unpricedTokens > 0 && `${f.tokens(t.unpricedTokens)} tokens sans tarif, non comptés`].filter(Boolean);
-  const line = (cls, value, unit, ...text) => h('div', { class: `mot ${cls}${value.includes(',') ? ' decimale' : ''}` }, h('span', { class: 'mot-valeur' }, h('span', null, letters(cls, value), unit && h('small', null, '\u00a0' + unit))), h('span', { class: 'mot-texte' }, text));
+  const line = (cls, value, unit, ...text) => h('div', { class: `mot ${cls}${value.includes(',') ? ' decimale' : ''}${value.length + (unit?.length ?? 0) > 8 ? ' long' : ''}` }, h('span', { class: 'mot-valeur' }, h('span', null, letters(cls, value), unit && h('small', null, '\u00a0' + unit))), h('span', { class: 'mot-texte' }, text));
   fill($('verdict'),
     line('valeur', f.amount(t.cost), f.symbol(), h('b', null, 'au tarif API'), h('span', null, `${f.tokens(t.tokens)} tokens`)),
     hasFilter()
@@ -265,7 +265,7 @@ export function renderVerdict({ main, base }, ctx) {
     return;
   }
   fill(host, h('ul', null, shown.map((s) => h('li', null, h('i', { class: 'pastille ' + providerClass(s.provider) }),
-    h('span', { class: 'abo-nom' }, s.monthlyUsd > 0 && s.label ? s.label : providerName(s.provider), s.provider === 'anthropic' && cloud.projects > 0 && !(cloudIn > 0.005) && !hasFilter() && ', hors cloud'), h('i', { class: 'conduite' }),
+    h('span', { class: 'abo-nom', title: s.label || null }, s.monthlyUsd > 0 && s.label ? s.label : providerName(s.provider), s.provider === 'anthropic' && cloud.projects > 0 && !(cloudIn > 0.005) && !hasFilter() && ', hors cloud'), h('i', { class: 'conduite' }),
     s.monthlyUsd == null ? [h('span', { class: 'mono' }, f.cost(s.apiCost)), h('button', { type: 'button', class: 'lien', onclick: () => ctx.goto('reglages', 'abonnements') }, 'saisir le prix')]
       : [h('span', { class: 'mono' }, s.periodUsd > 0 ? `${f.cost(s.apiCost)} pour ${f.cost(s.periodUsd)}` : `${f.cost(s.apiCost)}, sans abonnement`), s.ratio != null && h('b', null, f.times(s.ratio))]))));
 }

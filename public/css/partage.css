@@ -45,9 +45,10 @@
 @media (max-width: 860px) {
   .partage-corps { display: flex; flex-direction: column; gap: 22px; }
   .partage-reglages { display: contents; }
-  .partage-scene { max-height: 46dvh; }
+  .partage-scene { max-height: 36dvh; }
   /* Les boutons restent sous le pouce pendant qu'on règle. */
   .partage-fin { position: sticky; z-index: 1; bottom: 0; margin: 0 -30px -30px; padding: 12px 30px 18px; background: var(--fond); }
+  .partage-fin::before { content: ""; position: absolute; inset: -24px 0 100%; background: linear-gradient(to top, var(--fond), transparent); pointer-events: none; }
   .fiche .partage-fin .actions { margin: 0; }
   .fiche .partage-fin .message { min-height: 0; margin-top: 8px; } .partage-fin .message:empty { display: none; }
 }
