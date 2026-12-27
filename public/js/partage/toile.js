@@ -4,7 +4,7 @@ import { dessineAvatar } from '../avatar.js';
 import { CELLS } from '../logo.js';
 
 export const TAILLES = { large: [1280, 720], carre: [1080, 1080], haut: [1080, 1920] };
-export const PIC = '#d0ff41', SUR_PIC = '#171714', LIEN = 'github.com/KillermyB/maxxed';
+export const PIC = '#d0ff41', SUR_PIC = '#171714', LIEN = 'maxxed-app.vercel.app';
 export const NUIT = { fond: '#131311', encre: '#f2f0e9', sourd: '#9d9a91', eteint: '#23231f', puce: '#262622', barre: '#55534b' };
 export const JOUR = { fond: '#ffffff', encre: '#171714', sourd: '#6e6d66', eteint: '#f0f0ed', puce: '#f2f2f0', barre: '#c9c7bf' };
 

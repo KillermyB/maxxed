@@ -16,7 +16,8 @@ Object.assign(globalThis, {
   ResizeObserver: class { observe() {} }, IntersectionObserver: class { observe() {} unobserve() {} }, localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
 });
 const { DESSINS, loopLength, loopTime, scene, START } = await import('../public/js/partage/dessins.js');
-const { facts, fileName, streak } = await import('../public/js/partage/faits.js');
+const { facts, fileName, rhythm, streak } = await import('../public/js/partage/faits.js');
+const { grid, place } = await import('../public/js/partage/jours.js');
 const { TAILLES } = await import('../public/js/partage/toile.js');
 const { bare } = await import('../public/js/partage/fabrique.js');
 const { mp4, undate } = await import('../public/js/partage/mp4.js');
@@ -60,7 +61,7 @@ test('vie privée : aucun vrai nom de projet, aucun montant masqué, prénom seu
         for (const s of SECRETS) for (const x of [a, b]) assert.ok(!x.toLowerCase().includes(s.toLowerCase()), `${label} montre un projet`);
         assert.ok(!/[$€]|CHF|£/.test(b), `${label} montre un montant : ${b}`);
         assert.ok(a.includes('Camille') && !b.includes('Camille'), label);
-        assert.ok(a.includes('github.com/KillermyB/maxxed'), label);
+        assert.ok(a.includes('maxxed-app.vercel.app'), label);
       }
     });
     assert.ok(!SECRETS.some((s) => JSON.stringify(facts(CASES.mois).projects).includes(s)));
@@ -93,6 +94,28 @@ test('plus longue série', () => {
   const list = (s) => [...s].map((c) => ({ cost: +c }));
   assert.deepEqual(streak(list('1101110')), { from: 3, n: 3 });
   assert.deepEqual(streak(list('000')), { from: 0, n: 0 });
+});
+
+test('régularité : le cloud, daté à la semaine, ne fait jamais un jour actif', () => {
+  const make = (marks, cloud) => [...marks].map((m, i) => ({ date: day(i), by: { ...(m === '1' && { codex: { cost: 2 + i } }), ...(cloud && { 'claude-cloud': { cost: 50 } }) }, cost: (m === '1' ? 2 + i : 0) + (cloud ? 50 : 0) }));
+  const alone = rhythm(make('1101110', false)), both = rhythm(make('1101110', true));
+  assert.deepEqual([alone.unit, alone.active, alone.of, alone.streak, alone.apart, alone.best.from], ['jour', 5, 7, 3, false, 5]);
+  assert.deepEqual([both.unit, both.active, both.of, both.streak, both.apart, both.best.cost], ['jour', 5, 7, 3, true, 7]);
+  // Du 1er janvier 2026, un jeudi, sur 25 jours : le premier bout de semaine n'est connu que par le cloud, il ne compte pas.
+  const only = rhythm(make('0'.repeat(25), true));
+  assert.deepEqual([only.unit, only.active, only.of, only.best.to - only.best.from], ['semaine', 3, 3, 6]);
+  assert.equal(rhythm(make('000', false)).best, null);
+});
+
+test('jours : la chaîne passe par toutes les places, et deux jours qui se suivent sont voisins', () => {
+  for (const n of [1, 2, 3, 7, 24, 28, 30, 31, 92, 365, 1100]) for (const by of [1, 7]) {
+    const { cols, rows } = grid(n, 676, 454, by), seen = new Set();
+    for (let i = 0; i < n; i++) {
+      const [c, r] = place(i, cols); assert.ok(c >= 0 && c < cols && r < rows); seen.add(`${c}/${r}`);
+      if (i) { const [a, b] = place(i - 1, cols); assert.equal(Math.abs(a - c) + Math.abs(b - r), 1); }
+    }
+    assert.equal(seen.size, n);
+  }
 });
 
 const join = (parts) => new Uint8Array(Buffer.concat(parts));

@@ -5,6 +5,7 @@ import { bins } from '../charts.js';
 import { balance, providerClass, providerName, sides, sourceClass } from '../sources.js';
 import { state, periodName, hasFilter } from '../state.js';
 
+const CLOUD = 'claude-cloud';
 const sum = (by) => Object.values(by).reduce((n, v) => n + v.cost, 0);
 /** Une journée seule se raconte par heures, avec les sources quand la page les connaît. */
 function byHour({ main, hours }) {
@@ -24,12 +25,28 @@ export function streak(list) {
   return best;
 }
 
+/** La régularité, sur ce qui est vraiment daté. Le cloud ne l'est qu'à la semaine, réparti ensuite sur ses jours : il est mis à part (apart).
+ *  Quand il est presque tout l'usage, on compte en semaines plutôt qu'en jours. days : ce qu'il faut dessiner ; from, to : rangs dans days. */
+export function rhythm(days, oneDay) {
+  const measured = days.map((d) => { const by = Object.fromEntries(Object.entries(d.by).filter(([k, v]) => k !== CLOUD && v.cost > 0)); return { ...d, by, cost: sum(by) }; });
+  const apart = days.some((d) => d.by[CLOUD]?.cost > 0), weekly = apart && measured.filter((d) => d.cost > 0).length * 4 < days.length, shown = apart && !weekly ? measured : days;
+  let list = shown.map((d, i) => ({ from: i, to: i, cost: d.cost }));
+  if (weekly) {
+    list = [];
+    days.forEach((d, i) => { if (!i || f.parseDay(d.date).getDay() === 1) list.push({ from: i, to: i, cost: 0 }); const w = list.at(-1); w.to = i; w.cost += d.cost; });
+    // Un bout de semaine dont on ne connaît que le cloud : rien ne dit que l'usage tombe de ce côté-là.
+    list = list.filter((w) => w.to - w.from === 6 || measured.slice(w.from, w.to + 1).some((d) => d.cost > 0) || !days.slice(w.from, w.to + 1).some((d) => d.cost > 0));
+  }
+  const best = list.reduce((a, b) => (b.cost > (a?.cost ?? 0) ? b : a), null);
+  return { unit: oneDay ? 'heure' : weekly ? 'semaine' : 'jour', days: shown, apart: apart && !weekly, active: list.filter((d) => d.cost > 0).length, of: list.length, streak: streak(list).n, best };
+}
+
 export function facts({ main, base, hours }, { amounts = true } = {}) {
   const t = main.totals, filtered = hasFilter(), oneDay = main.range.days === 1;
   const { paying, paid, covered, ratio } = filtered ? { paying: [], paid: 0, covered: 0, ratio: null } : balance(base.subscriptions);
   const days = oneDay ? byHour({ main, hours }) : main.daily.map((d) => ({ date: d.date, by: d.bySource ?? {}, cost: d.cost }));
   const dated = days.reduce((n, d) => n + d.cost, 0), loose = oneDay ? 0 : Math.max(0, t.cost - dated);
-  const who = sides(main.bySource).filter((s) => s.cost > 0), top = days.reduce((a, b) => (b.cost > a.cost ? b : a), days[0]);
+  const who = sides(main.bySource).filter((s) => s.cost > 0);
   const { from, to } = main.range, dates = oneDay ? f.dayFull(from) : `${(from.slice(0, 4) === to.slice(0, 4) ? f.dayShort : f.dayYear)(from)} au ${f.dayYear(to)}`;
   const money = (v) => (amounts ? f.cost(v) : f.pct(v / (t.cost || 1)));
   return {
@@ -40,8 +57,7 @@ export function facts({ main, base, hours }, { amounts = true } = {}) {
     subs: paying.filter((s) => s.apiCost > 0).map((s) => ({ cls: providerClass(s.provider), name: providerName(s.provider), cost: s.apiCost, ratio: s.ratio })),
     share: main.bySource.filter((s) => s.tokens > 0).map((s) => ({ cls: sourceClass(s.key), tokens: s.tokens })),
     bars: (max) => (oneDay ? days.map((d) => ({ by: d.by })) : bins(main.daily, max)),
-    active: days.filter((d) => d.cost > 0).length, streak: streak(days), best: top?.cost > 0 ? days.indexOf(top) : -1,
-    when: (d) => (oneDay ? `${d.hour} h` : f.dayShort(d.date)),
+    rhythm: rhythm(days, oneDay), when: (d) => (oneDay ? `${d.hour} h` : f.dayShort(d.date)),
     projects: main.byProject.map((p) => [p.key ? anonymous(p) : 'Sans projet', p.cost]), models: main.byModel.map((m) => [m.label, m.cost]),
     guessed: t.estimatedCost > 0.5 ? t.estimatedCost : 0,
   };
