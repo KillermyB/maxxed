@@ -1,14 +1,6 @@
 {
 "use strict";
 
-/* Passer live à true une fois le dépôt public et l'installation testée : la commande, le bouton Copier et le lien apparaissent. */
-const RELEASE = {
-  live: false,
-  version: "1.13.0",
-  command: "curl -fsSL https://raw.githubusercontent.com/KillermyB/maxxed/main/install.sh | bash",
-  repo: "https://github.com/KillermyB/maxxed",
-};
-
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const root = document.documentElement;
@@ -38,17 +30,18 @@ const EN = {
   pr1: "Online store", pr2: "Recipe app", pr3: "Club website",
   a1: "Most expensive day", a1v: "Wednesday 14", a2: "Busiest slot", a2v: "Sunday, 9 pm", a3: "Cache reads", a3v: "44% of cost", a4: "Heaviest project", a4v: "Online store", a5: "Month end, at this pace",
   c8: "Analysis · Where your tokens go",
-  i1: "One line in the Terminal and it’s installed.", soon: "The command arrives with the first public release.", copy: "Copy",
+  i1: "One line in the Terminal and it’s installed.", copy: "Copy",
   i2: "macOS 13.5 or later, nothing else to set up. The script checks the downloaded file, puts Maxxed in Applications and never uses sudo. The same line updates it.",
   i3: "Maxxed isn’t notarized by Apple, which is why it installs from the Terminal. The code is open, so you can read it first.",
-  c9: "Install · Apple Silicon and Intel Macs", soonb: "Soon",
+  c9: "Install · Apple Silicon and Intel Macs", ver: "Latest version on GitHub",
   f1: "Am I really saving that money?", f1a: "No, it’s a comparison. Maxxed estimates what the same usage would have cost at public API rates. It isn’t a bill.",
+  f7: "Can I share my number?", f7a: "Yes, as an MP4 video, a GIF or an image, with five designs, three formats, light or dark. It’s all made on your Mac. Your project names never appear, and you choose whether amounts are visible.",
   f2: "What isn’t counted automatically?", f2a: "Whatever runs in the cloud. For Claude projects, you paste their usage report into the app and the amount stays an estimate. Codex cloud sessions aren’t covered.",
   f5: "Where do the quotas come from?", f5a: "Claude’s needs the Claude desktop app on your Mac. ChatGPT’s dates from your last Codex use. Maxxed reads both locally, with no internet request.",
   f4: "What leaves my Mac?", f4a: "Nothing about your usage, your name or your projects. Your logs, database and profile picture stay on your Mac. At launch, then once a day, Maxxed reads two public files on GitHub: the prices and the latest version number. GitHub then sees your IP address, as with any visit. You can turn this off in the settings.",
   f3: "What about Windows, Linux or English?", f3a: "Maxxed only exists on Mac, and its interface is in French.",
   g1: "Maxxed is an independent project. It isn’t affiliated with or endorsed by Anthropic, OpenAI or the other companies mentioned. Names and trademarks belong to their owners.",
-  g2: "Amounts are estimates at public API rates, not bills. The figures on this page are examples.", g3: "© 2026 Maxxed · Free, MIT license",
+  g2: "Amounts are estimates at public API rates, not bills. The figures on this page are examples.", g3: " · Free, MIT license",
 };
 const FR = { cta: "Installer" };
 $$("[data-t]").forEach((el) => { FR[el.dataset.t] ??= el.innerHTML; });
@@ -317,17 +310,9 @@ rows.forEach((li) => { li.addEventListener("pointerenter", () => heat(li)); li.a
 once($(".index"), () => heat(rows[0]));
 
 /* ---------------------------------------------------------------- 7. Installer */
-function release() {
-  if (!RELEASE.live) return;
-  $("#commande").textContent = RELEASE.command;
-  $("#copier").hidden = false;
-  $("#depot").href = RELEASE.repo; $("#depot").hidden = false;
-  const state = $("#etat");
-  state.innerHTML = `Version ${RELEASE.version} · <a href="${RELEASE.repo}">GitHub</a>`;
-}
 $("#copier").addEventListener("click", async (e) => {
   const b = e.currentTarget;
-  try { await navigator.clipboard.writeText(RELEASE.command); } catch { getSelection().selectAllChildren($("#commande")); return; }
+  try { await navigator.clipboard.writeText($("#commande").textContent); } catch { getSelection().selectAllChildren($("#commande")); return; }
   b.classList.add("ok"); b.textContent = t().copied;
   setTimeout(() => { b.classList.remove("ok"); b.innerHTML = (lang === "fr" ? FR : EN).copy; }, 1800);
 });
@@ -643,6 +628,77 @@ forms = (() => {
   return { tint, go(i) { if (i === mode && w) return; mode = i; since = performance.now(); if (!w) return; place(); if (still) { cells.forEach((c) => Object.assign(c, { x: c.tx, y: c.ty, w: c.tw, h: c.th })); paintForms(); } else act(run); } };
 })();
 
+/* ---------------------------------------------------------------- Signature : le logo Myrak vit comme dans le pied de page de myrak.ch */
+{
+  const link = $(".myrak"), mark = $("svg", link), dot = $(".point", mark);
+  const glyphs = $$("path", mark).filter((p) => p !== dot).map((el) => ({ el, b: el.getBBox(), lift: 0, tilt: 0 })).sort((a, b) => a.b.x - b.b.x);
+  const o = dot.getBBox(), home = { x: o.x + o.width / 2, y: o.y + o.height / 2 }, r = o.width / 2, lag = { x: 0, y: 0, s: 1 };
+  let at = null, hopping = false;
+  if (still) link.classList.add("la");
+  else {
+    /* Au survol : une vague, puis chaque lettre se penche vers le pointeur et le point le suit avec un peu de retard. */
+    const lean = (now, dt) => {
+      const e = 1 - Math.exp(-dt * 10.5), f = 1 - Math.exp(-dt * 8);
+      let busy = false;
+      const ease = (s, k, to, by) => { s[k] += (to - s[k]) * by; if (Math.abs(to - s[k]) > 0.01) busy = true; else s[k] = to; };
+      for (const g of glyphs) {
+        const d = at ? (at.x - g.b.x - g.b.width / 2) / 286 : 0, pull = at ? Math.exp(-((d / 0.11) ** 2)) : 0;
+        ease(g, "lift", pull * 11, e); ease(g, "tilt", clamp(d * 9, -1, 1) * pull * 7, e);
+        g.el.style.translate = `0 ${(-g.lift).toFixed(2)}px`; g.el.style.rotate = `${g.tilt.toFixed(2)}deg`;
+      }
+      if (!hopping) {
+        const near = at ? Math.exp(-((Math.hypot(at.x - home.x, at.y - home.y) / 40) ** 2)) : 0;
+        ease(lag, "x", at ? clamp((at.x - home.x) * 0.05, -7, 5) : 0, f); ease(lag, "y", at ? clamp((at.y - home.y) * 0.12, -9, 3) : 0, f); ease(lag, "s", 1 + near * 0.08, f);
+        dot.style.translate = `${lag.x.toFixed(2)}px ${lag.y.toFixed(2)}px`; dot.style.scale = lag.s.toFixed(3);
+      }
+      return busy;
+    };
+    const wave = () => glyphs.forEach((g, i) => g.el.animate([
+      { transform: "translateY(0) scale(1, 1)" }, { transform: "translateY(-12px) scale(.94, 1.08)", offset: 0.38 },
+      { transform: "translateY(1px) scale(1.06, .92)", offset: 0.7 }, { transform: "translateY(0) scale(1, 1)" },
+    ], { duration: 620, delay: i * 70, easing: "cubic-bezier(.3, .7, .4, 1)" }));
+    /* Le point saute de lettre en lettre, k a r y m, puis revient d'un grand bond à sa place. */
+    const hop = () => {
+      if (hopping) return;
+      hopping = true;
+      lag.x = lag.y = 0; lag.s = 1; dot.style.translate = dot.style.scale = "";
+      const stops = [{ x: 0, y: 0 }, ...[...glyphs].reverse().map((g) => ({ x: g.b.x + g.b.width / 2 - home.x, y: g.b.y - r - home.y, ms: 340, lift: 14, g })), { x: 0, y: 0, ms: 760, lift: 30 }];
+      const total = stops.reduce((s, p) => s + (p.ms || 0), 0), xs = [], ys = [];
+      let t = 0;
+      stops.slice(1).forEach((to, i) => {
+        const was = stops[i], a = t / total, b = (t + to.ms) / total;
+        t += to.ms;
+        xs.push({ offset: a, transform: `translateX(${was.x.toFixed(2)}px)` });
+        ys.push({ offset: a, transform: `translateY(${was.y.toFixed(2)}px)`, easing: "cubic-bezier(.25, .6, .45, 1)" }, { offset: (a + b) / 2, transform: `translateY(${(Math.min(was.y, to.y) - to.lift).toFixed(2)}px)`, easing: "cubic-bezier(.55, 0, .75, .4)" });
+        setTimeout(note, t - 8, to.g ? 5 + i * 1.6 : 3, 14);
+        if (to.g) to.g.el.animate([{ transform: "scale(1, 1)" }, { transform: "scale(1.05, .9)", offset: 0.3 }, { transform: "scale(1, 1)" }], { duration: 320, delay: t - 10, easing: "cubic-bezier(.3, .7, .4, 1)" });
+      });
+      xs.push({ offset: 1, transform: "translateX(0px)" }); ys.push({ offset: 1, transform: "translateY(0px)" });
+      dot.animate(xs, { duration: total });
+      dot.animate(ys, { duration: total, composite: "add" }).finished.catch(() => {}).then(() => {
+        dot.animate([{ transform: "scale(1.25, .75)" }, { transform: "scale(.94, 1.06)", offset: 0.45 }, { transform: "scale(1, 1)" }], { duration: 300, easing: "ease-out" });
+        hopping = false; act(lean);
+      });
+    };
+    const units = (e) => { const b = mark.getBoundingClientRect(); return { x: ((e.clientX - b.left) / b.width) * 286, y: ((e.clientY - b.top) / b.height) * 87 }; };
+    if (fine) {
+      link.addEventListener("pointerenter", (e) => { at = units(e); wave(); setTimeout(hop, 480); act(lean); });
+      link.addEventListener("pointermove", (e) => { at = units(e); act(lean); }, { passive: true });
+      link.addEventListener("pointerleave", () => { at = null; act(lean); });
+    }
+    link.addEventListener("focus", () => { if (link.matches(":focus-visible")) hop(); });
+    /* À l'arrivée : les lettres montent une à une, le point tombe en dernier, puis fait son tour. */
+    once(link, () => {
+      link.classList.add("la");
+      const rise = { duration: 900, easing: "cubic-bezier(.34, 1.4, .64, 1)", fill: "backwards" };
+      mark.animate([{ clipPath: "inset(-60% -10% 0 -10%)" }, { clipPath: "inset(-60% -10% 0 -10%)" }], { duration: 1300 });
+      glyphs.forEach((g, i) => g.el.animate([{ translate: "0 150%" }, { translate: "0 0" }], { ...rise, delay: i * 90 }));
+      dot.animate([{ translate: "0 -240%", opacity: 0 }, { opacity: 1, offset: 0.2 }, { translate: "0 0", opacity: 1 }], { duration: 700, delay: 620, easing: "cubic-bezier(.3, 1.7, .55, 1)", fill: "backwards" });
+      setTimeout(hop, 1700);
+    }, 0.6);
+  }
+}
+
 /* Sommaire : le lime suit la tuile en cours de lecture. */
 const links = $$("#sommaire a"), targets = links.map((a) => $(a.getAttribute("href")));
 let ticking = 0;
@@ -671,7 +727,7 @@ function speak(next, first) {
   $("#a5v").textContent = usd(1180);
   $$(".nom").forEach((el, i) => { el.textContent = project(el, i); });
   $("#w-live").textContent = last ? `+${usd(last, 2)} ${t().now}` : t().ok;
-  multiple(mult, true); paintDay(true); log(); axis(); plans(); unpoint(); dotsRest(); roll(); hug(); clock(); release(); readTheme(); say(step); hear(); tally();
+  multiple(mult, true); paintDay(true); log(); axis(); plans(); unpoint(); dotsRest(); roll(); hug(); clock(); readTheme(); say(step); hear(); tally();
 }
 $$("[data-lang-set]").forEach((b) => b.addEventListener("click", () => { if (b.dataset.langSet !== lang) speak(b.dataset.langSet); }));
 
