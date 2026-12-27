@@ -5,16 +5,18 @@
   </picture>
 </p>
 
-<p align="center">Est-ce que tes abonnements Claude et ChatGPT sont rentables ?<br>Maxxed compte les tokens de tes agents de code et compare leur prix au tarif API à ce que tu paies.</p>
+<h3 align="center">Ton abonnement IA, tu en tires combien ?</h3>
 
-<p align="center"><a href="#installer">Installer</a> · <a href="#ce-que-lapp-lit">Agents lus</a> · <a href="#vie-privée">Vie privée</a> · <a href="#in-english">In English</a></p>
+<p align="center">Une app Mac gratuite qui lit l'usage de tes agents de code, le chiffre au tarif API<br>et te dit combien de fois tu as rentabilisé tes abonnements Claude et ChatGPT.</p>
+
+<p align="center"><a href="https://maxxed-app.vercel.app"><b>Voir le site</b></a> · <a href="#installer">Installer</a> · <a href="#ce-que-lapp-montre">Ce qu'elle montre</a> · <a href="#vie-privée">Vie privée</a> · <a href="#in-english">In English</a></p>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/apercu-sombre.webp">
-  <img src="docs/images/apercu-clair.webp" alt="L'aperçu de Maxxed sur trente jours : le total au tarif API, le prix des abonnements, le rapport entre les deux, et l'usage jour par jour et projet par projet.">
+  <img src="docs/images/apercu-clair.webp" alt="L'aperçu de Maxxed sur trente jours : 1 574 $ au tarif API, 118 $ d'abonnements, soit douze fois leur prix, et l'usage jour par jour.">
 </picture>
 
-<sub>Toutes les images de cette page viennent de données inventées.</sub>
+<p align="center"><sub>Toutes les images de cette page viennent de données inventées.</sub></p>
 
 ## Installer
 
@@ -24,13 +26,17 @@ Colle cette ligne dans le Terminal :
 curl -fsSL https://raw.githubusercontent.com/KillermyB/maxxed/main/install.sh | bash
 ```
 
-Il faut un Mac avec macOS 13.5 ou plus récent, Apple Silicon ou Intel. Tout est dans l'app (46 Mo à télécharger). Au premier lancement, Maxxed cherche tes agents et te demande ce que tu paies.
+- **Il te faut** un Mac avec macOS 13.5 ou plus récent, Apple Silicon ou Intel. Tout est dans l'app (46 Mo à télécharger).
+- **Le script** contrôle la somme SHA-256 du fichier et ne demande jamais ton mot de passe.
+- **Pour mettre à jour**, relance la même ligne. Tes données ne bougent pas.
+
+Au premier lancement, Maxxed cherche tes agents et te demande ce que tu paies.
 
 <img src="docs/images/premier-lancement.webp" alt="Le premier lancement : le nombre de sessions trouvées, puis la liste des agents présents sur ce Mac." width="640">
 
-Le script contrôle la somme SHA-256 du fichier et ne demande jamais ton mot de passe. La même ligne met l'app à jour, sans toucher à tes données.
-
-### À la main
+<details>
+<summary><b>Installer à la main, sans le Terminal</b></summary>
+<br>
 
 1. Télécharge le `.zip` de la [dernière version](https://github.com/KillermyB/maxxed/releases/latest) : `arm64` pour une puce Apple, `x64` pour un Mac Intel. Prends bien celui de ta puce : macOS 28 n'ouvrira plus les apps Intel.
 2. Ouvre-le, glisse Maxxed dans Applications, puis lance l'app. macOS la bloque : elle n'est pas notarisée par Apple, ce qui demande un compte développeur payant.
@@ -38,7 +44,27 @@ Le script contrôle la somme SHA-256 du fichier et ne demande jamais ton mot de 
 
 C'est la [marche à suivre d'Apple](https://support.apple.com/fr-fr/guide/mac-help/mh40617/mac). Un Mac géré par une entreprise peut l'interdire. La ligne `curl` évite ce blocage : contrairement à un navigateur, elle ne marque pas le fichier comme « à contrôler ».
 
-## Ce que l'app lit
+</details>
+
+## Ce que l'app montre
+
+<img src="docs/images/widget.webp" alt="Le widget de la barre des menus : le coût du jour, les sept derniers jours et les quotas de la semaine." width="300" align="right">
+
+- **Ton multiple.** Ce que ton usage aurait coûté à l'API, divisé par le prix de tes abonnements.
+- **Où partent tes tokens.** Par jour, par projet, par modèle et par session.
+- **Le coût du jour, dans la barre des menus.** Un clic, ou ⌃⌥T, ouvre le résumé.
+- **Tes quotas de la semaine.** D'après le dernier relevé gardé par l'app Claude et par Codex.
+- **Un mode anonyme.** Il masque les noms de tes projets.
+
+<br clear="right">
+
+### Partager ton chiffre
+
+« Partager » fait une vidéo, un GIF ou une image, sur ton Mac, avec cinq dessins au choix. Les projets y restent toujours anonymes, et tu choisis si les montants se voient.
+
+<img src="docs/images/partage.gif" alt="Un des cinq dessins à partager : un carré vaut le prix des abonnements, et les carrés s'empilent jusqu'à douze fois ce prix." width="560">
+
+## Les agents lus
 
 | Agent | Journaux sur ton Mac |
 | --- | --- |
@@ -51,23 +77,13 @@ C'est la [marche à suivre d'Apple](https://support.apple.com/fr-fr/guide/mac-he
 
 Rien à brancher : Maxxed trouve seul ceux que tu utilises. Il lit leurs journaux sans jamais les modifier et garde sa propre base, donc l'historique reste même si un agent efface le sien. OpenCode, Qwen Code et Pi passent par plusieurs fournisseurs : ils comptent dans les totaux, pas dans la rentabilité d'un abonnement.
 
-<img src="docs/images/widget.webp" alt="Le widget de la barre des menus : le coût du jour, les sept derniers jours et les quotas de la semaine." width="300" align="right">
-
-Dans la barre des menus, un clic (ou ⌃⌥T) ouvre le résumé du jour. Tu y vois aussi où en sont tes quotas de la semaine, d'après le dernier relevé gardé par l'app Claude et par Codex.
-
-« Partager » fait une vidéo, un GIF ou une image de tes chiffres, sur ton Mac, avec cinq dessins au choix. Les projets y restent toujours anonymes, et tu choisis si les montants se voient.
-
-<img src="docs/images/partage.gif" alt="Un des cinq dessins à partager : un carré vaut le prix des abonnements, et les carrés s'empilent jusqu'à onze fois ce prix." width="480">
-
-### Ses limites
+## Ce qu'il faut savoir
 
 - **Les montants ne sont pas une facture.** C'est ce que le même usage aurait coûté à l'API, au tarif public. Ton abonnement, lui, a un prix fixe.
 - **Le cloud de Claude ne laisse rien sur ton Mac.** Pour l'ajouter, copie le rapport d'usage de chaque projet et colle-le dans l'app. Il ne se met pas à jour seul.
 - **claude.ai et ChatGPT** ne donnent pas leurs tokens. À partir de leur export officiel, Maxxed en fait une estimation, toujours affichée comme telle.
 - **Claude Code et Codex ont été vérifiés sur de vrais journaux.** Gemini CLI, OpenCode, Qwen Code et Pi sont nouveaux : écrits d'après le code source de chaque outil, pas encore vérifiés chez quelqu'un. Compare avec `/stats` (Gemini CLI, Qwen Code) ou `opencode stats`, et [ouvre un ticket](https://github.com/KillermyB/maxxed/issues) si ça ne colle pas. [Détails et agents écartés](docs/COUVERTURE-AUTRES.md).
 - **Les tarifs sont relevés à la main** sur les pages officielles. Un modèle inconnu s'affiche « sans tarif » et ne compte pas dans le total.
-
-<br clear="right">
 
 ## Vie privée
 
@@ -120,6 +136,8 @@ Maxxed est sous licence [MIT](LICENSE), par [Killermy](https://github.com/Killer
 Maxxed n'est lié ni à Anthropic, ni à OpenAI, ni à Google.
 
 ## In English
+
+**How much do you get out of your AI plan?** There is an [English page](https://maxxed-app.vercel.app/en) with the details.
 
 Maxxed is a small Mac app that counts the tokens your coding agents use (Claude Code, Codex, Gemini CLI, OpenCode, Qwen Code and Pi) and compares what they would cost at public API prices with what you pay for your Claude and ChatGPT subscriptions. The interface is in French.
 
