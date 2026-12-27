@@ -1,7 +1,7 @@
 // La toile commune aux dessins à partager. Tout dépend du temps donné, jamais de l'horloge : chaque image se recalcule à l'identique.
 import { h } from '../dom.js';
 import { dessineAvatar } from '../avatar.js';
-import { CELLS } from '../logo.js';
+import { CELLS, PEAK, peakBar } from '../logo.js';
 
 export const TAILLES = { large: [1280, 720], carre: [1080, 1080], haut: [1080, 1920] };
 export const PIC = '#d0ff41', SUR_PIC = '#171714', LIEN = 'maxxed-app.vercel.app';
@@ -128,12 +128,12 @@ export function toile({ format, light, ink, avatar, name }) {
       if (t > 0.06) { g.save(); g.translate(cx, y); g.rotate(turn * (2 - k)); g.scale(mix(0.4, 1, k), mix(0.4, 1, k)); s.text(text, 0, size * 0.35, { size, weight: 600, tight: -0.02, color: SUR_PIC, align: 'center' }); g.restore(); }
       return bw;
     },
-    /** Jeton du logo, en une encre. */
+    /** Jeton du logo : une encre, et son sommet d'un trait lime. */
     token(x, y, side, t) {
       g.save(); g.translate(x, y); g.scale(side / 612, side / 612); g.beginPath(); g.arc(306, 306, 306, 0, 7); g.clip();
-      const on = [], off = [];
-      for (const k of CELLS) (k.on && spring(t - k.c * 0.03) * 12 > k.r ? on : off).push([k.x, k.y, k.w, k.h]);
-      s.cells(C.encre, on, 9); g.globalAlpha = 0.16; s.cells(C.encre, off, 9);
+      const on = [], off = [], top = spring(t - PEAK * 0.03) * 11;
+      for (const k of CELLS) if (k.c !== PEAK || k.r >= top) (k.on && k.c !== PEAK && spring(t - k.c * 0.03) * 12 > k.r ? on : off).push([k.x, k.y, k.w, k.h]);
+      s.cells(C.encre, on, 9); if (top > 0) s.box(...peakBar(top), 12, PIC); g.globalAlpha = 0.16; s.cells(C.encre, off, 9);
       g.restore();
     },
     /** Le nom : les lettres poussent, le bout du d touche le plafond. pull : le d s'étire. */

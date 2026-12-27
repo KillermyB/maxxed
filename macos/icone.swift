@@ -15,7 +15,7 @@ struct Palette { var off, base, top, peak: String }
 let citron = Palette(off: "#45443c", base: "#f5f3ec", top: "#e08a55", peak: "#d0ff41")
 
 /// Le jeton : un groupe .colonne par colonne, du bas vers le haut, cellules .eteinte puis .allumee.
-func token(_ p: Palette, faint: Bool = false, heights: [Int] = lit, accents: [Int] = accent, peakAt: Int? = peak) -> String {
+func token(_ p: Palette, faint: Bool = false, heights: [Int] = lit, accents: [Int] = accent, peakAt: Int? = peak, solid: Bool = false) -> String {
     var body = ""
     for c in 0..<columns {
         var off = "", on = ""
@@ -27,6 +27,11 @@ func token(_ p: Palette, faint: Bool = false, heights: [Int] = lit, accents: [In
             }
             off += r < heights[c] ? "" : cell("eteinte", p.off, faint ? " opacity=\".24\"" : "")
             if r < heights[c] { on += cell("allumee", c == peakAt ? p.peak : r >= heights[c] - accents[c] ? p.top : p.base, " style=\"--c:\(c);--r:\(r)\"") }
+        }
+        // En petit, le sommet est un trait plein : découpé en cellules, son lime se perdrait.
+        if solid, c == peakAt {
+            let tall = CGFloat(heights[c]) * pitch
+            on = "<rect class=\"allumee\" x=\"\(n(center - radius + CGFloat(c) * slot + 4))\" y=\"\(n(center + radius - tall + 5.5))\" width=\"\(n(slot - 8))\" height=\"\(n(tall + 6))\" rx=\"12\" fill=\"\(p.peak)\"/>"
         }
         body += "<g class=\"colonne\">\(off)\(on)</g>"
     }
@@ -182,6 +187,12 @@ func small(_ tint: String) -> String {
     let (text, right) = wordmark(0, rise, tint, lime, compact)
     return svg(0, 0, right, rise, text)
 }
+/// La signature des images à partager : le jeton en une encre, son sommet d'un trait lime, puis le nom. Jeton et mot reposent sur la même ligne.
+func signature(_ tint: String) -> String {
+    let side: CGFloat = 0.84, mark = token(Palette(off: tint, base: tint, top: tint, peak: lime), faint: true, solid: true)
+    let (text, right) = wordmark(rise * 1.12, rise, tint, lime, compact)
+    return svg(0, 0, right, rise, "<defs>\(clip)</defs><g transform=\"translate(0 \(n(rise * (1 - side)))) scale(\(side)) translate(\(n(radius - center)) \(n(radius - center)))\">\(mark)</g>\(text)")
+}
 // Version animée : les colonnes montent cellule par cellule, le pic en dernier.
 let motion = """
 <style>.allumee{animation:allume 260ms cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(var(--c)*55ms + var(--r)*42ms);transform-box:fill-box;transform-origin:center bottom}\
@@ -214,6 +225,8 @@ let files: [(String, String)] = [
     ("maxxed-texte-blanc", name(paper, paper)),
     ("maxxed-nom-sur-clair", name(ink, mark: token(onLight))),
     ("maxxed-nom-sur-sombre", name(paper, mark: token(citron))),
+    ("maxxed-signature-sur-clair", signature(ink)),
+    ("maxxed-signature-sur-sombre", signature(paper)),
 ]
 try! FileManager.default.createDirectory(atPath: "brand", withIntermediateDirectories: true)
 for (file, text) in files { try! text.write(toFile: "brand/\(file).svg", atomically: true, encoding: .utf8) }
