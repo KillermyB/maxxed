@@ -3,20 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Maxxed</title>
-<meta name="description" content="L’app Mac gratuite qui chiffre ton usage de Claude Code et de Codex au tarif API, et le compare au prix de tes abonnements.">
-<meta name="claude:search" content="Site de présentation de Maxxed, une app Mac qui compare l'usage de Claude Code et de Codex au prix des abonnements. Ouverture typographique avec un mot étirable, puis démos interactives : graphique en cellules, multiple, widget de barre des menus, quotas et mode anonyme.">
-<meta property="og:title" content="Maxxed">
-<meta property="og:description" content="Combien vaut vraiment ton abonnement IA ? L’app Mac qui compte tes tokens.">
+<title>Maxxed · Ton abonnement IA, tu en tires combien ?</title>
+<meta name="description" content="App Mac gratuite qui chiffre ton usage de Claude Code et de Codex au tarif API, et te dit combien de fois tu as rentabilisé tes abonnements IA.">
+<meta property="og:title" content="Ton abonnement IA, tu en tires combien ?">
+<meta property="og:site_name" content="Maxxed">
+<meta property="og:description" content="Maxxed lit ton usage de Claude Code et de Codex sur ton Mac, et te dit combien de fois tu as rentabilisé tes abonnements. Gratuit.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://maxxed-app.vercel.app/">
 <meta property="og:image" content="https://maxxed-app.vercel.app/assets/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Maxxed">
 <meta property="og:locale" content="fr_CH">
+<meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://maxxed-app.vercel.app/">
-<link rel="icon" href="assets/icone.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="fr" href="https://maxxed-app.vercel.app/">
+<link rel="alternate" hreflang="en" href="https://maxxed-app.vercel.app/en">
+<link rel="alternate" hreflang="x-default" href="https://maxxed-app.vercel.app/en">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131311" media="(prefers-color-scheme: dark)">
 <link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -24,6 +34,32 @@
 (function(){var h=document.documentElement,t;try{t=localStorage.getItem("maxxed-theme")}catch(_){}
 if(t!=="dark"&&t!=="light")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";
 h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
+</script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "SoftwareApplication",
+ "name": "Maxxed",
+ "url": "https://maxxed-app.vercel.app/",
+ "description": "App Mac gratuite qui chiffre ton usage de Claude Code et de Codex au tarif API, et le compare au prix de tes abonnements.",
+ "applicationCategory": "DeveloperApplication",
+ "operatingSystem": "macOS 13.5",
+ "image": "https://maxxed-app.vercel.app/assets/icone-512.png",
+ "downloadUrl": "https://github.com/KillermyB/maxxed/releases/latest",
+ "license": "https://github.com/KillermyB/maxxed/blob/main/LICENSE",
+ "inLanguage": "fr",
+ "isAccessibleForFree": true,
+ "offers": {
+  "@type": "Offer",
+  "price": "0",
+  "priceCurrency": "USD"
+ },
+ "publisher": {
+  "@type": "Organization",
+  "name": "Myrak",
+  "url": "https://myrak.ch"
+ }
+}
 </script>
 </head>
 <body>
@@ -56,9 +92,9 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
   </div>
   <div class="article">
     <p data-enter data-t="p1">Chaque mois, tu paies le même prix. Derrière, chaque demande à Claude Code ou à Codex consomme des tokens, et ces tokens ont un tarif public.</p>
-    <p data-enter data-t="p2">Maxxed lit cet usage sur ton Mac, le chiffre au tarif API et te rend un seul nombre : combien de fois tu as rentabilisé tes abonnements.</p>
+    <p data-enter data-t="p2">Maxxed lit cet usage sur ton Mac, le chiffre au tarif API et te rend un seul nombre : combien de fois tu as rentabilisé tes abonnements.</p>
   <div class="agir" data-enter>
-  <p class="fil"><span data-t="fil1">À 100 $ par mois, déjà</span> <b id="fil">0,0000 $</b> <span data-t="fil2">depuis ton arrivée</span></p>
+  <p class="fil"><span data-t="fil1">À 100 $ par mois, déjà</span> <b id="fil">0,0000 $</b> <span data-t="fil2">depuis ton arrivée</span></p>
   <div class="actions">
     <a class="xb" href="#installer" data-magnetic="0.25" data-roll="cta">Installer</a>
     <button class="sp" type="button" data-magnetic="0.2">
@@ -90,7 +126,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
     </div>
     <div class="graph" id="graph"><div class="cols" id="cols"></div><div class="axe mono" id="axe"></div><div class="tip" id="tip" role="status"></div></div>
   </div>
-  <div class="caption"><h2 id="c1">Par semaine · ChatGPT en bas, Claude au-dessus</h2><span data-t="ex">Chiffres d’exemple</span></div>
+  <div class="caption"><div><h2 data-t="c0">Tout ton usage, en un coup d’œil</h2><p id="c1">Par semaine · ChatGPT en bas, Claude au-dessus</p></div><span data-t="ex">Chiffres d’exemple</span></div>
 </section>
 
 <div class="split">
@@ -142,7 +178,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
         <p><span class="mono">03 / 03</span><span data-t="n3">Le total se mesure au prix de tes abonnements, au prorata des jours suivis.</span></p>
       </div>
     </div>
-    <div class="caption"><h2 data-t="c2">Comment ça marche</h2><span data-t="c2b">Trois étapes</span></div>
+    <div class="caption"><div><h2 data-t="c2">Comment ça marche</h2><p data-t="c2b">Trois étapes, toutes sur ton Mac. Touche un mot pour lire la sienne.</p></div></div>
   </section>
 
   <section class="card" data-enter>
@@ -160,7 +196,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
         <button type="button" aria-pressed="false" data-p="200"></button>
       </div>
     </div>
-    <div class="caption"><h2 data-t="c4">Le multiple · Une colonne vaut un abonnement</h2><span data-t="c4b">Glisse pour essayer</span></div>
+    <div class="caption"><div><h2 data-t="c4">Le multiple</h2><p data-t="c4b">Chaque colonne vaut une fois le prix de ton abonnement. Glisse pour essayer.</p></div><span data-t="ex">Chiffres d’exemple</span></div>
   </section>
 
   <section class="card" data-enter>
@@ -176,7 +212,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
         <div class="w-days" id="w-days" aria-hidden="true"></div>
       </div>
     </div>
-    <div class="caption"><h2 data-t="c5">Barre des menus · Les dollars tombent en direct</h2><span data-t="ex">Chiffres d’exemple</span></div>
+    <div class="caption"><div><h2 data-t="c5">Dans ta barre des menus</h2><p data-t="c5b">Le coût du jour monte pendant que tes agents travaillent.</p></div><span data-t="ex">Chiffres d’exemple</span></div>
   </section>
 
   <div class="pair">
@@ -185,7 +221,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
         <div class="quota"><span class="q-name"><i class="g"></i>ChatGPT</span><b class="q-val" data-q="22">0</b><div class="q-bar g" data-q="22" data-now="38"></div></div>
         <div class="quota"><span class="q-name"><i class="c"></i>Claude</span><b class="q-val" data-q="61">0</b><div class="q-bar c" data-q="61" data-now="38"></div></div>
       </div>
-      <div class="caption"><h2 data-t="c6">Quotas de la semaine</h2><span data-t="c6b">Le trait : le temps passé</span></div>
+      <div class="caption"><div><h2 data-t="c6">Quotas de la semaine</h2><p data-t="c6b">Le trait marque le temps passé. S’il est dépassé, tu consommes plus vite que la semaine.</p></div></div>
     </section>
     <section class="card" data-enter>
       <div class="tile anon" id="anon">
@@ -196,7 +232,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
         </ul>
         <button class="switch" id="anon-btn" type="button" role="switch" aria-checked="false"><span class="knob"></span><span data-t="anon">Mode anonyme</span></button>
       </div>
-      <div class="caption"><h2 data-t="c7">Partager sans tout dire</h2><span data-t="c7b">Noms masqués</span></div>
+      <div class="caption"><div><h2 data-t="c7">Partager sans tout dire</h2><p data-t="c7b">Un bouton, et les noms de tes projets disparaissent.</p></div></div>
     </section>
   </div>
 
@@ -204,13 +240,13 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
     <div class="tile index" id="analyse">
       <ul>
         <li><span data-t="a1">Jour le plus cher</span><i></i><em data-t="a1v">mercredi 14</em></li>
-        <li><span data-t="a2">Créneau le plus chargé</span><i></i><em data-t="a2v">dimanche, 21 h</em></li>
-        <li><span data-t="a3">Relecture du cache</span><i></i><em data-t="a3v">44 % du coût</em></li>
+        <li><span data-t="a2">Créneau le plus chargé</span><i></i><em data-t="a2v">dimanche, 21 h</em></li>
+        <li><span data-t="a3">Relecture du cache</span><i></i><em data-t="a3v">44 % du coût</em></li>
         <li><span data-t="a4">Projet qui pèse le plus</span><i></i><em data-t="a4v">Boutique en ligne</em></li>
         <li><span data-t="a5">Fin du mois, à ce rythme</span><i></i><em id="a5v"></em></li>
       </ul>
     </div>
-    <div class="caption"><h2 data-t="c8">Analyse · Où partent tes tokens</h2><span data-t="ex">Chiffres d’exemple</span></div>
+    <div class="caption"><div><h2 data-t="c8">Où partent tes tokens</h2><p data-t="c8b">Le jour, l’heure et le projet qui pèsent le plus, et ta fin de mois à ce rythme.</p></div><span data-t="ex">Chiffres d’exemple</span></div>
   </section>
 
   <section class="card" data-enter>
@@ -218,7 +254,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
       <ol>
         <li><span class="mono">01</span><h3 data-t="l1">Trouver</h3>
           <div class="l-c"><p class="trouve"><i class="c"></i>Claude Code <b data-t="found">trouvé</b></p><p class="trouve"><i class="g"></i>Codex <b data-t="found">trouvé</b></p>
-            <p class="l-n" data-t="l1n">Nouveau, pas encore vérifié chez quelqu’un qui les utilise : Gemini CLI, OpenCode, Qwen Code et Pi.</p></div></li>
+            <p class="l-n" data-t="l1n">Nouveau, pas encore vérifié chez quelqu’un qui les utilise : Gemini CLI, OpenCode, Qwen Code et Pi.</p></div></li>
         <li><span class="mono">02</span><h3 data-t="l2">Choisir</h3>
           <div class="l-c"><div class="l-p"><span>Claude</span><div class="seg" id="abo-c" role="group" aria-label="Claude"><span class="seg-mark" aria-hidden="true"></span><button type="button" aria-pressed="false" data-p="20"></button><button type="button" aria-pressed="true" data-p="100"></button><button type="button" aria-pressed="false" data-p="200"></button></div></div>
             <div class="l-p"><span>ChatGPT</span><div class="seg deux" id="abo-g" role="group" aria-label="ChatGPT"><span class="seg-mark" aria-hidden="true"></span><button type="button" aria-pressed="true" data-p="20"></button><button type="button" aria-pressed="false" data-p="200"></button></div></div></div></li>
@@ -226,27 +262,31 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
           <div class="l-c l-x"><span class="badge" id="l-x"></span><label class="avatar"><input class="sr" type="file" accept="image/*" id="photo"><span class="rond" id="rond"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></span><span data-t="photo">Avec ta photo<br>ou ton avatar</span></label></div></li>
       </ol>
     </div>
-    <div class="caption"><h2 data-t="c10">Premier lancement · Trois étapes</h2><span data-t="ex">Chiffres d’exemple</span></div>
+    <div class="caption"><div><h2 data-t="c10">Premier lancement</h2><p data-t="c10b">Maxxed trouve tes agents, tu choisis tes abonnements, et ton multiple s’affiche.</p></div><span data-t="ex">Chiffres d’exemple</span></div>
   </section>
 
   <section class="card" id="installer" data-enter>
     <div class="tile install">
       <p class="big" data-t="i1">Une ligne dans le Terminal, et c’est installé.</p>
-      <div class="term"><code id="commande">curl -fsSL https://raw.githubusercontent.com/KillermyB/maxxed/main/install.sh | bash</code><button class="chipbtn" id="copier" type="button" data-t="copy">Copier</button></div>
-      <p class="small" data-t="i2">macOS 13.5 ou plus récent, rien d’autre à préparer. Le script vérifie le fichier téléchargé, place Maxxed dans Applications et n’utilise jamais sudo. La même ligne sert à mettre à jour.</p>
-      <p class="small" data-t="i3">Maxxed n’est pas validée par Apple, d’où le passage par le Terminal. Le code est ouvert : tu peux le lire avant.</p>
+      <div class="term"><div class="term-haut"><span class="mono">Terminal</span><button class="chipbtn" id="copier" type="button" data-t="copy">Copier</button></div><code id="commande">curl -fsSL https://raw.githubusercontent.com/KillermyB/maxxed/main/install.sh | bash</code></div>
+      <ul class="faits">
+        <li data-t="i2">Rien d’autre à préparer : tout est dans l’app.</li>
+        <li data-t="i4">Le script vérifie le fichier téléchargé et n’utilise jamais sudo.</li>
+        <li data-t="i5">La même ligne sert à mettre à jour, sans toucher à tes données.</li>
+        <li data-t="i3">Maxxed n’est pas validée par Apple, d’où le passage par le Terminal. Le code est ouvert : tu peux le lire avant.</li>
+      </ul>
     </div>
-    <div class="caption"><h2 data-t="c9">Installer · Mac Apple Silicon et Intel</h2><span id="etat"><a href="https://github.com/KillermyB/maxxed/releases/latest" target="_blank" rel="noopener" data-t="ver">Dernière version sur GitHub</a></span></div>
+    <div class="caption"><div><h2 data-t="c9">Pour Mac Apple Silicon et Intel</h2><p data-t="c9b">macOS 13.5 ou plus récent.</p></div><span id="etat"><a href="https://github.com/KillermyB/maxxed/releases/latest" target="_blank" rel="noopener" data-t="ver">Dernière version sur GitHub</a></span></div>
   </section>
 
   <section class="faq" id="questions" data-enter>
-    <details name="faq"><summary data-t="f1">J’économise vraiment cet argent ?</summary><p data-t="f1a">Non, c’est une comparaison. Maxxed estime ce que le même usage aurait coûté au tarif API public. Ce n’est pas une facture.</p></details>
-    <details name="faq"><summary data-t="f6">Quels agents sont lus ?</summary><p data-t="f6a">Claude Code et Codex, vérifiés sur de vrais journaux. Gemini CLI, OpenCode, Qwen Code et Pi viennent d’arriver : leur lecture n’a pas encore été vérifiée avec quelqu’un qui les utilise.</p></details>
-    <details name="faq"><summary data-t="f7">Je peux partager mon chiffre ?</summary><p data-t="f7a">Oui, en vidéo MP4, en GIF ou en image, avec cinq designs, trois formats, en clair ou en sombre. Tout se fabrique sur ton Mac. Les noms de tes projets n’apparaissent jamais, et tu choisis si les montants se voient.</p></details>
-    <details name="faq"><summary data-t="f2">Qu’est-ce qui n’est pas compté tout seul ?</summary><p data-t="f2a">Ce qui tourne dans le cloud. Pour les projets Claude, tu colles leur rapport d’usage dans l’app et le montant reste une estimation. Les sessions Codex dans le cloud ne sont pas couvertes.</p></details>
-    <details name="faq"><summary data-t="f5">D’où viennent les quotas ?</summary><p data-t="f5a">Celui de Claude demande l’app de bureau Claude, installée sur ton Mac. Celui de ChatGPT date de ton dernier usage de Codex. Maxxed les lit sur place, sans requête internet.</p></details>
-    <details name="faq"><summary data-t="f4">Qu’est-ce qui sort de mon Mac ?</summary><p data-t="f4a">Rien sur ton usage, ton nom ou tes projets. Tes journaux, ta base et ta photo de profil restent sur ton Mac. Au lancement puis une fois par jour, Maxxed lit deux fichiers publics sur GitHub : les tarifs et le numéro de la dernière version. GitHub voit alors ton adresse IP, comme pour toute visite. Tu peux couper ça dans les réglages.</p></details>
-    <details name="faq"><summary data-t="f3">Et sur Windows, sur Linux ou en anglais ?</summary><p data-t="f3a">Maxxed existe seulement sur Mac, et son interface est en français.</p></details>
+    <details name="faq"><summary data-t="f1">J’économise vraiment cet argent ?</summary><p data-t="f1a">Non, c’est une comparaison. Maxxed estime ce que le même usage aurait coûté au tarif API public. Ce n’est pas une facture.</p></details>
+    <details name="faq"><summary data-t="f6">Quels agents sont lus ?</summary><p data-t="f6a">Claude Code et Codex, vérifiés sur de vrais journaux. Gemini CLI, OpenCode, Qwen Code et Pi viennent d’arriver : leur lecture n’a pas encore été vérifiée avec quelqu’un qui les utilise.</p></details>
+    <details name="faq"><summary data-t="f7">Je peux partager mon chiffre ?</summary><p data-t="f7a">Oui, en vidéo MP4, en GIF ou en image, avec cinq designs, trois formats, en clair ou en sombre. Tout se fabrique sur ton Mac. Les noms de tes projets n’apparaissent jamais, et tu choisis si les montants se voient.</p></details>
+    <details name="faq"><summary data-t="f2">Qu’est-ce qui n’est pas compté tout seul ?</summary><p data-t="f2a">Ce qui tourne dans le cloud. Pour les projets Claude, tu colles leur rapport d’usage dans l’app et le montant reste une estimation. Les sessions Codex dans le cloud ne sont pas couvertes.</p></details>
+    <details name="faq"><summary data-t="f5">D’où viennent les quotas ?</summary><p data-t="f5a">Celui de Claude demande l’app de bureau Claude, installée sur ton Mac. Celui de ChatGPT date de ton dernier usage de Codex. Maxxed les lit sur place, sans requête internet.</p></details>
+    <details name="faq"><summary data-t="f4">Qu’est-ce qui sort de mon Mac ?</summary><p data-t="f4a">Rien sur ton usage, ton nom ou tes projets. Tes journaux, ta base et ta photo de profil restent sur ton Mac. Au lancement puis une fois par jour, Maxxed lit deux fichiers publics sur GitHub : les tarifs et le numéro de la dernière version. GitHub voit alors ton adresse IP, comme pour toute visite. Tu peux couper ça dans les réglages.</p></details>
+    <details name="faq"><summary data-t="f3">Et sur Windows, sur Linux ou en anglais ?</summary><p data-t="f3a">Maxxed existe seulement sur Mac, et son interface est en français.</p></details>
   </section>
 
 </main>

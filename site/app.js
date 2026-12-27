@@ -16,7 +16,7 @@ const EN = {
   p1: "Every month, you pay the same price. Behind it, each request to Claude Code or Codex burns tokens, and those tokens have a public rate.",
   p2: "Maxxed reads that usage on your Mac, prices it at API rates and gives you one number: how many times over your plans have paid for themselves.",
   s1: "How it works", s2: "The multiple", s3: "Menu bar", s4: "Quotas and sharing", s5: "Analysis", s6: "Install", s7: "Questions", s8: "First launch",
-  l1: "Find", l2: "Choose", l3: "Know", found: "found", l1n: "New, not yet checked with someone who uses them: Gemini CLI, OpenCode, Qwen Code and Pi.", photo: "With your photo<br>or your avatar", c10: "First launch · Three steps",
+  l1: "Find", l2: "Choose", l3: "Know", found: "found", l1n: "New, not yet checked with someone who uses them: Gemini CLI, OpenCode, Qwen Code and Pi.", photo: "With your photo<br>or your avatar", c10: "First launch",
   f6: "Which agents does it read?", f6a: "Claude Code and Codex, checked against real logs. Gemini CLI, OpenCode, Qwen Code and Pi just arrived: reading them hasn’t been checked yet with someone who uses them.",
   m1: "1 month", m3: "3 months", m6: "6 months", api: "at API rates", abo: "in plans", renta: "paid back",
   ex: "Sample figures",
@@ -24,16 +24,16 @@ const EN = {
   n1: "Claude Code and Codex already log their usage on your Mac. Maxxed reads those logs, nothing to connect.",
   n2: "Every token is counted at the public API rate of the model you used.",
   n3: "The total is set against the price of your plans, prorated to the days tracked.",
-  c2: "How it works", c2b: "Three steps", c4: "The multiple · One column is one plan", c4b: "Drag to try",
-  today: "Today", send: "Read the logs again", c5: "Menu bar · Watch the dollars land live",
-  c6: "Weekly quotas", c6b: "The line: time elapsed", c7: "Share without telling all", c7b: "Names hidden", anon: "Anonymous mode",
+  c2: "How it works", c2b: "Three steps, all on your Mac. Tap a word to read its step.", c4: "The multiple", c4b: "Each column is worth your plan’s price once. Drag to try.",
+  today: "Today", send: "Read the logs again", c5: "In your menu bar",
+  c6: "Weekly quotas", c6b: "The line marks time elapsed. Go past it and you’re burning faster than the week.", c7: "Share without telling all", c7b: "One switch, and your project names disappear.", anon: "Anonymous mode",
   pr1: "Online store", pr2: "Recipe app", pr3: "Club website",
   a1: "Most expensive day", a1v: "Wednesday 14", a2: "Busiest slot", a2v: "Sunday, 9 pm", a3: "Cache reads", a3v: "44% of cost", a4: "Heaviest project", a4v: "Online store", a5: "Month end, at this pace",
-  c8: "Analysis · Where your tokens go",
+  c8: "Where your tokens go",
   i1: "One line in the Terminal and it’s installed.", copy: "Copy",
-  i2: "macOS 13.5 or later, nothing else to set up. The script checks the downloaded file, puts Maxxed in Applications and never uses sudo. The same line updates it.",
+  i2: "Nothing else to set up: everything is in the app.",
   i3: "Maxxed isn’t notarized by Apple, which is why it installs from the Terminal. The code is open, so you can read it first.",
-  c9: "Install · Apple Silicon and Intel Macs", ver: "Latest version on GitHub",
+  c9: "For Apple Silicon and Intel Macs", ver: "Latest version on GitHub",
   f1: "Am I really saving that money?", f1a: "No, it’s a comparison. Maxxed estimates what the same usage would have cost at public API rates. It isn’t a bill.",
   f7: "Can I share my number?", f7a: "Yes, as an MP4 video, a GIF or an image, with five designs, three formats, light or dark. It’s all made on your Mac. Your project names never appear, and you choose whether amounts are visible.",
   f2: "What isn’t counted automatically?", f2a: "Whatever runs in the cloud. For Claude projects, you paste their usage report into the app and the amount stays an estimate. Codex cloud sessions aren’t covered.",
@@ -42,14 +42,22 @@ const EN = {
   f3: "What about Windows, Linux or English?", f3a: "Maxxed only exists on Mac, and its interface is in French.",
   g1: "Maxxed is an independent project. It isn’t affiliated with or endorsed by Anthropic, OpenAI or the other companies mentioned. Names and trademarks belong to their owners.",
   g2: "Amounts are estimates at public API rates, not bills. The figures on this page are examples.", g3: " · Free, MIT license",
+  c0: "All your usage, at a glance",
+  c5b: "Today’s cost climbs while your agents work.",
+  c8b: "The day, the hour and the project that weigh the most, and your month end at this pace.",
+  c10b: "Maxxed finds your agents, you pick your plans, and your multiple shows up.",
+  c9b: "macOS 13.5 or later.",
+  i4: "The script checks the downloaded file and never uses sudo.",
+  i5: "The same line updates it, without touching your data.",
 };
 const FR = { cta: "Installer" };
-$$("[data-t]").forEach((el) => { FR[el.dataset.t] ??= el.innerHTML; });
+const readFR = (page) => page.querySelectorAll("[data-t]").forEach((el) => { FR[el.dataset.t] ??= el.innerHTML; });
+if (root.lang !== "en") readFR(document);
 const UI = {
   fr: { day: "Activité par jour", ok: "À jour", now: "à l’instant", copied: "Copié", at: "au tarif API", plan: "d’abonnement", theme: ["Passer au thème sombre", "Passer au thème clair"], days: ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"], ini: "LMMJVSD", w: "semaine", s: "S", d: "Jour", ds: "J", by: ["Par semaine · ChatGPT en bas, Claude au-dessus", "Par jour · ChatGPT en bas, Claude au-dessus"], sub: "Abonnements", anon: "Projet", son: ["Activer le son", "Couper le son"], mul: (n) => `${n} fois le prix de l’abonnement` },
   en: { day: "Activity by day", ok: "Up to date", now: "just now", copied: "Copied", at: "at API rates", plan: "plan", theme: ["Switch to dark theme", "Switch to light theme"], days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], ini: "MTWTFSS", w: "week", s: "W", d: "Day", ds: "D", by: ["By week · ChatGPT below, Claude on top", "By day · ChatGPT below, Claude on top"], sub: "Plans", anon: "Project", son: ["Turn sound on", "Turn sound off"], mul: (n) => `${n} times the price of the plan` },
 };
-let lang = store.get("maxxed-lang") || (/^fr/i.test(navigator.language) ? "fr" : "en");
+let lang = root.lang === "en" ? "en" : "fr";
 const t = () => UI[lang];
 const num = (v, d = 0) => v.toLocaleString(lang === "fr" ? "fr-CH" : "en-US", { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/['’\u202f]/g, "\u202f");
 const dec = (v, d) => (lang === "fr" ? num(v, d).replace(".", ",") : num(v, d));
@@ -715,7 +723,6 @@ follow();
 /* ---------------------------------------------------------------- Appliquer la langue */
 function speak(next, first) {
   lang = next; root.lang = next;
-  if (!first) store.set("maxxed-lang", next);
   const dict = next === "fr" ? FR : EN;
   $$("[data-t]").forEach((el) => { el.innerHTML = dict[el.dataset.t] ?? el.innerHTML; });
   $(".lang").style.setProperty("--on", next === "fr" ? 0 : 1);
@@ -729,7 +736,21 @@ function speak(next, first) {
   $("#w-live").textContent = last ? `+${usd(last, 2)} ${t().now}` : t().ok;
   multiple(mult, true); paintDay(true); log(); axis(); plans(); unpoint(); dotsRest(); roll(); hug(); clock(); readTheme(); say(step); hear(); tally();
 }
-$$("[data-lang-set]").forEach((b) => b.addEventListener("click", () => { if (b.dataset.langSet !== lang) speak(b.dataset.langSet); }));
+/* Une page par langue, pour les liens et les moteurs de recherche. Ici, le changement se fait sur place et l'adresse suit. */
+const TITLE = { fr: "Maxxed · Ton abonnement IA, tu en tires combien\u00a0?", en: "Maxxed · How much do you get out of your AI plan?" };
+const online = $("link[rel=canonical]")?.href.startsWith(`${location.origin}/`);
+$$("[data-lang-set]").forEach((b) => b.addEventListener("click", async () => {
+  const next = b.dataset.langSet, path = next === "en" ? "/en" : "/";
+  if (next === lang) return;
+  if (online) document.cookie = `maxxed-lang=${next}; path=/; max-age=31536000; samesite=lax`;
+  if (next === "fr" && !FR.q) {
+    try { readFR(new DOMParser().parseFromString(await (await fetch("/")).text(), "text/html")); } catch { /* hors ligne */ }
+    if (!FR.q) { location.href = path; return; }
+  }
+  speak(next);
+  document.title = TITLE[next];
+  if (online) history.replaceState(null, "", path + location.hash);
+}));
 
 /* ---------------------------------------------------------------- Départ */
 speak(lang, true);
