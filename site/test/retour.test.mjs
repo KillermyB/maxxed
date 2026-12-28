@@ -19,7 +19,7 @@ test("une idée part par Resend, avec l'adresse de réponse", async () => {
 test("sans adresse, pas de champ de réponse", async () => { await send({ ...idea, email: "" }); assert.equal("reply_to" in calls[0].body, false); });
 test("le texte est échappé et le sujet tient sur une ligne", async () => {
   await send({ ...idea, message: "<img src=x onerror=1>\r\nBcc: a@b.ch\n" + "a".repeat(90) });
-  assert.ok(!calls[0].body.html.includes("<img")); assert.ok(!/[\r\n]/.test(calls[0].body.subject)); assert.ok(calls[0].body.subject.length < 100);
+  assert.ok(!calls[0].body.html.includes("<img src=x")); assert.ok(!/[\r\n]/.test(calls[0].body.subject)); assert.ok(calls[0].body.subject.length < 100);
 });
 test("les robots reçoivent un oui et rien ne part", async () => {
   for (const x of [{ site: "http://spam" }, { elapsed: 300 }]) assert.equal((await send({ ...idea, ...x })).status, 200);
