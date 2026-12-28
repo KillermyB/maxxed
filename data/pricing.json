@@ -2490,9 +2490,9 @@
   ],
   "webSearch": { "anthropic": 0.01, "openai": 0.01 },
   "plans": [
-    { "id": "claude-pro", "provider": "anthropic", "label": "Claude Pro", "monthlyUsd": 20, "source": "https://claude.com/pricing" },
-    { "id": "claude-max", "provider": "anthropic", "label": "Claude Max", "monthlyUsd": 100, "source": "https://claude.com/pricing" },
-    { "id": "claude-ultra", "provider": "anthropic", "label": "Claude Ultra", "monthlyUsd": 200, "source": "https://claude.com/pricing" },
+    { "id": "claude-pro", "provider": "anthropic", "label": "Claude Pro", "monthlyUsd": 20, "week": 1, "session": 1, "fable": 0, "source": "https://claude.com/pricing" },
+    { "id": "claude-max", "provider": "anthropic", "label": "Claude Max", "monthlyUsd": 100, "week": 5, "session": 5, "fable": 0.5, "source": "https://claude.com/pricing" },
+    { "id": "claude-ultra", "provider": "anthropic", "label": "Claude Ultra", "monthlyUsd": 200, "week": 10, "session": 0, "fable": 0.5, "source": "https://claude.com/pricing" },
     { "id": "chatgpt-go", "provider": "openai", "label": "ChatGPT Go", "monthlyUsd": 8, "source": "https://learn.chatgpt.com/docs/pricing" },
     { "id": "chatgpt-plus", "provider": "openai", "label": "ChatGPT Plus", "monthlyUsd": 20, "source": "https://learn.chatgpt.com/docs/pricing" },
     {
@@ -2544,6 +2544,9 @@
       "monthlyUsd": 54,
       "source": "https://cloud.google.com/products/gemini/pricing"
     }
+  ],
+  "promos": [
+    { "provider": "anthropic", "from": "2026-12-21T19:00:00Z", "to": "2027-01-04T00:00:00Z", "factor": 2, "source": "https://support.claude.com/en/articles/19096155-holiday-2026-usage-promotion" }
   ],
   "services": [
     { "id": "cursor", "label": "Cursor", "plans": [] },

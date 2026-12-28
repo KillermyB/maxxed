@@ -441,6 +441,13 @@ export async function limits({ roots, settings } = {}) {
   return newest(quota, settings?.quotaClaude ? findClaude(roots?.home) : null, settings?.quotaClaude, await kept(roots), 'anthropic');
 }
 
+/** Les relevés du dernier mois que l'app Claude garde, pour le conseil d'abonnement : ceux du dernier compte utilisé, sans remise à zéro. */
+export async function history({ roots, since = 0 } = {}) {
+  const { app } = resolveRoots(roots), all = ((app && await readJson(join(app, 'plan-usage-history.json')))?.samples ?? []).filter((s) => Number.isFinite(s?.t));
+  const last = all.reduce((a, s) => (a && a.t >= s.t ? a : s), null);
+  return all.filter((s) => s.org === last.org && s.t > since - 36e5).flatMap((s) => [['fh', 300], ['sd', 10080]].filter(([k]) => Number.isFinite(s.u?.[k])).map(([k, minutes]) => ({ provider: 'anthropic', minutes, used: s.u[k], resetsAt: null, at: s.t })));
+}
+
 /** Quota en cours de tout le compte, cloud compris : le plus récent entre la réponse d'usage gardée par l'app Claude, qui donne
  *  la remise à zéro, et son historique, qui n'a que des pourcentages. */
 async function kept(roots) {

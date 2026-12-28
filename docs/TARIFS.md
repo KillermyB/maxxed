@@ -107,3 +107,17 @@ Seuls les prix du 28 décembre 2026 sont connus : un usage plus ancien est compt
 Prix mensuels en USD, hors taxes, sans remise annuelle (Claude Pro revient à 17 USD par mois payé à l'année). Les pages officielles peuvent afficher un prix local différent. Le montant réellement payé se règle dans l'app.
 
 **Google** : seul Gemini Code Assist inclut encore Gemini CLI. Google le facture à l'heure ; le prix mensuel vaut 730 heures, avec engagement au mois : 0,031232877 USD, soit 22,80 par mois (Standard), et 0,073972603 USD, soit 54 par mois (Enterprise). Engagé un an, c'est environ 19 et 45 USD. Google AI Pro et Ultra n'y donnent plus accès depuis le 18 juin 2026, voir [COUVERTURE-AUTRES.md](COUVERTURE-AUTRES.md) : ils ne sont donc pas proposés.
+
+### Quotas comparés
+
+Vérifiés le 28 décembre 2026, pour le conseil d'abonnement.
+
+| Formule | Par semaine | Par 5 heures | Fable |
+| --- | --- | --- | --- |
+| Claude Pro | 1 | 1 | non inclus |
+| Claude Max | 5 | 5 | moitié de la semaine |
+| Claude Ultra (ex-Max 20x) | 10 | sans limite | moitié de la semaine |
+
+- **Claude** : https://claude.com/pricing et le centre d'aide, https://support.claude.com/en/articles/11049741, 11145838, 11647753 et 17728952. Ultra n'a pas de limite par 5 heures pour un compte vérifié.
+- **Promotion de fin d'année** : du 21 décembre 2026, 11 h, au 3 janvier 2027, 16 h (heure du Pacifique), l'usage de Claude compte pour moitié. https://support.claude.com/en/articles/19096155
+- **ChatGPT et Google** : les pages ne donnent aucun écart chiffré utilisable entre leurs formules (https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers, https://antigravity.google/docs/plans). Aucun multiple n'est donc inscrit, et Maxxed ne dit pas qu'une plus petite suffirait.

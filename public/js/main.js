@@ -23,11 +23,12 @@ import { followPromethee, footLine, linked, wanted } from './liaison.js';
 import { withLogo } from './flamme.js';
 import { dayData, renderPromethee, restartPromethee } from './promethee.js';
 import { topo } from './topo.js';
-import { renderOverview, renderSessions, renderCoverage, renderSettings, renderVerdict, showSetting, covered, coverageCounts, quotaTile } from './views.js';
+import { renderOverview, renderSessions, renderCoverage, renderSettings, renderVerdict, showSetting, covered, coverageCounts, quotaTile, tile } from './views.js';
+import { adviceTile } from './conseil.js';
 
 if (navigator.userAgent.includes('MaxxedApp')) document.documentElement.dataset.app = '';
 
-const ctx = { settings: null, pricing: null, coverage: null, status: null, updates: null, agents: [], firstEvent: null, limits: [], modelLabels: {}, sourceLabels: {}, rescan, goto, welcome, share, onSettings, onImported, onInvite: () => renderTabs(), sources: () => Object.keys(ctx.sourceLabels), onUpdates: (u) => { ctx.updates = u; renderFoot(); }, projects: () => data?.main.filters.projects.map((p) => p.key) ?? [], onGroups: () => load({ fresh: true }) };
+const ctx = { settings: null, pricing: null, coverage: null, status: null, updates: null, agents: [], firstEvent: null, limits: [], conseil: null, modelLabels: {}, sourceLabels: {}, rescan, goto, welcome, share, onSettings, onImported, onInvite: () => renderTabs(), sources: () => Object.keys(ctx.sourceLabels), onUpdates: (u) => { ctx.updates = u; renderFoot(); }, projects: () => data?.main.filters.projects.map((p) => p.key) ?? [], onGroups: () => load({ fresh: true }) };
 const HISTORY_DAYS = 7 * 52;
 let loading = null, run = 0, sessionsView = null, shownView = null, booted = false, welcoming = false, data = null, anchored = null, counting = true, said = null;
 
@@ -192,7 +193,7 @@ function renderView(fresh) {
 
 // L'inventaire des sources n'est utile qu'au pied de page et à la Couverture : rien ne l'attend.
 async function loadCoverage() {
-  const [cov, limits, updates, agents] = await Promise.all([api.coverage().catch(() => null), api.limits().catch(() => null), api.updates().catch(() => null), api.agents().catch(() => null)]);
+  const [cov, limits, updates, agents, advice] = await Promise.all([api.coverage().catch(() => null), api.limits().catch(() => null), api.updates().catch(() => null), api.agents().catch(() => null), api.conseil().catch(() => null)]);
   if (agents) learn(ctx.agents = agents);
   if (updates) { ctx.updates = updates; fresh ||= justUpdated(updates.version); }
   const first = cov && !ctx.coverage;
@@ -200,6 +201,7 @@ async function loadCoverage() {
   week = await weekKnown(ctx.status?.version);
   signalLast();
   if (limits && (first || JSON.stringify(limits) !== JSON.stringify(ctx.limits))) { ctx.limits = limits; drawQuotas(); }
+  if (advice) takeAdvice(advice);
   renderFoot();
   if (!cov) return;
   if (booted && state.vue === 'couverture' && shownView === 'couverture') renderCoverage($('vue'), cov, ctx, data?.main);
@@ -208,6 +210,14 @@ function drawQuotas() {
   if (!booted || shownView !== 'apercu') return;
   const old = $('vue').querySelector('.tuile:has(.quotas)'), next = quotaTile(ctx);
   if (old) next ? old.replaceWith(next) : old.remove(); else if (next) $('vue').querySelector('.tuile')?.after(next);
+}
+const takeAdvice = (a) => { if (JSON.stringify(a) !== JSON.stringify(ctx.conseil)) { ctx.conseil = a; drawAdvice(); } };
+const askAdvice = () => api.conseil().then(takeAdvice, () => {});
+/** Le conseil suit la tuile des quotas ; sans elle, celle des jours. */
+function drawAdvice() {
+  if (!booted || shownView !== 'apercu') return;
+  const host = $('vue'), old = host.querySelector('.tuile:has(.conseils)'), next = adviceTile(ctx, tile);
+  if (old) next ? old.replaceWith(next) : old.remove(); else if (next) (host.querySelector('.tuile:has(.quotas)') ?? host.querySelector('#focus') ?? host.querySelector('.tuile'))?.after(next);
 }
 // La version installée, toujours là en bas de la colonne : un clic vérifie sur place.
 let fresh = false, looking = null, week = null;
@@ -264,6 +274,7 @@ function onSettings(saved, what) {
   $('abos').replaceChildren();
   if (what === 'devise') shownView = null;
   load({ fresh: true });
+  askAdvice();
 }
 async function onImported() { ctx.status = await api.status().catch(() => ctx.status); refreshAfterScan(); }
 

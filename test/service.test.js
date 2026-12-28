@@ -117,6 +117,21 @@ test('alertes de quota : dites à l’app, confirmées une fois, coupées par le
   assert.deepEqual((await again.until('alertes', (l) => l.length)).map((x) => x.title), ['ChatGPT\u00a0: 96\u00a0% de ta semaine']);
 });
 
+test('conseil : les relevés du dernier mois servent dès le premier lancement, et suivent la formule choisie', async () => {
+  const name = 'conseil', logs = join(dir, name, '.codex/sessions/2026/12/28'), DAY = 864e5, reset = Date.now() + 2 * DAY;
+  const row = (used, ago, plan_type = 'plus') => JSON.stringify({ timestamp: new Date(reset - ago * DAY - 36e5).toISOString(), type: 'event_msg', payload: { type: 'token_count', rate_limits: { limit_id: 'codex', plan_type, primary: { used_percent: used, window_minutes: 10080, resets_at: Math.round((reset - Math.floor(ago / 7) * 7 * DAY) / 1000) } } } });
+  await mkdir(logs, { recursive: true });
+  await writeFile(join(logs, 'rollout-2026-12-28T04-00-00-0190aaaa-0000-7000-8000-000000000001.jsonl'), `${[row(99, 28.5, 'free'), row(100, 21), row(60, 14), row(100, 7), row(30, 3)].join('\n')}\n`);
+  const s = await start(name);
+  await s.idle();
+  assert.deepEqual(await s.get('conseil'), { lead: { kind: 'aucun', provider: null }, plans: [] });
+  await s.call('PUT', 'settings', { subscriptions: [{ provider: 'openai', label: 'ChatGPT Plus', monthlyUsd: 20 }] });
+  const a = await s.until('conseil', (x) => x.plans[0]?.weeks.length === 4), [p] = a.plans;
+  assert.deepEqual([a.lead, p.verdict, p.other.label, p.full, p.weeks.map((w) => w.used)], [{ kind: 'petit', provider: 'openai' }, 'petit', 'ChatGPT Pro 100', 2, [100, 60, 100, 30]]);
+  await s.call('PUT', 'settings', { subscriptions: [{ provider: 'openai', label: 'ChatGPT', monthlyUsd: 33 }] });
+  assert.equal((await s.get('conseil')).plans[0].verdict, 'libre');
+});
+
 test('langue : une installation neuve suit l’ordinateur, une base déjà là garde la sienne, le choix passe devant', async () => {
   const run = async (name, lang, choose) => {
     const s = await start(name, { TMT_LANGUE: lang }), { language, welcomed } = await s.get('settings');

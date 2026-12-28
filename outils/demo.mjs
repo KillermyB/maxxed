@@ -153,7 +153,7 @@ function claudeQuota() {
   const app = join(home, WINDOWS ? 'AppData/Roaming' : 'Library/Application Support', 'Claude'), org = '00000000-0000-4000-8000-000000000000', at = end - 2 * MIN;
   const [short, week] = [meter(quota.anthropic, 300, 2.4 * HOUR), meter(quota.anthropic, 10080, 2.6 * DAY)];
   const samples = [];
-  for (let t = end - 9 * DAY; t <= at; t += 30 * MIN) samples.push({ t, org, u: { fh: short(t).used, sd: week(t).used } });
+  for (let t = end - 36 * DAY; t <= at; t += t < end - 9 * DAY ? 4 * HOUR : 30 * MIN) samples.push({ t, org, u: { fh: short(t).used, sd: week(t).used } });
   save(join(app, 'plan-usage-history.json'), [{ samples }], at);
   const key = `1/0/https://claude.ai/api/organizations/${org}/usage`;
   const window = (m) => ({ utilization: m.used, resets_at: iso(m.resetsAt) });

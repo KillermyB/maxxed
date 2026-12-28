@@ -84,14 +84,20 @@ export function checkPricing(data, current = null) {
     .map(([k, v]) => [provider(k, 'recherche web, fournisseur inconnu'), v === 0 ? 0 : amount(v, 100, 'recherche web')]));
   const plans = list(data.plans ?? [], 200, 'abonnements').map((p) => ({ id: text(object(p, 'abonnement').id, 100, 'abonnement'),
     provider: provider(p.provider, 'abonnement, fournisseur inconnu'), label: text(p.label, 100, 'abonnement, libellé'),
-    monthlyUsd: amount(p.monthlyUsd, 1e5, 'abonnement, prix'), source: link(p.source, 'abonnement, source') }));
+    monthlyUsd: amount(p.monthlyUsd, 1e5, 'abonnement, prix'),
+    // Quota publié, en multiple de la plus petite formule : par semaine, par 5 heures (0 : sans limite), et la part qu'un modèle à part peut en prendre. Absents : non publiés.
+    ...Object.fromEntries(['week', 'session', 'fable'].filter((k) => p[k] !== undefined).map((k) => [k, p[k] === 0 && k !== 'week' ? 0 : amount(p[k], 1000, `abonnement, ${k}`)])), source: link(p.source, 'abonnement, source') }));
+  // Une promotion pendant laquelle l'usage compte moins dans les quotas.
+  const instant = (x) => { need(typeof x === 'string' && x.length <= 30 && Number.isFinite(Date.parse(x)), 'promotion, date'); return x; };
+  const promos = list(data.promos ?? [], 100, 'promotions').map((p) => ({ provider: provider(object(p, 'promotion').provider, 'promotion, fournisseur inconnu'), from: instant(p.from), to: instant(p.to),
+    factor: amount(p.factor, 100, 'promotion, facteur'), source: link(p.source, 'promotion, source') }));
   // Les autres services qu'on peut payer : leur prix public quand il est connu, sinon la personne l'écrit.
   const services = list(data.services ?? [], 200, 'autres abonnements').map((s) => {
     const label = text(object(s, 'autre abonnement').label, 40, 'autre abonnement, nom'), known = list(s.plans ?? [], 20, `${label}, formules`);
     need(/^[a-z0-9-]{1,40}$/.test(s.id), `${label}, identifiant`);
     return { id: s.id, label, ...(known.length && { source: link(s.source, `${label}, source`) }), plans: known.map((x) => ({ label: text(object(x, label).label, 40, `${label}, formule`), monthlyUsd: amount(x.monthlyUsd, 1e5, `${label}, prix`) })) };
   });
-  return { checkedAt: data.checkedAt, currency: 'USD', unit: 'per_million_tokens', models, webSearch, plans, services };
+  return { checkedAt: data.checkedAt, currency: 'USD', unit: 'per_million_tokens', models, webSearch, plans, promos, services };
 }
 
 function compile(pricing) {

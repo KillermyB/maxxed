@@ -1,0 +1,20 @@
+/* Conseil d'abonnement : une phrase, puis un mois de semaines par formule. */
+.conseil-un { display: grid; gap: 6px; margin-bottom: 30px; }
+.conseil-un > :first-child { font-size: 32px; font-weight: 600; letter-spacing: -.045em; line-height: 1.2; text-wrap: balance; }
+.conseil-un > :last-child { color: var(--sourdine); text-wrap: pretty; }
+.conseil-un .cle-constat { padding: 0 .16em .04em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.conseils { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 30px 36px; }
+.conseils li { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; outline-offset: 10px; border-radius: 4px; }
+.conseils h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 500; }
+.conseils strong { font-size: 24px; font-weight: 600; letter-spacing: -.04em; line-height: 1.2; }
+.conseils p { min-height: 1.45em; margin-bottom: 14px; color: var(--sourdine); font-size: 13px; text-wrap: pretty; }
+/* Les carreaux de l'égaliseur : dix rangs, un pour dix pour cent. */
+.mois-quota { position: relative; width: 100%; height: 100px; margin-top: auto; }
+.semaine-quota { position: absolute; top: 0; bottom: 0; min-width: 3px; }
+.semaine-quota > span { position: relative; display: block; height: 100%; background: var(--puce); -webkit-mask: repeating-linear-gradient(0deg, #000 0 8px, transparent 8px 10px); mask: repeating-linear-gradient(0deg, #000 0 8px, transparent 8px 10px); }
+.semaine-quota i { position: absolute; right: 0; bottom: 0; left: 0; background: currentColor; }
+.semaine-quota[data-partielle] i { opacity: .45; }
+.semaine-quota[data-pleine] > span::after { content: ""; position: absolute; top: 0; right: 0; left: 0; height: 10px; background: var(--pic); }
+.mois-quota > b { position: absolute; right: 3px; left: 0; height: 0; border-top: 1.5px dashed var(--encre); }
+.mois-quota > b small { position: absolute; right: 0; bottom: 4px; padding: 0 5px; border-radius: 4px; background: var(--fond); color: var(--encre); font-size: 11px; font-weight: 500; line-height: 16px; }
+@media (max-width: 720px) { .conseil-un > :first-child { font-size: 26px; } }

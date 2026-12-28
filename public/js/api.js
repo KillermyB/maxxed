@@ -75,3 +75,4 @@ export const saveNote = (note) => call('promethee', { method: 'PUT', headers: { 
 export const unlinkPromethee = () => call('promethee', { method: 'DELETE' });
 export const total = () => call('total');
 export const limits = () => call('limits');
+export const conseil = () => call('conseil');
