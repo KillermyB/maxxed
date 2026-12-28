@@ -98,7 +98,7 @@ export function openFocus(store, pricing, busy) {
           u[0] += c.cost; u[1] += c.tokens;
         }
         list = [...by].map(([k, u]) => [...JSON.parse(k), ...u]);
-        st.keep.run(day, sig, JSON.stringify(list));
+        try { st.keep.run(day, sig, JSON.stringify(list)); } catch (e) { if (!store.alone) throw e; } // disque plein : recalculé la prochaine fois
       }
     }
     seen.set(day, list);

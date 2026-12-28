@@ -37,7 +37,7 @@ export const id = 'claude-code';
 export const agent = { label: 'Claude Code', provider: 'anthropic', url: 'https://…' }; // url : où l'obtenir
 // Rapide, sans lire les journaux. Rien d'installé : { found: false, sessions: 0, lastUsed: null }, sans erreur.
 export async function detect({ roots } = {}) -> { found, sessions, lastUsed /* ms ou null */ }
-// files: Map<path, {size, mtimeMs, offset, carry}> : état de la dernière lecture
+// files: Map<path, {size, mtimeMs, offset, carry}> : état de la dernière lecture. À copier avant de le changer : il resservira tel quel au passage suivant
 // roots: surcharge des dossiers pour les tests
 export async function* scan({ files, roots, onProgress, onSkip }) {
   // onProgress({done, total}) en octets

@@ -50,28 +50,38 @@ function saveCopy() {
   w.on('exit', () => { copying = false; });
 }
 let again = false;
+// Le fil d'analyse reste ouvert d'une lecture à l'autre tant qu'une fenêtre ou le widget regarde : voir scan-worker.js.
+// Sans borne, ses objets de passage occupent jusqu'à 100 Mo de plus avant d'être ramassés, sans rien gagner en vitesse.
+let scanner = null, finish = null;
+function openScanner() {
+  const w = new Worker(new URL('./scan-worker.js', import.meta.url), { workerData: { db: join(dataDir(), 'data.db'), stay: true }, resourceLimits: { maxYoungGenerationSizeMb: 16 } });
+  const lost = (why) => { if (scanner === w) { scanner = null; finish?.(why); } };
+  w.on('message', (m) => { if (scanner === w) { if (m.done) finish?.(m.error); else status.progress = m.progress; } });
+  w.on('error', (e) => { console.error(e); lost(e.message); });
+  w.on('exit', () => lost("L'analyse s'est arrêtée avant la fin."));
+  return w;
+}
+function closeScanner() { const w = scanner; scanner = null; w?.postMessage('stop'); }
 /** quiet : lecture automatique, que l'interface ne signale pas. after : une lecture en cours a pu commencer trop tôt, une autre la suit. */
 function rescan(quiet = false, after = false) {
   if (status.scanning) { if (!quiet) status.quiet = false; again ||= after; return; }
   if (store.alone) { status.error = PHRASES[0]; return; } // disque plein à l'ouverture : la base est en lecture jusqu'à la relance
   Object.assign(status, { scanning: true, progress: 0, quiet });
   store.pause(true);
-  const w = new Worker(new URL('./scan-worker.js', import.meta.url), { workerData: { db: join(dataDir(), 'data.db') } });
-  let finished = false;
-  const end = (error) => {
-    if (finished) return;
-    finished = true;
+  const start = Date.now();
+  finish = (error) => {
+    finish = null;
     store.pause(false);
     const now = Date.now();
     // Disque plein ou base occupée : l'app reste ouverte et le dit, la lecture suivante réessaie.
     if (!error) try { store.set('lastScan', now); } catch (e) { error = e.message; }
+    // Une longue analyse laisse derrière elle beaucoup de mémoire : son fil se ferme, le suivant repart léger. Après une panne aussi.
+    if (error || now - start > 5000 || now - watched > 15_000) closeScanner();
     Object.assign(status, { scanning: false, error: PHRASES.find((p) => error?.includes(p)) ?? error }); // une seule cause, répétée par chaque lecteur
     if (!error) { status.progress = 1; status.lastScan = now; if (!status.quiet || now - took > 55_000) { took = now; setTimeout(() => { takeInventory(); saveCopy(); }, 1500); } }
     if (again) { again = false; rescan(true); }
   };
-  w.on('message', (m) => { if (m.done) end(m.error); else status.progress = m.progress; });
-  w.on('error', (e) => { console.error(e); end(e.message); });
-  w.on('exit', () => end("L'analyse s'est arrêtée avant la fin."));
+  if (scanner) scanner.postMessage('encore'); else scanner = openScanner();
 }
 
 /** Garde au plus max octets, mais laisse le navigateur finir d'envoyer : coupé en route, il ne verrait pas la réponse. */
