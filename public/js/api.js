@@ -38,6 +38,8 @@ export const sessions = (params) => call('sessions?' + qs(out(params))).then(ano
 export const coverage = () => call('coverage');
 export const pricing = () => call('pricing');
 export const settings = () => call('settings');
+export const reportInfo = () => call('retour');
+export const sendReport = (o) => call('retour', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
 /** Les lectures automatiques ne se signalent pas. vue=1 : quelqu'un regarde, le service lit plus souvent. */
 export const status = () => call('status' + (watched() ? '?vue=1' : '')).then((s) => (s.quiet ? { ...s, scanning: false } : s));
 export const agents = () => call('agents');

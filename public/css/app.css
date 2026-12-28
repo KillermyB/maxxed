@@ -167,6 +167,7 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
 .lien-pied { display: flex; justify-content: space-between; gap: 16px; width: 100%; padding: 14px 0 4px; color: var(--sourdine); font: 400 12px var(--donnees); }
 .brefs { display: flex; justify-content: space-between; gap: 4px 16px; margin: 6px -8px 0; } .brefs > :only-child { margin-left: auto; }
 .bref { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 8px; border-radius: 4px; color: var(--sourdine); font: 400 12px var(--donnees); text-align: left; } .bref .flamme { width: 14px; height: 14px; flex: none; }
+.insecte { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .coche { flex: none; } .coche circle { fill: var(--vert); } .coche path { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Colonne de droite */
@@ -342,6 +343,10 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 .fiche .pilule { margin-top: 20px; }
 .note { color: var(--sourdine); font-size: 13px; }
 .fiche .note { margin-top: 14px; }
+
+.signal-forme { margin-top: 18px; gap: 14px; } .signal-forme .segment { justify-self: start; } .signal-forme .zone { font: 400 15px/1.5 var(--texte); resize: none; } .signal-forme .pilule, .signal-forme .note { margin: 0; }
+.signal-mail { display: grid; gap: 7px; color: var(--sourdine); font-size: 13px; } .signal-mail .champ { width: 100%; }
+.mots { display: flex; gap: 3px; } .mots span { flex: 1; display: flex; flex-direction: column-reverse; gap: 2px; } .mots i { height: 4px; border-radius: 1.5px; background: var(--puce); transition: background-color 180ms ease; } .mots i[data-plein] { background: var(--encre); }
 
 /* Couverture et réglages */
 .couverture li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; padding: 12px 0; }
