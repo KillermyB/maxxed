@@ -27,11 +27,7 @@ export function readSettings(store) {
     subscriptions, displayCurrency: s.displayCurrency ?? 'USD', fxRate: s.fxRate ?? 1,
     // Réglages d'avant l'écran d'accueil : un abonnement rempli suffit à dire que la personne connaît l'app.
     welcomed: s.welcomed ?? subscriptions.some((x) => x.monthlyUsd !== null),
-<<<<<<< HEAD
-    updates: s.updates ?? true, focusInvite: s.focusInvite ?? true, menuBar: s.menuBar ?? 'cout',
-=======
     others: s.others ?? [], updates: s.updates ?? true, focusInvite: s.focusInvite ?? true, menuBar: s.menuBar ?? 'cout',
->>>>>>> a4d9fde5ae50fe607fc4fe06ee6341732ad79698
     quotaAntigravity: s.quotaAntigravity ?? false,
     profile: { name: s.profile?.name ?? '', avatar: (avatar === 'photo' && !image) || (avatar === 'portrait' && !animated) ? null : avatar,
       stamp: image ? Math.round(image.mtimeMs) : null, portrait: animated, own: s.profile?.own ?? null },

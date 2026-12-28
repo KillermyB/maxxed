@@ -73,14 +73,6 @@ export function quotaText(l, now = Date.now()) {
 export function quotaTile(limits) {
   if (!limits?.length) return null;
   const list = limits.toSorted((a, b) => b.provider.localeCompare(a.provider) || b.minutes - a.minutes || !!a.model - !!b.model);
-<<<<<<< HEAD
-  return tile('large', 'Quotas', 'Part déjà utilisée en ce moment', list.some((l) => l.resetsAt > Date.now()) && 'Le trait marque le temps passé', h('ul', { class: 'quotas' }, list.map((l) => {
-    const { note, spent, done } = quotaText(l), used = done ? 0 : Math.min(100, l.used), cls = providerClass(l.provider);
-    return h('li', null, h('h3', null, h('i', { class: 'pastille ' + cls }), `${l.label ?? providerName(l.provider) + (l.model ? ' ' + l.model : '')}, quota ${WINDOW(l.minutes)}`, used >= 100 && h('span', { class: 'jeton signal' }, 'Maxxé')),
-      h('strong', null, done ? '–' : f.pct(used / 100)),
-      h('div', { class: 'jauge ' + cls, 'aria-hidden': 'true' }, h('span', null, used > 0 && grow(h('i', { vars: { width: `${used}%` } }), 'quota' + l.provider + l.minutes + (l.model ?? ''), used / 100)), spent != null && h('b', { vars: { left: `${spent * 100}%` }, title: 'Temps passé' })),
-      h('p', null, note));
-=======
   return tile('large', 'Quotas', 'Déjà utilisé', null, h('ul', { class: 'quotas' }, list.map((l) => {
     const { short, rows, spent, done } = quotaText(l), used = done ? 0 : Math.min(100, l.used), cls = providerClass(l.provider), name = l.label ?? providerName(l.provider) + (l.model ? ' ' + l.model : ''), value = done ? '–' : f.pct(used / 100);
     const tell = (x, y) => showTip(x, y, [h('strong', null, `${name}, ${WINDOW(l.minutes)}`), ...rows.map(([k, v]) => h('span', { class: 'bulle-ligne' }, k, h('b', null, v)))]);
@@ -89,7 +81,6 @@ export function quotaTile(limits) {
       onpointermove: (e) => tell(e.clientX, e.clientY), onpointerleave: hideTip, onblur: hideTip, onfocus: () => { const r = bar.getBoundingClientRect(); if (r.width) tell(r.left, r.top); } },
     h('h3', null, h('i', { class: 'pastille ' + cls }), name, h('span', { class: 'quota-duree' }, WINDOW(l.minutes)), used >= 100 && h('span', { class: 'jeton signal' }, 'Maxxé')),
     h('strong', null, value), bar, h('p', null, short));
->>>>>>> a4d9fde5ae50fe607fc4fe06ee6341732ad79698
   })));
 }
 

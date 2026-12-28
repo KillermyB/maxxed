@@ -183,11 +183,7 @@ T = { cost, input, cacheRead, cacheWrite, output, reasoning, tokens, calls, sess
   menuBar: 'cout'|'tokens'|'quota'|'icone', // ce que montre la barre des menus
   focusInvite: true, // proposer de relier Promethee dans l'aperçu ; false après « Ne plus proposer »
   quotaAntigravity: false, // true : la personne accepte que l'app lance « agy usage », qui interroge Google avec sa propre connexion
-<<<<<<< HEAD
-  profile: { name /* 40 caractères au plus, '' possible */, avatar /* 'photo' | 'jeton:0'…'jeton:7' | 'portrait' | null */,
-=======
   profile: { name /* 40 caractères au plus, '' possible */, avatar /* 'photo' | 'jeton:0'…'jeton:7' | 'carreaux:…' | 'portrait' | null */, own /* le dernier avatar composé, ou null */,
->>>>>>> a4d9fde5ae50fe607fc4fe06ee6341732ad79698
     stamp /* change avec la photo, null sans photo */, portrait /* portrait animé présent sur ce Mac */ } }
 ```
 `PUT` accepte un objet partiel, `profile` compris : une clé absente garde sa valeur, un fournisseur absent de `subscriptions` aussi. `stamp` et `portrait` sont ignorés à l'écriture. Une valeur fausse est refusée (400) sans rien changer. Tant que rien n'est choisi, `avatar` vaut `'portrait'` si le portrait est là, sinon `null`. Un avatar composé s'écrit `carreaux:<91 chiffres>:<yeux 0 à 5>` : une case par chiffre (0 vide, 1 encre, 2 vert, 3 corail, 4 citron), colonne après colonne, de bas en haut.

@@ -8,11 +8,8 @@ export const SOURCES = { ...Object.fromEntries(readers.map((r) => [r.id, r.agent
 const COVERED = { anthropic: ['claude-code', 'claude-ai', CLOUD], openai: ['codex', 'chatgpt'], google: ['gemini-cli', 'antigravity'] };
 // Antigravity fait aussi tourner Claude et GPT, sur l'abonnement de Google : seul l'outil compte, pas le fabricant du modèle.
 const pays = (provider, r) => COVERED[provider]?.includes(r.source) && (r.provider === provider || r.source === 'antigravity');
-<<<<<<< HEAD
-=======
 // Les autres abonnements dont l'outil tient un journal lisible ici.
 const OTHERS = { copilot: ['copilot-cli'], kimi: ['kimi'], mistral: ['mistral-vibe'], factory: ['droid'] };
->>>>>>> a4d9fde5ae50fe607fc4fe06ee6341732ad79698
 const KINDS = { main: 'Conversations', subagent: 'Sous-agents', review: 'Revues automatiques', cloud: 'Fils cloud' };
 export const DAYS_PER_MONTH = 365.25 / 12;
 
@@ -156,14 +153,9 @@ function compute(store, q, { settings, pricing, resolveModel }) {
   for (const r of rows) if (r.day && r.hour != null) heat.set(r.wd * 24 + r.hour, (heat.get(r.wd * 24 + r.hour) || 0) + r.cost);
 
   // La rentabilité porte sur tout l'usage du fournisseur, quels que soient les filtres projet/modèle.
-<<<<<<< HEAD
-  const subscriptions = settings.subscriptions.map((s) => {
-    const covered = (r) => pays(s.provider, r);
-=======
   const others = (settings.others ?? []).map((o) => ({ ...o, provider: 'autre', readable: all.some((r) => OTHERS[o.id]?.includes(r.source)) }));
   const subscriptions = [...settings.subscriptions, ...others].map((s) => {
     const covered = s.provider === 'autre' ? (r) => OTHERS[s.id]?.includes(r.source) : (r) => pays(s.provider, r);
->>>>>>> a4d9fde5ae50fe607fc4fe06ee6341732ad79698
     const spent = (test) => everything.reduce((n, r) => (covered(r) && test(r) ? n + r.cost : n), 0);
     // Les rapports cloud n'ont pas de date : leur part est donnée à côté pour que l'interface le signale.
     const apiCost = spent(() => true), undatedCost = spent((r) => !r.day);
