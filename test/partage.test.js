@@ -116,9 +116,8 @@ test('chaque film a un second mouvement une fois tout posé, et finit sur une im
     if (!d.palette && !['rang', 'ville', 'carte', 'ticket'].includes(d.id)) assert.equal(strokes(s, d.length - 0.5), end, `${d.id} ${format} : la fin bouge encore`);
   }
 });
-test('la vidéo large : 1080p partout, 720p pour Promethee qui la reprend alors sans conversion', () => {
-  const size = (format, place) => sizeOf('video', { format, place });
-  assert.deepEqual([size('large', false), size('large', true), size('carre', false), size('haut', true)], [[1920, 1080], [1280, 720], [1080, 1080], [1080, 1920]]);
+test('la vidéo large sort en 1080p', () => {
+  assert.deepEqual(['large', 'carre', 'haut'].map((format) => sizeOf('video', { format })), [[1920, 1080], [1080, 1080], [1080, 1920]]);
   assert.deepEqual(sizeOf('image', { format: 'large' }), [2560, 1440]);
 });
 
