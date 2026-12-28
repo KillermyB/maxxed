@@ -1055,13 +1055,14 @@ export const EN = {
     'Semaine sans pause': 'Nonstop week',
     'Semaine pleine': 'Full week',
     'Semaine tranquille': 'Easy week',
-    '1 jour avec mes agents': '1 day with my agents',
-    '{0} jours avec mes agents': '{0} days with my agents',
     'meilleur jour : {0}': 'best day: {0}',
     'meilleur jour': 'best day',
     'au tarif API, dont {0} estimés': 'at API rates, {0} of it estimated',
     'tokens estimés': 'estimated tokens',
     'tokens, en partie estimés': 'tokens, partly estimated',
+    // partage/rang.js
+    '1 jour': '1 day',
+    'avec mes agents': 'with my agents',
     // partage/ticket.js
     '{0} autres modèles': '{0} other models',
     'Total tarif API': 'Total at API rates',

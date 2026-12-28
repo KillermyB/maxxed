@@ -315,6 +315,16 @@ test('le bilan : il change chaque semaine, et pas le même pour tout le monde', 
   }
 });
 
+test('le rang : la fin du film est exactement le début du calme, la boucle ne saute pas', () => {
+  const rang = DESSINS.find((x) => x.id === 'rang');
+  for (const format in TAILLES) {
+    const s = scene(rang, weekly({ k: 9 }), { format, name: 'Camille' });
+    const drawn = (t) => { const list = [], blank = context(); s.paint(new Proxy(blank, { get: (g, k) => (k === 'measureText' ? g[k] : (...args) => { list.push([String(k), ...args.map((v) => (typeof v === 'number' ? Math.round(v * 1e3) / 1e3 + 0 : ''))].join(' ')); }), set: () => true }), t); return list; };
+    assert.deepEqual(drawn(rang.length), drawn(rang.ready), format);
+    assert.notDeepEqual(drawn((rang.length + rang.ready) / 2), drawn(rang.ready), format);
+  }
+});
+
 test('le bilan : son meilleur jour, et le cloud sans jour précis à part', () => {
   const plain = facts(weekly()).week, day3 = plain.days.reduce((a, d) => (d.cost > a.cost ? d : a));
   assert.deepEqual([plain.days.length, plain.apart, plain.guess, plain.about, plain.best.date], [7, 0, null, false, day3.date]);
