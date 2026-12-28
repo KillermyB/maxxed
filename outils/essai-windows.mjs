@@ -2,7 +2,7 @@
 //   node outils/essai-windows.mjs <dossier des versions servies> <dossier des preuves>
 // Sur une machine d'essai seulement : il installe Maxxed et pilote la souris.
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, openSync, closeSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, closeSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const [served, proofs] = process.argv.slice(2).map((p) => resolve(p)), hands = join(proofs, '..', 'essai.exe');
@@ -77,6 +77,14 @@ try {
   ps(`foreach ($r in 'HKLM:', 'HKCU:') { $k = "$r\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments"; New-Item -Path $k -Force | Out-Null; New-ItemProperty -Path $k -Name 'Maxxed.exe' -Value '--remote-debugging-port=${CDP}' -Force | Out-Null }`);
   // Le menu Démarrer s'ouvre tout seul sur une machine neuve. Fermé avant de lancer : une touche de plus ôterait à Maxxed le droit de passer devant.
   hand('touches', 'echap'); await wait(1000);
+  // Machines d'essai en anglais. D'abord sans aucune donnée, comme chez qui l'installe : l'app doit suivre Windows. Puis la démo, déjà en français, qui doit le rester.
+  const lang = (q) => q.js('document.documentElement.lang'), DATA = join(LOCALAPPDATA, 'Maxxed'), KEPT = `${DATA}-demo`, move = (a, b) => until(() => { renameSync(a, b); return true; }, 20_000, 500);
+  check('démo mise de côté', await move(DATA, KEPT)); open();
+  { const q = await until(() => page('/'), 60_000); check('première ouverture : la page est là', q);
+    if (q) { await until(async () => /API rates|Maxxed reads your/.test(await text(q)), 40_000); await wait(1500); check('première ouverture : la langue de Windows', await lang(q) === 'en', await lang(q)); shot('premiere-ouverture');
+      const said = await text(q); check('première ouverture : ni « Mac » ni ⌘', !/\bMac\b|macOS|⌘/.test(said), said.slice(0, 300).replaceAll('\n', ' / ')); q.close(); }
+    await until(() => alive('node'), 8000); ps('Stop-Process -Name Maxxed -Force'); await until(() => !alive('node'), 10_000); await wait(2500);
+    check('démo remise en place', await move(DATA, `${DATA}-neuf`) && await move(KEPT, DATA)); }
   open();
   check('la fenêtre s’ouvre', await until(main, 30_000)); await wait(300); shot('ouverture');
   let p = await until(() => page('/'), 40_000); check('la page est là', p);
@@ -88,11 +96,11 @@ try {
   }
   check('le widget est prêt', await until(() => page('/widget.html'), 20_000));
   await until(() => p.js("document.readyState === 'complete' && Boolean(document.body?.innerText.trim())"), 30_000);
-  // Machines d'essai en anglais : une installation neuve doit les suivre. La suite se lit en français, comme pour qui change de langue dans les réglages.
-  const lang = () => p.js('document.documentElement.lang'); check('installation neuve : la langue de Windows', await lang() === 'en', await lang()); await wait(1500); shot('en-anglais');
+  check('une base déjà là garde sa langue', await lang(p) === 'fr', await lang(p));
+  const speak = (l) => p.js(`void fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{"language":"${l}"}' }).then(() => location.reload())`);
+  await speak('en'); check('passage en anglais', await until(async () => await lang(p).catch(() => '') === 'en' && (await text(p)).includes('API rates'), 40_000)); await wait(1500); shot('en-anglais');
   check('l’anglais ne dit ni « Mac » ni ⌘', !/\bMac\b|macOS|⌘/.test(await text(p)), (await text(p)).slice(0, 160).replaceAll('\n', ' / '));
-  await p.js("void fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{\"language\":\"fr\"}' }).then(() => location.reload())");
-  check('puis en français', await until(async () => await lang().catch(() => '') === 'fr', 15_000)); await wait(1500);
+  await speak('fr'); check('puis en français', await until(async () => await lang(p).catch(() => '') === 'fr', 15_000)); await wait(1500);
   const ready = async () => until(async () => (await text(p)).includes('au tarif API'), 60_000);
   if (await p.js("document.body.innerText.includes('Passer') || document.body.innerText.includes('Commencer')")) { shot('accueil'); console.log('  accueil :', (await text(p)).slice(0, 200).replaceAll('\n', ' / ')); for (const l of ['Passer', 'Commencer', 'Voir mon tableau', 'Entrer']) if (await press(p, main, l, 500)) await wait(1500); }
   check('le tableau s’affiche', await ready()); await wait(2500); shot('tableau');
