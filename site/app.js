@@ -27,9 +27,9 @@ const EN = {
   c2: "How it works", c2b: "Three steps, all on your computer. Tap a word to read its step.", c4: "The multiple", c4b: "Each column is worth your plan’s price once. Drag to try.",
   today: "Today", send: "Read the logs again", c5: "Today’s cost, always in view",
   c6: "Weekly quotas", c6b: "The line marks time elapsed. Maxxed warns you at 80% and 95% of your week, and sooner if you’re about to run out.", al1: "Claude: running out before the reset", al2: "At this pace, your quota will be full Wednesday around 18:00. Resets Saturday at 09:00.", c7: "Share without telling all", c7b: "One switch, and your project names disappear.", anon: "Anonymous mode",
-  c14: "Thirteen ways to show it", c14b: "As a video, a GIF or an image, made on your computer. Rank, City and Card come on Monday, with your week in review. Focus joins in once you link Promethee.", g4: "Week", g5: "Total", g6: "Tools", g7: "Rhythm",
+  c14: "Sixteen ways to show it", c14b: "As a video, a GIF or an image, made on your computer. Records celebrates your tiers, and Week comes on Monday, with your review. Focus joins in once you link Promethee.", g8: "Records", g4: "Week", g5: "Total", g6: "Tools", g7: "Rhythm",
   pr1: "Online store", pr2: "Recipe app", pr3: "Club website",
-  a1: "Most expensive day", a1v: "Wednesday 14", a2: "Busiest slot", a2v: "Sunday, 9 pm", a3: "Cache reads", a3v: "44% of cost", a4: "Heaviest project", a4v: "Online store", a5: "Month end, at this pace",
+  a1: "Most expensive day", a1v: "Wednesday 14", a2: "Busiest slot", a2v: "Sunday, 9 pm", a3: "Cache reads", a3v: "44% of cost", a4: "Heaviest project", a4v: "Online store", a6: "Avoidable cost", a6v: "12% of cost", a5: "Month end, at this pace",
   c8: "Where your tokens go", s10: "With Promethee", c12: "The price of an hour of focus", c12b: "Connect Promethee over MCP: Maxxed counts the tokens spent while you concentrate, day by day, then hour by hour.",
   pf0: "New", pf1: "per hour of focus", pf2: "The cost of each session", pf3: "Redo the home page", pf4: "Fix the payment flow", pf5: "Write the tests", pf3m: "1h 20m", pf4m: "1h 05m", pf5m: "45m", pf6: "A recap in your daily note", pf7: "Add the recap",
   pfp: "Show more", pfm: "Show less",
@@ -40,9 +40,10 @@ const EN = {
   i3: "Maxxed isn’t notarized by Apple, which is why it installs from the Terminal. The code is open, so you can read it first.",
   c9: "For Apple Silicon and Intel Macs", ver: "Latest version on GitHub",
   f1: "Am I really saving that money?", f1a: "No, it’s a comparison. Maxxed estimates what the same usage would have cost at public API rates. It isn’t a bill.",
-  f7: "Can I share my number?", f7a: "Yes, as an MP4 video, a GIF or an image, with nine designs, three formats, light or dark. A tenth one, “Focus”, appears once you link Promethee. On Monday, your week in review brings three more. <a href='#partage'>See them</a>. It’s all made on your computer. Your project names never appear, and you choose whether amounts are visible. A short sentence written with your figures comes with it, ready to copy.",
+  f7: "Can I share my number?", f7a: "Yes, as an MP4 video, a GIF or an image, with nine designs, three formats, light or dark. A tenth one, “Focus”, appears once you link Promethee. On Monday, your week in review brings three more, and your records another three. <a href='#partage'>See them</a>. It’s all made on your computer. Your project names never appear, and you choose whether amounts are visible. A short sentence written with your figures comes with it, ready to copy.",
   f2: "What about my Claude cloud projects?", f2a: `<p>Yes, by hand: a cloud project leaves nothing on your computer, but Claude gives you a usage report to paste into Maxxed.</p><ol><li>Open your project, in the Code tab of the Claude app or at claude.ai/code. <a href="https://claude.ai/code/projects/browse" target="_blank" rel="noopener">See my projects</a></li><li>Click the gear icon at the top of the project.</li><li>Go to “Usage” and copy the whole report. It starts with “Project usage report”.</li><li>In Maxxed, click “Add your Claude cloud projects” in the overview and paste it. You can paste several in a row, one per project.</li></ol><p>Each project is added to your totals and marked as an estimate. The report has no dates: say when the project started, and its amount is spread over its days. Otherwise it only counts in “All”. For fresh figures, paste it again and it replaces the old one.</p>`,
   f8: "What isn’t counted?", f8a: "Codex cloud sessions, because there’s no report to copy. For claude.ai and ChatGPT, Maxxed makes an estimate from their official export, always labelled as such.",
+  f8: "Am I on the right plan?", f8a: "Maxxed gives you its opinion, based on your quota weeks: too big, too small or the right one. It waits for three recorded weeks before suggesting a smaller one. For ChatGPT, it can say you have room to spare, but not that a smaller plan would do: OpenAI doesn’t publish the quota gap between its plans.",
   f5: "Where do the quotas come from?", f5a: "Claude’s needs the Claude desktop app on your computer. ChatGPT’s dates from your last Codex use. Maxxed reads both locally, with no internet request. If you turn it on, Maxxed also asks Codex or Claude Code for a reading every 30 minutes; the tool does the connecting, Maxxed never sees a token. Antigravity’s can be read on Mac if you turn it on: Maxxed then runs Google’s official command, without reading any token. Alerts use these same readings. To turn them off: Settings, Plans, then Quotas.",
   f4: "What leaves my computer?", f4a: "Nothing about your usage, your name or your projects. Your logs, database and profile picture stay on your computer. At launch, then once a day, Maxxed reads two public files on GitHub: the prices and the latest version number. GitHub then sees your IP address, as with any visit. You can turn this off in the settings. A new version only downloads if you click “Install”. Quota readings through Codex or Claude Code are off by default. If you report a problem from the app, it sends your text, your email if you leave it, its version and your system’s. If you link your own Promethee account, Maxxed reads your focus sessions there. If you also turn on the Promethee recap, off by default, it writes your focus time and some amounts in your own daily note. Maxxed isn’t an official Promethee product.",
   cmd: "curl -fsSL https://raw.githubusercontent.com/KillermyB/maxxed/main/install.sh | MAXXED_LANGUE=en bash", cmdw: "$env:MAXXED_LANGUE='en'; irm https://raw.githubusercontent.com/KillermyB/maxxed/main/install.ps1 | iex",
@@ -54,7 +55,7 @@ const EN = {
   r9: "An idea, a problem?", r9b: "Say it here, it goes straight to Myrak. Only your text and your email, if you leave one, are sent.",
   c0: "All your usage, at a glance",
   c5b: "On Mac, it sits in the menu bar and climbs while your agents work. You can show tokens, your quota or just the icon instead. On Windows, the icon sits near the clock and opens the same summary.",
-  c8b: "The day, the hour and the project that weigh the most, and your month end at this pace.",
+  c8b: "The day, the hour and the project that weigh the most, what you could have avoided, and your month end at this pace.",
   c10b: "Maxxed finds your agents, you pick your plans, and your multiple shows up.",
   c9b: "macOS 13.5 or later. Tried on macOS 15 and 26.",
   i4: "The script checks the downloaded file and never uses sudo.", i4w: "The script checks the downloaded file and doesn’t ask for administrator rights.",
@@ -131,7 +132,10 @@ const once = (el, fn, threshold = 0.35) => {
 const watch = (el, fn) => new IntersectionObserver(([e]) => fn(e.isIntersecting), { threshold: 0.4 }).observe(el);
 function segment(group, onPick) {
   const buttons = $$("button", group);
-  const pick = (i) => { group.style.setProperty("--on", i); buttons.forEach((b, k) => b.setAttribute("aria-pressed", k === i)); };
+  // Cinq boutons sur un téléphone : chacun prend la largeur de son mot, et la marque suit celle du bouton choisi.
+  const fit = group.classList.contains("cinq") && (() => { const b = buttons.find((x) => x.getAttribute("aria-pressed") === "true"); if (b?.offsetWidth) { group.style.setProperty("--x", b.offsetLeft - 3 + "px"); group.style.setProperty("--w", b.offsetWidth + "px"); } });
+  const pick = (i) => { group.style.setProperty("--on", i); buttons.forEach((b, k) => b.setAttribute("aria-pressed", k === i)); if (fit) fit(); };
+  if (fit) { const eye = new ResizeObserver(fit); buttons.forEach((b) => eye.observe(b)); }
   buttons.forEach((b, i) => { b.addEventListener("click", () => { pick(i); play("pick", i, middle(b)); onPick(b); }); if (b.getAttribute("aria-pressed") === "true") pick(i); });
 }
 
@@ -444,6 +448,7 @@ once($("#promethee"), () => { $("#promethee").classList.add("in"); focusSay(); p
 /* ---------------------------------------------------------------- Partage : les dessins de l'app, en boucle, l'un après l'autre */
 /* Chaque film commence et finit sur l'image terminée, celle du fichier .webp : le passage de l'une à l'autre ne se voit pas. */
 const GALERIE = [
+  ["palier-serie", "records", "Série", "Streak"], ["palier-jour", "records", "Meilleur jour", "Best day"], ["palier-total", "records", "Tokens", "Tokens"],
   ["rang", "semaine", "Rang", "Rank"], ["ville", "semaine", "Ville", "City"], ["carte", "semaine", "Carte", "Card"],
   ["multiple", "total", "Multiple", "Multiple"], ["ticket", "total", "Ticket", "Receipt"], ["romans", "total", "Romans", "Novels"], ["resume", "total", "Résumé", "Summary"],
   ["duel", "outils", "Duel", "Duel"], ["modeles", "outils", "Modèles", "Models"],

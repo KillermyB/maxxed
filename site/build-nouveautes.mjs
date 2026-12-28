@@ -44,7 +44,10 @@ const day = (iso, lang) => new Intl.DateTimeFormat(lang === "fr" ? "fr-CH" : "en
 const shot = (src, alt, cls = "") => `<img${cls && ` class="${cls}"`} src="${need(src)}" width="1660" height="1115" loading="lazy" decoding="async" alt="${alt}">`;
 
 const VISUEL = {
-  capture: ({ nom }, t) => `<div class="tile nv-image">${shot(`assets/versions/${nom}-clair.webp`, `${t.shot} ${nom}`, "nv-clair")}${shot(`assets/versions/${nom}-sombre.webp`, `${t.shot} ${nom}`, "nv-sombre")}</div>`,
+  capture: ({ nom }, t, lang) => {
+    const base = `assets/versions/${nom}${lang === "en" && existsSync(file(`assets/versions/${nom}-en-clair.webp`)) ? "-en" : ""}`;
+    return `<div class="tile nv-image">${shot(`${base}-clair.webp`, `${t.shot} ${nom}`, "nv-clair")}${shot(`${base}-sombre.webp`, `${t.shot} ${nom}`, "nv-sombre")}</div>`;
+  },
   compare: ({ nom, avant, apres }, t) => `<div class="tile nv-image nv-compare">${shot(`assets/versions/${nom}-apres.webp`, `${t.shot} ${apres}`)}${shot(`assets/versions/${nom}-avant.webp`, `${t.shot} ${avant}`, "nv-dessus")}<span class="nv-mot nv-mot-g">${avant}</span><span class="nv-mot nv-mot-d">${apres}</span><span class="nv-trait" aria-hidden="true"><i></i></span><input type="range" min="0" max="100" value="21" aria-label="${t.compare}"></div>`,
   dessins: ({ ids }, t, lang) => `<div class="tile nv-dessins">${ids.map((id) => {
     const base = `assets/partage-2${lang === "en" ? "-en" : ""}/${id}`;

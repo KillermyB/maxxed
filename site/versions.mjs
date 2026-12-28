@@ -1,10 +1,28 @@
 /* Les versions de l'app, la plus récente en premier. Pour en ajouter une : un bloc en haut de la liste, puis `node site/build-nouveautes.mjs`.
    titre : ce qui change pour la personne, en quelques mots. points : quatre lignes au plus, **gras** sur le premier mot si besoin.
    Une petite version (1.18.1) n'a pas son bloc : une ligne « **1.18.1** : … » dans celui de la version précédente.
-   visuel (facultatif) : { genre: "capture", nom } prend assets/versions/<nom>-clair.webp et <nom>-sombre.webp ;
+   visuel (facultatif) : { genre: "capture", nom } prend assets/versions/<nom>-clair.webp et <nom>-sombre.webp, et sur la page anglaise <nom>-en-clair.webp et <nom>-en-sombre.webp s'ils existent ;
    { genre: "compare", nom, avant, apres } prend <nom>-avant.webp et <nom>-apres.webp ; { genre: "dessins", ids } reprend les vidéos de la galerie ;
    « ia » et « maj » sont dessinés dans la page. date : celle de la publication sur GitHub, en temps universel. */
 export const versions = [
+  {
+    v: "1.19.0", date: "2026-12-28T11:19:33Z",
+    visuel: { genre: "capture", nom: "1.19.0" },
+    fr: { titre: "Ton abonnement est-il le bon ?", points: [
+      "**Conseil** : trop grand, trop petit ou le bon, d’après tes semaines de quota. Pour ChatGPT, Maxxed peut dire qu’il te reste de la marge, pas qu’une formule plus petite suffirait.",
+      "**Où partent tes tokens** : en tête des sessions, la part évitable, les plus chères, la raison et une astuce.",
+      "**Records** : ta plus longue série, ton meilleur jour, et vingt et un paliers à débloquer et à partager.",
+      "**Bilan de la semaine** : une petite carte te prévient quand il est prêt. Il ne s’ouvre plus tout seul.",
+      "**1.19.1** : cinq onglets au lieu de sept. Records passe dans Analyse, et Couverture dans les Réglages, sous le nom « Sources ».",
+    ] },
+    en: { titre: "Are you on the right plan?", points: [
+      "**Advice**: too big, too small or the right one, based on your quota weeks. For ChatGPT, Maxxed can say you have room to spare, not that a smaller plan would do.",
+      "**Where your tokens go**: at the top of Sessions, the avoidable share, the most expensive ones, the reason and a tip.",
+      "**Records**: your longest streak, your best day, and twenty-one tiers to unlock and share.",
+      "**Your week in review**: a small card tells you when it’s ready. It no longer opens by itself.",
+      "**1.19.1**: five tabs instead of seven. Records moves to Analysis, and Coverage to Settings, under the name “Sources”.",
+    ] },
+  },
   {
     v: "1.18.0", date: "2026-12-28T07:14:24Z",
     visuel: { genre: "dessins", ids: ["rang", "ville", "carte"] },

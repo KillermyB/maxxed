@@ -68,11 +68,11 @@ Télécharge l'archive `win-x64` de la [dernière version](https://github.com/Ki
 <img src="docs/images/widget.webp" alt="Le widget de la barre des menus : le coût du jour, les sept derniers jours et les quotas de la semaine." width="300" align="right">
 
 - **Ton multiple.** Ce que ton usage aurait coûté à l'API, divisé par le prix de tes abonnements.
-- **Où partent tes tokens.** Par jour, par semaine ou par mois, puis par projet, par modèle et par session.
+- **Où partent tes tokens.** Par jour, par semaine ou par mois, puis par projet, par modèle et par session. En tête des sessions : la part évitable, les plus chères, la raison de chacune et une astuce pour dépenser moins.
 - **Le coût du jour, dans la barre des menus du Mac.** Un clic, ou ⌃⌥T, ouvre le résumé. Tu peux y afficher les tokens, ton quota ou l'icône seule à la place, et ouvrir Maxxed avec le Mac. Sur Windows, le même résumé s'ouvre depuis l'icône près de l'horloge, ou avec Ctrl+Alt+T.
 - **Tes quotas de la semaine.** D'après le dernier relevé gardé par l'app Claude et par Codex. Si tu l'actives, Maxxed demande aussi un relevé à Codex ou à Claude Code toutes les 30 minutes ; c'est l'outil qui se connecte, Maxxed ne voit aucun jeton. Celui d'Antigravity se lit sur Mac, si tu l'actives : Maxxed lance alors la commande officielle de Google, sans lire de jeton.
-- **Le conseil d'abonnement.** Ta formule est-elle trop grande, trop petite ou la bonne ? Maxxed compare tes semaines de quota à la formule d'en dessous, et attend d'avoir trois semaines relevées pour se prononcer.
-- **Tes records.** Ta plus longue série, ton meilleur jour, et vingt et un paliers à débloquer, d'Étincelle à Mythe. Chacun a son aura, aux couleurs de tes outils, et se partage d'un clic.
+- **Le conseil d'abonnement.** Ta formule est-elle trop grande, trop petite ou la bonne ? Maxxed compare tes semaines de quota à la formule d'en dessous, et attend trois semaines relevées avant de te conseiller plus petit. Pour ChatGPT, il peut dire qu'il te reste de la marge, mais pas qu'une formule plus petite suffirait : OpenAI ne publie pas l'écart de quota entre les siennes.
+- **Tes records**, dans l'onglet Analyse. Ta plus longue série, ton meilleur jour, et vingt et un paliers à débloquer, d'Étincelle à Mythe. Chacun a son aura, aux couleurs de tes outils, et se partage d'un clic.
 - **Des alertes avant la fin de tes quotas.** Une notification à 80 % et à 95 % de ta semaine, et une autre, plus tôt, si à ton rythme tu tombes à court avant la remise à zéro. Chacune n'arrive qu'une fois par semaine. Pour les couper : Réglages > Abonnements, tuile « Quotas ».
 - **Un mode anonyme.** Il masque les noms de tes projets.
 - **En français ou en anglais.** À l'installation, l'app prend la langue de ton ordinateur. Tu peux en changer dans Réglages > Général, tuile « Langue ».
@@ -81,13 +81,13 @@ Télécharge l'archive `win-x64` de la [dernière version](https://github.com/Ki
 
 ### Le bilan de ta semaine
 
-Le lundi, à la première ouverture, Maxxed te montre ta semaine en une image animée : ce qu'elle aurait coûté au tarif API, ton meilleur jour et combien de fois tes abonnements sont remboursés. Trois dessins tournent d'une semaine à l'autre : Rang, Ville et Carte. « Partager » l'enregistre en vidéo, en GIF ou en image. Pour le revoir, clique sur « semaine », en bas de la colonne de gauche.
+Le lundi, une petite carte en bas de la colonne de gauche te prévient que ton bilan est prêt. Un clic l'ouvre : ta semaine en une image animée, avec ce qu'elle aurait coûté au tarif API, ton meilleur jour et combien de fois tes abonnements sont remboursés. Trois dessins tournent d'une semaine à l'autre : Rang, Ville et Carte. « Partager » l'enregistre en vidéo, en GIF ou en image. Pour le revoir, clique sur « semaine », au même endroit.
 
 <img src="docs/images/bilan.webp" alt="Le bilan d'une semaine, dessin Rang, avec des données inventées : 467 $ au tarif API, quinze fois le prix des abonnements, et le lundi comme meilleur jour." width="640">
 
 ### Partager ton chiffre
 
-« Partager » fait une vidéo, un GIF ou une image, sur ton ordinateur, avec neuf dessins au choix. Un dixième, « Focus », s'ajoute si tu relies [Promethee](#promethee-si-tu-lutilises). Les projets y restent toujours anonymes, et tu choisis si les montants se voient. Une phrase courte va avec, écrite avec tes chiffres et prête à copier. « Une autre » en propose une nouvelle.
+« Partager » fait une vidéo, un GIF ou une image, sur ton ordinateur, avec neuf dessins au choix. Un dixième, « Focus », s'ajoute si tu relies [Promethee](#promethee-si-tu-lutilises). Le bilan de la semaine a les trois siens, et tes records aussi : clique sur un palier atteint. Les projets y restent toujours anonymes, et tu choisis si les montants se voient. Une phrase courte va avec, écrite avec tes chiffres et prête à copier. « Une autre » en propose une nouvelle.
 
 Depuis le résumé, « Partager ma journée » fait la même chose avec ta journée.
 
@@ -142,7 +142,7 @@ L'onglet « Promethee » réunit le prix de ton heure de focus, jour par jour, p
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/promethee-sombre.webp">
-  <img src="docs/images/promethee-clair.webp" alt="L'onglet Promethee, avec des données inventées : 4,57 $ par heure de focus sur trente jours, puis les sessions et les tokens d'une journée, heure par heure." width="760">
+  <img src="docs/images/promethee-clair.webp" alt="L'onglet Promethee, avec des données inventées : le prix d'une heure de focus sur trente jours, puis les sessions et les tokens d'une journée, heure par heure." width="760">
 </picture>
 
 Pour relier ton compte :
@@ -196,7 +196,7 @@ Maxxed n'est lié ni à Anthropic, ni à OpenAI, ni à Google.
 
 **How much do you get out of your AI plan?** There is an [English page](https://maxxed-app.vercel.app/en) with the details.
 
-Maxxed is a small app for Mac and Windows that counts the tokens your coding agents use (Claude Code and Codex, plus eighteen newer ones tested only on made-up logs) and compares what they would cost at public API prices with what you pay for your Claude and ChatGPT subscriptions. A new install follows your system language, French or English. To change it, open Settings, then General (Réglages, then Général). On Monday, it sums up your week in an animated image you can share. It also notifies you at 80% and 95% of your weekly quota, and sooner if you're about to run out. From your quota readings, it tells you whether your plan is too big, too small or right.
+Maxxed is a small app for Mac and Windows that counts the tokens your coding agents use (Claude Code and Codex, plus eighteen newer ones tested only on made-up logs) and compares what they would cost at public API prices with what you pay for your Claude and ChatGPT subscriptions. A new install follows your system language, French or English. To change it, open Settings, then General (Réglages, then Général). On Monday, it sums up your week in an animated image you can share. It also notifies you at 80% and 95% of your weekly quota, and sooner if you're about to run out. From your quota readings, it tells you whether your plan is too big, too small or right. For ChatGPT, it can say you have room to spare, but not that a smaller plan would do, because OpenAI doesn't publish the quota gap between its plans.
 
 It reads local logs, never changes them, and keeps your data on your computer, unless you choose to link a Promethee account and turn on its daily note. At launch and then once a day, it fetches two public files from GitHub, the price list and the latest version number. The bug icon at the bottom of the side column sends us a problem or an idea: only when you click Send, with your email if you leave it, the app version and your system version. Amounts are an API equivalent, not a bill, and Claude cloud usage has to be pasted in by hand.
 
