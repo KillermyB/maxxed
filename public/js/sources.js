@@ -1,4 +1,6 @@
 // Qui est qui : nom, couleur et ordre des fournisseurs et de leurs sources, les mêmes dans toutes les vues.
+import { english, list } from './format.js';
+
 const PROVIDERS = {
   openai: { name: 'ChatGPT', full: 'ChatGPT et Codex', cls: 's-codex' },
   anthropic: { name: 'Claude', full: 'Claude', cls: 's-claude' },
@@ -40,6 +42,10 @@ export function balance(subscriptions) {
 }
 /** « de Claude Code et d’OpenCode » : les agents trouvés, pour une phrase. */
 export function ofAgents(agents) {
+  if (english) {
+    const names = agents.filter((a) => a.found).map((a) => a.label), more = names.length > 4 ? names.splice(3).length : 0;
+    return 'of ' + (names.length ? list(more ? [...names, `${more} other agents`] : names) : 'your agents');
+  }
   const names = agents.filter((a) => a.found).map((a) => (/^[aeiouyh]/i.test(a.label) ? 'd’' : 'de ') + a.label);
   if (names.length > 4) names.splice(3, names.length, `de ${names.length - 3} autres agents`);
   return names.length ? new Intl.ListFormat('fr').format(names) : 'de tes agents';

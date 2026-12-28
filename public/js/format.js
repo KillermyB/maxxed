@@ -13,8 +13,8 @@ export function setCurrency(settings) {
 export const symbol = () => SYMBOL[money.currency];
 /** « 25 $ » ou « $25 ». */
 const signed = (text, sign = symbol()) => (english ? text.replace(/^([<-]?)/, `$1${sign === 'CHF' ? sign + SP : sign.replace('$', '$$$$')}`) : text + SP + sign);
-/** Un montant en deux tailles : [ce qui se lit avant, le nombre, ce qui se lit après]. */
-export const amountParts = (usd) => { const text = amount(usd); return english ? [(text[0] === '<' ? '<' : '') + (symbol() === 'CHF' ? 'CHF' + SP : symbol()), text.replace('<', ''), ''] : ['', text, SP + symbol()]; };
+/** Un montant écrit en deux tailles : [ce qui se lit avant le nombre, le nombre, ce qui se lit après]. */
+export const parts = (text) => (english ? [...(/^(<?(?:CHF\u00a0|[$€]))(.*)$/.exec(text)?.slice(1) ?? ['', text]), ''] : ['', ...(/^(.*)(\u00a0[^\u00a0]+)$/.exec(text)?.slice(1) ?? [text, ''])]);
 export const toUsd = (v) => v / money.rate;
 export const fromUsd = (v) => v * money.rate;
 
@@ -67,8 +67,14 @@ export const monthShort = (s) => monthOnly.format(parseDay(s));
 export const monthYear = (s) => month.format(parseDay(s));
 export const monthFull = (s) => monthLong.format(parseDay(s));
 export const clock = (ms) => time.format(new Date(ms)).replace('\u202f', SP);
+/** Ce qu'on relit dans un champ : la virgule en français, le point en anglais. */
+export const typed = (v) => (english ? String(v) : String(v).replace('.', ','));
+/** « 4,2 », sans le signe : la phrase dit « fois ». */
+export const fold = (r) => times(r).replace(/^×\u00a0?/, '');
 /** Une heure de la journée : « 14 h », « 2 PM ». */
 export const hour = (n) => (english ? `${n % 12 || 12} ${n % 24 < 12 ? 'AM' : 'PM'}` : `${n} h`);
+/** « 14 h à 15 h ». */
+export const hourSpan = (n) => `${hour(n)} à ${hour(n + 1)}`;
 export const stamp = (ms) => `${withYear.format(new Date(ms))}, ${clock(ms)}`;
 export function duration(ms) {
   const m = Math.round(ms / 60000);

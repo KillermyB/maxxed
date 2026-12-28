@@ -26,7 +26,7 @@ export function columns(s, F, { x, y, w, h, rows, max, t, level, air = 0.24, bw:
 /** Dates sous les colonnes. */
 export function ruler(s, F, k, y, size, alpha, hours = [0, 6, 12, 18]) {
   const o = { size, mono: true, color: s.C.sourd, alpha }, x0 = k.at(0);
-  if (F.oneDay) { for (const hr of hours) s.text(`${hr} h`, k.at(hr), y, o); return s.text('23 h', k.at(23) + k.bw, y, { ...o, align: 'right' }); }
+  if (F.oneDay) { for (const hr of hours) s.text(f.hour(hr), k.at(hr), y, o); return s.text(f.hour(23), k.at(23) + k.bw, y, { ...o, align: 'right' }); }
   s.text(f.dayShort(F.from), x0, y, o);
   const last = k.at(k.data.length - 1) + k.bw, room = !k.loose || k.loose > size * 7;
   if (room && F.from !== F.to) s.text(f.dayShort(F.to), last, y, { ...o, align: 'right' });

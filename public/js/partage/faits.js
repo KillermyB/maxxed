@@ -17,7 +17,7 @@ function byHour({ main, hours }) {
   });
 }
 /** Le mode anonyme a déjà remplacé les noms ; s'il vient d'être activé et que la page montre encore les vrais, on les remplace ici. */
-const anonymous = (p) => (isOn() && /^Projet \d+$/.test(p.label) ? p.label : alias(p.key));
+const anonymous = (p) => (isOn() && /^Proje(t|ct) \d+$/.test(p.label) ? p.label : alias(p.key));
 /** La plus longue suite d'éléments actifs : { from, n }. */
 export function streak(list) {
   let best = { from: 0, n: 0 }, n = 0;
@@ -67,7 +67,7 @@ export function facts({ main, base, hours, focus, jour }, { amounts = true } = {
     subs: paying.filter((s) => s.apiCost > 0).map((s) => ({ cls: providerClass(s.provider), name: providerName(s.provider), cost: s.apiCost, ratio: s.ratio })),
     share: main.bySource.filter((s) => s.tokens > 0).map((s) => ({ cls: sourceClass(s.key), tokens: s.tokens })),
     bars: (max) => (oneDay ? days.map((d) => ({ by: d.by })) : bins(main.daily, max, chosen(main.daily))),
-    rhythm: rhythm(days, oneDay), when: (d) => (oneDay ? `${d.hour} h` : f.dayShort(d.date)),
+    rhythm: rhythm(days, oneDay), when: (d) => (oneDay ? f.hour(d.hour) : f.dayShort(d.date)),
     projects: main.byProject.map((p) => [p.key ? anonymous(p) : 'Sans projet', p.cost]), models: main.byModel.map((m) => [m.label, m.cost, providerClass(m.provider)]),
     guessed: t.estimatedCost > 0.5 ? t.estimatedCost : 0, focus: focusFacts(focus, from, oneDay), alone: !!jour, cloud: main.bySource.some((s) => s.key === CLOUD && s.cost > 0),
   };

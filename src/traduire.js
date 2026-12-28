@@ -57,8 +57,9 @@ export function literals(code) {
 }
 
 const own = (o, k) => (o && Object.hasOwn(o, k) ? o[k] : undefined);
-/** La traduction d'une chaîne : celle de son fichier, celle de la fonction qui la reçoit (« plural>jour »), puis celle de tous. */
-export const englishFor = ({ text, call }, file = '') => own(EN.fichiers[file], text) ?? own(EN.textes, `${call.split('.').at(-1)}>${text}`) ?? own(EN.textes, text);
+/** La traduction d'une chaîne : celle de son fichier, celle de la fonction qui la reçoit (« plural>jour »), puis celle de tous. Un identifiant n'en a jamais. */
+const IDS = new Set(['id', 'class', 'data-fk', 'kind', 'theme', 'type', 'role']);
+export const englishFor = ({ text, call, prop = '' }, file = '') => (IDS.has(prop) ? undefined : own(EN.fichiers[file], text) ?? own(EN.textes, `${call.split('.').at(-1)}>${text}`) ?? own(EN.textes, text));
 
 const HOLE = /\{(\d)(?:\|([^|}]*)\|([^|}]*))?\}/g;
 const quoted = (s) => s.replace(/[\\`]|\$\{/g, '\\$&').replace(/\n/g, '\\n');
@@ -105,19 +106,21 @@ const service = () => (patterns ??= Object.entries(EN.service).filter(([k]) => /
 /** Un message du service en anglais. Ce qui n'est pas dans le dictionnaire, un nom de projet par exemple, passe tel quel. */
 export function dire(text) {
   if (typeof text !== 'string' || !text) return text;
-  // Le journal d'une analyse : « codex : message ; opencode : message ».
-  if (/^[\w-]+ : /.test(text)) return text.split(' ; ').map((s) => { const [who, ...said] = s.split(' : '); return said.length ? `${who}: ${dire(said.join(' : '))}` : s; }).join('; ');
   const exact = own(EN.service, text);
   if (exact !== undefined) return exact;
+  // Le journal d'une analyse : « codex : message ; opencode : message ».
+  if (/^[\w-]+ : /.test(text)) return text.split(' ; ').map((s) => { const [who, ...said] = s.split(' : '); return said.length ? `${who}: ${dire(said.join(' : '))}` : s; }).join('; ');
   if (count.test(text)) return text.replace(/\D/g, ',');
   const date = day.exec(text), month = date ? MONTHS.indexOf(date[2]) : -1;
   if (month >= 0) return `${ENGLISH_MONTHS[month]} ${date[1]}`;
+  // Phrase par phrase : le dictionnaire n'en connaît qu'une à la fois.
+  const parts = text.split(/(?<=[.!?]) (?=[\p{Lu}«]|conversations\.json)/u);
+  if (parts.length > 1) return parts.map(dire).join(' ');
   for (const { said, order, shape } of service()) {
     const m = shape.exec(text);
     if (m) return said.replace(HOLE, (_, n, one, many) => { const got = m[order.indexOf(n) + 1]; return one === undefined ? dire(got) : got.replace(/\D/g, '') === '1' ? one : many; });
   }
-  const parts = text.split(/(?<=[.!?]) (?=[\p{Lu}«])/u);
-  return parts.length > 1 ? parts.map(dire).join(' ') : text;
+  return text;
 }
 
 const label = (x) => ({ ...x, label: dire(x.label) });

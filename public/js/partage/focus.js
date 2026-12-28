@@ -73,7 +73,7 @@ export default {
     s.text('Promethee', s.mx + mark * 1.35, line, { size: L.tag * 1.1, weight: 600, tight: -0.02, alpha: q });
     if (F.who.length) s.legend(F.who.map((x) => ({ name: x.name, color: s.ink[x.cls] })), w - s.mx, line, t - 0.7, { size: L.tag * 1.1, align: 'right', max: room * 0.7 });
     const foot = top + L.down + L.tag * 1.6, note = { size: L.tag, mono: true, color: C.sourd, alpha: out(seg(t, 0.4, 0.8)) };
-    if (F.oneDay) { const every = [1, 2, 3, 4, 6].find((e) => slot * e >= L.tag * 4.2) ?? 6; for (let i = 0; i <= n; i += every) if (i === 0 || i === n || n - i >= every * 0.75) s.text(`${k.a + i} h`, s.mx + slot * i, foot, { ...note, align: i === 0 ? 'left' : i === n ? 'right' : 'center' }); }
+    if (F.oneDay) { const every = [1, 2, 3, 4, 6].find((e) => slot * e >= L.tag * 4.2) ?? 6; for (let i = 0; i <= n; i += every) if (i === 0 || i === n || n - i >= every * 0.75) s.text(f.hour(k.a + i), s.mx + slot * i, foot, { ...note, align: i === 0 ? 'left' : i === n ? 'right' : 'center' }); }
     else { s.text(f.dayShort(F.from), s.mx, foot, note); if (F.to !== F.from) s.text(f.dayShort(F.to), w - s.mx, foot, { ...note, align: 'right' }); }
 
     // Ce qui est parti pendant le focus, posé entre les deux nombres.

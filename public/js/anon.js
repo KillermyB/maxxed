@@ -1,6 +1,6 @@
 // Mode anonyme : les vrais noms sont remplacés dès la réponse du service local, avant tout affichage.
 // La table de correspondance reste dans ce navigateur pour que « Projet 3 » désigne toujours le même projet.
-const ON = 'tmt.anonyme', NAMES = 'tmt.noms', ALIAS = /^Projet (\d+)$/;
+const ON = 'tmt.anonyme', NAMES = 'tmt.noms', ALIAS = /^Proje(?:t|ct) (\d+)$/;
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch { /* stockage indisponible : vaut pour cette fenêtre */ } };
 
@@ -19,7 +19,7 @@ export function alias(name) {
 }
 export const real = (label) => names[ALIAS.exec(label ?? '')?.[1] - 1] ?? label;
 /** Nom de projet venu de l'adresse : jamais un vrai nom quand le mode est actif. */
-export const safeProject = (p) => (active ? (ALIAS.test(p) ? p : '') : real(p));
+export const safeProject = (p) => (active ? (ALIAS.test(p) ? (names.includes(real(p)) ? alias(real(p)) : p) : '') : real(p));
 
 const titles = new Map();
 const number = (id) => { if (!ids.has(id)) ids.set(id, ids.size + 1); return ids.get(id); };

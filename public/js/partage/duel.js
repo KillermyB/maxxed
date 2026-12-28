@@ -48,7 +48,7 @@ export default {
     const q = t - 2.3;
     if (q > 0) { const x = s.mx + (room * D.part) / 100, k = out(seg(q, 0, 0.5)), wideLine = wide ? 5 : 7; s.box(x - wideLine * 1.5, top - 12, wideLine * 3, (step * n - (step - bar) + 24) * k, 0, C.fond); s.box(x - wideLine / 2, top - 12, wideLine, (step * n - (step - bar) + 24) * k, wideLine / 2, C.encre); }
     const under = L.y + L.high + L.small * 1.9, note = { size: L.small, color: C.sourd };
-    const dates = F.oneDay ? [`${D.first} h`, `${D.last} h`] : [f.dayShort(F.from), f.dayShort(F.to)], said = D.rest.length ? `${f.list(D.rest.map((x) => x.name))} à part : ${F.money(D.rest.reduce((m, x) => m + x.cost, 0))}` : F.filtered ? 'sélection filtrée' : '';
+    const dates = F.oneDay ? [f.hour(D.first), f.hour(D.last)] : [f.dayShort(F.from), f.dayShort(F.to)], said = D.rest.length ? `${f.list(D.rest.map((x) => x.name))} à part : ${F.money(D.rest.reduce((m, x) => m + x.cost, 0))}` : F.filtered ? 'sélection filtrée' : '';
     s.text(n > 1 ? `de haut en bas, ${F.oneDay ? `de ${dates[0]} à ${dates[1]}` : `${dates[0]} au ${dates[1]}`}` : dates[0], s.mx, under, { ...note, mono: true, size: L.small * 0.92, alpha: out(seg(t, 0.5, 0.9)) });
     if (said) s.text(said, format === 'haut' ? s.mx : w - s.mx, under + (format === 'haut' ? L.small * 1.5 : 0), { ...note, align: format === 'haut' ? 'left' : 'right', part: seg(t, 1.2, 1.8), max: format === 'haut' ? room : room * 0.48 });
     // L'avance, en citron : entre les deux nombres, ou sous eux quand ils se touchent presque.

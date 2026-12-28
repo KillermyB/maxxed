@@ -233,7 +233,7 @@ export function hourDots(host, cells) {
   const peak = [...map].reduce((a, b) => (b[1] > a[1] ? b : a), [0, 0]);
   onWidth(host, (W) => {
     const x0 = W < 480 ? 30 : 76, cw = (W - x0) / 24, rh = Math.max(18, Math.min(30, cw)), H = rh * 7 + 24, w = cw - 3, hh = rh - 3;
-    const name = (d) => (W < 480 ? f.WEEKDAYS[d].slice(0, 2) : f.WEEKDAYS[d]);
+    const name = (d) => (W < 480 ? f.WEEKDAYS[d].slice(0, f.english ? 3 : 2) : f.WEEKDAYS[d]);
     const dots = [];
     for (let d = 0; d < 7; d++) for (let hr = 0; hr < 24; hr++) {
       const c = map.get(d * 24 + hr) ?? 0;
@@ -241,7 +241,7 @@ export function hourDots(host, cells) {
     }
     const svg = h('svg', { width: W, height: H, 'aria-hidden': 'true' },
       f.WEEKDAYS.map((_, d) => h('text', { class: 'gradue', x: 0, y: rh * (d + 0.5) + 4 }, name(d))),
-      [0, 6, 12, 18, 23].map((x) => h('text', { class: 'gradue', x: x0 + cw * (x + 0.5), y: H - 4, 'text-anchor': 'middle' }, x + ' h')), dots);
+      [0, 6, 12, 18, 23].map((x) => h('text', { class: 'gradue', x: x0 + cw * (x + 0.5), y: H - 4, 'text-anchor': 'middle' }, f.hour(x))), dots);
     host.replaceChildren(svg);
     const ripple = lens(svg, dots.map((el, i) => ({ el, x: x0 + cw * ((i % 24) + 0.5), y: rh * (Math.floor(i / 24) + 0.5) })), { reach: rh * 2.4, push: 3, grow: 0.1 });
     if (!waved) whenSeen(svg, () => { waved = true; ripple(x0 + cw * ((peak[0] % 24) + 0.5), rh * (Math.floor(peak[0] / 24) + 0.5)); });
@@ -250,7 +250,7 @@ export function hourDots(host, cells) {
       if (cur >= 0) dots[cur].classList.remove('choisi');
       cur = i; dots[i].classList.add('choisi');
       const b = dots[i].getBoundingClientRect(), d = Math.floor(i / 24), hr = i % 24;
-      showTip(x ?? b.right, y ?? b.top, [h('strong', null, f.cost(map.get(i) ?? 0)), h('span', { class: 'bulle-date' }, `${f.WEEKDAYS[d]}, ${hr} h à ${hr + 1} h`)]);
+      showTip(x ?? b.right, y ?? b.top, [h('strong', null, f.cost(map.get(i) ?? 0)), h('span', { class: 'bulle-date' }, `${f.WEEKDAYS[d]}, ${f.hourSpan(hr)}`)]);
     };
     const leave = () => { if (cur >= 0) dots[cur].classList.remove('choisi'); cur = -1; hideTip(); };
     host.onpointermove = (e) => {
