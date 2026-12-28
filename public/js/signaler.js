@@ -30,7 +30,7 @@ export function openReport() {
   form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); form.requestSubmit(); } });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (busy) return;
+    if (busy || send.disabled) return; // ⌘ Entrée passe aussi par ici
     if (area.value.trim().length < MIN) { say('Écris au moins quelques mots.', true); return area.focus(); }
     if (mail.value.trim() && !mail.validity.valid) { say('Cette adresse e-mail n’est pas valable.', true); return mail.focus(); }
     busy = true; send.setAttribute('aria-disabled', 'true'); say('Envoi en cours');
