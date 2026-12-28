@@ -1,0 +1,123 @@
+# Windows plus solide : une fabrication, puis chaque partie sur sa propre machine. Données inventées.
+# Dans le message du commit, « [seul:ecrans,winget] » ne lance que ces parties.
+name: Essai solide
+on:
+  push:
+    branches: ['windows-solide']
+permissions:
+  contents: read
+jobs:
+  fabrique:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    outputs:
+      parties: ${{ steps.choix.outputs.parties }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - id: choix
+        shell: pwsh
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          $toutes = @(
+            @{ partie = 'echelle'; os = 'windows-2025' }, @{ partie = 'echelle'; os = 'windows-11-arm' }, @{ partie = 'echelle'; os = 'windows-2025'; avant = 'oui' },
+            @{ partie = 'ecrans'; os = 'windows-2022' }, @{ partie = 'ecrans'; os = 'windows-2022'; avant = 'oui' },
+            @{ partie = 'veille'; os = 'windows-2025' }, @{ partie = 'veille'; os = 'windows-2025'; avant = 'oui' }, @{ partie = 'accents'; os = 'windows-2025' }, @{ partie = 'winget'; os = 'windows-2025' })
+          $seul = [regex]::Match($env:MESSAGE, '\[seul:([\w,]+)\]').Groups[1].Value
+          if ($seul) { $toutes = $toutes | Where-Object { $_.partie -in $seul.Split(',') } }
+          "parties=$(ConvertTo-Json -Compress -InputObject @($toutes))" >> $env:GITHUB_OUTPUT
+      # serveur : la version d'ici et une 1.99.0. avant : celle de main, pour voir ce qui change.
+      - shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          function Ranger($dossier, $sortie, $version) { New-Item -ItemType Directory -Force "$dossier/download/v$version" | Out-Null; Copy-Item "$sortie/*.zip", "$sortie/SHA256SUMS" "$dossier/download/v$version" }
+          ./windows/build.ps1; Ranger serveur dist/win $v; Copy-Item install.ps1 serveur
+          ./windows/build.ps1 -Version 1.99.0 -Sortie dist/apres; Ranger serveur dist/apres 1.99.0
+          git fetch -q --depth 1 https://github.com/KillermyB/maxxed main; git checkout -q FETCH_HEAD -- windows install.ps1 src public data
+          ./windows/build.ps1 -Sortie dist/avant; Ranger avant dist/avant $v; Copy-Item install.ps1 avant; Copy-Item serveur/download/v1.99.0 avant/download -Recurse
+      - uses: actions/upload-artifact@v7
+        with:
+          name: versions
+          retention-days: 2
+          compression-level: 0
+          path: |
+            serveur
+            avant
+  partie:
+    needs: fabrique
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.fabrique.outputs.parties) }}
+    name: ${{ matrix.partie }} ${{ matrix.os }}${{ matrix.avant && ' (avant)' || '' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: actions/download-artifact@v8
+        with:
+          name: versions
+          path: ${{ runner.temp }}/versions
+      - name: Préparer
+        shell: powershell
+        run: |
+          $t = $env:RUNNER_TEMP
+          Add-Type -Path outils/essai-windows.cs -ReferencedAssemblies System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes, WindowsBase -OutputAssembly "$t/essai.exe" -OutputType ConsoleApplication
+          Add-Type -Path outils/essai-ecrans.cs -ReferencedAssemblies System.Windows.Forms, System.Drawing -OutputAssembly "$t/ecrans.exe" -OutputType ConsoleApplication
+          $p = Start-Process node "outils/demo.mjs `"$t/demo`" --port 4755" -PassThru -NoNewWindow -RedirectStandardOutput "$t/demo.log"
+          for ($i = 0; $i -lt 60; $i++) { Start-Sleep 1; try { if ((Invoke-RestMethod http://127.0.0.1:4755/api/status).lastScan) { break } } catch { } }
+          Stop-Process $p -Force; Start-Sleep 2
+          Copy-Item "$t/demo/maison/*" $env:USERPROFILE -Recurse -Force
+          New-Item -Force HKLM:/SOFTWARE/Policies/Microsoft/Windows/OOBE | Out-Null; Set-ItemProperty HKLM:/SOFTWARE/Policies/Microsoft/Windows/OOBE DisablePrivacyExperience 1 -Type DWord
+          if (Get-Process WWAHost, CloudExperienceHostBroker, UserOOBEBroker -ErrorAction SilentlyContinue) {
+            Stop-Process -Name WWAHost, CloudExperienceHostBroker, UserOOBEBroker, explorer -Force -ErrorAction SilentlyContinue; Start-Sleep 8
+            if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 8 }
+          }
+          Stop-Process -Name wsl, wslhost, wslsettings -Force -ErrorAction SilentlyContinue; exit 0
+      # Un vrai deuxième écran : l'exemple de pilote de Microsoft, compilé ici et signé pour cette machine seulement.
+      - name: Deuxième écran
+        if: matrix.partie == 'ecrans'
+        shell: pwsh
+        run: |
+          $t = $env:RUNNER_TEMP; git clone -q --depth 1 --filter=blob:none --sparse https://github.com/microsoft/Windows-driver-samples "$t/pilotes"
+          git -C "$t/pilotes" sparse-checkout set video/IndirectDisplay; $s = "$t/pilotes/video/IndirectDisplay"
+          (Get-Content "$s/IddSampleDriver/Driver.cpp" -Raw) -replace 'IDD_SAMPLE_MONITOR_COUNT\s*=\s*3', 'IDD_SAMPLE_MONITOR_COUNT = 1' | Set-Content "$s/IddSampleDriver/Driver.cpp"
+          $ms = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products * -find MSBuild/**/Bin/MSBuild.exe | Select-Object -First 1
+          & $ms "$s/IddSampleDriver.sln" /p:Configuration=Release /p:Platform=x64 /v:quiet /nologo
+          $cer = "$s/x64/Release/IddSampleDriver.cer"; certutil -addstore -f root $cer | Out-Null; certutil -addstore -f TrustedPublisher $cer | Out-Null
+          $inf = "$s\x64\Release\IddSampleDriver\IddSampleDriver.inf".Replace('/', '\'); $app = "$s\x64\Release\IddSampleApp.exe".Replace('/', '\')
+          Set-Content "$t/ecran-en-plus.cmd" "start `"`" /b `"$app`" > nul 2>&1`r`nping -n 4 127.0.0.1 > nul`r`npnputil /add-driver `"$inf`" /install > `"$t\pilote.txt`" 2>&1`r`nping -n 900 127.0.0.1 > nul"
+          Start-Process cmd "/c `"$t\ecran-en-plus.cmd`"" -WindowStyle Hidden; Start-Sleep 14
+          Get-Content "$t/pilote.txt"; & "$t/ecrans.exe" liste; Get-PnpDevice | Where-Object InstanceId -match 'IDDSAMPLE' | Format-Table Status, Problem, FriendlyName
+          Stop-Process -Name IddSampleApp -Force -ErrorAction SilentlyContinue; exit 0
+      - name: winget récent
+        if: matrix.partie == 'winget'
+        shell: powershell
+        run: |
+          $t = "$env:RUNNER_TEMP/wg"; New-Item -ItemType Directory -Force $t | Out-Null; $ProgressPreference = 'SilentlyContinue'; $u = 'https://github.com/microsoft/winget-cli/releases/latest/download'
+          Invoke-WebRequest "$u/DesktopAppInstaller_Dependencies.zip" -OutFile "$t/d.zip" -UseBasicParsing; Invoke-WebRequest "$u/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle" -OutFile "$t/w.msixbundle" -UseBasicParsing
+          Expand-Archive "$t/d.zip" "$t/d"; Get-ChildItem "$t/d/x64" -Filter *.appx | ForEach-Object { Add-AppxPackage $_.FullName -ErrorAction Continue }
+          Add-AppxPackage "$t/w.msixbundle" -ForceApplicationShutdown; winget --version; exit 0
+      - name: Essai
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ''
+        run: |
+          node outils/essai-solide.mjs ${{ matrix.partie }} "$env:RUNNER_TEMP/versions/${{ matrix.avant && 'avant' || 'serveur' }}" "$env:RUNNER_TEMP/preuves"
+          exit $LASTEXITCODE
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: preuves-${{ matrix.partie }}-${{ matrix.os }}${{ matrix.avant && '-avant' || '' }}
+          path: ${{ runner.temp }}/preuves
+          retention-days: 3

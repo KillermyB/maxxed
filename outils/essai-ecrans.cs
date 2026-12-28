@@ -28,6 +28,12 @@ static class Ecrans
     [DllImport("user32.dll")] static extern int DisplayConfigSetDeviceInfo(ref SetScale s);
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr c);
 
+    [DllImport("ntdll.dll")] static extern int NtSuspendProcess(IntPtr p);
+    [DllImport("ntdll.dll")] static extern int NtResumeProcess(IntPtr p);
+    [DllImport("user32.dll")] static extern bool SendNotifyMessage(IntPtr w, int m, IntPtr a, IntPtr b);
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint f, int x, int y, int d, IntPtr e);
+
     static Dictionary<string, Head> Sources()
     {
         int p, m; GetDisplayConfigBufferSizes(2, out p, out m);
@@ -51,13 +57,22 @@ static class Ecrans
     {
         SetProcessDpiAwarenessContext(new IntPtr(-4));
         Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+        if (a[0] == "gel" || a[0] == "degel") { foreach (var id in a.Skip(1)) try { using (var p = System.Diagnostics.Process.GetProcessById(int.Parse(id))) Console.Write((a[0] == "gel" ? NtSuspendProcess(p.Handle) : NtResumeProcess(p.Handle)) + " "); } catch (Exception e) { Console.Write(e.Message); } return 0; }
+        if (a[0] == "energie") { SendNotifyMessage(new IntPtr(0xffff), 0x218, new IntPtr(int.Parse(a[1])), IntPtr.Zero); return 0; }
+        if (a[0] == "tire") // glisse la fenêtre par sa barre de titre : tire x1 y1 x2 y2
+        {
+            var v = a.Skip(1).Select(int.Parse).ToArray(); SetCursorPos(v[0], v[1]); System.Threading.Thread.Sleep(200); mouse_event(2, 0, 0, 0, IntPtr.Zero); System.Threading.Thread.Sleep(150);
+            for (var i = 1; i <= 40; i++) { SetCursorPos(v[0] + (v[2] - v[0]) * i / 40, v[1] + (v[3] - v[1]) * i / 40); System.Threading.Thread.Sleep(20); }
+            System.Threading.Thread.Sleep(200); mouse_event(4, 0, 0, 0, IntPtr.Zero); return 0;
+        }
         var all = Sources();
         if (a[0] == "liste")
         {
             foreach (var s in all)
             {
                 var m = Current(s.Key); var k = Read(s.Value); var top = Math.Min(-k.Min + k.Max, Steps.Length - 1);
-                Console.WriteLine(string.Join("\t", s.Key, m.X, m.Y, m.W, m.H, Steps[Math.Max(0, Math.Min(-k.Min + k.Now, Steps.Length - 1))], Steps[Math.Max(0, top)]));
+                var w = System.Windows.Forms.Screen.AllScreens.Where(x => x.DeviceName == s.Key).Select(x => x.WorkingArea).FirstOrDefault();
+                Console.WriteLine(string.Join("\t", s.Key, m.X, m.Y, m.W, m.H, Steps[Math.Max(0, Math.Min(-k.Min + k.Now, Steps.Length - 1))], Steps[Math.Max(0, top)], w.X, w.Y, w.Width, w.Height));
             }
             return 0;
         }
