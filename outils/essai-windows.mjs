@@ -110,6 +110,20 @@ try {
   const ready = async () => until(async () => (await text(p)).includes('au tarif API'), 60_000);
   if (await p.js("document.body.innerText.includes('Passer') || document.body.innerText.includes('Commencer')")) { shot('accueil'); console.log('  accueil :', (await text(p)).slice(0, 200).replaceAll('\n', ' / ')); for (const l of ['Passer', 'Commencer', 'Voir mon tableau', 'Entrer']) if (await press(p, main, l, 500)) await wait(1500); }
   check('le tableau s’affiche', await ready());
+  if (process.env.BOUCLE) { // Ctrl+Q après un changement de taille : a manqué une fois sur Windows 2022
+    let ok = 0; const tours = 15;
+    for (let i = 1; i <= tours; i++) {
+      if (!main()) { open(); await until(main, 20_000); } const q = await until(() => page('/'), 20_000); await until(async () => (await text(q)).includes('au tarif API'), 20_000); clean(); await wait(i % 3 * 700);
+      const c = main(); hand('clic', c.x + c.w - Math.round(24 * c.k), c.y + Math.round(16 * c.k)); await until(() => !main(), 4000); await wait(900); open(); await until(main, 6000); await wait(800);
+      const b = main(); hand('place', b.id, 60, 40, Math.round(700 * b.k), Math.round(620 * b.k)); await wait(1500);
+      const seen = `page active ${await q.js('document.hasFocus()').catch(() => '?')}, sur ${await q.js("(document.activeElement?.tagName ?? '') + ' ' + (document.querySelector('dialog[open]') ? 'fiche' : '')").catch(() => '?')}, devant ${windows(null).find((w) => w.front)?.title || 'rien'}`;
+      await q.js("void addEventListener('keydown', (e) => { (globalThis.touches ??= []).push(e.key); }, true)");
+      const t = Date.now(); hand('touches', 'ctrl', 'q'); const done = await until(() => !alive('Maxxed') && !alive('node'), 8000); if (done) ok++;
+      console.log(`   tour ${i} : ${done ? `quittée en ${Date.now() - t} ms` : 'PAS QUITTÉE'} · ${seen} · touches reçues ${done ? '' : await q.js('String(globalThis.touches)').catch(() => '?')}`);
+      if (!done) shot(`boucle-${i}`);
+    }
+    check(`Ctrl+Q, ${ok} sur ${tours}`, ok === tours); site.kill(); process.exit(bad.length ? 1 : 0);
+  }
   const week = () => p.js("Boolean(document.querySelector('dialog[open] .hebdo'))"), sharing = () => p.js("Boolean(document.querySelector('dialog[open] .partage'))"), closed = () => p.js("!document.querySelector('dialog[open]')");
   clean(); await wait(800); if (!main().front) { hand('clic', main().x + 200, main().y + 12); await wait(800); }
   await press(p, main, 'Aperçu'); await wait(2500); shot('tableau');
