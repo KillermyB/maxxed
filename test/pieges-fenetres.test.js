@@ -28,3 +28,11 @@ test('fenêtre Windows : mêmes règles, et aucun droit accordé à part lire le
   assert.doesNotMatch(cs, /AddHostObjectToScript|--disable-web-security|--remote-debugging/);
   assert.match(read('windows/pont.js'), /if \(!app \|\| window !== top\) return;/);
 });
+
+test('fenêtre Windows : quitter va toujours au bout, sans attendre le moteur à l’écran', () => {
+  const cs = read('windows/Maxxed.cs'), quit = cs.match(/public void Quit\(\)[\s\S]*?\n        \}/)[0], stop = cs.match(/public void Stop\(\)[\s\S]*?\n        \}/)[0];
+  assert.match(cs, /case "quitter": Later\(Quit\)/); // la page ne se détruit pas depuis son propre événement
+  assert.ok(quit.indexOf('Hide();') < quit.indexOf('engine.Stop()'), 'la fenêtre se cache avant d’attendre');
+  assert.match(quit, /finally \{ Application\.Exit\(\); \}/);
+  assert.match(stop, /e is System\.ComponentModel\.Win32Exception/); // un moteur en train de finir refuse d'être arrêté
+});
