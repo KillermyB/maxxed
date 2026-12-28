@@ -1,9 +1,9 @@
 # L'app Mac pour de vrai, sur des machines d'essai : fenêtre, barre des menus, raccourci, partage, panneaux. Données inventées.
-name: Essai Mac
+name: Essai Mac, alertes
 on:
   workflow_dispatch:
   push:
-    branches: ['essai-mac*']
+    branches: ['essai-mac-alertes']
 permissions:
   contents: read
 jobs:
@@ -13,9 +13,8 @@ jobs:
       matrix:
         include:
           - { machine: macos-15-intel, bilan: ville }
-          - { machine: macos-26-intel, bilan: rang }
-          - { machine: macos-15, bilan: carte }
           - { machine: macos-26, bilan: ville }
+          - { machine: macos-15, bilan: ville }
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 25
     steps:
@@ -32,11 +31,6 @@ jobs:
           for _ in $(seq 60); do curl -fsS http://127.0.0.1:4755/api/status 2>/dev/null | grep -q '"lastScan":[0-9]' && break; sleep 1; done
           kill $demo; sleep 2; cat "$RUNNER_TEMP/demo.log"
           node outils/bilan-voulu.mjs "$RUNNER_TEMP/demo/maison" ${{ matrix.bilan }}
-      - name: Essai
-        run: |
-          swiftc -O -swift-version 5 outils/essai-mac.swift -o "$RUNNER_TEMP/essai-mac"
-          uname -m; file build/Maxxed.app/Contents/MacOS/Maxxed build/Maxxed.app/Contents/Helpers/node
-          "$RUNNER_TEMP/essai-mac" build/Maxxed.app "$RUNNER_TEMP/demo/maison" "$RUNNER_TEMP/preuves"
       # Un quota à 83 % : macOS demande s'il peut afficher les notifications, puis l'alerte arrive.
       - name: Alertes
         if: always()
@@ -49,24 +43,6 @@ jobs:
           (sed '/^let before = version()/,$d' outils/essai-maj.swift; cat outils/essai-alertes.swift) > "$RUNNER_TEMP/alertes.swift"
           swiftc -O -swift-version 5 "$RUNNER_TEMP/alertes.swift" -o "$RUNNER_TEMP/essai-alertes"
           "$RUNNER_TEMP/essai-alertes" "$RUNNER_TEMP/apps/Maxxed.app" http://127.0.0.1:9 "$RUNNER_TEMP/preuves"
-      # Une version 1.99.0 servie sur cette machine : l'app 1.14 l'installe elle-même, par ses propres boutons.
-      - name: Version d'après
-        if: always()
-        run: |
-          arch=$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64); s=$RUNNER_TEMP/serveur; mkdir -p "$s/download/v1.99.0" "$s/latest/download" "$s/repos/KillermyB/maxxed/releases"
-          cp package.json /tmp/p.json; sed -i '' -E 's/"version": "[^"]+"/"version": "1.99.0"/' package.json; bash macos/build.sh "$arch" dist/apres; cp /tmp/p.json package.json
-          ditto -c -k --keepParent dist/apres/Maxxed.app "$s/download/v1.99.0/Maxxed-1.99.0-$arch.zip"
-          (cd "$s/download/v1.99.0" && shasum -a 256 *.zip) > "$s/latest/download/SHA256SUMS"; echo '{"tag_name":"v1.99.0"}' > "$s/repos/KillermyB/maxxed/releases/latest"; cat "$s/latest/download/SHA256SUMS"
-      - name: Mise à jour en un clic
-        if: always()
-        run: |
-          pkill -x Maxxed || true
-          node outils/servir.mjs "$RUNNER_TEMP/serveur" 4799 &
-          for d in .claude .codex .gemini .local; do [ -d "$RUNNER_TEMP/demo/maison/$d" ] && ditto "$RUNNER_TEMP/demo/maison/$d" "$HOME/$d"; done
-          mkdir -p "$HOME/Library/Application Support/Maxxed"; ditto "$RUNNER_TEMP/demo/maison/Library/Application Support/Maxxed" "$HOME/Library/Application Support/Maxxed"
-          mkdir -p "$RUNNER_TEMP/apps"; ditto build/Maxxed.app "$RUNNER_TEMP/apps/Maxxed.app"
-          swiftc -O -swift-version 5 outils/essai-maj.swift -o "$RUNNER_TEMP/essai-maj"
-          "$RUNNER_TEMP/essai-maj" "$RUNNER_TEMP/apps/Maxxed.app" http://127.0.0.1:4799 "$RUNNER_TEMP/preuves"
       - if: always()
         uses: actions/upload-artifact@v7
         with:
