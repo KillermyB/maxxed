@@ -297,10 +297,12 @@ test('le bilan : la semaine finie, du lundi au dimanche, une seule fois', () => 
 
 test('le bilan : le rang ne suit que le multiple, et les jours actifs sans abonnement', () => {
   const W = facts(weekly()).week, at = (ratio) => { const r = rank({ ratio, week: W }); return r.glyph + (r.plus ? '+' : ''); };
-  assert.deepEqual([28, 10, 9.99, 5, 4.9, 3, 2.9, 1.5, 1.49, 1, 0.99, 0.01].map(at), ['S+', 'S+', 'S', 'S', 'A', 'A', 'B', 'B', 'C', 'C', 'D', 'D']);
+  assert.deepEqual([28, 10, 9.96, 9.94, 5, 4.9, 3, 2.9, 1.5, 1.44, 1, 0.996, 0.99, 0.01, 0.001].map(at), ['S+', 'S+', 'S+', 'S', 'S', 'A', 'A', 'B', 'B', 'C', 'C', 'C', 'D', 'D', 'D']);
   const free = rank(facts(CASES['bilan sans abonnement']));
   assert.deepEqual([free.days, free.glyph], [true, String(W.days.filter((d) => d.cost > 0).length)]);
   assert.ok(rank({ ratio: 28, week: W }).reach > rank({ ratio: 2, week: W }).reach);
+  assert.equal(at(null).length, 1);
+  assert.deepEqual((({ glyph, plus }) => [glyph, plus])(rank({ ratio: null, week: { days: W.days.map((d) => ({ ...d, cost: 0 })) } })), ['1', true]);
   for (let n = 1; n <= 7; n++) assert.equal(rank({ ratio: null, week: { days: W.days.map((d, i) => ({ ...d, cost: i < n ? 1 : 0 })) } }).glyph, String(n));
 });
 

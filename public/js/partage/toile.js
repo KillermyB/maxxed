@@ -147,7 +147,7 @@ export function toile({ format, light, ink, avatar, name }) {
       return ww;
     },
     /** Haut : qui, et quelle période. */
-    head(period, t, { side: place = 'right', from = 0 } = {}) {
+    head(period, t, { side: place = 'right', from = 0, edge = w - mx } = {}) {
       const y = my, side = wide ? 64 : 88, size = wide ? 24 : 32, k = out(seg(t, 0, 0.4));
       if (avatar) {
         const blink = [1.35, 1.6, 4.4].reduce((n, at) => Math.min(n, Math.abs(t - at) < 0.09 ? Math.abs(t - at) / 0.09 : 1), 1);
@@ -156,9 +156,9 @@ export function toile({ format, light, ink, avatar, name }) {
       }
       const base = y + side / 2 + size * 0.35;
       let x = mx + (avatar ? side + size * 0.7 : 0);
-      if (name) x += s.text(name, x, base, { size: size * 1.08, weight: 600, tight: -0.02, max: w * 0.4, alpha: k }) + size * 0.6;
       const left = place === 'left' || (!avatar && !name);
-      s.text(period, left ? x : w - mx, base, { size, color: C.sourd, align: left ? 'left' : 'right', max: left ? w - mx - x : w * 0.42, alpha: out(seg(t, from, from + 0.4)) });
+      if (name) x += s.text(name, x, base, { size: size * 1.08, weight: 600, tight: -0.02, max: Math.min(w * 0.4, left ? edge - x - size * 0.6 - s.width(period, { size }) : w), alpha: k }) + size * 0.6;
+      s.text(period, left ? x : w - mx, base, { size, color: C.sourd, align: left ? 'left' : 'right', max: left ? edge - x : w * 0.42, alpha: out(seg(t, from, from + 0.4)) });
     },
     /** Bas : la signature. */
     foot(t, pull = 0) {

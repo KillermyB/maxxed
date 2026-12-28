@@ -133,15 +133,15 @@ export default {
     names.forEach((x, i) => s.text(x, B.list[i].x + B.list[i].w / 2, B.y + B.h + size * 1.6, { size, weight: i === best ? 600 : 500, color: i === best ? C.encre : C.sourd, align: 'center', alpha: out(seg(t, 0.1 + i * 0.07, 0.5 + i * 0.07)) }));
     if (best >= 0) {
       const o = { size: { large: 22, carre: 30, haut: 34 }[format] }, text = bestDay(F), half = s.width(text, { size: o.size, weight: 600, tight: -0.02 }) / 2 + o.size * 0.45, q = t - HIT - 0.45;
-      s.pill(text, clamp(B.list[best].x + B.list[best].w / 2, B.x + half, B.x + B.w - half), B.y - o.size * 1.1 - leap * B.pitch, q, o);
+      s.pill(text, clamp(B.list[best].x + B.list[best].w / 2, B.x + half, B.x + B.w - half), B.y - o.size * 1.1 - (L.chip.beside && F.hero.includes(',') ? 0 : leap * B.pitch), q, o);
     }
 
-    s.head(F.period, t, { side: s.wide ? 'left' : 'right' });
+    s.head(F.period, t, s.wide ? { side: 'left', edge: 776 } : {});
     // La dépense, puis l'encre : le multiple, ou les jours actifs sans abonnement.
-    const H = L.hero, P = L.chip, paid = F.ratio > 0, value = paid ? (F.ratio >= 1 ? f.times(F.ratio) : f.pct(F.ratio)) : R.glyph === '1' ? '1 jour' : `${R.glyph} jours`, words = !paid ? 'avec mes agents' : F.ratio >= 1 ? 'le prix de mes abonnements' : 'de mes abonnements';
+    const H = L.hero, P = L.chip, paid = F.ratio > 0, value = paid ? (F.ratio >= 1 ? f.times(F.ratio) : f.pct(F.ratio)) : R.plus ? '≥\u00a01 jour' : R.glyph === '1' ? '1 jour' : `${R.glyph} jours`, words = !paid ? 'avec mes agents' : F.ratio >= 1 ? 'le prix de mes abonnements' : 'de mes abonnements';
     // Un montant énorme rapetisse : le multiple reste en dessous.
     let ink = P.size * (paid ? 1 : 0.8); const wideOf = (z) => s.width(value, { size: z, weight: 600, tight: -0.04 }) + z * 0.4, heroOf = (z) => s.fit(F.hero, H.room - (P.right ? wideOf(z) + 60 : 0), { size: H.size, weight: 600, tight: -0.055 }); while (!P.beside && ink > 40 && heroOf(ink) < ink * 1.45) ink -= 4; const bw = wideOf(ink), what = priced(F), q = t - 0.5, part = seg(q, 0.2, 0.7);
-    const o = { size: H.size, weight: 600, tight: -0.055 }, size1 = s.fit(F.hero, H.room - (P.right ? bw + 60 : 0), o), dip = s.dip(F.hero, size1), y1 = H.base + L.cap * 1.75 + dip;
+    const o = { size: H.size, weight: 600, tight: -0.055 }, size1 = s.fit(F.hero, H.room - (P.right ? bw + 60 : 0), o), dip = s.dip(F.hero, size1) * (P.beside ? 0.5 : 1), y1 = H.base + L.cap * 1.75 + dip;
     // En vertical, les deux légendes partagent la ligne : elles rapetissent ensemble plutôt que de se toucher.
     const both = s.width(what, { size: L.cap }) + (P.right ? s.width(words, { size: L.cap }) + 36 : 0), cap = L.cap * Math.min(1, H.room / both);
     s.count(F.hero, s.mx - size1 * 0.05, H.base, t - 0.03, { ...o, size: size1 });

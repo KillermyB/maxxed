@@ -95,7 +95,7 @@ Son image est un des trois dessins de `BILANS`, et rien d'autre, toujours sur fo
 - `ville` : une tour par jour, haute comme sa dépense, ses fenêtres allumées aux couleurs des outils. Le meilleur jour monte en dernier.
 - `carte` : une carte à collectionner se retourne ; un pétale par jour. Le bord et la trame disent le rang.
 
-Tous montrent la dépense, le meilleur jour et le multiple, et donnent par `zones(format, F)` l'endroit de chaque jour et du rang, pour le survol. Le rang ne dit qu'une chose, combien de fois les abonnements sont remboursés : S+ dès 10, S dès 5, A dès 3, B dès 1,5, C dès 1, D en dessous (`RANKS`). Sans abonnement, il n'y a pas de rang : le chiffre est le nombre de jours actifs. Un fil cloud daté à la semaine n'a pas de jour : il a sa boîte à part et ne fait jamais un meilleur jour. Un montant estimé le dit, dans la légende et par « ≈ ».
+Tous montrent la dépense, le meilleur jour et le multiple, et donnent par `zones(format, F)` l'endroit de chaque jour et du rang, pour le survol. Le rang ne dit qu'une chose, combien de fois les abonnements sont remboursés, tel que l'image l'affiche : S+ dès 10, S dès 5, A dès 3, B dès 1,5, C dès 1, D en dessous (`RANKS`). Sans abonnement, il n'y a pas de rang : le chiffre est le nombre de jours actifs. Un fil cloud daté à la semaine n'a pas de jour : il a sa boîte à part et ne fait jamais un meilleur jour. Un montant estimé le dit, dans la légende et par « ≈ ».
 
 ## Mises à jour
 

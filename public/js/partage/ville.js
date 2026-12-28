@@ -35,7 +35,7 @@ function plan(s, F) {
   const tag = { size: L.tag, weight: 600, tight: -0.02 }, tagW = at < 0 ? 0 : s.width(bestDay(F), tag) + L.tag * 0.9, tagH = L.tag * 1.55;
 
   // Le multiple, ou à défaut le nombre de jours actifs.
-  const has = F.ratio > 0, value = has ? (F.ratio >= 1 ? f.times(F.ratio) : f.pct(F.ratio)) : R.title, words = has ? (F.ratio >= 1 ? 'le prix de mes abonnements' : 'de mes abonnements') : R.glyph === '1' ? '1 jour avec mes agents' : `${R.glyph} jours avec mes agents`;
+  const has = F.ratio > 0, value = has ? (F.ratio >= 1 ? f.times(F.ratio) : f.pct(F.ratio)) : R.title, words = has ? (F.ratio >= 1 ? 'le prix de mes abonnements' : 'de mes abonnements') : R.plus ? '≥\u00a01 jour avec mes agents' : R.glyph === '1' ? '1 jour avec mes agents' : `${R.glyph} jours avec mes agents`;
   const big = has ? L.chip : Math.round(L.chip * 0.62), valueW = has ? s.width(value, { size: big, weight: 600, tight: -0.04 }) + big * 0.4 : s.width(value, { size: big, weight: 600, tight: -0.035 }), sideW = Math.max(valueW, s.width(words, { size: L.words }));
   const what = priced(F), heroO = { weight: 600, tight: -0.055 };
 
@@ -43,7 +43,7 @@ function plan(s, F) {
   /** Une composition possible, à la plus grande hauteur où rien ne se touche. moon, side : leurs coins. */
   const attempt = (size, heroX, moon, side, cost = 1) => {
     const hw = s.width(F.hero, { ...heroO, size }) - size * 0.05, capY = L.base + L.cap * 1.75 + s.dip(F.hero, size), capW = s.width(what, { size: L.cap });
-    const boxes = [[heroX, L.base - size * 0.8, heroX + hw, L.base + size * 0.12], [heroX, capY - L.cap, heroX + capW, capY + L.cap * 0.35], [moon.x, moon.y, moon.x + moon.d, moon.y + moon.d], [side.x, side.base - big * 0.92, side.x + sideW, side.base + L.words * 2.2]];
+    const boxes = [[heroX, L.base - size * 0.8, heroX + hw, L.base + size * 0.12], [heroX, capY - L.cap, heroX + capW, capY + L.cap * 0.35], [moon.x, moon.y, moon.x + moon.d, moon.y + moon.d], [side.x, side.base - big * 0.92, side.x + sideW, Math.max(side.base + L.words * 2.2, wide ? capY + L.words * 0.35 : 0)]];
     const free = (a, b, z, e, dx, dy) => !boxes.some((o) => a < o[2] + dx && z > o[0] - dx && b < o[3] + dy && e > o[1] - dy);
     if (strict && boxes.some((b, i) => b[0] < mx - 1 || b[2] > w - mx + 1 || boxes.some((c, j) => j > i && i + j > 1 && b[0] < c[2] + 14 && c[0] < b[2] + 14 && b[1] < c[3] + 6 && c[1] < b[3] + 6))) return;
     for (const place of at < 0 ? [0] : [0, 1, -1]) {
@@ -91,13 +91,13 @@ function build(s, F, P) {
   const { L, W, p } = P, gap = Math.max(2.5, p * 0.16), side = p - gap, peak = W.best?.cost || 1;
   return P.lots.map((lot, i) => {
     const d = W.days[i]; if (!(d.cost > 0)) return null;
-    const best = i === P.at, high = Math.max(p * (1 + PAD), (P.tall * d.cost) / peak), n = Math.max(1, Math.round((high - PAD * p) / p)), py = (high - PAD * p) / n, top = L.sol - high, h = Math.min(side, py - gap), roof = ROOFS[best ? 7 : i];
+    const best = i === P.at, high = Math.max(p * 0.45, (P.tall * d.cost) / peak), pad = Math.min(PAD * p, high * 0.25), n = Math.max(1, Math.round((high - pad) / p)), py = (high - pad) / n, top = L.sol - high, h = Math.min(side, py - gap), roof = ROOFS[best ? 7 : i];
     const lost = Array.from({ length: lot.cols }, (_, c) => (n < 7 ? 0 : Math.min(Math.floor(n * 0.36), Math.round(roof(c, lot.cols) * clamp(n / 18, 0.6, 1.6)))));
     // Une colonne au moins va jusqu'en haut : c'est elle qui dit la hauteur.
     const least = Math.min(...lost); lost.forEach((v, c) => { lost[c] = v - least; });
     const walls = [...new Set(lost)].sort((a, b) => b - a).flatMap((v) => { const runs = []; lost.forEach((q, c) => { if (q > v) return; if (runs.at(-1)?.[1] === c - 1) runs.at(-1)[1] = c; else runs.push([c, c]); }); return runs.map(([a, z]) => [lot.x + a * p, v * py, (z - a + 1 + 2 * PAD) * p]); });
     const panes = [];
-    for (let k = 0; k < n; k++) for (let c = 0; c < lot.cols; c++) if (k >= lost[c]) panes.push({ x: lot.x + (PAD + c) * p + gap / 2, y: top + PAD * p + k * py + gap / 2, h, free: (k - lost[c]) * py, luck: chance(i * 977 + k * 31 + c * 7 + 3), zone: chance(i * 53 + (k >> 1) * 11 + (c >> 1) * 5) });
+    for (let k = 0; k < n; k++) for (let c = 0; c < lot.cols; c++) if (k >= lost[c]) panes.push({ x: lot.x + (PAD + c) * p + gap / 2, y: top + pad + k * py + gap / 2, h, free: (k - lost[c]) * py, luck: chance(i * 977 + k * 31 + c * 7 + 3), zone: chance(i * 53 + (k >> 1) * 11 + (c >> 1) * 5) });
     // Une fenêtre sur cinq reste éteinte : il y a toujours quelqu'un qui dort. Les couleurs se partagent celles qui restent.
     const on = panes.filter((w) => w.luck > (panes.length > 12 ? 0.2 : 0)).sort((a, b) => a.zone + a.luck * 0.35 - b.zone - b.luck * 0.35), share = cells(d.by, 'cost', d.cost / on.length);
     on.forEach((w, j) => { w.color = s.ink[sourceClass((share.find(([, a, z]) => j >= a && j < z) ?? share.at(-1))[0])]; });

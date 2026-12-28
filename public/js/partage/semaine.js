@@ -34,12 +34,13 @@ export const GLYPHS = {
   7: '######## ######## ......## .....##. .....##. ....##.. ....##.. ...##... ...##... ...##...',
   '+': '..##.. ..##.. ###### ###### ..##.. ..##..',
 };
-/** Le rang dit combien de fois les abonnements sont remboursés, rien d'autre. reach : l'aura, en carreaux. Sans abonnement, pas de rang : le nombre de jours actifs. */
+/** Le rang dit combien de fois les abonnements sont remboursés, rien d'autre. reach : l'aura, en carreaux. Sans abonnement, pas de rang : le nombre de jours actifs, « 1+ » si le cloud ne dit pas lesquels. */
 const RANKS = [[10, 'S', 'Semaine mythique', 5.6], [5, 'S', 'Semaine légendaire', 4.6], [3, 'A', 'Grosse semaine', 3.6], [1.5, 'B', 'Semaine solide', 2.7], [1, 'C', 'Semaine remboursée', 2], [0, 'D', 'Semaine calme', 1.2]];
-export function rank({ ratio, week: W }) {
+export function rank({ ratio: exact, week: W }) {
+  const ratio = exact >= 1 ? Math.round(exact * 10) / 10 : Math.round(exact * 100) / 100 || exact; // tel qu'il s'affiche : « ×10 » a son S+
   if (ratio > 0) { const i = RANKS.findIndex(([from]) => ratio >= from), [from, glyph, title, reach] = RANKS[i]; return { glyph, plus: i === 0, title, reach, from, to: RANKS[i - 1]?.[0] ?? null, sparks: Math.max(0, 7 - 2 * i) }; }
   const n = W.days.filter((d) => d.cost > 0).length;
-  return { glyph: String(n || 1), plus: false, days: true, title: n === 7 ? 'Semaine sans pause' : n >= 5 ? 'Semaine pleine' : 'Semaine tranquille', reach: 1 + n * 0.45, sparks: n === 7 ? 3 : 0 };
+  return { glyph: String(n || 1), plus: !n, days: true, title: n === 7 ? 'Semaine sans pause' : n >= 5 ? 'Semaine pleine' : 'Semaine tranquille', reach: 1 + n * 0.45, sparks: n === 7 ? 3 : 0 };
 }
 
 /** Les bilans, dans l'ordre où ils tournent. Chacun montre la dépense, le meilleur jour et le multiple. */

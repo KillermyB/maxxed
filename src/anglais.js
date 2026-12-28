@@ -1054,6 +1054,7 @@ export const EN = {
     'Ville': 'City',
     'Carte': 'Card',
     '1 jour avec mes agents': '1 day with my agents',
+    '≥\u00a01 jour avec mes agents': '≥\u00a01 day with my agents',
     '{0} jours avec mes agents': '{0} days with my agents',
     'Le rang de ma semaine, et mon meilleur jour': 'My week’s rank, and my best day',
     'Semaine mythique': 'Mythic week',
@@ -1072,6 +1073,7 @@ export const EN = {
     'tokens, en partie estimés': 'tokens, partly estimated',
     // partage/rang.js
     '1 jour': '1 day',
+    '≥\u00a01 jour': '≥\u00a01 day',
     'avec mes agents': 'with my agents',
     // partage/ticket.js
     '{0} autres modèles': '{0} other models',

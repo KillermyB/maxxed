@@ -105,7 +105,7 @@ function face(s, F, g) {
   if (rare > 4) s.cells(PIC, corners.map(({ x, y }) => [x - 3.2, y - 3.2, 6.4, 6.4]), 1.4);
   tiles(g, ENCRE, glyph, gp * 0.87);
   // Le titre tient en deux lignes, à côté du rang.
-  const cut = R.title.indexOf(' '), lines = [R.title.slice(0, cut), R.title.slice(cut + 1)], x = wide + gp * 2.2, o = { size: L.title, weight: 600, tight: -0.035, color: ENCRE }, size = Math.min(...lines.map((l) => s.fit(l, w - 34 - x, o))), mid = L.rank[1] + 5 * gp;
+  const cut = R.title.indexOf(' '), lines = [R.title.slice(0, cut), R.title.slice(cut + 1)], x = wide + gp * 2.2, o = { size: L.title, weight: 600, tight: -0.035, color: ENCRE }, size = Math.min(...lines.map((l) => s.fit(l, w - 52 - x, o))), mid = L.rank[1] + 5 * gp;
   lines.forEach((l, i) => s.text(l, x, mid + size * (i ? 0.93 : -0.17), { ...o, size }));
   all.forEach((_, i) => { if (i === at) return; const [x, y] = spot(Z, i); s.text(i < 7 ? f.WEEKDAYS[i][0].toUpperCase() : 'cloud', x, y + Z.p * 0.42, { size: Z.p * 1.15, weight: 600, align: 'center', color: SOURD }); });
   if (at < 0) return;
@@ -159,7 +159,7 @@ export default {
   },
   draw(s, F, t) {
     const { w, format, wide, C } = s, { hero: H, chip: P, cap: CAP } = LAYOUT[format], K = (s.carte ??= print(s, F));
-    s.head(F.period, t, { side: wide ? 'left' : 'right' });
+    s.head(F.period, t, wide ? { side: 'left', edge: 776 } : {});
 
     // La dépense, puis le multiple quand la carte se pose.
     const has = F.ratio > 0, R = K.R, value = has ? (F.ratio >= 1 ? f.times(F.ratio) : f.pct(F.ratio)) : '', o = { size: H.size, weight: 600, tight: -0.055 }, wideOf = (z) => (has ? s.width(value, { size: z, weight: 600, tight: -0.04 }) + z * 0.4 : 0), heroOf = (z) => s.fit(F.hero, H.room - (has && !wide ? wideOf(z) + 60 : 0), o);
@@ -167,7 +167,7 @@ export default {
     let chip = P.size; while (!wide && chip > 40 && heroOf(chip) < chip * 1.45) chip -= 4;
     const bw = wideOf(chip), size = heroOf(chip), y1 = H.base + CAP * (wide ? 1.7 : 1.95) + s.dip(F.hero, size);
     s.count(F.hero, s.mx - size * 0.05, H.base, t - 0.03, { ...o, size });
-    const what = priced(F), words = has ? (F.ratio >= 1 ? 'le prix de mes abonnements' : 'de mes abonnements') : R.glyph === '1' ? '1 jour avec mes agents' : `${R.glyph} jours avec mes agents`;
+    const what = priced(F), words = has ? (F.ratio >= 1 ? 'le prix de mes abonnements' : 'de mes abonnements') : R.plus ? '≥\u00a01 jour avec mes agents' : R.glyph === '1' ? '1 jour avec mes agents' : `${R.glyph} jours avec mes agents`;
     const both = s.width(what, { size: CAP }) + (wide ? 0 : s.width(words, { size: CAP }) + 36), cap = CAP * Math.min(1, H.room / both), q = t - 0.6, part = seg(q, 0.2, 0.7);
     s.text(what, s.mx, y1, { size: cap, color: C.sourd, part: seg(t, 0.3, 0.85) });
     if (!wide) { if (has) s.mark(value, w - s.mx, H.base, q, { size: chip, align: 'right' }); s.text(words, w - s.mx, y1, { size: cap, color: C.sourd, align: 'right', part }); }
@@ -180,11 +180,11 @@ export default {
     const angle = Math.PI * turned(t) - 0.2 * swell(t, 0.6, GO + 0.16), shown = Math.cos(angle) < 0, come = out(seg(t, 0, 0.95)), calm = swell(t, this.ready, this.length), lift = Math.sin(Math.PI * clamp(turned(t)));
     // La face est prête dès la première image : la préparer en plein retournement ferait un accroc.
     const flat = sheet(s, 'face', (g) => face(s, F, g));
-    let paper;
+    let paper; const calmAt = Math.max(this.ready, SHINE + 0.3 * Math.max(0, K.rare - 3) + 0.95);
     if (!shown) { paper = t > 1.05 ? sheet(s, 'dos', (g) => back(s, g, 9)) : sheet(s, 'page'); if (t <= 1.05) { onto(s, paper, (g) => back(s, g, t)); paper.done = false; } }
     else {
       paper = sheet(s, 'page');
-      if (!(paper.done && t >= this.ready)) { onto(s, paper, (g) => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(flat.c, 0, 0); g.restore(); alive(s, g, t); }); paper.done = t >= this.ready; }
+      if (!(paper.done && t >= calmAt)) { onto(s, paper, (g) => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(flat.c, 0, 0); g.restore(); alive(s, g, t); }); paper.done = t >= calmAt; }
     }
     pose(s, paper, { angle: (shown ? angle - Math.PI : angle) + 0.05 * calm, dy: (1 - come) * s.h * 0.7 - 8 * lift - 4 * calm, spin: 0.16 * (1 - come), zoom: 1 - 0.06 * lift });
   },
