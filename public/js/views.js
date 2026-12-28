@@ -66,12 +66,12 @@ export function quotaText(l, now = Date.now()) {
   if (!l.resetsAt) return { short: 'cloud compris', rows: [read], spent: null };
   const when = (t) => `${f.WEEKDAYS[(new Date(t).getDay() + 6) % 7]} ${f.dayShort(day(t))}, ${f.clock(t)}`, reset = ['Remise à zéro', when(l.resetsAt)];
   if (l.resetsAt <= now) return { short: 'remis à zéro', rows: [reset, read], spent: null, done: true };
-  const span = l.minutes * 60000, start = l.resetsAt - span, since = l.at - start, spent = (now - start) / span, full = l.used > 0 ? start + (since * 100) / l.used : Infinity;
-  // Un dixième de la fenêtre au moins : avant, le rythme ne veut rien dire.
-  const paced = l.used < 100 && l.used > 0 && since / span >= 0.1, soon = paced && full < l.resetsAt && full > now;
+  const span = l.minutes * 60000, start = l.resetsAt - span, since = l.at - start, spent = (now - start) / span, full = l.full !== undefined ? l.full ?? Infinity : l.used > 0 ? start + (since * 100) / l.used : Infinity;
+  // `full` : le rythme des derniers jours, donné par le service. Sinon la moyenne de la fenêtre, dont il faut un dixième au moins.
+  const paced = l.used < 100 && l.used > 0 && (l.full !== undefined || since / span >= 0.1), then = full === Infinity ? l.used : l.used + (100 - l.used) * (l.resetsAt - l.at) / (full - l.at), soon = paced && full < l.resetsAt && full > now;
   return {
     short: soon ? `plein dans ${f.duration(full - now)}, à ce rythme` : `encore ${f.duration(l.resetsAt - now)}`, soon,
-    rows: [reset, paced && ['À ce rythme', full < l.resetsAt ? `plein ${when(full)}` : `${f.pct(l.used / 100 / (since / span))} d’ici là`], ['Temps passé, le trait', f.pct(spent)], read].filter(Boolean), spent,
+    rows: [reset, paced && ['À ce rythme', full < l.resetsAt ? `plein ${when(full)}` : `${f.pct(then / 100)} d’ici là`], ['Temps passé, le trait', f.pct(spent)], read].filter(Boolean), spent,
   };
 }
 export function quotaTile(ctx) {
@@ -280,7 +280,7 @@ export function renderSettings(host, ctx) {
     tileId('abonnements', tile('large', 'Abonnements', 'Ce que tu paies chaque mois', 'prix publiés en $', subscriptionForm({ ctx, id: 'reg', onSaved: ctx.onSettings }))),
     tileId('apparence', tile('large', 'Apparence', 'Couleur de l’app', null, themeForm())),
     tileId('langue', tile('large', 'Langue', 'Français, English', null, languageForm({ ctx }))),
-    tileId('quotas', tile('large', 'Quotas', 'Relevés demandés aux outils', 'facultatif', quotaForm({ ctx }))),
+    tileId('quotas', tile('large', 'Quotas', inApp ? 'Alertes et relevés' : 'Relevés demandés aux outils', 'facultatif', quotaForm({ ctx }))),
     inApp && tileId('mac', tile('large', 'Sur ce Mac', 'Barre des menus et ouverture', null, macForm({ ctx }))),
     tileId('devise', tile('large', 'Devise', 'Taux saisi à la main', null, currencyForm({ ctx, onSaved: ctx.onSettings }))),
     claude && tileId('cloud', tile('large', 'Projets Claude dans le cloud', 'Rapport d’usage à coller', 'compté comme estimé', cloudBox({ onImported: ctx.onImported, onSee: seeAll }))),
