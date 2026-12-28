@@ -823,7 +823,7 @@ export const EN = {
     '{0} de {1}{2}': '{0} of {1}{2}',
     'la journée': 'the day',
     'mon usage': 'my usage',
-    '{0} entre 22 h et 6 h': '{0} between 10 PM and 6 AM',
+    '{0} entre 22 h et 6 h': '{0} at night',
     'hors cloud, sans heure': 'cloud left out, no times',
     // partage/dessins.js
     'Outils': 'Tools',
@@ -1028,11 +1028,12 @@ export const EN = {
   /* Les mots trop courts pour valoir partout : ils servent aussi de clés dans le code. */
   fichiers: {
     'js/accueil.js': { 'hier': 'yesterday', 'passent': 'run', 'passe': 'runs', 'leur': 'their', 'son': 'its' },
-    'js/analyse.js': { 'le ': 'on ' },
+    'js/analyse.js': { 'le ': 'on ', 'nouveau': 'new', '{0}{1} : {2}{3}. {4}.': '{0}{1}: {2}{3}. {4}.' },
     'js/atelier.js': { 'gomme': 'eraser', 'vide': 'empty' },
-    'js/liaison.js': { 'relier': 'link' },
+    'js/format.js': { 'lundi': 'Monday', 'mardi': 'Tuesday', 'mercredi': 'Wednesday', 'jeudi': 'Thursday', 'vendredi': 'Friday', 'samedi': 'Saturday', 'dimanche': 'Sunday' },
+    'js/liaison.js': { 'relier': 'link', 'facultatif': 'optional' },
     'js/maj.js': { 'jamais': 'never' },
-    'js/views.js': { 'semaine': 'week' },
+    'js/views.js': { 'semaine': 'week', 'nouveau': 'new', 'facultatif': 'optional', ' : ': ': ', '0 %': '0%' },
     'js/widget.js': { 'leur': 'their', 'son': 'its' },
     'js/partage/faits.js': { 'aujourd-hui': 'today', '7-jours': '7-days', '30-jours': '30-days' },
     'js/partage/jours.js': { ' de tokens': ' tokens' },

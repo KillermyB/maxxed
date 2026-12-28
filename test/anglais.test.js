@@ -13,9 +13,9 @@ const list = (dir, end) => readdirSync(join(ROOT, dir), { recursive: true }).map
 const pages = list('public/js', '.js').map((f) => `js/${f}`), read = (f) => readFileSync(join(PUBLIC, f), 'utf8');
 const bare = (s) => s.replace(/\{\d[^}]*\}/g, '');
 /** Un accent, une apostrophe courbe ou un petit mot français : le texte est lu par quelqu'un. */
-const FRENCH = /[à-öø-ÿÀ-ÖØ-Þ’«»…]|(^|[\s'])(de|le|la|les|un|une|des|du|ne|pas|est|et|en|sur|pour|dans|par|ton|tes|mon|mes|aucun|sans|avec|ce|cette|tout|depuis)([\s,.]|$)/i;
+const FRENCH = /[à-öø-ÿÀ-ÖØ-Þ’«»…]|(^|[\s'])(de|le|la|les|un|une|des|du|ne|pas|est|et|en|sur|pour|dans|par|ton|tes|mon|mes|aucun|sans|avec|ce|cette|tout|depuis)([\s,.]|$)|[ \u00a0\u202f][:;?!%]/i;
 // Écrits en français exprès : le nom d'une langue, une réparation de grammaire, un seul mot anglais.
-const LEFT = new Set(['Français', 'Français, English', 'à les', 'de ', 'd’', 'de {0} autres agents', 'de tes agents', 'tout', 'en', 'du', '…', 'Project usage report (…)']);
+const LEFT = new Set(['Français', 'Français, English', 'à les', 'de ', 'd’', 'de {0} autres agents', 'de tes agents', 'tout', 'en', 'du', '…', 'max(3px, {0}%)', 'Project usage report (…)']);
 
 // Des morceaux que le service assemble (l'essai des messages les lit entiers), et une erreur réservée aux essais.
 const PIECES = ['TMT_PROMETHEE attend', 'Demandé à la commande', '{0}, comptés comme', '{0} par Codex', '{0} L’export officiel'];
@@ -68,6 +68,7 @@ test('la page anglaise se charge, parle anglais et garde ses identifiants', asyn
   assert.equal(f.plural(1, 'day'), '1\u00a0day');
   assert.equal(f.plural(0, 'day'), '0\u00a0days');
   assert.equal(f.dayYear('2026-12-28'), 'Dec 28, 2026');
+  assert.equal(f.WEEKDAYS[0], 'Monday');
   assert.deepEqual(state.PERIODS.map(([id, name]) => `${id} ${name}`), ['jour Today', '7j 7 d', '30j 30 d', ...state.PERIODS.slice(3).map(([id, name]) => `${id} ${name}`)]);
   const { DESSINS } = await load('partage/dessins.js').catch(() => ({}));
   for (const d of DESSINS ?? []) assert.ok(!FRENCH.test(d.pitch.replace(/’/g, '')), d.pitch);

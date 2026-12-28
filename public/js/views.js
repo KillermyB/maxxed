@@ -332,7 +332,7 @@ export function renderVerdict({ main, base }, ctx) {
     return;
   }
   fill(host, h('ul', null, shown.map((s) => h('li', null, h('i', { class: 'pastille ' + providerClass(s.provider) }),
-    h('span', { class: 'abo-nom', title: s.label || null }, s.monthlyUsd > 0 && s.label ? s.label : providerName(s.provider), s.provider === 'anthropic' && cloud.projects > 0 && !(cloudIn > 0.005) && !hasFilter() && ', hors cloud'), h('i', { class: 'conduite' }),
+    h('span', { class: 'abo-nom', title: (s.monthlyUsd !== 0 && s.label) || null }, s.monthlyUsd > 0 && s.label ? s.label : providerName(s.provider), s.provider === 'anthropic' && cloud.projects > 0 && !(cloudIn > 0.005) && !hasFilter() && ', hors cloud'), h('i', { class: 'conduite' }),
     s.monthlyUsd == null ? [h('span', { class: 'mono' }, f.cost(s.apiCost)), h('button', { type: 'button', class: 'lien', onclick: () => ctx.goto('reglages', 'abonnements') }, 'saisir le prix')]
       : s.readable === false ? h('span', { class: 'mono', title: 'Maxxed ne sait pas lire l’usage de ce service : il compte dans ce que tu paies, pas dans le multiple.' }, `${f.cost(s.periodUsd)}, usage non lu`)
       : [h('span', { class: 'mono' }, s.periodUsd > 0 ? `${f.cost(s.apiCost)} pour ${f.cost(s.periodUsd)}` : `${f.cost(s.apiCost)}, sans abonnement`), s.ratio != null && h('b', null, f.times(s.ratio))]))));
