@@ -154,7 +154,7 @@ try {
       hand('touches', 'ctrl', 'a'); hand('texte', file); await wait(300 + turn * 700); hand('touches', 'entree');
       done = await until(() => existsSync(file) && statSync(file).size > 1000 && statSync(file).size, 12_000);
     } const bytes = done ? readFileSync(file).subarray(0, 12) : null;
-    check(`${kind} : fichier enregistré`, done && (ext === 'mp4' ? bytes.toString('latin1', 4, 8) === 'ftyp' : bytes.toString('hex').startsWith(head)), done && `${Math.round(done / 1024)} ko`); if (done && set) copyFileSync(file, join(proofs, `carte.${ext}`));
+    check(`${kind} : fichier enregistré`, done && (ext === 'mp4' ? bytes.toString('latin1', 4, 8) === 'ftyp' : bytes.toString('hex').startsWith(head)), done && `${Math.round(done / 1024)} ko`); if (done) copyFileSync(file, join(proofs, `carte${set && `-${set}`}.${ext}`));
     await wait(700);
   } };
   const PNG = ['Image', 'png', '89504e47'], GIF = ['GIF', 'gif', '47494638'], MP4 = ['Vidéo', 'mp4', ''];
@@ -175,7 +175,7 @@ try {
   const over = () => p.js("(() => { const e = document.querySelector('.habillage'); return !!e && !e.hidden && e.getBoundingClientRect().width > 100; })()");
   check('où je poste : « Partout » au départ', !await over());
   check('où je poste : Promethee', await lieu('Promethee') && await over()); shot('lieu-promethee');
-  await exports('promethee', [PNG, MP4]);
+  await exports('promethee', [PNG, GIF, MP4]);
   check('où je poste : retour à Partout', await lieu('Partout') && !await over()); shot('lieu-partout');
   hand('touches', 'echap'); await wait(800);
 
