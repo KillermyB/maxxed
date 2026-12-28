@@ -201,7 +201,7 @@ namespace Maxxed
             }
             stack.Controls.Add(row);
             Controls.Add(stack);
-            HandleCreated += (_, __) => Native.Dress(Handle, dark, Theme.Paper(dark), false);
+            HandleCreated += (_, __) => Native.Dress(Handle, dark, Theme.Paper(dark), null);
         }
         public static DialogResult Ask(IWin32Window owner, string title, string text, bool dark, params string[] buttons)
         {
@@ -216,6 +216,7 @@ namespace Maxxed
     static class Theme
     {
         public static Color Paper(bool dark) => dark ? Color.FromArgb(0x13, 0x13, 0x11) : Color.White;
+        public static Color Line(bool dark) => dark ? Color.FromArgb(0x35, 0x34, 0x2e) : Color.FromArgb(0xde, 0xdc, 0xd4);
         public static Color Ink(bool dark) => dark ? Color.FromArgb(0xf2, 0xf0, 0xe9) : Color.FromArgb(0x17, 0x17, 0x14);
         public static Color Chip(bool dark) => dark ? Color.FromArgb(0x35, 0x34, 0x2e) : Color.FromArgb(0xe6, 0xe5, 0xe1);
         static bool Light(string name) { using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")) return !(k?.GetValue(name) is int v) || v != 0; }
@@ -232,6 +233,7 @@ namespace Maxxed
         public Widget()
         {
             (FormBorderStyle, ShowInTaskbar, TopMost, StartPosition, AutoScaleMode, Text) = (FormBorderStyle.None, false, true, FormStartPosition.Manual, AutoScaleMode.None, "Maxxed, widget");
+            Padding = new Padding(1); // le contour : la couleur du fond de la fenêtre, autour de la page
             Controls.Add(Web);
             Deactivate += (_, __) => Dismiss();
         }
@@ -244,7 +246,7 @@ namespace Maxxed
             var screen = Screen.PrimaryScreen;
             var area = screen.WorkingArea;
             double k = Native.Scale(screen, this), gap = 12 * k;
-            var size = new Size((int)Math.Round(320 * k), Math.Min((int)Math.Round(height * k), area.Height - (int)(2 * gap)));
+            var size = new Size((int)Math.Round(320 * k) + 2, Math.Min((int)Math.Round(height * k) + 2, area.Height - (int)(2 * gap)));
             var top = area.Top > screen.Bounds.Top ? area.Top + (int)gap : area.Bottom - size.Height - (int)gap;
             Bounds = new Rectangle(new Point(area.Left > screen.Bounds.Left ? area.Left + (int)gap : area.Right - size.Width - (int)gap, top), size);
         }
@@ -390,7 +392,7 @@ namespace Maxxed
                 case "widget":
                     if (body is Dictionary<string, object> d && d.TryGetValue("hauteur", out var tall)) { var css = Convert.ToDouble(tall); if (css >= 200 && css <= 700) widget.Tall(css); }
                     else if (body as string == "chiffres") Refresh(null);
-                    else { widget.Dismiss(); Press(body as string); }
+                    else { widget.Dismiss(); if (body as string != "fermer") Press(body as string); } // Échap ferme le widget, pas la fenêtre derrière
                     break;
                 case "mac":
                     string error = null;
@@ -513,8 +515,8 @@ namespace Maxxed
             var wanted = theme == "sombre" ? CoreWebView2PreferredColorScheme.Dark : theme == "auto" ? CoreWebView2PreferredColorScheme.Auto : CoreWebView2PreferredColorScheme.Light;
             foreach (var (form, view) in new[] { ((Form)this, web), (widget, widget.Web) })
             {
-                (form.BackColor, view.DefaultBackgroundColor) = (paper, paper);
-                Native.Dress(form.Handle, Dark, paper, form == widget);
+                (form.BackColor, view.DefaultBackgroundColor) = (form == widget ? Theme.Line(Dark) : paper, paper);
+                Native.Dress(form.Handle, Dark, paper, form == widget ? form.BackColor : (Color?)null);
                 if (view.CoreWebView2 != null && view.CoreWebView2.Profile.PreferredColorScheme != wanted) view.CoreWebView2.Profile.PreferredColorScheme = wanted;
             }
         }
@@ -678,12 +680,15 @@ namespace Maxxed
             GetDpiForMonitor(MonitorFromPoint(new Point(screen.Bounds.Left + 1, screen.Bounds.Top + 1), 2), 0, out var x, out _) == 0 ? x / 96.0 : fallback.DeviceDpi / 96.0;
 
         /// <summary>Barre de titre claire ou sombre, de la couleur de la page, et coins ronds pour le widget. Un Windows plus ancien ignore ce qu'il ne connaît pas.</summary>
-        public static void Dress(IntPtr window, bool dark, Color paper, bool round)
+        public static void Dress(IntPtr window, bool dark, Color paper, Color? line)
         {
             int on = dark ? 1 : 0, color = paper.R | paper.G << 8 | paper.B << 16, corner = 2;
             DwmSetWindowAttribute(window, 20, ref on, 4);
             DwmSetWindowAttribute(window, 35, ref color, 4);
-            if (round) DwmSetWindowAttribute(window, 33, ref corner, 4);
+            if (!(line is Color l)) return;
+            int edge = l.R | l.G << 8 | l.B << 16;
+            DwmSetWindowAttribute(window, 33, ref corner, 4);
+            DwmSetWindowAttribute(window, 34, ref edge, 4);
         }
 
         /// <summary>Un groupe de programmes que Windows arrête quand l'app disparaît, quelle qu'en soit la raison.</summary>
