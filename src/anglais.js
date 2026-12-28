@@ -1051,6 +1051,10 @@ export const EN = {
     '1 livre = {0}, à {1} tokens le roman': '1 book = {0}, at {1} tokens per novel',
     '{0} romans': '{0} novels',
     '1 roman': '1 novel',
+    // signal.js
+    'Ton bilan de la semaine est prêt': 'Your week in review is ready',
+    'Quel rang as-tu décroché ?': 'Which rank did you earn?',
+    'Quel a été ton meilleur jour ?': 'What was your best day?',
     // partage/semaine.js
     'Rang': 'Rank',
     'Ville': 'City',
@@ -1121,6 +1125,7 @@ export const EN = {
     'js/maj.js': { 'jamais': 'never' },
     'js/views.js': { 'semaine': 'week', 'nouveau': 'new', 'facultatif': 'optional', ' : ': ': ', '0 %': '0%' },
     'js/widget.js': { 'leur': 'their', 'son': 'its' },
+    'js/signal.js': { 'Voir': 'See it' },
     'js/partage/bilan.js': { 'rien': 'nothing' },
     'js/partage/faits.js': { 'aujourd-hui': 'today', '7-jours': '7-days', '30-jours': '30-days' },
     'js/partage/jours.js': { ' de tokens': ' tokens' },

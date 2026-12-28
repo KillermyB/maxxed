@@ -14,7 +14,7 @@ import { setProfile } from './avatar.js';
 import { openProfile } from './profil.js';
 import { openCloud } from './nuage.js';
 import { learn, ofAgents } from './sources.js';
-import { arrive, markSeen, offerWeek, openWeek, stay, weekKnown, weekName } from './semaine.js';
+import { markSeen, openWeek, signalWeek, weekKnown, weekName } from './semaine.js';
 import { logo } from './logo.js';
 import { renderFocusSessions, restartFocus } from './focus.js';
 import { ask, justUpdated, later, newsLink, seenUpdate } from './maj.js';
@@ -198,6 +198,7 @@ async function loadCoverage() {
   const first = cov && !ctx.coverage;
   if (cov) ctx.coverage = cov;
   week = await weekKnown(ctx.status?.version);
+  signalLast();
   if (limits && (first || JSON.stringify(limits) !== JSON.stringify(ctx.limits))) { ctx.limits = limits; drawQuotas(); }
   renderFoot();
   if (!cov) return;
@@ -218,6 +219,10 @@ async function lookNow() {
   setTimeout(() => { if (looking !== 'vérification') say(null); }, 6000);
 }
 window.verifieMaj = () => { if (booted && !welcoming) { goto('reglages', 'maj'); ask('verifier'); } }; // menu Maxxed de l'app Mac
+const showLast = () => { hideTip(); openWeek(ctx).then(() => signalLast() || renderFoot()).catch((e) => alertError(e.message)); };
+let waits = false;
+/** Le bilan qui attend a sa carte ; l'entrée du pied revient quand il est vu. */
+function signalLast() { const was = waits; waits = signalWeek(ctx, week, $('signal'), showLast, signalLast); if (was !== waits) renderFoot(); return waits; }
 const seven = () => h('svg', { class: 'sept', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: 'M4 19v-5M9.3 19V9M14.6 19V5M20 19v-8' }));
 const bug = () => h('svg', { class: 'insecte', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: 'M8 11.5a4 4 0 0 1 8 0v4a4 4 0 0 1-8 0zM9.4 8a2.7 2.7 0 0 1 5.2 0M12 11v8M8 13.5H4M16 13.5h4M8.4 10L5.5 7.8M15.6 10l2.9-2.2M8.6 17.3l-2.8 2.4M15.4 17.3l2.8 2.4' }));
 function renderFoot() {
@@ -226,7 +231,7 @@ function renderFoot() {
   const cov = ctx.coverage && covered(ctx), read = cov && cov.filter((c) => c.status !== 'uncovered').length;
   fill($('pied'), u?.newer && line(`Maxxed ${u.latest} est sorti`, inApp ? 'Installer' : 'Mettre à jour', toInstall, ' neuf'), h('div', { class: 'brefs' },
     !u?.newer && u?.repo && brief(looking ?? u.version, `Maxxed ${u.version}`, looking ?? 'Vérifier les mises à jour', lookNow),
-    cov && brief(f.plural(read, 'source'), 'Sources', coverageCounts(cov), () => goto('couverture')), week && brief([seven(), 'semaine'], 'Le bilan de ta semaine', weekName(week), () => { hideTip(); openWeek(ctx).catch((e) => alertError(e.message)); }), footLine(ctx),
+    cov && brief(f.plural(read, 'source'), 'Sources', coverageCounts(cov), () => goto('couverture')), week && !waits && brief([seven(), 'semaine'], 'Le bilan de ta semaine', weekName(week), showLast), footLine(ctx),
     brief(bug(), 'Un problème, une idée ?', 'L’écrire à l’auteur de Maxxed', () => import('./signaler.js').then((m) => { hideTip(); m.openReport(); }, () => {}))));
   // Une nouvelle version, ou celle qui vient d'arriver, se dit une fois en haut de la page.
   const news = (text, ...actions) => h('div', { class: 'bandeau' }, h('p', null, text), actions), quiet = (label, onclick) => h('button', { type: 'button', class: 'pilule nue', onclick: () => { onclick(); renderFoot(); } }, label);
@@ -281,7 +286,7 @@ async function poll() {
       else if ((was?.scanning && !s.scanning) || (s.lastScan && s.lastScan !== seenScan && !s.scanning)) { await refreshAfterScan(); if (counting) { const asked = counting === 'demande'; counting = false; await count(asked); } else await live(); }
     }
     if (!s.scanning) seenScan = s.lastScan;
-    if (booted) offerWeek(ctx).catch(() => {});
+    if (booted) signalLast();
   } catch (e) { if (booted) { offline = true; renderStatus(); alertError(e.message); next = 5000; } else { message('erreur', 'Le service ne répond pas', e.message, button('Réessayer', boot, true)); next = 5000; } }
   timer = setTimeout(poll, next);
 }
@@ -371,8 +376,7 @@ async function boot() {
     if (!ctx.settings.welcomed || new URLSearchParams(location.search).has('accueil')) return void welcome(ctx.settings.welcomed);
     const waiting = await gate();
     timer = setTimeout(poll, waiting || ctx.status.scanning ? 900 : 15000);
-    if (location.hash === '#partager') { stay(); history.replaceState(null, '', location.pathname + location.search); shareDay(); }
-    if (booted) offerWeek(ctx).catch(() => {});
+    if (location.hash === '#partager') { history.replaceState(null, '', location.pathname + location.search); shareDay(); }
   } catch (e) {
     clearTimeout(wait);
     message('erreur', 'Impossible d’ouvrir Maxxed', e.message, button('Réessayer', () => { fullKind = null; boot(); }, true));
@@ -406,17 +410,15 @@ $('portrait').addEventListener('click', () => openProfile(ctx));
 addEventListener('profil', drawProfile);
 attachPresses();
 roll($('partager'));
-for (const k of ['pointerdown', 'keydown', 'wheel']) addEventListener(k, stay, { capture: true, passive: true }); // un geste : le bilan ne vient plus le couvrir
-document.addEventListener('visibilitychange', () => { if (!document.hidden && booted) { arrive(); poll(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && booted) { $('signal').rejoue?.(); poll(); } });
 /** « Partager ma journée », depuis le widget. */
 async function shareDay() {
   if (!booted || welcoming) return;
-  stay();
   set({ vue: 'apercu', periode: 'jour', source: '', projet: '', modele: '' });
   await loading; $('partager').click();
 }
 window.partageJour = shareDay;
-window.revient = () => { if (booted) { arrive(); poll(); } }; // appelé par l'app Mac quand la fenêtre redevient visible
+window.revient = () => { if (booted) { $('signal').rejoue?.(); poll(); } }; // appelé par l'app Mac quand la fenêtre redevient visible
 // Un fichier lâché hors de la zone d'import ne doit pas remplacer la page.
 for (const type of ['dragover', 'drop']) addEventListener(type, (e) => e.preventDefault());
 // En une seule colonne, le détail commence plus bas que l'écran : l'annonce passe tout en haut.
@@ -427,7 +429,7 @@ new ResizeObserver(([e]) => document.documentElement.style.setProperty('--barre'
 // La colonne de gauche : le calendrier prend la place libre, et le bas s'estompe tant qu'il reste à lire.
 const side = document.querySelector('.reponse'), more = () => side.toggleAttribute('data-suite', getComputedStyle(side).position === 'sticky' && side.scrollHeight - side.clientHeight - side.scrollTop > 12);
 const fit = new ResizeObserver(() => { document.querySelector('.points-plan')?.refit?.(); more(); });
-for (const el of [side, $('periode'), $('verdict'), $('abos'), $('points'), $('pied')]) fit.observe(el);
+for (const el of [side, $('periode'), $('verdict'), $('abos'), $('points'), $('signal'), $('pied')]) fit.observe(el);
 side.addEventListener('scroll', more, { passive: true });
 // Échap ferme une bulle sans bouger la souris.
 addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });

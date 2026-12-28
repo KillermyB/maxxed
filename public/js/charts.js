@@ -167,9 +167,11 @@ const lead = (by) => sides(Object.entries(by ?? {}).map(([key, v]) => ({ key, ..
 
 /** La hauteur d'un jour : 13 px, et jusqu'à 30 quand la colonne de gauche a de la place. Mesurée sans le calendrier lui-même, pour ne pas tourner en rond. */
 function roomy(host) {
-  const side = host.parentElement, before = host.previousElementSibling, foot = host.nextElementSibling;
-  if (!side || !before || !foot || getComputedStyle(side).position !== 'sticky') return 13;
-  const s = getComputedStyle(side), free = side.clientHeight - parseFloat(s.paddingBottom) - foot.offsetHeight - 2 * parseFloat(s.rowGap) - before.offsetTop - before.offsetHeight - 26 - 17;
+  const side = host.parentElement, before = host.previousElementSibling;
+  if (!side || !before || getComputedStyle(side).position !== 'sticky') return 13;
+  // Sous le calendrier : le pied, et le bilan de la semaine quand il attend.
+  const s = getComputedStyle(side), gap = parseFloat(s.rowGap), below = [...side.children].slice([...side.children].indexOf(host) + 1).filter((x) => x.offsetHeight);
+  const free = side.clientHeight - parseFloat(s.paddingBottom) - below.reduce((n, x) => n + x.offsetHeight + gap, gap) - before.offsetTop - before.offsetHeight - 26 - 17;
   return Math.max(13, Math.min(30, Math.floor(free / 7)));
 }
 let picked = null, greeted = false;
