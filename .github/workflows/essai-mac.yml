@@ -48,6 +48,11 @@ jobs:
           node outils/quota-haut.mjs "$HOME"
           (sed '/^let before = version()/,$d' outils/essai-maj.swift; cat outils/essai-alertes.swift) > "$RUNNER_TEMP/alertes.swift"
           swiftc -O -swift-version 5 "$RUNNER_TEMP/alertes.swift" -o "$RUNNER_TEMP/essai-alertes"
+          # Les machines de GitHub coupent le centre de notifications : il est remis comme sur un Mac neuf
+          u=gui/$(id -u); launchctl enable $u/com.apple.notificationcenterui.agent || true
+          launchctl bootstrap $u /System/Library/LaunchAgents/com.apple.notificationcenterui.plist || true
+          launchctl kickstart $u/com.apple.notificationcenterui.agent || true
+          sleep 6; pgrep -lf NotificationCenter || true
           "$RUNNER_TEMP/essai-alertes" "$RUNNER_TEMP/apps/Maxxed.app" http://127.0.0.1:9 "$RUNNER_TEMP/preuves"
       # Une version 1.99.0 servie sur cette machine : l'app 1.14 l'installe elle-même, par ses propres boutons.
       - name: Version d'après
