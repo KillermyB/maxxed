@@ -209,6 +209,7 @@ async function keepReadings(now) {
   } finally { keeping = false; }
 }
 function takeInventory() {
+  lookForAgents();
   ask('limits').then((l) => {
     store.set('limits', l);
     const was = store.get('alertes', {}), next = note(was, l);
@@ -219,12 +220,12 @@ function takeInventory() {
     .then((list) => (inventory = list)).finally(() => { pending = null; });
 }
 const sources = () => inventory ?? takeInventory();
-async function agents() {
-  return Promise.all(readers.map(async ({ id, agent: { label, provider, url }, detect }) => {
-    const d = await detect().catch((e) => { console.error(e); return {}; });
-    return { id, label, provider, url, found: Boolean(d.found), sessions: d.sessions ?? 0, lastUsed: d.lastUsed ?? null };
-  }));
-}
+/** Les agents trouvés, relus avec l'inventaire et pas à chaque demande : la page les redemande après chaque lecture, toutes les 10 s, et WSL ne dormirait jamais. */
+let present = null;
+const lookForAgents = () => (present = Promise.all(readers.map(async ({ id, agent: { label, provider, url }, detect }) => {
+  const d = await detect().catch((e) => { console.error(e); return {}; });
+  return { id, label, provider, url, found: Boolean(d.found), sessions: d.sessions ?? 0, lastUsed: d.lastUsed ?? null };
+})));
 
 const updates = () => updatesState(store, settings().updates, pricing);
 async function lookForUpdates() {
@@ -274,7 +275,7 @@ const api = {
     return { ok: Boolean(next) };
   },
   'GET /api/pricing': () => pricing,
-  'GET /api/agents': agents,
+  'GET /api/agents': () => present ?? lookForAgents(),
   'GET /api/settings': settings,
   'PUT /api/settings': async (req) => {
     const patch = await readJson(req), was = settings().updates, s = changeSettings(store, patch);
@@ -289,7 +290,7 @@ const api = {
   'GET /api/retour': joined,
   'POST /api/retour': async (req) => sendReport(await readJson(req)),
   'GET /api/status': (_, q) => { if (q.get('vue')) watched = Date.now(); return status.scanning && !status.lastScan ? status : { ...state(), error: tell(q.get('vue')) }; },
-  'POST /api/rescan': () => { rescan(); return status; },
+  'POST /api/rescan': () => { present = null; rescan(); return status; },
   'GET /api/promethee': promethee.state,
   'PUT /api/promethee': async (req) => promethee.setNote((await readJson(req))?.note),
   'DELETE /api/promethee': promethee.forget,
