@@ -39,7 +39,7 @@ export async function openShare(data) {
   data = { ...data, hours };
   // Choisis exprès, l'avatar et le prénom sont proposés d'office ; ils se retirent d'un clic.
   turn++;
-  const DESSINS = designs(data), profile = currentProfile(), choice = { ...memory, design: [data.design, memory.design].find((id) => DESSINS.some((x) => x.id === id)) ?? DESSINS[0].id, avatar: /^(photo|jeton|carreaux)/.test(profile?.avatar), name: profile?.name || null, light: !window.theme.dark };
+  const DESSINS = designs(data), profile = currentProfile(), choice = { ...memory, design: [data.design, memory.design].find((id) => DESSINS.some((x) => x.id === id)) ?? DESSINS[0].id, avatar: /^(photo|jeton|carreaux)/.test(profile?.avatar), name: profile?.name || null, light: data.light ?? !window.theme.dark };
   if (!way && choice.kind === 'video') choice.kind = 'gif';
   const options = () => ({ format: choice.format, light: choice.light, amounts: choice.amounts, avatar: choice.avatar, name: choice.name });
   const design = () => DESSINS.find((x) => x.id === choice.design), moving = () => choice.kind !== 'image', seconds = () => (choice.kind === 'gif' ? loopLength(design()) : design().length);
@@ -100,7 +100,7 @@ export async function openShare(data) {
     kept[design().theme] = choice.design; if (all) shelf();
     describe(); fit(); run(); speak(choice.design + choice.amounts);
   };
-  const pick = (patch, o) => { Object.assign(choice, patch); for (const k in memory) memory[k] = choice[k]; if (patch.design || patch.kind) at = playing ? 0 : null; refresh(o); };
+  const pick = (patch, o) => { Object.assign(choice, patch); for (const k in patch) if (k in memory) memory[k] = patch[k]; if (patch.design || patch.kind) at = playing ? 0 : null; refresh(o); };
 
   const working = (on) => { for (const x of d.querySelectorAll('fieldset')) x.disabled = on; play.disabled = on; actions.toggleAttribute('data-fabrique', on); run(); };
   const progress = (p) => {
