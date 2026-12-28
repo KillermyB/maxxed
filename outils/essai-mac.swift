@@ -116,6 +116,11 @@ if let m = main() { let p = CGPoint(x: m.frame.midX, y: m.frame.minY + 30); CGEv
 // Partage : image, GIF, vidéo, par le vrai bouton et le vrai panneau
 NSRunningApplication(processIdentifier: pid)?.activate(options: [.activateIgnoringOtherApps]); wait(0.6)
 // Le panneau propose Documents ou Téléchargements, de la démo ou de la machine : le fichier est cherché dans les quatre.
+func why(_ what: String) { // pourquoi rien ne vient : la pile de l'app et ce qu'en dit macOS
+    let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/bash")
+    p.arguments = ["-c", "sample \(pid) 2 -file /tmp/w.txt >/dev/null 2>&1; echo \"=== \(what)\"; awk '/com.apple.main-thread/{p=1} p&&/Thread_/&&!/main-thread/{exit} p' /tmp/w.txt | cut -c1-170 | tail -45; ps -Aro %cpu,etime,command | head -8 | cut -c1-120; log show --last 100s --style compact --predicate '(process == \"Maxxed\" OR process CONTAINS \"SavePanel\" OR process == \"pboard\" OR process CONTAINS \"WebContent\") AND (messageType == error OR messageType == fault OR subsystem CONTAINS \"Panel\" OR eventMessage CONTAINS[c] \"clipboard\" OR eventMessage CONTAINS[c] \"download\")' 2>/dev/null | grep -v TCC | cut -c1-260 | tail -45"]
+    try? p.run(); p.waitUntilExit()
+}
 let folders = [home, NSHomeDirectory()].flatMap { h in ["Documents", "Downloads", "Desktop"].map { URL(fileURLWithPath: h).appendingPathComponent($0) } }
 func saved(_ ext: String) -> URL? { folders.lazy.compactMap { (try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: [.fileSizeKey]))?.first { $0.pathExtension == ext && $0.lastPathComponent.hasPrefix("maxxed") } }.first }
 func sheets() -> Int { (get(app, "AXWindows") as? [AXUIElement] ?? []).reduce(0) { $0 + kids($1).filter { role($0) == "AXSheet" }.count } }
@@ -126,11 +131,12 @@ for (kind, label, ext) in [("Image", "Enregistrer l’image", "png"), ("GIF", "E
     if kind == "Image" {
         NSPasteboard.general.clearContents(); press("Copier", "AXButton", 1)
         check("« Copier » : image dans le presse-papiers", until(20) { NSPasteboard.general.data(forType: .png) != nil }, NSPasteboard.general.types?.map(\.rawValue).joined(separator: " ") ?? "")
+        if NSPasteboard.general.data(forType: .png) == nil { why("copier"); shot("copier") }
     }
     guard press(label, "AXButton", 0.5) else { continue }
     let asked = until(100) { sheets() > 0 || saved(ext) != nil }, alone = sheets() == 0 && saved(ext) != nil // sans panneau, Maxxed enregistre dans Téléchargements
     wait(1); shot("enregistrer-" + ext)
-    guard check("panneau d'enregistrement " + kind, asked) else { continue }
+    guard check("panneau d'enregistrement " + kind, asked) else { why(kind); continue }
     if ext == "png", !alone, let m = main() { click(CGPoint(x: m.frame.minX + 60, y: m.frame.maxY - 30)); check("clic à côté : le panneau reste devant", sheets() > 0) }
     if alone { print("      sans panneau : rangé dans Téléchargements") } else { key(RETURN, [], 1.5) }
     let hit = until(20) { saved(ext) != nil }, file = saved(ext)

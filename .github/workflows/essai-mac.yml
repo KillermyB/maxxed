@@ -12,8 +12,8 @@ jobs:
       fail-fast: false
       matrix:
         machine: [macos-26-intel]
-        fenetre: [non]
-        calme: [non, oui]
+        fenetre: [oui]
+        calme: [non]
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 25
     steps:
