@@ -448,7 +448,7 @@ const GALERIE = [
   ["duel", "outils", "Duel", "Duel"], ["modeles", "outils", "Modèles", "Models"],
   ["egaliseur", "rythme", "Égaliseur", "Equalizer"], ["jours", "rythme", "Jours", "Days"], ["cadran", "rythme", "Cadran", "Clock"], ["focus", "rythme", "Focus", "Focus"],
 ];
-const gStage = $("#galerie-scene"), gRow = $("#galerie-rang"), gGo = $("#galerie-go"), gThemes = $$("#galerie-themes button"), gFile = (id, end) => `assets/partage-1${lang === "en" ? "-en" : ""}/${id}${end}`;
+const gStage = $("#galerie-scene"), gRow = $("#galerie-rang"), gGo = $("#galerie-go"), gThemes = $$("#galerie-themes button"), gFile = (id, end) => `assets/partage-2${lang === "en" ? "-en" : ""}/${id}${end}`;
 let gAt = 0, gRolls = !still && !navigator.connection?.saveData, gSeen = false, gChosen = false, gFilm = null;
 const gName = (i) => GALERIE[i][lang === "en" ? 3 : 2];
 function gLabels() {
@@ -625,7 +625,7 @@ canvas.addEventListener("pointerleave", dotsRest);
 
 /* ---------------------------------------------------------------- Thème */
 const themeBtn = $("#theme");
-const readTheme = () => { dark = root.dataset.theme === "dark"; ink = dark ? [242, 240, 233] : [23, 23, 20]; themeBtn.setAttribute("aria-label", t().theme[+dark]); $$("meta[name=theme-color]").forEach((m) => { m.content = dark ? "#131311" : "#ffffff"; }); if (still && W) paint(performance.now()); };
+const readTheme = () => { dark = root.dataset.theme === "dark"; ink = dark ? [242, 240, 233] : [23, 23, 20]; themeBtn.setAttribute("aria-label", t().theme[+dark]); $$("meta[name=theme-color]").forEach((m) => { m.content = dark ? "#0a0a0a" : "#ffffff"; }); if (still && W) paint(performance.now()); };
 let swap = null;
 themeBtn.addEventListener("click", () => {
   swap?.skipTransition();
