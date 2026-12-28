@@ -10,7 +10,7 @@ const json = (path) => { try { return JSON.parse(readFileSync(path, 'utf8')); } 
 const real = (model) => { const m = model?.replace(/^kimi-code\//, ''); return m && !/^__.*__$/.test(m) ? m : null; }; // « __kimi_env_model__ » n'est pas un modèle
 
 export const kimi = lecteur({
-  id: 'kimi', label: 'Kimi', url: 'https://www.kimi.com/code', note: 'compactions non comprises.',
+  id: 'kimi', label: 'Kimi', url: 'https://www.kimi.com/code', note: 'compactions de Kimi CLI non comprises.', version: 2,
   where: (home) => [process.env.KIMI_SHARE_DIR || join(home, '.kimi'), process.env.KIMI_CODE_HOME || join(home, '.kimi-code')],
   async find({ dir }, closed) {
     const seen = new Set(), out = [];
@@ -31,13 +31,14 @@ export const kimi = lecteur({
     if (d.type === 'usage.record') {
       // Sans identifiant : l'heure à la milliseconde et les compteurs en tiennent lieu, et un fork les recopie tels quels
       const u = d.usage ?? {}, key = `${d.time}:${[u.inputOther, u.inputCacheRead, u.inputCacheCreation, u.output].map(num).join('.')}`;
-      if (d.usageScope === 'turn') push({ key, ts: d.time, sid, sub, project, model: real(d.model) ?? c.model, input: u.inputOther, read: u.inputCacheRead, write: u.inputCacheCreation, output: u.output });
+      // Une ligne par appel, quel que soit usageScope : d'un tour, de la session (une compaction, un titre) ou d'une suggestion
+      push({ key, ts: d.time, sid, sub, project, model: real(d.model) ?? c.model, input: u.inputOther, read: u.inputCacheRead, write: u.inputCacheCreation, output: u.output });
       return;
     }
     const m = d.message;
     if (m?.type === 'TurnBegin') c.first ??= firstText(m.payload?.user_input, /^\//);
     const u = m?.type === 'StatusUpdate' ? m.payload?.token_usage : null;
-    // Un relevé grossit pendant la réponse, sous le même message_id. Sans lui, impossible de savoir s'il est répété.
-    if (u && m.payload.message_id) push({ key: m.payload.message_id, ts: Math.round(d.timestamp * 1000), sid, sub, project, input: u.input_other, read: u.input_cache_read, write: u.input_cache_creation, output: u.output });
+    // Un relevé grossit pendant la réponse, sous le même message_id. Certains fournisseurs n'en donnent pas : l'heure et les compteurs en tiennent lieu.
+    if (u) push({ key: m.payload.message_id || `${d.timestamp}:${[u.input_other, u.input_cache_read, u.input_cache_creation, u.output].map(num).join('.')}`, ts: Math.round(d.timestamp * 1000), sid, sub, project, input: u.input_other, read: u.input_cache_read, write: u.input_cache_creation, output: u.output });
   },
 });

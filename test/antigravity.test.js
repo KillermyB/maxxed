@@ -63,6 +63,20 @@ test('une version qui ne date plus ses réponses : la date vient de l’étape, 
   assert.deepEqual(list.map((e) => [e.id, e.model]), [['antigravity:conv-2:0', 'gemini-3.1-pro'], ['antigravity:conv-2:1', 'gemini-3.1-pro'], ['antigravity:conv-2:2', 'claude-opus-4-6']]);
 });
 
+test('« gemini-default » ne nomme aucun modèle, et une étape date la réponse par son identifiant ou son rang', async () => {
+  const r = roots(), files = new Map();
+  base(r.gemini, 'antigravity-cli/conversations', 'conv-4', [
+    gen({ model: 'gemini-default', label: 'Gemini 3.7 Flash (High)', id: 'rep-1', input: 5, output: 5 }),
+    gen({ model: 'gemini-3.7-flash-tiered', label: 'Gemini 3.7 Flash (High)', input: 5, output: 5 }),
+    gen({ model: 'gemini-default', id: 'rep-3', input: 5, output: 5 }),
+  ], { steps: [pb({ 1: { 1: T0 + 7 }, 20: { 3: 1 } }), pb({ 1: { 1: T0 + 5 }, 9: { 11: 'rep-1' } })] }).close();
+  const list = await read(r, files);
+  assert.deepEqual(list.map((e) => [e.model, e.ts]), [['gemini-3.7-flash-tiered', (T0 + 5) * 1000], ['gemini-3.7-flash-tiered', (T0 + 7) * 1000], ['inconnu', (T0 + 7) * 1000]]);
+  assert.deepEqual(await read(r, files), []);
+  for (const f of files.values()) delete f.carry.v; // lue par la version d'avant : relue en entier, sous les mêmes identifiants
+  assert.deepEqual((await read(r, files)).map((e) => e.id), list.map((e) => e.id));
+});
+
 test('reprise : seule la suite est lue, rien ne change sans écriture, rien n’est laissé à côté de la base', async () => {
   const r = roots(), files = new Map(), row = (n) => gen({ at: T0 + n, model: 'gemini-3.6-flash', id: `rep-${n}`, input: n, output: 1 });
   const db = base(r.gemini, 'antigravity-cli/conversations', 'conv-3', [1, 2, 3, 4].map(row));
