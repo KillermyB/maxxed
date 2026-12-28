@@ -11,18 +11,20 @@ export const versions = [
     fr: { titre: "Des cartes prêtes pour Promethee", points: [
       "**Où je poste** : choisis Promethee, et l’image laisse libres le bandeau, le pseudo et le rapport qu’il ajoute. L’aperçu te montre où ils se posent.",
       "**Des films qui racontent** : le sablier se retourne, la balance penche, une étincelle allume l’aqueduc. Plus aucun dessin ne se fige à mi-parcours.",
-      "**1080p** : la vidéo large sort en 1920 × 1080, quand l’ordinateur le permet. Pour Promethee, elle reste en 720p.",
+      "**1080p** : la vidéo large sort en 1920 × 1080, quand l’ordinateur le permet.",
       "**Plus solide** : la lecture de tes journaux, la mise à jour et le signalement tiennent mieux face à l’imprévu.",
       "**1.21.1** : des chiffres plus justes sur « Tout » et sur un mois incomplet, une app qui reste légère toute la journée, et une vingtaine de petits défauts d’affichage en moins. Sous Windows, une fenêtre agrandie se rouvre agrandie, et l’app dit pourquoi un fichier ne s’enregistre pas.",
       "**1.21.2** : avec un gros historique, les premiers chiffres arrivent plus vite au lancement. Dans Partager, le thème Promethee ne fige presque plus la fenêtre. Et ta base est contrôlée en entier avant de remplacer sa copie de secours.",
+      "**1.21.3** : « Où je poste » ne se montre plus que pour une image. Promethee n’ajoute rien aux vidéos, donc une vidéo ou un GIF garde toujours sa carte entière. Sous Windows, quitter Maxxed ferme la fenêtre tout de suite.",
     ] },
     en: { titre: "Cards ready for Promethee", points: [
       "**Where I post**: pick Promethee, and the image leaves room for the banner, username and report it adds. The preview shows where they go.",
       "**Films that tell a story**: the hourglass turns over, the scales tip, a spark lights the aqueduct. No design freezes halfway anymore.",
-      "**1080p**: the wide video now comes out at 1920 × 1080, when the computer allows it. For Promethee, it stays at 720p.",
+      "**1080p**: the wide video now comes out at 1920 × 1080, when the computer allows it.",
       "**Sturdier**: reading your logs, updating and sending a report cope better with the unexpected.",
       "**1.21.1**: more accurate figures for “All” and for a partial month, an app that stays light all day, and about twenty small display flaws gone. On Windows, a maximized window reopens maximized, and the app tells you why a file can’t be saved.",
       "**1.21.2**: with a large history, the first figures show up sooner at launch. In Share, the Promethee theme barely freezes the window anymore. And your database is fully checked before it replaces its backup.",
+      "**1.21.3**: “Where I post” now only shows for images. Promethee adds nothing to videos, so a video or GIF always keeps its full card. On Windows, quitting Maxxed closes the window right away.",
     ] },
   },
   {
