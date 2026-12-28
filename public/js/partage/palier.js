@@ -3,7 +3,7 @@ import * as f from '../format.js';
 import { aura, HEART, partAt, PITCH, zoom } from '../aura.js';
 import { AURAS, deed, FAMILIES, figure } from '../paliers.js';
 import { sides, sourceClass } from '../sources.js';
-import { mix, out, seg, spring } from './toile.js';
+import { bell, mix, out, seg, spring } from './toile.js';
 
 const NAMES = { serie: 'Série', jour: 'Meilleur jour', total: 'Tokens' };
 const PITCHES = { serie: 'Ma plus longue série, en aura', jour: 'Mon plus gros jour, en aura', total: 'Tous mes tokens, en aura' };
@@ -18,11 +18,11 @@ const make = (id) => ({
     s.head(F.period, t, wide ? { edge: x - most - 20, side: 'left' } : {});
 
     // Les couronnes s'ouvrent depuis le cœur en tournant, puis une onde les traverse quand l'étiquette tombe.
-    const wave = seg(t, 2.6, 3.8), front = mix(HEART * 0.6, 1.25, wave), by = new Map();
+    const later = seg(t, 4.5, 5.8), wave = later || seg(t, 2.6, 3.8), twist = 0.16 * bell(t, 4.4, 6), front = mix(HEART * 0.6, 1.25, wave), by = new Map();
     for (const c of aura(B.level)) {
       const k = Math.max(0, spring(t - 0.12 - c.ring * 0.11 - c.at * 0.35)); if (k <= 0) continue;
       const ring = HEART + (c.ring + 0.5) * PITCH, push = wave > 0 && wave < 1 ? Math.max(0, 1 - Math.abs(ring - front) / 0.13) * (1 - wave) : 0;
-      const a = c.a - (1 - out(seg(t, 0.1, 2.4))) * (c.ring % 2 ? -1 : 1) * 1.1, far = r * (ring * mix(0.72, 1, Math.min(k, 1.06)) + push * 0.05), side = r * PITCH * 0.72 * c.z * k * (1 + push * 0.5), color = s.ink[sourceClass(partAt(B.parts, c.at))];
+      const a = c.a - (1 - out(seg(t, 0.1, 2.4))) * (c.ring % 2 ? -1 : 1) * 1.1 + (c.ring % 2 ? -1 : 1) * twist, far = r * (ring * mix(0.72, 1, Math.min(k, 1.06)) + push * 0.05), side = r * PITCH * 0.72 * c.z * k * (1 + push * 0.5), color = s.ink[sourceClass(partAt(B.parts, c.at))];
       if (!by.has(color)) by.set(color, []);
       by.get(color).push([x + Math.cos(a) * far, y + Math.sin(a) * far, a, side / 2]);
     }
