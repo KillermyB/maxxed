@@ -216,13 +216,15 @@ async function lookNow() {
   setTimeout(() => { if (looking !== 'vérification') say(null); }, 6000);
 }
 window.verifieMaj = () => { if (booted && !welcoming) { goto('reglages', 'maj'); ask('verifier'); } }; // menu Maxxed de l'app Mac
+const bug = () => h('svg', { class: 'insecte', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: 'M8 11.5a4 4 0 0 1 8 0v4a4 4 0 0 1-8 0zM9.4 8a2.7 2.7 0 0 1 5.2 0M12 11v8M8 13.5H4M16 13.5h4M8.4 10L5.5 7.8M15.6 10l2.9-2.2M8.6 17.3l-2.8 2.4M15.4 17.3l2.8 2.4' }));
 function renderFoot() {
   const u = ctx.updates, line = (label, value, onclick, cls = '') => h('button', { type: 'button', class: 'lien-pied' + cls, onclick }, h('span', null, label), h('span', null, value));
   if ($('pied').contains(document.activeElement) || $('pied').matches(':hover')) hideTip();
   const cov = ctx.coverage && covered(ctx), read = cov && cov.filter((c) => c.status !== 'uncovered').length;
   fill($('pied'), u?.newer && line(`Maxxed ${u.latest} est sorti`, inApp ? 'Installer' : 'Mettre à jour', toInstall, ' neuf'), h('div', { class: 'brefs' },
     !u?.newer && u?.repo && brief(looking ?? u.version, `Maxxed ${u.version}`, looking ?? 'Vérifier les mises à jour', lookNow),
-    cov && brief(f.plural(read, 'source'), 'Sources', coverageCounts(cov), () => goto('couverture')), footLine(ctx)));
+    cov && brief(f.plural(read, 'source'), 'Sources', coverageCounts(cov), () => goto('couverture')), footLine(ctx),
+    brief(bug(), 'Un problème, une idée ?', 'L’écrire à l’auteur de Maxxed', () => import('./signaler.js').then((m) => { hideTip(); m.openReport(); }, () => {}))));
   // Une nouvelle version, ou celle qui vient d'arriver, se dit une fois en haut de la page.
   const news = (text, ...actions) => h('div', { class: 'bandeau' }, h('p', null, text), actions), quiet = (label, onclick) => h('button', { type: 'button', class: 'pilule nue', onclick: () => { onclick(); renderFoot(); } }, label);
   const dismiss = () => { ctx.missed = ''; mac('vu').catch(() => {}); };

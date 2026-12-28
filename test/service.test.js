@@ -15,7 +15,7 @@ import { WINDOWS } from './aide.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 let dir, app, github, base, tariffs;
-const web = { pricing: null, release: null, hits: [] }; // réponses du faux GitHub : une fonction (res), ou null pour un 404
+const web = { pricing: null, release: null, report: null, hits: [] }; // réponses du faux GitHub : une fonction (res), ou null pour un 404
 const running = [];
 const PORTRAIT = ['avatar-clair.png', 'avatar-sombre.png', ...['endort', 'dort', 'reveille'].flatMap((m) => [`${m}-clair.webp`, `${m}-sombre.webp`])];
 
@@ -30,6 +30,7 @@ before(async () => {
   await writeFile(join(app, 'data/pricing.json'), JSON.stringify(tariffs));
   github = createServer((req, res) => {
     web.hits.push({ url: req.url, headers: req.headers });
+    if (req.url === '/api/retour' && web.report) { let body = ''; req.on('data', (c) => { body += c; }); req.on('end', () => web.report(res, req, body)); return; }
     const answer = req.url === '/essai/maxxed/main/data/pricing.json' ? web.pricing : req.url === '/repos/essai/maxxed/releases/latest' ? web.release : null;
     if (answer) answer(res); else { res.statusCode = 404; res.end('404: Not Found'); }
   });
@@ -394,6 +395,30 @@ test('import : un export fautif reçoit une phrase utile, jamais « Erreur inter
   const whole = await readFile(await zip('entier'));
   for (const cut of [whole.subarray(0, -30), Buffer.concat([whole.subarray(0, 60), whole.subarray(75)]), Buffer.from('PK\x03\x04 rien')]) assert.match(await odd('coupe.zip', cut), /Archive abîmée/);
   assert.deepEqual((await readdir(join(s.home, 'donnees/pas/encore'))).filter((n) => n.startsWith('import-')), []);
+});
+
+test('signalement : rien ne part sans demande, et seulement ce qui est montré', async () => {
+  const s = await start('signalement'), got = [];
+  let reply = [200, { ok: true }];
+  web.report = (res, req, body) => { got.push({ body: JSON.parse(body), headers: req.headers }); res.statusCode = reply[0]; res.end(JSON.stringify(reply[1])); };
+  const send = async (o) => { const r = await fetch(`${s.url}/api/retour`, { method: 'POST', body: JSON.stringify(o) }); return [r.status, await r.json()]; };
+  try {
+    const shown = await (await fetch(`${s.url}/api/retour`)).json();
+    assert.deepEqual(Object.keys(shown), ['version', 'system']);
+    assert.equal(shown.version, '1.9.0');
+    assert.match(shown.system, WINDOWS ? /^Windows/ : /^(macOS [\d.]+|linux)$/);
+    for (const bad of [{}, null, { message: 'court' }, { message: 'x'.repeat(3001) }, { message: 'un vrai message', email: 'pas une adresse' }]) assert.equal((await send(bad))[0], 400);
+    assert.equal(got.length, 0);
+    assert.deepEqual(await send({ kind: 'idee', message: '  Une idée assez longue  ', email: '', lang: 'fr', projet: 'secret' }), [200, { ok: true }]);
+    assert.deepEqual(got[0].body, { kind: 'idee', message: 'Une idée assez longue', email: '', lang: 'fr', app: shown });
+    assert.equal(got[0].headers['user-agent'], 'Maxxed');
+    assert.equal(got[0].headers.origin, undefined);
+    reply = [429, { ok: false, code: 'trop' }];
+    assert.match((await send({ message: 'Encore un message' }))[1].error, /Trop de messages/);
+    reply = [403, { ok: false, code: 'origine' }];
+    const [status, { error }] = await send({ message: 'Encore un message' });
+    assert.equal(status, 502); assert.match(error, /n’est pas passé/);
+  } finally { web.report = null; }
 });
 
 test('numéros de version et adresse du dépôt', () => {

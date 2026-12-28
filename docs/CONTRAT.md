@@ -111,7 +111,7 @@ Un fichier reçu est contrôlé par `checkPricing()` (`src/pricing.js`), qui n'e
 
 ## Requêtes vers Internet
 
-Chez GitHub, et chez Promethee si la personne y relie son compte. Nulle part ailleurs.
+Chez GitHub, chez Promethee si la personne y relie son compte, et sur le site de Maxxed si elle écrit un message. Nulle part ailleurs.
 
 ### GitHub
 
@@ -125,9 +125,16 @@ Deux lectures (`GET`), faites par `src/updates.js` si `package.json` a un champ 
 - **Limites** : dix secondes et 1 Mo par réponse. Un tarif refusé, une panne ou l'absence de réseau laissent les tarifs en place. Un 404 (dépôt privé, aucune version publiée) n'est pas une erreur.
 - **Couper** : le réglage `updates: false`. Plus aucune requête ne part sans un clic ; les tarifs déjà reçus restent.
 - **Installer** : dans l'app Mac, le bouton lance `install.sh`, livré dans l'app, le même que la commande du Terminal. Il lit `SHA256SUMS` et l'archive sur GitHub, vérifie la somme et la signature, ferme l'app, l'échange et la rouvre ; en cas d'échec, l'ancienne revient. Le journal est dans le dossier temporaire du Mac (`maxxed-maj.log`), effacé ensuite. L'app Mac répond à la page par `webkit.messageHandlers.mac` (`public/js/mac.js`), seulement à la page de son propre service.
-- **Tests et démos** : `TMT_UPDATE_BASE` remplace les deux hôtes, `TMT_UPDATE_TIMEOUT` le délai en ms. `TMT_UPDATE_BASE=http://127.0.0.1:9` lance l'app comme hors ligne.
+- **Tests et démos** : `TMT_UPDATE_BASE` remplace les deux hôtes et celui du site, `TMT_UPDATE_TIMEOUT` le délai en ms. `TMT_UPDATE_BASE=http://127.0.0.1:9` lance l'app comme hors ligne.
 
 De nouveaux tarifs sont écrits d'un coup dans le dossier de données, puis l'analyse suivante recalcule les coûts qui changent, sans relancer l'app.
+
+### Site de Maxxed
+
+`GET /api/retour` → `{ version, system }`, ce qui accompagnera le message ; rien ne part. `POST /api/retour` avec `{ kind /* probleme, idee ou autre */, message /* 10 à 3000 caractères */, email /* facultatif */, lang }` → `{ ok: true }`, 400 si un champ est faux, 502 si l'envoi a échoué (`src/retour.js`).
+
+- **Quand** : seulement au clic sur « Envoyer », dans la fenêtre ouverte par l'insecte au bas de la colonne.
+- **Ce qui part** : le message, l'e-mail s'il est rempli, la langue, la version de Maxxed et celle du système, affichées dans la fenêtre avant l'envoi. Aucun chiffre, projet ni journal. `site/api/retour.mjs` en fait un mail et ne garde rien.
 
 ### Promethee
 

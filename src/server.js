@@ -16,6 +16,7 @@ import { changeSettings, deletePhoto, imageType, MAX_PHOTO, readPhoto, readPortr
 import { checkDue, checkUpdates, updatesState } from './updates.js';
 import { openPromethee } from './promethee.js';
 import { traduireHtml, traduireJs, traduireReponse } from './traduire.js';
+import { joined, sendReport } from './retour.js';
 import { readers } from './readers/index.js';
 import { importFile as importClaude } from './readers/claude-export.js';
 import { importFile as importChatgpt } from './readers/chatgpt-export.js';
@@ -220,6 +221,8 @@ const api = {
   'DELETE /api/avatar': () => deletePhoto(store),
   'GET /api/updates': updates,
   'POST /api/updates': lookForUpdates,
+  'GET /api/retour': joined,
+  'POST /api/retour': async (req) => sendReport(await readJson(req)),
   'GET /api/status': (_, q) => { if (q.get('vue')) watched = Date.now(); return status.scanning && !status.lastScan ? status : { ...state(), error: tell(q.get('vue')) }; },
   'POST /api/rescan': () => { rescan(); return status; },
   'GET /api/promethee': promethee.state,
