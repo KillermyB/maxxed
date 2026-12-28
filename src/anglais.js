@@ -4,6 +4,25 @@
 export const EN = {
   /* Les textes de la page. */
   textes: {
+    // signaler.js
+    'Un problème, une idée ?': 'A problem, an idea?',
+    'L’écrire à l’auteur de Maxxed': 'Write to the person who makes Maxxed',
+    'Problème': 'Problem',
+    'Ce que tu faisais, et ce qui s’est passé…': 'What you were doing, and what happened…',
+    'Idée': 'Idea',
+    'J’aimerais que Maxxed…': 'I’d like Maxxed to…',
+    'Ton message…': 'Your message…',
+    'Ton message': 'Your message',
+    'Type de message': 'Type of message',
+    'Ton e-mail, si tu veux une réponse': 'Your email, if you’d like a reply',
+    'Écris au moins quelques mots.': 'Write at least a few words.',
+    'Cette adresse e-mail n’est pas valable.': 'That email address isn’t valid.',
+    'Envoi en cours': 'Sending',
+    'C’est envoyé. Merci !': 'Sent. Thank you!',
+    'Une réponse arrivera à l’adresse que tu as laissée.': 'A reply will go to the address you left.',
+    'Sans e-mail, pas de réponse possible, mais ton message sera lu.': 'No email means no reply, but your message will be read.',
+    'Avec ton message : Maxxed {0} et {1}. Aucun chiffre, projet ni journal ne part.': 'Sent with your message: Maxxed {0} and {1}. No figures, projects or logs leave your computer.',
+
     // accueil.js
     'aujourd’hui': 'today',
     'le {0}': 'on {0}',
