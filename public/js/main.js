@@ -356,7 +356,7 @@ async function welcome(again) {
 }
 
 async function boot() {
-  clearTimeout(timer); arrive();
+  clearTimeout(timer);
   const wait = setTimeout(() => full('attente', h('div', { class: 'attente' }, logo('anime'), h('p', null, 'Ouverture de la base'))), 200);
   try {
     [ctx.settings, ctx.pricing, ctx.status, ctx.limits, ctx.promethee, ctx.agents, ctx.updates, ctx.missed] = await Promise.all([api.settings(), api.pricing(), api.status(), api.limits().catch(() => []), api.promethee().catch(() => null), api.agents().catch(() => []), api.updates().catch(() => null), mac().then((m) => m?.echec ?? '', () => '')]);
@@ -404,6 +404,7 @@ $('portrait').addEventListener('click', () => openProfile(ctx));
 addEventListener('profil', drawProfile);
 attachPresses();
 roll($('partager'));
+for (const k of ['pointerdown', 'keydown', 'wheel']) addEventListener(k, stay, { capture: true, passive: true }); // un geste : le bilan ne vient plus le couvrir
 document.addEventListener('visibilitychange', () => { if (!document.hidden && booted) { arrive(); poll(); } });
 /** « Partager ma journée », depuis le widget. */
 async function shareDay() {
