@@ -850,6 +850,9 @@ export const EN = {
     'Surtout sur': 'Mostly on',
     // partage/bilan.js
     'Le bilan de ta semaine': 'Your week in review',
+    'Mettre le film en pause': 'Pause the film',
+    'Reprendre le film': 'Resume the film',
+    'Revoir le film': 'Replay the film',
     'Comme la semaine d’avant': 'Same as the week before',
     '{0}{1} par rapport à la semaine d’avant': '{0}{1} compared with the week before',
     'estimé, sans jour précis': 'estimated, exact day unknown',
@@ -1047,6 +1050,12 @@ export const EN = {
     '{0} romans': '{0} novels',
     '1 roman': '1 novel',
     // partage/semaine.js
+    'Rang': 'Rank',
+    'Ville': 'City',
+    'Carte': 'Card',
+    '1 jour avec mes agents': '1 day with my agents',
+    '≥\u00a01 jour avec mes agents': '≥\u00a01 day with my agents',
+    '{0} jours avec mes agents': '{0} days with my agents',
     'Le rang de ma semaine, et mon meilleur jour': 'My week’s rank, and my best day',
     'Semaine mythique': 'Mythic week',
     'Semaine légendaire': 'Legendary week',
@@ -1057,13 +1066,15 @@ export const EN = {
     'Semaine sans pause': 'Nonstop week',
     'Semaine pleine': 'Full week',
     'Semaine tranquille': 'Easy week',
-    '1 jour avec mes agents': '1 day with my agents',
-    '{0} jours avec mes agents': '{0} days with my agents',
     'meilleur jour : {0}': 'best day: {0}',
     'meilleur jour': 'best day',
     'au tarif API, dont {0} estimés': 'at API rates, {0} of it estimated',
     'tokens estimés': 'estimated tokens',
     'tokens, en partie estimés': 'tokens, partly estimated',
+    // partage/rang.js
+    '1 jour': '1 day',
+    '≥\u00a01 jour': '≥\u00a01 day',
+    'avec mes agents': 'with my agents',
     // partage/ticket.js
     '{0} autres modèles': '{0} other models',
     'Total tarif API': 'Total at API rates',
@@ -1081,6 +1092,9 @@ export const EN = {
     '{0} prix de mes': '{0} price of my',
     'payé {0} d’abonnements': 'paid {0} for plans',
     '{0} {1} prix de mes abonnements': '{0} {1} price of my plans',
+    // partage/ville.js
+    'Ma semaine en ville, une tour par jour': 'My week as a city, one tower a day',
+    'Ma semaine en carte à collectionner': 'My week as a trading card',
     // index.html et widget.html
     'Aller au détail': 'Skip to details',
     'Synthèse': 'Summary',

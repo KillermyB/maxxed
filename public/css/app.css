@@ -306,9 +306,7 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 .propositions { margin-top: 10px; }
 
 /* Image à partager */
-.reglages-image { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
 .fiche.large-fiche { width: min(860px, calc(100vw - 32px)); }
-.apercu-image { display: block; width: 100%; height: auto; margin: 16px 0 0; border-radius: 10px; }
 .fiche .actions { margin-top: 18px; } .fiche .actions .pilule { margin: 0; }
 
 /* Sessions */
@@ -621,6 +619,3 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after, ::backdrop { transition-duration: 1ms !important; transition-delay: 0s !important; animation: none !important; }
 }
-
-/* L'aperçu laisse toujours les boutons visibles. */
-.apercu-image { width: auto; max-width: 100%; height: auto; max-height: max(200px, calc(100dvh - 330px)); margin-inline: auto; box-shadow: 0 0 0 1px var(--filet); }
