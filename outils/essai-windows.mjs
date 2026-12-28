@@ -69,8 +69,9 @@ try {
   console.log('— Ouverture');
   // Sur un compte administrateur, WebView2 ignore la variable d'environnement : le port de débogage passe aussi par le registre de cette machine d'essai.
   ps(`foreach ($r in 'HKLM:', 'HKCU:') { $k = "$r\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments"; New-Item -Path $k -Force | Out-Null; New-ItemProperty -Path $k -Name 'Maxxed.exe' -Value '--remote-debugging-port=${CDP}' -Force | Out-Null }`);
+  // Le menu Démarrer s'ouvre tout seul sur une machine neuve. Fermé avant de lancer : une touche de plus ôterait à Maxxed le droit de passer devant.
+  hand('touches', 'echap'); await wait(1000);
   open();
-  hand('touches', 'echap'); await wait(600); // le menu Démarrer s'ouvre tout seul sur une machine neuve
   check('la fenêtre s’ouvre', await until(main, 30_000)); await wait(300); shot('ouverture');
   let p = await until(() => page('/'), 40_000); check('la page est là', p);
   if (!p) {
