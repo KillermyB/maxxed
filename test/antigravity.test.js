@@ -18,7 +18,7 @@ const T0 = Date.UTC(2026, 11, 20, 10) / 1000;
 const gen = ({ at, model, label, id, step, bot, input = 0, output = 0, thinking = 0, read = 0, write = 0 }) => pb({
   1: { 3: 'une demande inventée', 4: { 1: 1298, 2: input, 3: output, 4: write, 5: read, 7: bot, 9: thinking, 10: output - thinking, 11: id }, 9: at ? { 4: { 1: at, 2: 500_000_000 } } : { 10: Buffer.alloc(8, 7) }, 19: model, 21: label }, 4: step });
 
-function base(gemini, folder, name, rows, { steps = [], workspace = 'file:///Users/essai/vitrine' } = {}) {
+function base(gemini, folder, name, rows, { steps = [], workspace = process.platform === 'win32' ? 'file:///c%3A/Users/essai/vitrine' : 'file:///Users/essai/vitrine' } = {}) {
   const dir = join(gemini, folder);
   mkdirSync(dir, { recursive: true });
   const db = new DatabaseSync(join(dir, `${name}.db`));
