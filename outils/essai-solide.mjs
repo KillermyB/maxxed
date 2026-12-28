@@ -34,7 +34,8 @@ async function look(p, name, d, small = false) {
   hand('touches', 'echap'); await wait(500);
 }
 async function small(name) {
-  hand('touches', 'ctrl', 'alt', 't'); const ok = await until(widget, 5000); await wait(1500);
+  ps("Stop-Process -Name wsl, wslhost, wslsettings -Force -ErrorAction SilentlyContinue; exit 0"); // la machine ARM ouvre d'elle-même une console par-dessus tout
+  let ok; for (let i = 0; i < 2 && !ok; i++) { if (i) { shot(`${name}-widget-absent`.replaceAll(/[ ,:%]+/g, '-')); console.log('   deuxième appui'); } hand('touches', 'ctrl', 'alt', 't'); ok = await until(widget, 5000); } await wait(1500);
   const w = widget(), v = await page('/widget.html'), d = displays().find((x) => x.x === 0 && x.y === 0);
   const m = v && await v.js("({ k: devicePixelRatio, w: innerWidth, h: document.getElementById('widget').getBoundingClientRect().height })");
   shot(`${name}-widget`.replaceAll(/[ ,:%]+/g, '-'));
@@ -50,7 +51,7 @@ async function tray(name) {
     let at = icon(); if (!at || at[6]?.startsWith('True')) { const more = hand('cherche', 'Show Hidden Icons|Hidden Icons|icônes cachées|Notification Chevron', 'Shell_TrayWnd').split('\n')[0]?.split('\t'); if (more?.[2]) { hand('clic', +more[2] + more[4] / 2, +more[3] + more[5] / 2); await wait(1200); at = icon(); } }
     if (!at) continue; hand('droit', +at[2] + at[4] / 2, +at[3] + at[5] / 2); await wait(900); row = hand('cherche', 'Quitter Maxxed').split('\n').find((l) => l.includes('Quitter'))?.split('\t'); if (row) shot(`${name}-menu`.replaceAll(/[ ,:%]+/g, '-')); hand('touches', 'echap'); await wait(600); hand('touches', 'echap'); await wait(300);
   }
-  check(`${name} : le menu de l'icône est à l'échelle`, row && row[5] >= 19 * k && row[5] < 34 * k, row?.slice(2, 6).join(' '));
+  check(`${name} : le menu de l'icône est à l'échelle`, row && row[5] >= 19 * k && row[5] < 30 * k, row?.slice(2, 6).join(' '));
 }
 
 const PARTS = {
@@ -125,7 +126,7 @@ const PARTS = {
     const back = Math.max(1, 25 - Number(ps("(Get-Date).ToString('HH')")));
     try {
       const tip = await nap('veille d’une nuit', { jump: back }); check('la date a changé pendant la veille', ps("(Get-Date).ToString('yyyy-MM-dd')") !== was);
-      const v = await page('/widget.html'); hand('touches', 'ctrl', 'alt', 't'); await until(widget, 5000); await wait(2500); const said = await text(v); check('le widget compte la nouvelle journée', /0,00|0 \$|Rien/.test(said.slice(0, 90)), said.slice(0, 120).replaceAll('\n', ' / ')); hand('touches', 'echap');
+      const v = await page('/widget.html'); hand('touches', 'ctrl', 'alt', 't'); await until(widget, 5000); await wait(2500); const said = await text(v); check('le widget compte la nouvelle journée', /\n0\s\$/.test(said.slice(0, 60)), said.slice(0, 120).replaceAll('\n', ' / ')); hand('touches', 'echap');
       check('la page aussi', (await p.js("document.querySelector('.reponse')?.innerText"))?.includes(ps("(Get-Date).Day")), (await p.js("document.querySelector('.reponse')?.innerText"))?.slice(0, 160).replaceAll('\n', ' / '));
     } finally { ps(`Set-Date (Get-Date).AddHours(-${back}) | Out-Null; Start-Service vmictimesync -ErrorAction SilentlyContinue`); }
     console.log('— Explorateur relancé'); ps('Stop-Process -Name explorer -Force'); await wait(6000); ps("if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }"); await wait(4000);
@@ -165,7 +166,7 @@ const PARTS = {
     const M0 = make(V0, BASE), M1 = make(V1, BASE), agree = ['--accept-package-agreements', '--accept-source-agreements'];
     // Une fiche locale n'est pas une source sûre : Windows demande une confirmation avant d'ouvrir l'app non signée. La source publique, elle, marque le fichier comme sûr (DownloadFlow.cpp).
     spawn('powershell.exe', ['-NoProfile', '-Command', `Start-Sleep 30; & '${join(proofs, '..', 'essai.exe')}' capture '${join(proofs, 'fiche-locale-non-sure.png')}'`], { stdio: 'ignore', detached: true }).unref();
-    limit = 45_000; console.log(wg('install', '--manifest', M0, '--silent', ...agree).trim().split('\n').at(-1)); limit = 240_000; console.log(ps("Get-Process winget, Maxxed, consent, powershell -ErrorAction SilentlyContinue | Format-Table Id, Name, MainWindowTitle, Path | Out-String")); ps("Stop-Process -Name winget, WindowsPackageManagerServer, Maxxed -Force -ErrorAction SilentlyContinue");
+    limit = 45_000; console.log(wg('install', '--manifest', M0, '--silent', ...agree).trim().split('\n').at(-1)); limit = 240_000; console.log(ps("Get-Process winget, Maxxed, consent, powershell -ErrorAction SilentlyContinue | Format-Table Id, Name, MainWindowTitle, Path | Out-String; exit 0")); ps("Stop-Process -Name winget, WindowsPackageManagerServer, Maxxed, smartscreen -Force -ErrorAction SilentlyContinue; exit 0");
     ps("$r = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings\\ZoneMap\\Ranges\\Range1'; New-Item $r -Force | Out-Null; Set-ItemProperty $r ':Range' '127.0.0.1'; Set-ItemProperty $r 'http' 2 -Type DWord; $a = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Associations'; New-Item $a -Force | Out-Null; Set-ItemProperty $a LowRiskFileTypes '.exe;.zip'");
     const it = app(EXE); let out = wg('install', '--manifest', M0, '--silent', ...agree); console.log(out);
     check('winget installe', existsSync(EXE) && fiche('DisplayVersion') === V0, fiche('DisplayVersion')); check('au menu Démarrer', existsSync(LINK)); if (!check('sans ouvrir l’app', !it.running()) || !existsSync(EXE)) { shot('winget-bloque'); throw new Error('winget n’a rien installé'); }
