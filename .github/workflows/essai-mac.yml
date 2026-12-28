@@ -3,7 +3,7 @@ name: Essai Mac
 on:
   workflow_dispatch:
   push:
-    branches: ['essai-mac*']
+    branches: ['essai-mac-26']
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: [macos-15-intel, macos-26-intel, macos-15, macos-26]
+        machine: [macos-26-intel]
+        fenetre: [oui, non]
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 25
     steps:
@@ -28,6 +29,7 @@ jobs:
           for _ in $(seq 60); do curl -fsS http://127.0.0.1:4755/api/status 2>/dev/null | grep -q '"lastScan":[0-9]' && break; sleep 1; done
           kill $demo; sleep 2; cat "$RUNNER_TEMP/demo.log"
       - name: Essai
+        if: matrix.fenetre == 'oui'
         run: |
           swiftc -O -swift-version 5 outils/essai-mac.swift -o "$RUNNER_TEMP/essai-mac"
           uname -m; file build/Maxxed.app/Contents/MacOS/Maxxed build/Maxxed.app/Contents/Helpers/node
@@ -49,10 +51,12 @@ jobs:
           mkdir -p "$HOME/Library/Application Support/Maxxed"; ditto "$RUNNER_TEMP/demo/maison/Library/Application Support/Maxxed" "$HOME/Library/Application Support/Maxxed"
           mkdir -p "$RUNNER_TEMP/apps"; ditto build/Maxxed.app "$RUNNER_TEMP/apps/Maxxed.app"
           swiftc -O -swift-version 5 outils/essai-maj.swift -o "$RUNNER_TEMP/essai-maj"
-          "$RUNNER_TEMP/essai-maj" "$RUNNER_TEMP/apps/Maxxed.app" http://127.0.0.1:4799 "$RUNNER_TEMP/preuves"
+          mkdir -p "$RUNNER_TEMP/preuves"; bash outils/veille.sh > "$RUNNER_TEMP/preuves/veille.txt" 2>&1 & veille=$!
+          "$RUNNER_TEMP/essai-maj" "$RUNNER_TEMP/apps/Maxxed.app" http://127.0.0.1:4799 "$RUNNER_TEMP/preuves" || code=$?
+          kill $veille || true; cat "$RUNNER_TEMP/preuves/veille.txt" | cut -c1-260; exit ${code:-0}
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: preuves-${{ matrix.machine }}
+          name: preuves-${{ matrix.machine }}-${{ matrix.fenetre }}
           path: ${{ runner.temp }}/preuves
           retention-days: 3
