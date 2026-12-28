@@ -27,6 +27,9 @@ async function demo(fresh) {
   const base = await new Promise((ok, no) => { let said = ''; p.stdout.on('data', (c) => { const m = /http:\/\/127\.0\.0\.1:\d+/.exec(said += c); if (m) ok(m[0]); }); p.on('exit', () => no(new Error('La démo s’est arrêtée.'))); });
   for (let i = 0; i < 120; i++) { const s = await (await fetch(`${base}/api/status`)).json(); if (s.lastScan && !s.scanning) break; await wait(500); }
   for (let i = 0; i < 40 && !(await (await fetch(`${base}/api/limits`)).json()).length; i++) await wait(250); // les quotas arrivent juste après
+  // Le bilan de la semaine s'ouvrirait par-dessus la page.
+  const seen = await fetch(`${base}/api/settings`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Origin: base }, body: JSON.stringify({ semaineVue: '2099-01-05' }) });
+  if (!seen.ok) throw new Error(await seen.text());
   return { base, stop: () => new Promise((r) => { p.removeAllListeners('exit'); p.on('exit', r); p.kill(); }) };
 }
 
