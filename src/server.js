@@ -129,6 +129,7 @@ async function readBody(req, max, message = 'Requête trop grosse.') {
   if (size > max) throw fail(413, message);
   return Buffer.concat(parts);
 }
+const textOf = (v) => (typeof v === 'string' ? v : '');
 async function readJson(req, max = 1e5) {
   const body = await readBody(req, max);
   try { return JSON.parse(body.toString('utf8')); } catch { throw fail(400, 'JSON illisible.'); }
@@ -173,7 +174,7 @@ async function importExport(path, workDir) {
 async function handleImport(req) {
   const dir = await mkdtemp(join(dataDir(), 'import-'));
   try {
-    if (req.headers['content-type']?.startsWith('application/json')) return await importExport(String((await readJson(req)).path || ''), dir);
+    if (req.headers['content-type']?.startsWith('application/json')) return await importExport(textOf((await readJson(req))?.path), dir);
     const path = join(dir, 'upload');
     let size = 0;
     const cap = new Transform({ transform(c, _, cb) { (size += c.length) > 4e9 ? cb(fail(413, 'Fichier trop gros.')) : cb(null, c); } });
@@ -283,7 +284,7 @@ const api = {
   // Ce que l'app doit afficher maintenant ; elle confirme ensuite, et l'alerte ne revient plus.
   'GET /api/alertes': () => (settings().quotaAlerts ? alerts(store.get('alertes', {}), store.get('limits', [])) : []),
   'POST /api/alertes': async (req) => {
-    const next = told(store.get('alertes', {}), String((await readJson(req))?.id));
+    const next = told(store.get('alertes', {}), textOf((await readJson(req))?.id));
     if (next) store.set('alertes', next);
     return { ok: Boolean(next) };
   },
@@ -312,15 +313,15 @@ const api = {
   'GET /api/focus': (_, q) => promethee.focus(q),
   'POST /api/import': handleImport,
   'GET /api/groups': () => ({ groups: listGroups(store) }),
-  'POST /api/groups': async (req) => { const { from, to } = await readJson(req); group(store, from, to); return { groups: listGroups(store) }; },
+  'POST /api/groups': async (req) => { const { from, to } = await readJson(req) ?? {}; group(store, from, to); return { groups: listGroups(store) }; },
   'DELETE /api/groups': (_, q) => { ungroup(store, q.get('from')); return { groups: listGroups(store) }; },
   'GET /api/cloud': () => ({ reports: cloudReports(store, pricing) }),
   'POST /api/cloud': async (req) => {
-    const reports = parseReports((await readJson(req, 5e6)).text ?? '');
+    const reports = parseReports(textOf((await readJson(req, 5e6))?.text));
     const names = new Set(saveReports(store, reports));
     return { imported: cloudReports(store, pricing).filter((r) => names.has(r.project)) };
   },
-  'PUT /api/cloud/dates': async (req) => { store.set('cloudDates', checkDates((await readJson(req, 5e6)).dates)); return { reports: cloudReports(store, pricing) }; },
+  'PUT /api/cloud/dates': async (req) => { store.set('cloudDates', checkDates((await readJson(req, 5e6))?.dates)); return { reports: cloudReports(store, pricing) }; },
   'PUT /api/cloud/start': async (req) => {
     const { project, from } = checkStart(await readJson(req), store.reports()), { [project]: _, ...rest } = store.get('cloudStarts', {});
     store.set('cloudStarts', from ? { ...rest, [project]: from } : rest);

@@ -28,8 +28,10 @@ export function report({ seconds, cost, perHour, dayCost }, { displayCurrency, f
 
 /** Une session telle qu'on la garde, ou null si elle n'a pas de sens. Le titre est du texte libre : une ligne, bornée. */
 function clean(s) {
-  const start = s?.started_at_ms, end = s?.ended_at_ms, span = (end - start) / 1000;
-  if (typeof s?.id !== 'string' || !s.id || s.id.length > 200 || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || !(span > 0) || span > 7 * 86400) return null;
+  const start = s?.started_at_ms, end = s?.ended_at_ms;
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) return null;
+  const span = (end - start) / 1000;
+  if (typeof s?.id !== 'string' || !s.id || s.id.length > 200 || !(span > 0) || span > 7 * 86400) return null;
   return { id: s.id, task: typeof s.task === 'string' ? [...s.task.replace(/[\p{Cc}\s]+/gu, ' ').trim()].slice(0, 300).join('') : '', start, end,
     seconds: Math.round(Number.isFinite(s.duration_seconds) ? Math.min(Math.max(s.duration_seconds, 0), span) : span) };
 }

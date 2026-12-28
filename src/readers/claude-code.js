@@ -8,7 +8,7 @@ import { wslHomes, wslPlace } from '../wsl.js';
 import { cachedUsage } from './claude-quota.js';
 import { findClaude, quota } from './claude-usage.js';
 import { consent, newest, patient } from './commande.js';
-import { completeLines, gaps, lastUse, listFiles, modelOf, plural, skippedBy, tailHash } from './commun.js';
+import { completeLines, gaps, lastUse, listFiles, modelOf, MOST, plural, skippedBy, tailHash } from './commun.js';
 
 export const id = 'claude-code';
 export const agent = { label: 'Claude Code', provider: 'anthropic', url: 'https://claude.com/product/claude-code' };
@@ -50,6 +50,9 @@ function journalSession(path) {
 
 const CONTAINERS = ['', 'Documents', 'Desktop', 'Downloads', 'Documents/ChatGPT'];
 const gitRoots = new Map();
+const LONGEST = 4096; // aucun système n'a de chemin plus long, et les expressions ci-dessous y passeraient des secondes
+// \\serveur\partage\… : y chercher un .git ferait contacter ce serveur par Windows, avec l'identité de la personne, sur la foi d'un journal.
+const FAR = /^\/\/(?!wsl(?:\$|\.localhost)\/|[?.]\/[a-z]:\/)[^/]*\/[^/]*\/?/i; // « //?/C:/… » est un disque d'ici
 
 function gitRoot(dir, home, mount) {
   const key = mount + dir;
@@ -63,7 +66,7 @@ function gitRoot(dir, home, mount) {
 // weak : dossier fourre-tout (~/Documents…), à remplacer par le vrai projet dès que la session s'y déplace
 // mount : où chercher ce chemin depuis Windows, s'il vient de WSL
 export function projectOf(cwd, home = HOME, mount = '') {
-  if (!cwd || typeof cwd !== 'string') return { name: 'Sans projet', path: null, weak: true };
+  if (!cwd || typeof cwd !== 'string' || cwd.length > LONGEST) return { name: 'Sans projet', path: null, weak: true };
   home = slashed(home);
   const dir = slashed(cwd).replace(/\/\.claude\/worktrees\/.*$/, '');
   const scratch = dir.match(/^(.*\/scratch-workspaces\/.*?\/scratch-(\d{4}-\d\d-\d\d)-[^/]+)(?:\/([^/]+))?/);
@@ -74,6 +77,11 @@ export function projectOf(cwd, home = HOME, mount = '') {
   }
   const containers = CONTAINERS.map((c) => (c ? `${home}/${c}` : home));
   if (containers.includes(dir)) return { name: dir === home ? 'Dossier personnel' : basename(dir), path: dir, weak: true };
+  const far = !mount && FAR.exec(dir)?.[0];
+  if (far) {
+    const first = dir.slice(far.length).split('/')[0];
+    return { name: first || basename(dir) || dir, path: far + first, weak: false };
+  }
   const git = gitRoot(dir, home, mount);
   if (git) return { name: basename(git), path: git, weak: false };
   const base = containers.filter((c) => dir.startsWith(`${c}/`)).sort((a, b) => b.length - a.length)[0];
@@ -93,25 +101,26 @@ const surfaceOf = (entry) => {
 // --- Tokens : vecteurs [input, cacheRead, write5m, write1h, output, reasoning, webSearches] ---
 
 const n = (v) => (Number.isFinite(v) ? v : 0);
+const tokens = (v) => (Number.isFinite(v) && Math.abs(v) < MOST ? v : 0);
 const add = (a, b, k = 1) => a.map((v, i) => v + k * b[i]);
 const ZERO = [0, 0, 0, 0, 0, 0, 0];
-const bump = (map, model, v, k = 1) => { map[model] = add(map[model] ?? ZERO, v, k); };
+const bump = (map, model, v, k = 1) => { map[model] = add(Object.hasOwn(map, model) ? map[model] : ZERO, v, k); }; // un modèle peut s'appeler « constructor »
 
 function usageVector(u) {
-  const w = n(u.cache_creation_input_tokens);
-  const w1h = n(u.cache_creation?.ephemeral_1h_input_tokens);
+  const w = tokens(u.cache_creation_input_tokens);
+  const w1h = tokens(u.cache_creation?.ephemeral_1h_input_tokens);
   // Sans détail 5 min/1 h (anciennes versions), l'écriture est comptée en 5 min, durée par défaut de l'API.
-  const w5m = Math.max(n(u.cache_creation?.ephemeral_5m_input_tokens), w - w1h);
-  return [n(u.input_tokens), n(u.cache_read_input_tokens), w5m, w1h, n(u.output_tokens),
-    n(u.output_tokens_details?.thinking_tokens), n(u.server_tool_use?.web_search_requests)];
+  const w5m = Math.max(tokens(u.cache_creation?.ephemeral_5m_input_tokens), w - w1h);
+  return [tokens(u.input_tokens), tokens(u.cache_read_input_tokens), w5m, w1h, tokens(u.output_tokens),
+    tokens(u.output_tokens_details?.thinking_tokens), tokens(u.server_tool_use?.web_search_requests)];
 }
 
 function costStateVector(m) {
   m ??= {};
   // Certaines versions du compteur ne séparent pas 5 min et 1 h : tout arrive en 5 min, hiddenUsage rééquilibre.
-  const w1h = n(m.cacheCreationEphemeral1hInputTokens);
-  return [n(m.inputTokens), n(m.cacheReadInputTokens), Math.max(0, n(m.cacheCreationInputTokens) - w1h), w1h,
-    n(m.outputTokens), n(m.thinkingTokens), n(m.webSearchRequests)];
+  const w1h = tokens(m.cacheCreationEphemeral1hInputTokens);
+  return [tokens(m.inputTokens), tokens(m.cacheReadInputTokens), Math.max(0, tokens(m.cacheCreationInputTokens) - w1h), w1h,
+    tokens(m.outputTokens), tokens(m.thinkingTokens), tokens(m.webSearchRequests)];
 }
 
 // Ce que l'abonnement ne paie pas, sur preuve écrite dans le journal. Dans le doute, l'appel reste à l'abonnement.
@@ -154,7 +163,7 @@ async function readJournal(f, old, { titles, home, mount, route }, onBytes) {
     if (d.type === 'cost-state' && !sub && d.modelUsage) {
       // Compteur cumulé de la session, sans horodatage : on lui donne celui du dernier appel journalisé.
       const u = {};
-      for (const [m, v] of Object.entries(d.modelUsage)) bump(u, modelOf(m.replace(/\[.*\]$/, '')), costStateVector(v));
+      for (const [m, v] of Object.entries(d.modelUsage)) bump(u, modelOf(m.slice(0, 200).replace(/\[.*\]$/, '')), costStateVector(v));
       const cs = { sid: c.sid, ts: c.lastTs ?? n(d.startTime), apart: c.apart, u, g: { ...c.logged } };
       const last = c.cs.at(-1);
       if (cs.ts && JSON.stringify(last) !== JSON.stringify(cs)) c.cs.push(cs);
@@ -238,7 +247,7 @@ async function appTitles(app) {
   const titles = new Map();
   if (!app) return titles;
   for (const s of await appSessions(app)) {
-    if (s.cliSessionId && s.title && !/^Local session \(from a project\)$/i.test(s.title)) titles.set(s.cliSessionId, s.title);
+    if (s.cliSessionId && typeof s.title === 'string' && s.title && !/^Local session \(from a project\)$/i.test(s.title)) titles.set(s.cliSessionId, s.title);
   }
   return titles;
 }
@@ -377,6 +386,9 @@ export function planSignal(samples, times) {
 }
 
 const readJson = (p) => readFile(p, 'utf8').then(JSON.parse).catch(() => null);
+const listOf = (v) => (Array.isArray(v) ? v : []);
+/** Les relevés d'usage que l'app Claude garde. */
+const samplesOf = async (app) => (app ? listOf((await readJson(join(app, 'plan-usage-history.json')))?.samples).filter((s) => Number.isFinite(s?.t)) : []);
 const day = (t) => new Date(t).toLocaleDateString('fr-CH', { day: 'numeric', month: 'long' });
 
 export async function coverage({ roots, settings, skipped = skippedBy(id) } = {}) {
@@ -401,15 +413,15 @@ export async function coverage({ roots, settings, skipped = skippedBy(id) } = {}
 
   const spaces = [];
   if (app) {
-    for (const f of await listFiles(join(app, 'local-agent-mode-sessions'), /(^|\/)remote-session-spaces\.json$/)) spaces.push(...((await readJson(f.path))?.entries ?? []));
+    for (const f of await listFiles(join(app, 'local-agent-mode-sessions'), /(^|\/)remote-session-spaces\.json$/)) spaces.push(...listOf((await readJson(f.path))?.entries));
   }
-  const bare = (s) => String(s).replace(/^(cse|session)_/, '');
-  const bridged = new Set(known.flatMap((s) => s.bridgeSessionIds ?? []).map(bare));
-  const remote = new Set(spaces.map((s) => bare(s.sessionId)).filter((s) => !bridged.has(s))).size;
-  const samples = app ? (await readJson(join(app, 'plan-usage-history.json')))?.samples ?? [] : [];
+  const bare = (s) => (typeof s === 'string' ? s : '').replace(/^(cse|session)_/, '');
+  const bridged = new Set(known.flatMap((s) => listOf(s.bridgeSessionIds)).map(bare));
+  const remote = new Set(spaces.map((s) => bare(s?.sessionId)).filter((s) => !bridged.has(s))).size;
+  const samples = await samplesOf(app);
   let signal = null;
   if (samples.length > 1) {
-    const first = Math.min(...samples.map((s) => s.t));
+    const first = samples.reduce((a, s) => Math.min(a, s.t), Infinity);
     const times = [];
     for (const f of journals) if (f.mtimeMs >= first) times.push(...await timesOf(f).catch(() => []));
     signal = planSignal(samples, times);
@@ -446,7 +458,7 @@ export async function limits({ roots, settings } = {}) {
 
 /** Les relevés du dernier mois que l'app Claude garde, pour le conseil d'abonnement : ceux du dernier compte utilisé, sans remise à zéro. */
 export async function history({ roots, since = 0 } = {}) {
-  const { app } = await resolveRoots(roots), all = ((app && await readJson(join(app, 'plan-usage-history.json')))?.samples ?? []).filter((s) => Number.isFinite(s?.t));
+  const { app } = await resolveRoots(roots), all = await samplesOf(app);
   const last = all.reduce((a, s) => (a && a.t >= s.t ? a : s), null);
   return all.filter((s) => s.org === last.org && s.t > since - 36e5).flatMap((s) => [['fh', 300], ['sd', 10080]].filter(([k]) => Number.isFinite(s.u?.[k])).map(([k, minutes]) => ({ provider: 'anthropic', minutes, used: s.u[k], resetsAt: null, at: s.t })));
 }
@@ -456,14 +468,14 @@ export async function history({ roots, since = 0 } = {}) {
 async function kept(roots) {
   const { app } = await resolveRoots(roots);
   if (!app) return [];
-  const [cache, history] = await Promise.all([cachedUsage(app), readJson(join(app, 'plan-usage-history.json'))]);
-  const last = (history?.samples ?? []).filter((s) => Number.isFinite(s.t)).reduce((a, s) => (a && a.t >= s.t ? a : s), null);
+  const [cache, history] = await Promise.all([cachedUsage(app), samplesOf(app)]);
+  const last = history.reduce((a, s) => (a && a.t >= s.t ? a : s), null);
   const row = (at) => (w) => ({ provider: 'anthropic', ...w, at });
   // Les deux sont écrits à la suite de la même réponse : à une minute près, la réponse complète l'emporte.
   if (cache && !(last?.t > cache.at + 60_000)) return cache.windows.map(row(cache.at));
   if (!last) return []; // Mac sans app Claude
   return [['fh', 300], ['sd', 10080]].filter(([k]) => Number.isFinite(last.u?.[k])).map(([k, minutes]) => {
-    const same = cache?.org === last.org && cache.windows.find((w) => w.minutes === minutes && !w.model);
+    const same = cache && cache.org === last.org && cache.windows.find((w) => w.minutes === minutes && !w.model);
     return { minutes, used: last.u[k], resetsAt: same && same.resetsAt > last.t && last.u[k] >= same.used ? same.resetsAt : null };
   }).map(row(last.t));
 }

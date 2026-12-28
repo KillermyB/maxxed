@@ -48,7 +48,7 @@ export async function POST(request) {
   /* Un robot remplit le champ caché ou répond en moins de deux secondes : on lui dit oui, sans rien envoyer. */
   if (tidy(input.site, 200) || (Number.isFinite(input.elapsed) && input.elapsed < 2000)) return answer(200, { ok: true });
 
-  const kind = Object.hasOwn(KINDS, input.kind) ? input.kind : "autre", text = tidy(input.message, MAX_TEXT), email = tidy(input.email, 254).toLowerCase(), lang = input.lang === "en" ? "en" : "fr";
+  const kind = typeof input.kind === "string" && Object.hasOwn(KINDS, input.kind) ? input.kind : "autre", text = tidy(input.message, MAX_TEXT), email = tidy(input.email, 254).toLowerCase(), lang = input.lang === "en" ? "en" : "fr";
   if (text.length < MIN_TEXT) return answer(400, { ok: false, code: "court" });
   if (email && !EMAIL.test(email)) return answer(400, { ok: false, code: "email" });
 
@@ -73,7 +73,7 @@ export async function POST(request) {
     });
     status = sent.status; result = await sent.json().catch(() => null);
   } catch (error) { log("error", "resend_injoignable", { raison: error?.name === "TimeoutError" ? "delai" : "reseau" }); return answer(502, { ok: false, code: "envoi" }); }
-  if (status !== 200 || typeof result?.id !== "string") { log("error", "resend_refus", { status, code: /^[a-z_]{1,60}$/.test(result?.name) ? result.name : "inconnu" }); return answer(502, { ok: false, code: "envoi" }); }
+  if (status !== 200 || typeof result?.id !== "string") { log("error", "resend_refus", { status, code: typeof result?.name === "string" && /^[a-z_]{1,60}$/.test(result.name) ? result.name : "inconnu" }); return answer(502, { ok: false, code: "envoi" }); }
   log("info", "envoye", { mail: result.id, genre: kind, depuis: app ? "app" : "site" });
   return answer(200, { ok: true });
 }

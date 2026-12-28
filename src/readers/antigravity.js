@@ -77,7 +77,7 @@ export function turnOf(data) {
 // « Gemini 3.6 Flash (High) » : le nom affiché, quand aucune ligne de la conversation ne donne l'identifiant du modèle
 const VERSION = 2; // à changer quand une correction doit s'appliquer aux conversations déjà lues
 const named = (model) => (/^gemini-default$/i.test(model ?? '') ? null : model); // une étiquette d'aiguillage, qui ne dit pas quel modèle a répondu
-const slug = (label) => label && modelOf(label.replace(/\(.*?\)/g, '').trim().toLowerCase().replace(/\s+/g, '-'));
+const slug = (label) => label && modelOf(label.slice(0, 200).replace(/\(.*?\)/g, '').trim().toLowerCase().replace(/\s+/g, '-'));
 const tablesOf = (db) => new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name));
 
 function readBase(f, old, home) {
