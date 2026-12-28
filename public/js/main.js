@@ -1,10 +1,11 @@
-import { h, fill, link, $, hideTip, watched } from './dom.js';
+import { h, fill, link, $, brief, hideTip, watched } from './dom.js';
 import * as f from './format.js';
 import * as api from './api.js';
-import { state, set, onChange, readUrl, range, filters, hasFilter, VIEWS, PERIODS } from './state.js';
+import { state, set, onChange, readUrl, range, filters, hasFilter, periodName, VIEWS, PERIODS } from './state.js';
 import { dotCalendar, restart } from './charts.js';
 import * as anon from './anon.js';
 import { renderAnalysis } from './analyse.js';
+import { forgetBands } from './bandes.js';
 import { openShare } from './partage.js';
 import { liveGain, takeGain, gainText, playGain } from './gain.js';
 import { attachPresses, roll, enter, forget, leave, changeTheme } from './gestes.js';
@@ -17,13 +18,15 @@ import { logo } from './logo.js';
 import { renderFocusSessions, restartFocus } from './focus.js';
 import { ask, justUpdated, later, seenUpdate } from './maj.js';
 import { inApp, mac, needsConsent, openConsent } from './mac.js';
-import { followPromethee, footLine, linked } from './liaison.js';
+import { followPromethee, footLine, linked, wanted } from './liaison.js';
+import { withLogo } from './flamme.js';
+import { dayData, renderPromethee, restartPromethee } from './promethee.js';
 import { topo } from './topo.js';
 import { renderOverview, renderSessions, renderCoverage, renderSettings, renderVerdict, covered, coverageCounts, quotaTile } from './views.js';
 
 if (navigator.userAgent.includes('MaxxedApp')) document.documentElement.dataset.app = '';
 
-const ctx = { settings: null, pricing: null, coverage: null, status: null, updates: null, agents: [], firstEvent: null, limits: [], modelLabels: {}, sourceLabels: {}, rescan, goto, welcome, onSettings, onImported, sources: () => Object.keys(ctx.sourceLabels), onUpdates: (u) => { ctx.updates = u; renderFoot(); }, projects: () => data?.main.filters.projects.map((p) => p.key) ?? [], onGroups: () => load({ fresh: true }) };
+const ctx = { settings: null, pricing: null, coverage: null, status: null, updates: null, agents: [], firstEvent: null, limits: [], modelLabels: {}, sourceLabels: {}, rescan, goto, welcome, share, onSettings, onImported, onInvite: () => renderTabs(), sources: () => Object.keys(ctx.sourceLabels), onUpdates: (u) => { ctx.updates = u; renderFoot(); }, projects: () => data?.main.filters.projects.map((p) => p.key) ?? [], onGroups: () => load({ fresh: true }) };
 const HISTORY_DAYS = 7 * 52;
 let loading = null, run = 0, sessionsView = null, shownView = null, booted = false, welcoming = false, data = null, anchored = null, counting = true, said = null;
 
@@ -41,23 +44,23 @@ function showApp() {
 }
 
 function firstScan(s) {
-  const pct = f.pct(s.progress ?? 0).replace('< 1', '0');
+  const pct = f.pct(s.progress ?? 0).replace(/<\s?1/, '0');
   full('ascension', () => {
     climb = { ...topo(), value: h('p', { class: 'ascension-valeur' }), bar: h('div', { class: 'cache-visuel', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': 'Première analyse' }) };
     return h('div', { class: 'ascension' }, h('div', { class: 'plaque' }, climb.svg, climb.bar), h('div', { class: 'ascension-texte' }, climb.value, h('div', null, h('h1', null, 'Première lecture des journaux'), h('p', null, `Tout l’historique ${ofAgents(ctx.agents)} est lu sur ce Mac, sans rien envoyer. Compte quelques minutes, les suivantes seront rapides.`))));
   });
   climb.value.textContent = pct; climb.bar.setAttribute('aria-valuenow', Math.round((s.progress ?? 0) * 100)); climb.update(s.progress ?? 0);
 }
-const message = (kind, title, text, ...actions) => full(kind + title + text, h('div', { class: 'bandeau' }, h('h1', null, title), h('p', null, text), h('div', { class: 'actions' }, actions)));
+const message = (kind, title, text, ...actions) => full(kind + title + text, h('div', { class: 'halte' }, h('h1', null, title), h('p', null, text), h('div', { class: 'actions' }, actions)));
 const button = (label, onclick, solid) => h('button', { type: 'button', class: 'pilule' + (solid ? ' pleine' : ''), onclick }, label);
 
 /* Cadre permanent */
 function renderStatus() {
   const s = ctx.status, host = $('etat');
   if (!s) return;
-  host.dataset.etat = s.error ? 'erreur' : s.scanning ? 'analyse' : 'ajour';
+  host.dataset.etat = offline || s.error ? 'erreur' : s.scanning ? 'analyse' : 'ajour';
   if (said && Date.now() > said.until) said = null;
-  const text = said && !s.scanning ? said.text : s.scanning ? `Analyse en cours, ${f.pct(s.progress ?? 0)}` : s.error ? 'Dernière analyse incomplète' : s.lastScan ? `À jour, ${f.iso(new Date(s.lastScan)) === f.iso(new Date()) ? f.clock(s.lastScan) : f.stamp(s.lastScan)}` : 'Pas encore analysé';
+  const text = offline ? 'Service injoignable' : said && !s.scanning ? said.text : s.scanning ? `Analyse en cours, ${f.pct(s.progress ?? 0)}` : s.error ? 'Dernière analyse incomplète' : s.lastScan ? `À jour, ${f.iso(new Date(s.lastScan)) === f.iso(new Date()) ? f.clock(s.lastScan) : f.stamp(s.lastScan)}` : 'Pas encore analysé';
   if (host.textContent !== text) host.textContent = text;
   $('relancer').disabled = !!s.scanning;
 }
@@ -82,24 +85,37 @@ function renderPeriod() {
   } else fill(dates, h('span', null, r.from === r.to ? f.dayFull(r.from) : `${f.dayYear(r.from)} au ${f.dayYear(r.to)}`));
 }
 
+/** L'onglet Promethee n'a pas de place chez qui a répondu « Ne plus proposer ». */
+const tabs = () => VIEWS.filter(([k]) => k !== 'promethee' || state.vue === k || wanted(ctx));
 function renderTabs() {
-  const host = $('onglets');
-  if (!host.children.length) {
-    host.append(...VIEWS.map(([k, label]) => h('button', { type: 'button', role: 'tab', 'data-k': k, id: 'onglet-' + k, 'aria-controls': 'vue', onclick: () => goto(k) }, label)));
-    host.style.setProperty('--n', VIEWS.length);
-    host.addEventListener('keydown', (e) => {
-      const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return;
-      e.preventDefault(); const i = VIEWS.findIndex(([k]) => k === state.vue), n = (i + d + VIEWS.length) % VIEWS.length;
-      goto(VIEWS[n][0]); host.children[n].focus();
-    });
+  const host = $('onglets'), list = tabs();
+  if (host.children.length !== list.length) {
+    const held = document.activeElement?.dataset.k;
+    fill(host, list.map(([k, label]) => h('button', { type: 'button', role: 'tab', 'data-k': k, id: 'onglet-' + k, 'aria-controls': 'vue', onclick: () => goto(k) }, k === 'promethee' ? h('span', { class: 'avec-logo' }, withLogo(label)) : label)));
+    if (held) $('onglet-' + held)?.focus({ preventScroll: true });
   }
-  host.style.setProperty('--i', VIEWS.findIndex(([k]) => k === state.vue));
   for (const b of host.children) { const on = b.dataset.k === state.vue; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
+  slide();
   $('vue').setAttribute('aria-labelledby', 'onglet-' + state.vue);
 }
+/** Les onglets ont chacun leur largeur : le curseur prend celle de l'onglet choisi. */
+function slide() {
+  const host = $('onglets'), on = host.querySelector('[aria-selected="true"]');
+  if (!on?.offsetWidth) return;
+  host.style.setProperty('--gauche', `${on.offsetLeft}px`); host.style.setProperty('--large', `${on.offsetWidth}px`);
+  if (!('pret' in host.dataset)) requestAnimationFrame(() => { host.dataset.pret = ''; }); // posé d'un coup à l'ouverture, il glisse ensuite
+  if (host.scrollWidth > host.clientWidth) host.scrollTo({ left: on.offsetLeft - (host.clientWidth - on.offsetWidth) / 2 });
+}
+$('onglets').addEventListener('keydown', (e) => {
+  const list = tabs(), i = list.findIndex(([k]) => k === state.vue), n = { ArrowLeft: (i - 1 + list.length) % list.length, ArrowRight: (i + 1) % list.length, Home: 0, End: list.length - 1 }[e.key];
+  if (n === undefined) return;
+  e.preventDefault();
+  goto(list[n][0]); $('onglet-' + list[n][0]).focus();
+});
+new ResizeObserver(slide).observe($('onglets'));
 
 function renderFilters() {
-  const chips = [['source', ctx.sourceLabels[state.source]], ['projet', state.projet], ['modele', ctx.modelLabels[state.modele]]].filter(([k]) => state[k]);
+  const chips = [['source', ctx.sourceLabels[state.source]], ['projet', f.project(state.projet)], ['modele', ctx.modelLabels[state.modele]]].filter(([k]) => state[k]);
   fill($('filtres'), chips.map(([k, label]) => h('button', { type: 'button', class: 'jeton signal filtre', 'data-fk': 'f' + k, 'aria-label': `Retirer le filtre ${label || state[k]}`, title: label || state[k], onclick: () => set({ [k]: '' }) }, h('span', null, label || state[k]), h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: 'M7 7l10 10M17 7L7 17' })))));
 }
 
@@ -123,7 +139,7 @@ async function load({ fresh = false } = {}) {
       api.overview({ from: f.addDays(today, 1 - HISTORY_DAYS), to: today, ...flt }),
       state.vue === 'apercu' ? api.sessions({ ...r, ...flt, sort: 'cost', limit: 5, offset: 0 }) : null,
       state.vue === 'analyse' && state.periode !== 'tout' ? api.overview({ ...flt, ...before(r) }) : null,
-      state.vue === 'apercu' && linked(ctx.promethee) ? api.focus({ ...r, ...flt }).catch(() => null) : null,
+      ['apercu', 'promethee'].includes(state.vue) && linked(ctx.promethee) ? api.focus({ ...r, ...flt }).catch(() => null) : null,
     ]);
     // Une seule journée : la répartition par heure est demandée pour chaque source.
     const hours = main.range.days === 1 ? await Promise.all(main.bySource.map(async (s) => [s.key, (flt.source ? main : await api.overview({ ...r, ...flt, source: s.key })).heatmap])) : null;
@@ -133,31 +149,41 @@ async function load({ fresh = false } = {}) {
     for (const m of main.filters.models ?? []) ctx.modelLabels[m.key] = m.label;
     for (const s of main.filters.sources ?? []) ctx.sourceLabels[s.key] = s.label;
     delete $('cadre').dataset.perime;
-    alertError(ctx.status?.error ? (/^[\w-]+ : /.test(ctx.status.error) ? 'Dernière analyse incomplète. ' : '') + ctx.status.error : null, 'Relancer l’analyse', rescan);
+    alertError(ctx.status?.error ? (/^[\w-]+ ?: /.test(ctx.status.error) ? 'Dernière analyse incomplète. ' : '') + ctx.status.error : null, 'Relancer l’analyse', rescan);
     showApp(); renderFilters(); renderVerdict(data, ctx);
     dotCalendar($('points'), { daily: past.daily.map((d) => { const c = d.bySource['claude-cloud']; return c ? { ...d, cost: d.cost - c.cost, tokens: d.tokens - c.tokens } : d; }), range: main.range, onPick: (du, au) => set({ periode: 'dates', du, au }) });
-    renderView(fresh);
+    renderView(fresh); tellSelection();
     booted = true;
   } catch (e) {
     if (me !== run) return;
     delete $('vue').dataset.sortie;
     // Les chiffres encore visibles sont ceux de la sélection précédente : ils sont estompés.
-    if (booted) { $('cadre').dataset.perime = ''; alertError(`${e.message} Les chiffres affichés ne correspondent pas à la sélection.`.replace(/([^.!?]) Les/, '$1. Les')); }
+    if (booted) { if (e.offline && !offline) { offline = true; renderStatus(); clearTimeout(timer); timer = setTimeout(poll, 5000); } $('cadre').dataset.perime = ''; alertError(`${e.message} Les chiffres affichés ne correspondent pas à la sélection.`.replace(/([^.!?]) (?=Les chiffres|The figures)/, '$1. ')); }
     else message('erreur', 'Impossible de lire les données', e.message, button('Réessayer', boot, true));
   } finally { clearTimeout(busy); if (me === run) delete $('cadre').dataset.charge; }
+}
+
+/** Pour un lecteur d'écran : le résultat d'un choix de période ou de filtre, une fois. Les montants qui montent en direct ne sont pas relus. */
+let toldFor = null;
+function tellSelection() {
+  const key = [state.periode, state.du, state.au, state.source, state.projet, state.modele].join('|'), first = toldFor === null;
+  if (key === toldFor) return;
+  toldFor = key;
+  if (!first) $('dit').textContent = `${f.cost(data.main.totals.cost)} au tarif API, ${periodName()}${hasFilter() ? ', avec ce filtre' : ''}.`;
 }
 
 function renderView(fresh) {
   const host = $('vue'), changed = shownView !== state.vue;
   hideTip();
-  if (changed) { forget(); restart(); restartFocus(); }
+  if (changed) { forget(); forgetBands(); restart(); restartFocus(); restartPromethee(); }
   shownView = state.vue;
   if (changed) renderFoot();
   if (state.vue !== 'sessions') sessionsView = null;
   if (state.vue === 'apercu') renderOverview(host, data, ctx);
-  else if (state.vue === 'analyse') renderAnalysis(host, data);
+  else if (state.vue === 'analyse') renderAnalysis(host, data, ctx);
   else if (state.vue === 'sessions') { if (sessionsView) fresh ? sessionsView.refresh() : sessionsView.sync(); else sessionsView = (state.liste && linked(ctx.promethee) ? renderFocusSessions : renderSessions)(host, ctx); }
-  else if (state.vue === 'couverture') renderCoverage(host, ctx.coverage, ctx);
+  else if (state.vue === 'promethee') renderPromethee(host, data, ctx, changed);
+  else if (state.vue === 'couverture') renderCoverage(host, ctx.coverage, ctx, data.main);
   else if (changed) renderSettings(host, ctx);
   if (changed) { const tiles = [...host.querySelectorAll('.tuile')]; enter(host, tiles.length ? tiles : [...host.children]); }
   if (anchored) { reach(anchored); anchored = null; }
@@ -168,15 +194,16 @@ async function loadCoverage() {
   const [cov, limits, updates, agents] = await Promise.all([api.coverage().catch(() => null), api.limits().catch(() => null), api.updates().catch(() => null), api.agents().catch(() => null)]);
   if (agents) learn(ctx.agents = agents);
   if (updates) { ctx.updates = updates; fresh ||= justUpdated(updates.version); }
-  if (limits && JSON.stringify(limits) !== JSON.stringify(ctx.limits)) { ctx.limits = limits; drawQuotas(); }
+  const first = cov && !ctx.coverage;
   if (cov) ctx.coverage = cov;
+  if (limits && (first || JSON.stringify(limits) !== JSON.stringify(ctx.limits))) { ctx.limits = limits; drawQuotas(); }
   renderFoot();
   if (!cov) return;
-  if (booted && state.vue === 'couverture' && shownView === 'couverture') renderCoverage($('vue'), cov, ctx);
+  if (booted && state.vue === 'couverture' && shownView === 'couverture') renderCoverage($('vue'), cov, ctx, data?.main);
 }
 function drawQuotas() {
   if (!booted || shownView !== 'apercu') return;
-  const old = $('vue').querySelector('.tuile:has(.quotas)'), next = quotaTile(ctx.limits);
+  const old = $('vue').querySelector('.tuile:has(.quotas)'), next = quotaTile(ctx);
   if (old) next ? old.replaceWith(next) : old.remove(); else if (next) $('vue').querySelector('.tuile')?.after(next);
 }
 // La version installée, toujours là en bas de la colonne : un clic vérifie sur place.
@@ -189,9 +216,15 @@ async function lookNow() {
   setTimeout(() => { if (looking !== 'vérification') say(null); }, 6000);
 }
 window.verifieMaj = () => { if (booted && !welcoming) { goto('reglages', 'maj'); ask('verifier'); } }; // menu Maxxed de l'app Mac
+const bug = () => h('svg', { class: 'insecte', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: 'M8 11.5a4 4 0 0 1 8 0v4a4 4 0 0 1-8 0zM9.4 8a2.7 2.7 0 0 1 5.2 0M12 11v8M8 13.5H4M16 13.5h4M8.4 10L5.5 7.8M15.6 10l2.9-2.2M8.6 17.3l-2.8 2.4M15.4 17.3l2.8 2.4' }));
 function renderFoot() {
   const u = ctx.updates, line = (label, value, onclick, cls = '') => h('button', { type: 'button', class: 'lien-pied' + cls, onclick }, h('span', null, label), h('span', null, value));
-  fill($('pied'), u?.newer ? line(`Maxxed ${u.latest} est sorti`, inApp ? 'Installer' : 'Mettre à jour', toInstall, ' neuf') : u?.repo && line(`Maxxed ${u.version}`, looking ?? 'vérifier', lookNow), ctx.coverage && line('Sources', coverageCounts(covered(ctx)), () => goto('couverture')), footLine(ctx));
+  if ($('pied').contains(document.activeElement) || $('pied').matches(':hover')) hideTip();
+  const cov = ctx.coverage && covered(ctx), read = cov && cov.filter((c) => c.status !== 'uncovered').length;
+  fill($('pied'), u?.newer && line(`Maxxed ${u.latest} est sorti`, inApp ? 'Installer' : 'Mettre à jour', toInstall, ' neuf'), h('div', { class: 'brefs' },
+    !u?.newer && u?.repo && brief(looking ?? u.version, `Maxxed ${u.version}`, looking ?? 'Vérifier les mises à jour', lookNow),
+    cov && brief(f.plural(read, 'source'), 'Sources', coverageCounts(cov), () => goto('couverture')), footLine(ctx),
+    brief(bug(), 'Un problème, une idée ?', 'L’écrire à l’auteur de Maxxed', () => import('./signaler.js').then((m) => { hideTip(); m.openReport(); }, () => {}))));
   // Une nouvelle version, ou celle qui vient d'arriver, se dit une fois en haut de la page.
   const news = (text, ...actions) => h('div', { class: 'bandeau' }, h('p', null, text), actions), quiet = (label, onclick) => h('button', { type: 'button', class: 'pilule nue', onclick: () => { onclick(); renderFoot(); } }, label);
   const dismiss = () => { ctx.missed = ''; mac('vu').catch(() => {}); };
@@ -204,7 +237,7 @@ function reach(anchor) {
   const target = $(anchor);
   if (!target) return;
   const top = () => $(anchor)?.scrollIntoView({ block: 'start' });
-  top(); target.querySelector('textarea, input, button')?.focus({ preventScroll: true });
+  top(); (target.querySelector('[data-vise]') ?? target.querySelector('textarea, input, button'))?.focus({ preventScroll: true });
   // Ce qui se remplit encore au-dessus ne doit pas pousser la tuile hors de l'écran ; dès que la personne bouge, on la laisse faire.
   const watch = new ResizeObserver(top), hands = ['wheel', 'pointerdown', 'touchstart', 'keydown'], stop = () => { watch.disconnect(); for (const t of hands) removeEventListener(t, stop, true); };
   watch.observe($('vue')); for (const t of hands) addEventListener(t, stop, true);
@@ -237,12 +270,13 @@ async function poll() {
     if (s.scanning) next = 900;
     if (!booted) { if (await gate()) next = 900; }
     else {
+      const back = offline; offline = false;
       renderStatus();
-      if (offline) { offline = false; await refreshAfterScan(); }
+      if (back) await load({ fresh: true });
       else if ((was?.scanning && !s.scanning) || (s.lastScan && s.lastScan !== seenScan && !s.scanning)) { await refreshAfterScan(); if (counting) { const asked = counting === 'demande'; counting = false; await count(asked); } else await live(); }
     }
     if (!s.scanning) seenScan = s.lastScan;
-  } catch (e) { if (booted) { offline = true; alertError(e.message); next = 5000; } else { message('erreur', 'Le service ne répond pas', e.message, button('Réessayer', boot, true)); next = 5000; } }
+  } catch (e) { if (booted) { offline = true; renderStatus(); alertError(e.message); next = 5000; } else { message('erreur', 'Le service ne répond pas', e.message, button('Réessayer', boot, true)); next = 5000; } }
   timer = setTimeout(poll, next);
 }
 // Après une actualisation demandée, ou à l'ouverture : ce qui s'est ajouté depuis la fois d'avant.
@@ -323,7 +357,7 @@ async function boot() {
     [ctx.settings, ctx.pricing, ctx.status, ctx.limits, ctx.promethee, ctx.agents, ctx.updates, ctx.missed] = await Promise.all([api.settings(), api.pricing(), api.status(), api.limits().catch(() => []), api.promethee().catch(() => null), api.agents().catch(() => []), api.updates().catch(() => null), mac().then((m) => m?.echec ?? '', () => '')]);
     if (ctx.updates) fresh ||= justUpdated(ctx.updates.version);
     learn(ctx.agents); drawProfile();
-    followPromethee(ctx, () => booted && !welcoming && load({ fresh: true }), () => booted && renderFoot());
+    followPromethee(ctx, () => booted && !welcoming && load({ fresh: true }), () => { if (booted) { renderFoot(); renderTabs(); } });
     f.setCurrency(ctx.settings);
     if (!ctx.status.scanning) seenScan = ctx.status.lastScan;
     clearTimeout(wait);
@@ -345,14 +379,17 @@ $('anonyme').addEventListener('click', () => {
   $('vue').replaceChildren();
   set({ projet, q: '' }, { replace: true });
 });
-$('partager').addEventListener('click', async () => {
+/** Ouvre le partage. design : celui à montrer d'abord ; jour : une seule journée, quelle que soit la période affichée. */
+async function share({ design = null, jour = null } = {}) {
   if (!data) return;
-  // Le focus n'est chargé que dans l'aperçu : ailleurs, il est demandé pour la phrase.
+  if (jour) return void openShare({ ...await dayData(jour), design });
+  // Le focus n'est chargé que dans l'aperçu et l'onglet Promethee : ailleurs, il est demandé ici.
   const focus = data.focus ?? (linked(ctx.promethee) ? await api.focus({ ...range(ctx.firstEvent), ...filters() }).catch(() => null) : null);
-  openShare({ ...data, focus });
-});
+  openShare({ ...data, focus, design });
+}
+$('partager').addEventListener('click', () => share({ design: state.vue === 'promethee' ? 'focus' : null }));
 const drawTheme = () => { const label = window.theme.dark ? 'Passer en mode clair' : 'Passer en mode sombre'; $('theme').setAttribute('aria-label', label); $('theme').title = label; };
-$('theme').addEventListener('click', () => changeTheme(window.theme.dark ? 'clair' : 'sombre', $('theme')));
+$('theme').addEventListener('click', () => changeTheme(window.theme.dark ? 'clair' : 'sombre'));
 addEventListener('theme', drawTheme);
 drawTheme();
 drawAnon();
@@ -377,6 +414,13 @@ const single = matchMedia('(max-width: 1080px)'), placeNews = () => (single.matc
 single.addEventListener('change', placeNews); placeNews();
 // La barre du haut passe sur deux lignes dans une petite fenêtre : un saut vers une tuile s'arrête toujours juste dessous.
 new ResizeObserver(([e]) => document.documentElement.style.setProperty('--barre', `${Math.round(e.target.offsetHeight)}px`)).observe(document.querySelector('.barre'));
+// La colonne de gauche : le calendrier prend la place libre, et le bas s'estompe tant qu'il reste à lire.
+const side = document.querySelector('.reponse'), more = () => side.toggleAttribute('data-suite', getComputedStyle(side).position === 'sticky' && side.scrollHeight - side.clientHeight - side.scrollTop > 12);
+const fit = new ResizeObserver(() => { document.querySelector('.points-plan')?.refit?.(); more(); });
+for (const el of [side, $('periode'), $('verdict'), $('abos'), $('points'), $('pied')]) fit.observe(el);
+side.addEventListener('scroll', more, { passive: true });
+// Échap ferme une bulle sans bouger la souris.
+addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
 readUrl();
 onChange((before) => {
   if (!booted || welcoming) return;

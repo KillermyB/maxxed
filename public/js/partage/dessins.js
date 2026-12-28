@@ -6,13 +6,22 @@ import ticket from './ticket.js';
 import egaliseur from './egaliseur.js';
 import jours from './jours.js';
 import resume from './resume.js';
+import focus from './focus.js';
+import cadran from './cadran.js';
+import duel from './duel.js';
+import modeles from './modeles.js';
+import romans from './romans.js';
 
-export const DESSINS = [multiple, ticket, egaliseur, jours, resume];
+export const DESSINS = [multiple, ticket, romans, resume, duel, modeles, egaliseur, jours, cadran, focus];
+/** Ce que chaque dessin raconte. Quatre au plus par thème : la fenêtre les montre tous sans défiler. */
+export const THEMES = [['total', 'Total'], ['outils', 'Outils'], ['rythme', 'Rythme']];
+/** Ceux que ces données permettent : un duel demande deux outils, le focus un compte Promethee relié et du temps de focus sur la période. */
+export const designs = (data) => { const F = facts(data); return DESSINS.filter((d) => !d.fits || d.fits(F)); };
 
 /** Prépare un dessin : { w, h, length, F, paint(g, t, échelle) }. Le même instant donne toujours la même image. */
 export function scene(design, data, { format = 'large', light = true, amounts = true, avatar = false, name = null } = {}) {
   const F = facts(data, { amounts }), [w, h] = TAILLES[format];
-  const classes = new Set([...F.who, ...F.subs, ...F.share].map((x) => x.cls).concat('s-claudecloud', 's-tiers')), ink = inks(light, classes);
+  const classes = new Set([...F.who, ...F.subs, ...F.share].map((x) => x.cls).concat(F.models.map(([, , cls]) => cls)).concat('s-claudecloud', 's-tiers')), ink = inks(light, classes);
   const s = toile({ format, light, ink, avatar, name });
   return { w, h, F, length: design.length, still: design.length, paint(g, t, k = 1) {
     s.use(g, k); g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; s.box(0, 0, w, h, 0, s.C.fond); design.draw(s, F, t); g.setTransform(1, 0, 0, 1, 0, 0);
@@ -21,7 +30,7 @@ export function scene(design, data, { format = 'large', light = true, amounts = 
 /** Le film part en plein mouvement : certaines messageries prennent la toute première image comme vignette. */
 export const START = 0.2;
 /** La boucle du GIF : l'image finie d'abord (c'est elle qu'on voit quand il ne joue pas), elle se défait, se refait, et tient. Le raccord est exact. */
-const HOLD = 1.3, BACK = 0.65, FAST = 1.25;
+const HOLD = 1.3, BACK = 0.5, FAST = 1.25;
 export const loopLength = (design) => HOLD + BACK + (design.ready - START) / FAST + HOLD;
 export function loopTime(design, t) {
   if (t < HOLD) return design.length;

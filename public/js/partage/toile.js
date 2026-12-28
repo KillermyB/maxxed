@@ -57,7 +57,7 @@ export function toile({ format, light, ink, avatar, name }) {
   let g;
   const face = (size, weight, mono) => `${weight} ${size}px ${mono ? '"Geist Mono", ui-monospace, monospace' : 'Geist, Arial, sans-serif'}`;
   const s = {
-    w, h: hh, C, ink, format, wide, light, mx, my, use(ctx, k) { g = s.g = ctx; s.k = k; },
+    w, h: hh, C, ink, format, wide, light, mx, my, named: !!(avatar || name), use(ctx, k) { g = s.g = ctx; s.k = k; },
     box(x, y, bw, bh, r, color) { if (!(bw > 0 && bh > 0)) return; g.fillStyle = color; g.beginPath(); g.roundRect(x, y, bw, bh, Math.min(r, bw / 2, bh / 2)); g.fill(); },
     /** Beaucoup de cellules d'une même couleur, en un seul remplissage. */
     cells(color, list, r) { if (!list.length) return; g.fillStyle = color; g.beginPath(); for (const [x, y, bw, bh] of list) if (r > 1.2) g.roundRect(x, y, bw, bh, Math.min(r, bw / 2, bh / 2)); else g.rect(x, y, bw, bh); g.fill(); },

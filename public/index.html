@@ -12,24 +12,31 @@
 <script src="/js/theme.js"></script>
 <link rel="stylesheet" href="/css/app.css">
 <link rel="stylesheet" href="/css/focus.css">
+<link rel="stylesheet" href="/css/guide.css">
 <link rel="stylesheet" href="/css/accueil.css">
 <link rel="stylesheet" href="/css/partage.css">
 <link rel="modulepreload" href="/js/analyse.js">
 <link rel="modulepreload" href="/js/anon.js">
 <link rel="modulepreload" href="/js/api.js">
 <link rel="modulepreload" href="/js/avatar.js">
+<link rel="modulepreload" href="/js/bandes.js">
 <link rel="modulepreload" href="/js/charts.js">
 <link rel="modulepreload" href="/js/dom.js">
+<link rel="modulepreload" href="/js/flamme.js">
 <link rel="modulepreload" href="/js/focus.js">
 <link rel="modulepreload" href="/js/format.js">
 <link rel="modulepreload" href="/js/forms.js">
 <link rel="modulepreload" href="/js/gain.js">
 <link rel="modulepreload" href="/js/gestes.js">
+<link rel="modulepreload" href="/js/guide.js">
+<link rel="modulepreload" href="/js/guides.js">
 <link rel="modulepreload" href="/js/jeton.js">
 <link rel="modulepreload" href="/js/logo.js">
 <link rel="modulepreload" href="/js/partage.js">
 <link rel="modulepreload" href="/js/portrait.js">
 <link rel="modulepreload" href="/js/profil.js">
+<link rel="modulepreload" href="/js/promethee.js">
+<link rel="modulepreload" href="/js/quotas.js">
 <link rel="modulepreload" href="/js/sources.js">
 <link rel="modulepreload" href="/js/state.js">
 <link rel="modulepreload" href="/js/topo.js">
@@ -52,11 +59,11 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/><path class="barre-oeil" d="M5 19L19 5"/></svg>
       </button>
       <button id="relancer" class="rond" type="button" aria-label="Relancer l’analyse" title="Relancer l’analyse">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-.9 4.7M20 5v6h-6"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M3.34 11.7A9.27 9.27 0 0 1 18.62 4.64A1.9 1.9 0 0 1 16.08 7.47A6.7 6.7 0 0 0 4.67 11.74zM20.66 12.3A9.27 9.27 0 0 1 5.38 19.36A1.9 1.9 0 0 1 7.92 16.53A6.7 6.7 0 0 0 19.33 12.26z"/></svg>
       </button>
     </header>
     <div id="periode" class="periode"></div>
-    <div id="verdict" class="verdict" aria-live="polite"></div>
+    <div id="verdict" class="verdict"></div>
     <div id="abos" class="abos"></div>
     <div id="points" class="points"></div>
     <footer id="pied" class="pied"></footer>
@@ -68,6 +75,7 @@
     <div id="vue" class="vue" role="tabpanel"></div>
   </main>
 </div>
+<p id="dit" class="cache-visuel" role="status"></p>
 <div id="bulle" class="bulle" role="status" hidden></div>
 <dialog id="fiche" class="fiche" aria-labelledby="fiche-titre"></dialog>
 <noscript>Maxxed a besoin de JavaScript.</noscript>

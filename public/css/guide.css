@@ -1,0 +1,41 @@
+/* Les guides animés : les étapes d'un côté, le schéma de l'autre. */
+.guide-anime { container-type: inline-size; }
+.guide-corps { display: grid; gap: 18px; }
+.guide-cote { position: sticky; top: calc(var(--barre, 78px) + 16px); align-self: start; min-width: 0; } .fiche .guide-cote { top: 24px; } .guide-pied { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 34px; margin-top: 10px; } .guide-pied .note { margin: 0; font-size: 12px; }
+.guide-scene { position: relative; margin: 0; overflow: hidden; border-radius: 14px; background: var(--puce); }
+.guide-film svg { display: block; width: 100%; height: auto; }
+.guide-pied .guide-lire { position: relative; inset: auto; width: 34px; height: 34px; } .guide-lire svg { width: 16px; height: 16px; }
+
+.guide-anime .pas { gap: 18px; align-content: start; }
+.guide-anime .pas li { position: relative; grid-template-columns: 36px minmax(0, 1fr); gap: 3px 0; padding-bottom: 12px; }
+.guide-anime .pas li::before { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--puce); font: 500 12px var(--donnees); transition: background-color 200ms ease, color 200ms ease; }
+.guide-anime .pas li[data-ici]::before { background: var(--encre); color: var(--fond); }
+.pas li > .guide-titre { grid-column: 2; min-height: 24px; font-size: 15px; font-weight: 500; text-align: left; }
+.guide-temps { position: absolute; inset: auto 0 0; height: 2px; overflow: hidden; border-radius: 1px; background: var(--filet); opacity: 0; transition: opacity 200ms ease; } li[data-ici] > .guide-temps { opacity: 1; }
+.guide-temps i { display: block; height: 100%; border-radius: 1px; background: var(--encre); transform-origin: 0 50%; }
+@container (min-width: 600px) { .guide-corps { grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr); gap: 0 40px; } }
+@container (max-width: 599px) { .guide-cote { position: static; order: -1; } }
+
+/* Les dessins : du papier, de l'encre, et une goutte de lime là où la souris clique. */
+.g-fenetre { fill: var(--fond); stroke: var(--filet); } .g-tiroir { fill: var(--fond); stroke: var(--filet); }
+.g-ligne { fill: var(--puce-forte); } .g-pale { fill: var(--puce); } .g-creux { fill: var(--puce); }
+.g-filet { stroke: var(--filet); } .g-trait { fill: none; stroke: var(--encre); stroke-width: 1.5; stroke-linecap: round; }
+.g-carte { fill: var(--fond); stroke: var(--filet); } .g-vise { fill: var(--puce-forte); }
+.g-choisi { fill: none; stroke: var(--encre); stroke-width: 1.5; } .g-surligne { fill: var(--pic); opacity: .6; }
+.g-encre, .g-bouton { fill: var(--encre); } .g-pic { fill: var(--pic); } .g-claude { fill: var(--claude); }
+.g-touche { fill: var(--fond); stroke: var(--pale); }
+.g-pastille { fill: #171714; stroke: rgb(255 255 255 / .12); } .g-flamme { fill: #f2f0e9; } .g-bouton ~ .g-flamme { fill: var(--fond); }
+.g-coche { fill: none; stroke: var(--fond); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .g-coche.g-sombre { stroke: var(--sur-pic); }
+.g-mot { fill: var(--encre); font: 400 11.5px var(--texte); } .g-fort { font-weight: 600; } .g-inverse { fill: var(--fond); font-weight: 500; } .g-doux { fill: var(--sourdine); } .g-petit { font-size: 10.5px; }
+.g-code { font: 400 10.5px var(--donnees); } .g-gros { font-size: 26px; font-weight: 600; letter-spacing: -.04em; }
+.g-souris { fill: #171714; stroke: #fff; stroke-width: 2.5; } .g-clic { fill: var(--pic); stroke: #171714; stroke-width: 1; }
+.g-centre, .g-gauche, .g-haut { transform-box: fill-box; } .g-centre { transform-origin: 50% 50%; } .g-gauche { transform-origin: 0 50%; } .g-haut { transform-origin: 50% 0; }
+:root[data-theme="sombre"] .g-surligne { opacity: .28; } :root[data-theme="sombre"] .g-clic { stroke: none; }
+
+/* Le guide du cloud : les étapes, puis le cadre où coller. */
+.collage { display: grid; align-content: start; gap: 12px; min-width: 0; } .collage label { font-size: 15px; font-weight: 500; }
+.nuage .coller { gap: 20px 40px; }
+.guide:not([open]) ~ .coller .ensuite { display: none; }
+@container (min-width: 600px) { .guide[open] ~ .coller { grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); } .guide[open] ~ .coller .ensuite { margin: 0; padding: 2px 0 0; border: 0; } }
+.guide[open] ~ .coller { padding-top: 22px; border-top: 1px solid var(--filet); }
+.revoir { padding-top: 18px; border-top: 1px solid var(--filet); }

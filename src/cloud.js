@@ -62,31 +62,62 @@ export function localTwin(thread, locals) {
     || (thread.output > 1000 && ['output', 'cacheRead', 'cacheWrite'].every((k) => near(l[k], thread[k], 0.006)))) ?? null;
 }
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-/** Dates par fil, connues à part des rapports : { projet: [{ name, from, to }] }. */
+// Un jour, ou une heure avec son fuseau : « 2026-12-20 », « 2026-12-20T14:03:00Z ».
+const MOMENT = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2}))?$/, timed = (d) => d.includes('T');
+/** Dates par fil, connues à part des rapports : { projet: [{ name, from, to }] }, au jour ou à l'heure près. */
 export function checkDates(dates) {
   if (!dates || typeof dates !== 'object' || Array.isArray(dates)) throw bad('Dates des fils manquantes.');
   return Object.fromEntries(Object.entries(dates).map(([project, list]) => {
     if (!Array.isArray(list)) throw bad(`Dates illisibles pour « ${project} ».`);
     return [project, list.map(({ name, from, to = from }) => {
-      if (typeof name !== 'string' || !DAY.test(from) || !DAY.test(to) || Number.isNaN(Date.parse(from)) || Number.isNaN(Date.parse(to)) || from > to) throw bad(`Dates illisibles pour « ${name} ».`);
+      if (typeof name !== 'string' || !MOMENT.test(from) || !MOMENT.test(to) || timed(from) !== timed(to) || !(Date.parse(from) <= Date.parse(to))) throw bad(`Dates illisibles pour « ${name} ».`);
       return { name: name.trim(), from, to };
     })];
   }));
 }
+/** Le jour où un projet a commencé, dit par la personne : { projet, jour }, ou un jour vide pour l'oublier. */
+export function checkStart(input, reports) {
+  const project = input?.project, from = input?.from || null, report = reports.find((r) => r.project === project);
+  if (!report) throw bad('Projet inconnu.');
+  if (from && !(typeof from === 'string' && MOMENT.test(from) && !timed(from) && from >= '2020-01-01' && localDay(new Date(`${from}T12:00:00`)) === from)) throw bad('Date illisible.');
+  if (from && from > localDay(new Date(report.ts))) throw bad('Ce jour est après le relevé du projet.');
+  return { project, from };
+}
+/** La période d'un projet, pour ses fils sans date : de son premier fil daté à sa dernière activité, sinon depuis le jour donné par la personne. */
+function lifetime(known, start, ts) {
+  const seen = known.filter((d) => Date.parse(d.from) <= ts), rough = seen.some((d) => !timed(d.from)), last = localDay(new Date(ts));
+  if (!seen.length) return start && start <= last ? { from: start, to: last } : null;
+  // Une seule date au jour, et toute la période se compte en jours.
+  const cut = (d) => (rough && timed(d) ? localDay(new Date(d)) : d), edge = (k, later) => seen.map((d) => cut(d[k])).reduce((a, b) => (Date.parse(b) > Date.parse(a) === later ? b : a));
+  const from = edge('from', false), to = edge('to', true);
+  return { from, to: rough && to > last && from <= last ? last : to };
+}
 const SPREAD = ['cost', 'input', 'cacheRead', 'cacheWrite', 'output', 'pInput', 'pRead', 'pWrite', 'pOutput', 'cacheSavings', 'estimatedCost', 'unpricedTokens'];
-/** Un fil daté est réparti à parts égales entre son premier et son dernier jour. */
+// Un titre recopié change volontiers d'espaces : insécables, doubles, en bout de ligne.
+const same = (title) => title.normalize('NFC').replace(/\s+/g, ' ').trim();
+const part = (row, day, start, end, share) => ({ ...row, day, start, end, ...Object.fromEntries(SPREAD.map((k) => [k, row[k] * share])) });
+/** Un fil daté est réparti à parts égales entre son premier et son dernier jour ; à la minute, entre ses deux heures, sans dépasser le rapport. `exact` : ses heures sont connues. */
 function spread(row, span) {
+  if (timed(span.from)) {
+    const from = Date.parse(span.from), to = Math.max(from, Math.min(row.end, Date.parse(span.to))), out = [];
+    for (let a = from; out.length < 3660;) {
+      const d = new Date(a), b = Math.min(to, +new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1));
+      if (b > a || to === from) out.push({ ...part(row, localDay(d), a, b, to > from ? (b - a) / (to - from) : 1), exact: true });
+      if (b >= to) break;
+      a = b;
+    }
+    return out;
+  }
   const days = [];
   for (let d = new Date(`${span.from}T12:00:00`); localDay(d) <= span.to && days.length < 3660; d.setDate(d.getDate() + 1)) days.push([localDay(d), +d]);
-  return days.map(([day, ts]) => ({ ...row, day, start: ts, end: ts, ...Object.fromEntries(SPREAD.map((k) => [k, row[k] / days.length])) }));
+  return days.map(([day, ts]) => part(row, day, ts, ts, 1 / days.length));
 }
 
-/** Lignes au format du résumé de queries.js, sans jour quand la date du fil est inconnue : le rapport n'en donne pas. */
-export function cloudRows(reports, localsAt, pricing, ttl = '1h', dates = {}) {
-  return reports.flatMap((r) => { const locals = localsAt(r.ts), known = [...(Object.hasOwn(dates, r.project) ? dates[r.project] : [])]; return r.threads.flatMap((t, i) => {
+/** Lignes au format du résumé de queries.js. Le rapport ne donne pas de dates : un fil inconnu de `dates` est réparti sur la période de son projet (`loose`), et reste sans jour si elle est inconnue aussi. */
+export function cloudRows(reports, localsAt, pricing, ttl = '1h', dates = {}, starts = {}) {
+  return reports.flatMap((r) => { const locals = localsAt(r.ts), known = [...(Object.hasOwn(dates, r.project) ? dates[r.project] : [])], life = lifetime(known, Object.hasOwn(starts, r.project) ? starts[r.project] : null, r.ts); return r.threads.flatMap((t, i) => {
     // Deux fils peuvent porter le même titre : chaque date ne sert qu'une fois.
-    const at = t.name ? known.findIndex((d) => d.name === t.name.trim()) : -1, span = at < 0 ? null : known.splice(at, 1)[0];
+    const at = t.name ? known.findIndex((d) => same(d.name) === same(t.name) && !(timed(d.from) && Date.parse(d.from) > r.ts)) : -1, span = at < 0 ? null : known.splice(at, 1)[0];
     const twin = localTwin(t, locals);
     const family = t.model.toLowerCase().split(/[\s-]/)[0];
     const c = costOf(pricing, { aggregate: true, model: FAMILY[family] ?? t.model, ts: r.ts, input: t.input, cacheRead: t.cacheRead, output: t.output,
@@ -99,6 +130,7 @@ export function cloudRows(reports, localsAt, pricing, ttl = '1h', dates = {}) {
       cacheSavings: c.noCacheCost - c.cost, estimatedCost: c.cost, unpricedTokens: c.priced ? 0 : t.input + t.cacheRead + t.cacheWrite + t.output,
       approx: 0, priced: c.priced ? 1 : 0,
     };
-    return span && !twin ? spread(row, span) : [row];
+    if (twin || !(span ?? life)) return [row];
+    return span ? spread(row, span) : spread({ ...row, loose: true }, life);
   }); });
 }

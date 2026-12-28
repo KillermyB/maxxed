@@ -1,10 +1,12 @@
 // Prénom et avatar, enregistrés dès qu'ils changent. Les mêmes champs servent à l'accueil, aux réglages et à la fiche de l'en-tête.
 import { h, fill, $ } from './dom.js';
 import * as api from './api.js';
+import { photoStudio, tileStudio } from './atelier.js';
 import { jeton, JETONS } from './jeton.js';
 import { kindOf, photoUrl, portraitUrl } from './portrait.js';
 
-const SIDE = 512;
+// La photo entière reste en mémoire tant que l'app est ouverte : la recadrer repart d'elle, pas du carré enregistré.
+let whole = null;
 const saved = (ctx, settings) => { ctx.settings = settings; dispatchEvent(new Event('profil')); };
 const say = (msg, text, wrong) => { if (wrong) msg.dataset.erreur = ''; else delete msg.dataset.erreur; msg.textContent = text; };
 /** Plusieurs fiches de profil peuvent être ouvertes à la fois : chacune suit ce que l'autre enregistre. */
@@ -37,60 +39,33 @@ async function open(file) {
   finally { URL.revokeObjectURL(url); }
 }
 
-/** Recadrage au carré : ce qui est à l'écran est exactement ce qui est gardé. */
-function crop(photo, { onDone, onCancel }) {
-  const canvas = h('canvas', { width: SIDE, height: SIDE, tabindex: 0, role: 'img', 'aria-label': 'Aperçu de ta photo. Glisse-la ou utilise les flèches pour la placer.' }), g = canvas.getContext('2d'), msg = h('p', { class: 'message', role: 'status' });
-  g.imageSmoothingQuality = 'high';
-  let zoom = 1, x = photo.width / 2, y = photo.height / 2;
-  const cover = SIDE / Math.min(photo.width, photo.height);
-  const draw = () => {
-    const seen = SIDE / (cover * zoom), hold = (v, max) => Math.max(seen / 2, Math.min(max - seen / 2, v));
-    x = hold(x, photo.width); y = hold(y, photo.height);
-    g.clearRect(0, 0, SIDE, SIDE); g.drawImage(photo, x - seen / 2, y - seen / 2, seen, seen, 0, 0, SIDE, SIDE);
-  };
-  const by = (dx, dy) => { const k = SIDE / canvas.clientWidth / (cover * zoom); x -= dx * k; y -= dy * k; draw(); };
-  const range = h('input', { type: 'range', class: 'curseur', min: 1, max: 4, step: 0.01, value: 1, 'aria-label': 'Zoom', oninput: () => { zoom = +range.value; draw(); } });
-  let from = null;
-  canvas.addEventListener('pointerdown', (e) => { if (e.button) return; from = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
-  canvas.addEventListener('pointermove', (e) => { if (!from) return; by(e.clientX - from[0], e.clientY - from[1]); from = [e.clientX, e.clientY]; });
-  for (const e of ['pointerup', 'pointercancel']) canvas.addEventListener(e, () => { from = null; });
-  canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom = Math.max(1, Math.min(4, zoom * Math.exp(-e.deltaY / 400))); range.value = zoom; draw(); }, { passive: false });
-  canvas.addEventListener('keydown', (e) => { const d = { ArrowLeft: [12, 0], ArrowRight: [-12, 0], ArrowUp: [0, 12], ArrowDown: [0, -12] }[e.key]; if (d) { e.preventDefault(); by(...d); } });
-  const keep = h('button', { type: 'button', class: 'pilule pleine', onclick: async () => {
-    keep.disabled = true;
-    try { onDone(await api.putAvatar(await new Promise((ok) => canvas.toBlob(ok, 'image/png')))); } catch (e) { say(msg, e.message, true); } finally { keep.disabled = false; }
-  } }, 'Garder cette photo');
-  draw();
-  return h('div', { class: 'recadrage' }, canvas, h('div', null, h('p', { class: 'note' }, 'Glisse la photo pour la placer.'), h('label', { class: 'zoom' }, h('span', null, 'Zoom'), range), h('div', { class: 'actions' }, keep, h('button', { type: 'button', class: 'pilule', onclick: onCancel }, 'Annuler')), msg));
-}
-
 export function avatarPicker({ ctx, id }) {
   const host = h('div', { class: 'avatars-hote' }), msg = h('p', { class: 'message', role: 'status' });
   let photo = false;
   const set = async (action) => { try { say(msg, ''); saved(ctx, await action()); draw(); } catch (e) { say(msg, e.message, true); draw(); } };
-  const take = async (file) => {
-    if (!file) return;
-    try {
-      say(msg, '');
-      fill(host, crop(await open(file), { onDone: (s) => { saved(ctx, s); draw(); say(msg, 'Photo enregistrée sur ce Mac'); }, onCancel: draw }));
-      host.querySelector('canvas').focus({ preventScroll: true });
-    } catch (e) { say(msg, e.message, true); }
-  };
+  const show = (el) => { fill(host, el); host.querySelector('canvas, .toile-jeton').focus({ preventScroll: true }); };
+  const back = (text) => { draw(); if (text) say(msg, text); host.querySelector('input:checked')?.focus({ preventScroll: true }); };
+  const studio = (photo) => show(photoStudio(photo, { onCancel: () => back(), onKeep: async (blob, source) => { saved(ctx, await api.putAvatar(blob)); whole = source; back('Photo enregistrée sur ce Mac'); } }));
+  const take = async (file) => { if (!file) return; try { say(msg, ''); studio(await open(file)); } catch (e) { say(msg, e.message, true); } };
+  const edit = async () => { try { say(msg, ''); studio(whole ?? await open(await (await fetch(photoUrl(ctx.settings.profile))).blob())); } catch (e) { say(msg, e.message, true); } };
+  const compose = () => { say(msg, ''); const p = ctx.settings.profile ?? {}; show(tileStudio(kindOf(p) === 'jeton' && p.avatar ? p.avatar : p.own ?? 'jeton:2', { onCancel: () => back(), onKeep: async (avatar) => { saved(ctx, await api.saveSettings({ profile: { avatar } })); back('Avatar enregistré'); } })); };
   const draw = () => {
     const p = ctx.settings.profile ?? {}, kind = kindOf(p), now = kind === 'jeton' ? (p.avatar ?? 'jeton:0') : kind;
-    photo ||= kind === 'photo';
+    photo ||= kind === 'photo' || p.stamp != null;
     const choice = (avatar, label) => h('label', { title: label }, h('input', { type: 'radio', name: `${id}-avatar`, checked: avatar === now, 'aria-label': label, 'data-fk': id + avatar, onchange: () => set(() => api.saveSettings({ profile: { avatar } })) }), h('span', null, still(p, avatar)));
     const input = h('input', { type: 'file', id: `${id}-photo`, accept: 'image/*', class: 'cache-visuel', onchange: () => { take(input.files[0]); input.value = ''; } });
-    fill(host, h('div', { class: 'avatars', role: 'radiogroup', 'aria-label': 'Avatar' }, p.portrait && choice('portrait', 'Portrait animé'), photo && choice('photo', 'Ta photo'), JETONS.map((j, i) => choice(`jeton:${i}`, j.name))),
+    fill(host, h('div', { class: 'avatars', role: 'radiogroup', 'aria-label': 'Avatar' }, p.portrait && choice('portrait', 'Portrait animé'), photo && choice('photo', 'Ta photo'), p.own && choice(p.own, 'Le tien'), JETONS.map((j, i) => choice(`jeton:${i}`, j.name))),
       h('div', { class: 'actions photo-actions' }, input, h('label', { for: input.id, class: 'pilule' }, photo ? 'Changer de photo' : 'Choisir une photo'),
-        photo && h('button', { type: 'button', class: 'lien', onclick: () => { photo = false; set(() => api.deleteAvatar()); } }, 'Supprimer la photo')));
+        kind === 'photo' && h('button', { type: 'button', class: 'pilule', onclick: edit }, 'Retoucher la photo'),
+        h('button', { type: 'button', class: 'pilule', onclick: compose }, p.own ? 'Modifier mon avatar en carreaux' : 'Composer un avatar en carreaux'),
+        photo && h('button', { type: 'button', class: 'lien', onclick: () => { photo = false; whole = null; set(() => api.deleteAvatar()); } }, 'Supprimer la photo')));
   };
   const box = h('div', { class: 'avatars-boite' }, host, msg);
   // Une photo glissée depuis le Finder ou l'app Photos.
   box.addEventListener('dragover', (e) => e.preventDefault());
   box.addEventListener('drop', (e) => { e.preventDefault(); e.stopPropagation(); take(e.dataTransfer.files[0]); });
   draw();
-  follow(box, () => { if (!host.querySelector('.recadrage')) draw(); });
+  follow(box, () => { if (!host.querySelector('.atelier')) draw(); });
   return box;
 }
 

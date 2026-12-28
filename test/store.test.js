@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { localDay, openStore } from '../src/store.js';
 import { measured, overview, sessions, span, readRange } from '../src/queries.js';
 
@@ -73,6 +76,18 @@ test('le ratio ne compte que les outils payés par l’abonnement, les totaux co
   assert.deepEqual(measured(s, ctx.pricing), { openai: 2, anthropic: 0, google: 2, autre: 1 });
 });
 
+test('autres abonnements : un multiple seulement quand l’usage du service est lisible ici', () => {
+  const s = openStore(':memory:');
+  s.commit('x', { file: file('/a'), events: [ev('1', '2026-12-10'), ev('2', '2026-12-11', { source: 'copilot-cli', provider: 'openai' })] }, price);
+  const settings = { subscriptions: [{ provider: 'openai', monthlyUsd: 100 }], others: [{ id: 'copilot', label: 'GitHub Copilot', monthlyUsd: 10 }, { id: 'cursor', label: 'Cursor', monthlyUsd: 20 }, { id: null, label: 'Raycast', monthlyUsd: 8 }] };
+  const [codex, copilot, cursor, raycast] = overview(s, new URLSearchParams({ from: '2026-12-01', to: '2026-12-12' }), { ...ctx, settings }).subscriptions;
+  assert.deepEqual([codex.apiCost, codex.readable], [1, undefined]);
+  assert.deepEqual([copilot.readable, copilot.apiCost, copilot.days, copilot.ratio > 0], [true, 1, 2, true]);
+  // Un service non lu compte dans ce qu'on paie depuis le premier usage connu, sans multiple.
+  assert.deepEqual([cursor, raycast].map((x) => [x.provider, x.readable, x.apiCost, x.days, x.ratio, x.saved]), [['autre', false, 0, 3, null, null], ['autre', false, 0, 3, null, null]]);
+  assert.ok(Math.abs(cursor.periodUsd - (20 * 3 * 12) / 365.25) < 1e-9);
+});
+
 test('nouveaux tarifs : seuls les appels et les jours concernés sont réécrits', () => {
   const s = openStore(':memory:');
   s.commit('codex', { file: file('/a'), events: Array.from({ length: 5200 }, (_, i) => ev(`e${i}`, i ? '2026-12-10' : '2026-12-12', { model: i ? 'm' : 'n' })) }, price);
@@ -101,4 +116,43 @@ test('un appel présent dans deux journaux survit quand le second est réécrit 
   s.commit('claude-code', { file: file('/b'), events: [ev('commun', '2026-12-10'), ev('propre', '2026-12-10')] }, price);
   s.commit('claude-code', { file: file('/b'), reset: true, events: [ev('neuf', '2026-12-10')] }, price);
   assert.deepEqual(s.db.prepare('SELECT id FROM events ORDER BY id').all().map((r) => r.id), ['commun', 'neuf']);
+});
+
+test('la mémoire suit la base jour par jour, et dit la même chose qu’une lecture complète', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'maxxed-suivi-')), path = join(dir, 'data.db');
+  const s = openStore(path), other = openStore(path); // l'analyse écrit par une autre connexion
+  t.after(() => { s.close(); other.close(); rmSync(dir, { recursive: true, force: true }); });
+  const q = () => new URLSearchParams({ from: '2026-12-01', to: '2026-12-20', cloud: '1' });
+  const seen = (store) => { const { version, ...known } = span(store, ctx.pricing); return JSON.parse(JSON.stringify([known, overview(store, q(), ctx), sessions(store, q(), ctx), measured(store, ctx.pricing)])); };
+  const check = (what) => { const fresh = openStore(path); try { assert.deepEqual(seen(s), seen(fresh), what); } finally { fresh.close(); } return span(s, ctx.pricing).version; };
+  const steps = {
+    ajout: () => other.commit('codex', { file: file('/a'), events: [ev('1', '2026-12-02', { sessionTitle: 'Un' }), ev('2', '2026-12-05', { sessionId: 's2' }), ev('3', '2026-12-09', { source: 'claude-code', provider: 'anthropic' })] }, price),
+    'appel qui change de jour': () => other.commit('codex', { file: file('/b'), events: [ev('2', '2026-12-07', { sessionId: 's2', output: 200 })] }, price),
+    'titre seul': () => other.commit('codex', { file: file('/b'), events: [ev('4', '2026-12-07', { sessionTitle: 'Deux' })] }, price),
+    regroupement: () => s.set('groups', { P: 'Q' }),
+    'rapport cloud': () => s.saveReport({ project: 'P', ts: +new Date('2026-12-10T10:00:00'), threads: [{ name: 'Fil', model: 'Opus', input: 1, output: 2, cacheRead: 3, cacheWrite: 4 }] }),
+    'dates cloud': () => s.set('cloudDates', { P: [{ name: 'Fil', from: '2026-12-03', to: '2026-12-04' }] }),
+    séparation: () => s.set('groups', {}),
+    tarifs: () => other.reprice((e) => ({ ...price(e), cost: 3 })),
+    'journal vidé': () => other.commit('codex', { file: file('/a'), reset: true, events: [] }, price),
+  };
+  let version = check('vide');
+  for (const [what, run] of Object.entries(steps)) { run(); const next = check(what); assert.notEqual(next, version, what); version = next; }
+  // Un journal qui grandit sans un seul appel ne fait rien redessiner.
+  other.commit('codex', { file: { ...file('/a'), size: 2 }, events: [] }, price);
+  assert.equal(check('rien de neuf'), version);
+});
+
+test('en pause pendant une analyse : les chiffres restent lisibles, rien n’est résumé', () => {
+  const s = openStore(':memory:'), calls = () => overview(s, new URLSearchParams({ from: '2026-12-10', to: '2026-12-12' }), ctx).totals.calls;
+  s.commit('codex', { file: file('/a'), events: [ev('1', '2026-12-10')] }, price);
+  assert.equal(calls(), 1);
+  s.pause(true);
+  s.commit('codex', { file: file('/b'), events: [ev('2', '2026-12-10')] }, price);
+  assert.equal(calls(), 1);
+  s.refresh(true); // demandé exprès, après un import
+  assert.equal(calls(), 2);
+  s.commit('codex', { file: file('/c'), events: [ev('3', '2026-12-10')] }, price);
+  s.pause(false);
+  assert.equal(calls(), 3);
 });

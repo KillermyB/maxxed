@@ -1,6 +1,6 @@
 # Tarifs : sources, dates et choix
 
-Relevé du 27 décembre 2026, en USD par million de tokens. Données : `data/pricing.json`. Calcul : `src/pricing.js`.
+Relevé du 27 décembre 2026, et du 28 pour les autres fabricants, en USD par million de tokens. Données : `data/pricing.json`. Calcul : `src/pricing.js`.
 Les prix actuels ont été comparés un à un aux tableaux publiés par Anthropic, OpenAI et Google.
 
 ## Sources
@@ -19,6 +19,13 @@ Les prix actuels ont été comparés un à un aux tableaux publiés par Anthropi
 | Gemini 2.5 Pro, 2.5 Flash et 3.5 Flash, retirés du tableau de l'API | https://cloud.google.com/vertex-ai/generative-ai/pricing |
 | Changements de prix et redirections Gemini | https://ai.google.dev/gemini-api/docs/changelog |
 | Gemini Code Assist | https://cloud.google.com/products/gemini/pricing |
+| Kimi | https://platform.kimi.ai/docs/pricing/chat, et https://www.kimi.com/code/docs/en/kimi-code/models.html pour les noms de Kimi Code |
+| Qwen (région internationale, Singapour) | https://www.alibabacloud.com/help/en/model-studio/model-pricing et https://www.alibabacloud.com/help/en/model-studio/context-cache |
+| GLM | https://docs.z.ai/guides/overview/pricing |
+| DeepSeek | https://api-docs.deepseek.com/quick_start/pricing |
+| Grok | https://docs.x.ai/docs/models |
+| MiniMax | https://platform.minimax.io/docs/pricing/overview |
+| Mistral | une page par modèle, comme https://docs.mistral.ai/models/mistral-large-4-0 |
 | Abonnements Claude | https://claude.com/pricing |
 | Abonnements ChatGPT | https://learn.chatgpt.com/docs/pricing et https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers |
 | Auto-review gratuit avec un compte ChatGPT | https://help.openai.com/en/articles/12642688-chatgpt-rate-card-for-plus-pro-and-business |
@@ -68,6 +75,20 @@ Le champ `costUSD` des journaux Claude Code permet de recalculer les prix qu'il 
 - **`gemini-3.5-flash`** : prix de Google Cloud. L'API Gemini redirige ce modèle vers 3.6 Flash depuis octobre 2026, sans préciser le prix facturé.
 
 Les alias suivent les redirections de Google : `gemini-3-pro-preview` vers 3.1 Pro (9 mars 2026), `gemini-3.7-flash` vers 3.8 Flash, `gemini-4-argon` vers Carbon. Gemma 4 n'a qu'un niveau gratuit : sans tarif.
+
+Antigravity donne ses propres noms aux modèles : `gemini-3-flash-agent` (3.5 Flash), `gemini-pro-orchestrator` (Carbon), `gemini-flash-worker-agy` (Hydrogen), `claude-opus-4-6-thinking`… Google n'en publie pas la liste : ces alias viennent de [tokscale](https://github.com/junhoyeo/tokscale).
+
+## Kimi, Qwen, GLM, DeepSeek, Grok, MiniMax et Mistral
+
+Seuls les prix du 28 décembre 2026 sont connus : un usage plus ancien est compté au même prix. Le cache écrit vaut l'entrée quand le fabricant n'annonce pas de supplément.
+
+- **Kimi Code** : `kimi-for-coding` désigne K2.8 Preview, sans tarif publié. Il est compté au prix de K2.7 Code, qui portait ce nom avant, et marqué approximatif.
+- **Qwen** : prix affichés, sans les remises temporaires. Cache lu à 10 % de l'entrée et écrit à 125 %, ce que demande Qwen Code. Un cache automatique coûte 20 %. Pour Qwen4 Max, Qwen3.8 Max et Qwen3.8 Flash, Alibaba ne montre le prix du cache que dans sa console : il vient des prix d'Alibaba chez [OpenRouter](https://openrouter.ai/qwen/qwen4-max), et ces modèles sont marqués approximatifs. Qwen3.7 Flash a trois paliers, dont deux sont suivis.
+- **DeepSeek** : prix des heures creuses, marqué approximatif. Il double de 1 h à 4 h et de 6 h à 10 h UTC en semaine.
+- **Grok** : tarif long dès 200 000 tokens. **MiniMax M3** : au-dessus de 512 000.
+- **Mistral Medium 3.5** : retiré de la page des modèles. Le prix est celui que Mistral a inscrit dans [Mistral Vibe](https://github.com/mistralai/mistral-vibe/blob/main/vibe/core/config/_migration.py), sans remise de cache.
+- **Mistral Small 4** : la page ne donne pas le prix du cache, repris d'OpenRouter.
+- **Sans tarif, faute de prix officiel** : Mistral 5 Flash, Devstral 2, les anciens Kimi K2, MiniMax M2, Qwen3 Coder, GPT-OSS, et les modèles gratuits.
 
 ## Modèles de 2025
 

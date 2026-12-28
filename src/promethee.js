@@ -12,9 +12,15 @@ const MORNING = 4; // heure à partir de laquelle la veille est finie : une sess
 const SYMBOL = { USD: '$', CHF: 'CHF', EUR: '€' }, SP = '\u00a0';
 
 /** « Maxxed : 3 h 10 de focus, 142 $ de tokens pendant ce temps (45 $/h), 180 $ sur la journée. » Ni projet, ni titre. null sans focus. */
-export function report({ seconds, cost, perHour, dayCost }, { displayCurrency, fxRate }) {
+export function report({ seconds, cost, perHour, dayCost }, { displayCurrency, fxRate, language }) {
   const minutes = Math.round(seconds / 60);
   if (!minutes) return null;
+  if (language === 'en') {
+    const sign = displayCurrency === 'CHF' ? `CHF${SP}` : SYMBOL[displayCurrency], hours = Math.floor(minutes / 60);
+    const money = (usd) => { const v = usd * fxRate; return sign + new Intl.NumberFormat('en-US', v >= 10 || !v ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v); };
+    const time = [hours && `${hours}h`, (minutes % 60 || !hours) && `${minutes % 60}m`].filter(Boolean).join(SP);
+    return `Maxxed: ${time} of focus, ${money(cost)} of tokens during that time${perHour ? ` (${money(perHour)}/h)` : ''}, ${money(dayCost)} over the day.`;
+  }
   const money = (usd) => { const v = usd * fxRate; return new Intl.NumberFormat('fr-FR', v >= 10 || !v ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v) + SP + SYMBOL[displayCurrency]; };
   const time = minutes < 60 ? `${minutes}${SP}min` : `${Math.floor(minutes / 60)}${SP}h${SP}${String(minutes % 60).padStart(2, '0')}`;
   return `Maxxed${SP}: ${time} de focus, ${money(cost)} de tokens pendant ce temps${perHour ? ` (${money(perHour)}/h)` : ''}, ${money(dayCost)} sur la journée.`;
@@ -30,7 +36,7 @@ function clean(s) {
 
 /** La note d'un jour contient-elle déjà un bilan ? La date se lit dans la note ; sans date du tout, on suppose que oui plutôt que d'écrire deux fois. */
 export function mentions(node, day, date = null) {
-  if (typeof node === 'string') return (date ?? day) === day && /Maxxed\s:.* de focus/.test(node);
+  if (typeof node === 'string') return (date ?? day) === day && /Maxxed(\s:.* de|:.* of) focus/.test(node);
   if (node === null || typeof node !== 'object') return false;
   if (!Array.isArray(node)) {
     const own = Object.values(node).find((v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v)), ms = Object.entries(node).find(([k, v]) => k.endsWith('_ms') && Number.isFinite(v))?.[1];
@@ -39,9 +45,9 @@ export function mentions(node, day, date = null) {
   return Object.values(node).some((v) => mentions(v, day, date));
 }
 
-/** `scan()` : { scanning, lastScan } de la lecture des journaux. `now` : horloge, avancée par les tests. */
-export function openPromethee({ store, settings, scan, now = Date.now }) {
-  const { db } = store, focus = openFocus(store, () => scan().scanning);
+/** `pricing()` : les tarifs du moment. `scan()` : { scanning, lastScan } de la lecture des journaux. `now` : horloge, avancée par les tests. */
+export function openPromethee({ store, settings, pricing, scan, now = Date.now }) {
+  const { db } = store, focus = openFocus(store, pricing, () => scan().scanning);
   db.exec('PRAGMA secure_delete=ON'); // un titre corrigé ou effacé ne reste pas lisible dans les pages libres de la base
   db.exec('CREATE TABLE IF NOT EXISTS focus_notes (day TEXT PRIMARY KEY, state TEXT, at INTEGER) WITHOUT ROWID');
   const st = {
@@ -123,7 +129,8 @@ export function openPromethee({ store, settings, scan, now = Date.now }) {
   }
   const sync = () => (syncing ??= run().finally(() => { syncing = null; }));
 
-  const day = (date) => focus.read(new URLSearchParams({ from: date, to: date }), new Date(now())).totals;
+  // Ce qui part dans une note est mesuré : rien du cloud, dont le montant et l'heure sont estimés.
+  const day = (date) => focus.read(new URLSearchParams({ from: date, to: date, cloud: 0 }), new Date(now())).totals;
 
   /** Le bilan de la veille : une seule tentative par jour. Une réponse perdue ne se renvoie pas, mieux vaut un bilan en moins qu'en double. */
   async function daily(still) {

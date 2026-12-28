@@ -31,7 +31,7 @@ function story(F) {
 }
 
 export default {
-  id: 'multiple', name: 'Multiple', pitch: 'Combien de fois je rembourse mes abonnements', length: 7, ready: 3.4,
+  id: 'multiple', theme: 'total', name: 'Multiple', pitch: 'Combien de fois je rembourse mes abonnements', length: 7, ready: 3.4,
   draw(s, F, t) {
     const { w, h, C, wide, format, g } = s, S = (F.story ??= story(F));
     const R = { large: { x: 668, y: 122, w: 556, h: 482 }, carre: { x: 72, y: 668, w: 936, h: 274 }, haut: { x: 72, y: 930, w: 936, h: 740 } }[format];

@@ -15,11 +15,16 @@ Object.assign(globalThis, {
   window: { theme: { dark: false } }, getComputedStyle: () => ({ color: 'rgb(1, 2, 3)' }), matchMedia: () => ({ matches: false, addEventListener() {} }), Path2D: class {},
   ResizeObserver: class { observe() {} }, IntersectionObserver: class { observe() {} unobserve() {} }, localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
 });
-const { DESSINS, loopLength, loopTime, scene, START } = await import('../public/js/partage/dessins.js');
+const { DESSINS, designs, loopLength, loopTime, scene, START, THEMES } = await import('../public/js/partage/dessins.js');
+const { slices } = await import('../public/js/partage/focus.js');
 const { facts, fileName, rhythm, streak } = await import('../public/js/partage/faits.js');
 const { phrases } = await import('../public/js/partage/phrases.js');
 const { grid, place } = await import('../public/js/partage/jours.js');
 const { TAILLES } = await import('../public/js/partage/toile.js');
+const { peak } = await import('../public/js/partage/cadran.js');
+const { duel } = await import('../public/js/partage/duel.js');
+const { perBook, shelve, ROMAN } = await import('../public/js/partage/romans.js');
+const { png } = await import('../public/js/partage/png.js');
 const { bare } = await import('../public/js/partage/fabrique.js');
 const { mp4, undate } = await import('../public/js/partage/mp4.js');
 const { gif, lzw, palette } = await import('../public/js/partage/gif.js');
@@ -34,22 +39,22 @@ function usage({ days = 30, k = 1, paid = [20, 100], only = false } = {}) {
   const total = (key) => daily.reduce((n, d) => n + (d.bySource[key]?.cost ?? 0), 0), claude = total('claude-code'), codex = total('codex'), cost = claude + codex;
   const sub = (provider, monthlyUsd, apiCost) => ({ provider, monthlyUsd, periodUsd: monthlyUsd && (monthlyUsd * days) / 30, apiCost, ratio: monthlyUsd ? apiCost / ((monthlyUsd * days) / 30) : null });
   const main = {
-    range: { from: day(0), to: day(days - 1), days }, totals: { cost, tokens: cost * 1e6, calls: 420 }, daily, heatmap: [[1, 9, cost]], cloud: { included: false, cost: 0 },
+    range: { from: day(0), to: day(days - 1), days }, totals: { cost, tokens: cost * 1e6, calls: 420 }, daily, heatmap: [[1, 9, cost * 0.5], [2, 9, cost * 0.1], [3, 14, cost * 0.3], [4, 23, cost * 0.1]], cloud: { included: false, cost: 0 },
     bySource: [{ key: 'claude-code', label: 'Claude Code', cost: claude, tokens: claude * 1e6 }, ...(codex ? [{ key: 'codex', label: 'Codex', cost: codex, tokens: codex * 1e6 }] : [])],
-    byModel: [{ label: 'Claude Opus 5.5', cost: claude }, { label: 'GPT-6 Astra', cost: codex }], byProject: SECRETS.map((s) => ({ key: s, label: s, cost: cost / 2 })),
+    byModel: [{ label: 'Claude Opus 5.5', cost: claude, provider: 'anthropic' }, { label: 'GPT-6 Astra', cost: codex, provider: 'openai' }], byProject: SECRETS.map((s) => ({ key: s, label: s, cost: cost / 2 })),
     subscriptions: [sub('openai', paid[0], codex), sub('anthropic', paid[1], claude)],
   };
   return { main, base: main };
 }
 const CASES = { mois: usage(), jour: usage({ days: 1 }), semaine: usage({ days: 7 }), trimestre: usage({ days: 90 }), annee: usage({ days: 365 }), 'montants énormes': usage({ k: 90000 }), 'sous le prix payé': usage({ k: 0.2 }), 'sans abonnement': usage({ paid: [null, null] }), 'un seul fournisseur': usage({ only: true, paid: [null, 100] }), 'presque rien': usage({ days: 1, k: 0.0004 }) };
 const spoken = (paint) => { said.length = 0; paint(); return said.join('').replace(/\s/g, ''); };
-const every = (fn) => { for (const d of DESSINS) for (const format in TAILLES) for (const light of [true, false]) fn(d, { format, light }, `${d.id}, ${format}, ${light ? 'clair' : 'sombre'}`); };
+const every = (fn, data = CASES.mois) => { for (const d of designs(data)) for (const format in TAILLES) for (const light of [true, false]) fn(d, { format, light }, `${d.id}, ${format}, ${light ? 'clair' : 'sombre'}`); };
 
 test('dessins : chaque cas limite se dessine, à tout instant, sans nombre impossible', () => {
   for (const [name, data] of Object.entries(CASES)) every((d, o, label) => {
     const s = scene(d, data, { ...o, name: 'Camille' });
     for (const t of [0, START, 0.5, 1, 1.7, 3, d.ready, d.length]) assert.doesNotThrow(() => s.paint(context(), t), `${name} : ${label} à ${t} s`);
-  });
+  }, data);
 });
 
 test('vie privée : aucun vrai nom de projet, aucun montant masqué, prénom seulement si voulu', () => {
@@ -81,6 +86,12 @@ test('durées : la vidéo tient entre 6 et 10 s avec une fin posée, et la boucl
     assert.equal(loopTime(d, 0), d.length); assert.equal(loopTime(d, end - 0.01), d.length);
     for (let t = 0; t < end; t += 0.04) assert.ok(loopTime(d, t) >= START - 1e-9 && loopTime(d, t) <= d.length);
   }
+});
+
+test('chaque dessin a son thème, et un thème tient en quatre vignettes', () => {
+  const known = THEMES.map(([k]) => k);
+  for (const d of DESSINS) assert.ok(known.includes(d.theme), d.id);
+  for (const k of known) { const n = DESSINS.filter((d) => d.theme === k).length; assert.ok(n > 0 && n <= 4, `${k} : ${n}`); }
 });
 
 test('nom du fichier : le dessin et la période, rien d’autre', () => {
@@ -164,6 +175,35 @@ test('PNG : seuls les pixels et leur espace de couleur restent', async () => {
   assert.deepEqual(out, Buffer.concat([sign, chunk('IHDR', 13), chunk('sRGB', 1), chunk('IDAT', 40), chunk('IEND', 0)]));
 });
 
+test('PNG à palette : les aplats sont exacts, une photo est refusée', async () => {
+  const { inflateSync, crc32 } = await import('node:zlib'), W = 300, H = 80, flat = [[217, 119, 87], [16, 163, 127], [19, 19, 17]], px = picture(W, H, (x, y) => flat[(x >> 5) + (y >> 4) & 1 ? 2 : x > 150 ? 1 : 0]);
+  const out = Buffer.concat(await png(px, W, H)), parts = {};
+  for (let at = 8; at < out.length;) { const n = out.readUInt32BE(at), type = out.toString('latin1', at + 4, at + 8); assert.equal(out.readUInt32BE(at + 8 + n), crc32(out.subarray(at + 4, at + 8 + n)), type); parts[type] = out.subarray(at + 8, at + 8 + n); at += 12 + n; }
+  assert.deepEqual(Object.keys(parts), ['IHDR', 'sRGB', 'PLTE', 'IDAT', 'IEND']); assert.deepEqual([parts.IHDR.readUInt32BE(0), parts.IHDR.readUInt32BE(4), parts.IHDR[8], parts.IHDR[9]], [W, H, 8, 3]);
+  const raw = inflateSync(parts.IDAT);
+  for (let y = 0; y < H; y++) { assert.equal(raw[y * (W + 1)], 0); for (let x = 0; x < W; x++) { const c = raw[y * (W + 1) + 1 + x] * 3, i = (y * W + x) * 4; assert.deepEqual([...parts.PLTE.subarray(c, c + 3)], [px[i], px[i + 1], px[i + 2]]); } }
+  let s = 7; const noise = picture(256, 128, () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return [s >> 8 & 255, s >> 16 & 255, s >> 20 & 255]; });
+  assert.equal(await png(noise, 256, 128), null);
+});
+
+test('cadran, duel et romans : les chiffres annoncés sont ceux des données', () => {
+  const F = facts(CASES.mois), p = peak(F.clock);
+  assert.equal(p.best.hour, 9); assert.ok(Math.abs(p.share - 0.6) < 1e-9 && Math.abs(p.night - 0.1) < 1e-9);
+  const d = duel(F, 40), all = d.rows.reduce((n, r) => n + r.a + r.b, 0);
+  assert.equal(d.a.name, 'Claude'); assert.ok(d.part > 50 && Math.abs(all - F.total) < 1e-6); assert.equal(duel(F, 40).rows.length, 30);
+  assert.deepEqual([...F.models[0]].slice(0, 1).concat(F.models.map((m) => m[2])), ['Claude Opus 5.5', 's-claude', 's-codex']);
+  for (const n of [10, 91, 250, 18844, 5e6]) assert.ok(n / perBook(n) <= 90 && (n < 90 || n / perBook(n) >= 24), `${n}`);
+  for (const [n, shelves] of [[1, 1], [7, 2], [38, 3], [90, 3]]) for (const b of shelve(n, shelves, 584)) assert.ok(b.shelf < shelves && b.x >= 0 && b.x + b.w <= 584 + 1e-6 && b.w > 0);
+  const ids = (data) => designs(data).map((x) => x.id);
+  assert.ok(!ids(CASES['un seul fournisseur']).includes('duel') && !ids(CASES['presque rien']).includes('romans') && ids(CASES.mois).includes('romans'));
+  assert.ok(spoken(() => scene(DESSINS.find((x) => x.id === 'romans'), CASES.mois).paint(context(), 6)).includes(Math.round(F.rawTokens / ROMAN).toLocaleString('fr-FR').replace(/\s/g, '')));
+});
+
+test('une couche fixe se dessine sur son propre canvas', () => {
+  // Sinon elle n'apparaît que sur la première image du film.
+  every((d, o, label) => { const s = scene(d, CASES.mois, o); let n = 0; const count = () => { n = 0; const g = context(); return new Proxy(g, { get: (t, k) => (k === 'fill' ? () => { n++; } : t[k]), set: (t, k, v) => { t[k] = v; return true; } }); }; s.paint(count(), 5); const first = n; s.paint(count(), 5); assert.equal(n, first, label); });
+});
+
 function unlzw(data, min = 8) {
   const out = []; let size = min + 1, bits = 0, held = 0, table, before = null; const reset = () => { table = Array.from({ length: 258 }, (_, i) => (i < 256 ? [i] : [])); size = 9; before = null; }; reset();
   for (const byte of data) { held |= byte << bits; bits += 8;
@@ -215,13 +255,79 @@ test('la phrase à partager : des chiffres de la période, jamais un projet, auc
   state.periode = '30j';
   for (const design of DESSINS.map((x) => x.id)) for (const amounts of [true, false]) {
     const alone = phrases(facts(data, { amounts }), { design, days }), linked = phrases(facts(data, { amounts }), { design, focus, days });
-    assert.ok(alone.length >= 3 && linked.length === alone.length + 1, design);
-    assert.match(linked[0], /3\sh\s10 de focus/);
+    assert.ok(alone.length >= 8 && linked.length === alone.length + (amounts ? 6 : 2), design);
+    assert.equal(new Set(linked).size, linked.length);
+    assert.ok(linked.mine > 0, design);
+    if (design === 'focus') assert.match(linked[0], /3\sh\s10 de focus/);
     for (const text of [...alone, ...linked]) {
-      assert.ok(text.endsWith('https://maxxed-app.vercel.app') && !/undefined|NaN|null|Infinity/.test(text), text);
+      assert.ok(text.endsWith('\n\nCompté sur mon Mac avec Maxxed : https://maxxed-app.vercel.app') && !/undefined|NaN|null|Infinity/.test(text), text);
+      assert.ok(text.indexOf('\n') < 125, `trop longue : ${text}`);
       assert.ok(!SECRETS.some((s) => text.includes(s)), text);
       if (!amounts) assert.ok(!text.includes('$'), text);
     }
   }
   assert.match(phrases(facts(data), { design: 'ticket', days })[0], /^L’addition/);
+});
+
+test('l’image focus : seulement avec Promethee, aux bonnes heures, sans titre de tâche', () => {
+  const task = 'Appeler le notaire', at = (d, hr) => +new Date(2026, 0, d, hr), totals = { seconds: 11400, cost: 142, tokens: 9e7, perHour: 44.8, dayCost: 180, sessions: 2 };
+  const sessions = [{ id: 'b', task, start: at(1, 14), end: at(1, 16), seconds: 6600 }, { id: 'a', task, start: at(1, 9), end: +new Date(2026, 0, 1, 10, 30), seconds: 4800 }];
+  const spread = (days) => Array.from({ length: days }, (_, i) => ({ date: '', seconds: i % 3 ? 5000 : 0 }));
+  const one = { ...usage({ days: 1 }), focus: { totals, sessions, daily: [{ date: '', seconds: 11400 }] } }, month = { ...usage(), focus: { totals, sessions, daily: spread(30) } };
+  const parse = (d) => { d.main.range.from = d.main.range.to = '2026-01-01'; d.main.heatmap = [[3, 9, d.main.totals.cost]]; return d; }; parse(one);
+  assert.ok(!designs(usage()).some((d) => d.id === 'focus'));
+  assert.ok(!designs({ ...usage(), focus: { totals: { ...totals, seconds: 0 }, sessions: [], daily: spread(30) } }).some((d) => d.id === 'focus'));
+  assert.deepEqual(facts(one).focus.spans, [[14, 16], [9, 10.5]]);
+  assert.deepEqual([slices(facts(one), 90).a, slices(facts(one), 90).z], [9, 17]);
+  assert.equal(slices(facts({ ...usage({ days: 365 }), focus: { totals, sessions, daily: spread(365) } }), 60).list.reduce((n, b) => n + b.seconds, 0), spread(365).reduce((n, d) => n + d.seconds, 0));
+  for (const data of [one, month]) {
+    const focus = designs(data).find((d) => d.id === 'focus');
+    for (const format in TAILLES) for (const amounts of [true, false]) for (const t of [0, START, 0.8, 1.6, 2.6, focus.ready, focus.length]) {
+      const text = spoken(() => scene(focus, data, { format, amounts, name: 'Camille' }).paint(context(), t));
+      assert.ok(!text.includes(task.replace(/\s/g, '')) && !SECRETS.some((x) => text.includes(x)), text);
+      if (!amounts) assert.ok(!text.includes('$'), text);
+      if (t === focus.length) assert.ok(text.includes('defocus') && text.includes('3h10') && text.includes('Promethee'), text);
+    }
+  }
+});
+
+test('avatar composé : ses cases, ses colonnes et ses yeux se relisent, le reste retombe sur un jeton', async () => {
+  const { EYES, JETONS, jetonOf, tint } = await import('../public/js/jeton.js');
+  const cells = Array(91).fill(0); cells[3 * 13 + 4] = 3; cells[3 * 13] = 1;
+  const j = jetonOf(`carreaux:${cells.join('')}:3`);
+  assert.deepEqual([j.cols, j.eyes], [[0, 0, 0, 5, 0, 0, 0], EYES[3]]);
+  assert.deepEqual([[3, 4, 5], [3, 0, 5], [3, 1, 5], [3, 4, 2]].map(([c, r, level]) => tint(j, { c, r }, level)), ['s-claude', 'encre', 'eteinte', 'eteinte']);
+  assert.equal(jetonOf('carreaux:12:3'), JETONS[0]);
+});
+
+test('quotas : une ligne courte, le détail à part', async () => {
+  document.getElementById = element;
+  const { quotaText } = await import('../public/js/views.js'), H = 36e5, now = new Date(2026, 11, 28, 12).getTime(), flat = (s) => s.replace(/[\u00a0\u202f]/g, ' ');
+  const week = { minutes: 7 * 1440, at: now, used: 20, resetsAt: now + 96 * H };
+  assert.equal(flat(quotaText(week, now).short), 'encore 4 jours');
+  const fast = quotaText({ ...week, used: 80 }, now);
+  assert.match(flat(fast.short), /^plein dans .+, à ce rythme$/);
+  assert.deepEqual(fast.rows.map(([k]) => k), ['Remise à zéro', 'À ce rythme', 'Temps passé, le trait', 'Relevé']);
+  assert.deepEqual([quotaText({ ...week, resetsAt: now - H }, now).short, quotaText({ at: now }, now).short], ['remis à zéro', 'cloud compris']);
+});
+
+test('abonnements : un service non lu compte dans ce qu’on paie, pas dans le multiple', async () => {
+  const { balance } = await import('../public/js/sources.js');
+  const b = balance([{ monthlyUsd: 100, periodUsd: 100, apiCost: 500 }, { monthlyUsd: 20, periodUsd: 20, apiCost: 0, readable: false }, { monthlyUsd: 0, periodUsd: 0, apiCost: 9 }]);
+  assert.deepEqual([b.paid, b.covered, b.ratio, b.apart, b.paying.length], [100, 500, 5, 20, 1]);
+});
+
+test('pas des graphiques : semaines du lundi, mois du calendrier, le choix tenu quand il a un sens', async () => {
+  const { bins, chosen, columnsFor, spanLabel, steps } = await import('../public/js/temps.js'), { state } = await import('../public/js/state.js'), { addDays } = await import('../public/js/format.js');
+  const daily = Array.from({ length: 92 }, (_, i) => ({ date: addDays('2026-09-28', i), bySource: { codex: { cost: 1, tokens: 10 } } })), sum = (list) => list.reduce((n, b) => n + b.by.codex.cost, 0);
+  const weeks = bins(daily, 20), months = bins(daily, 5);
+  assert.deepEqual([weeks.step, weeks.length, weeks[0].from, weeks[0].to, weeks.at(-1).from, sum(weeks)], ['semaine', 14, '2026-09-28', '2026-10-04', '2026-12-28', 92]);
+  assert.deepEqual([months.step, months.map((b) => b.from), sum(months), bins(daily, 200).length], ['mois', ['2026-09-28', '2026-10-01', '2026-11-01', '2026-12-01'], 92, 92]);
+  assert.deepEqual([bins(daily, 2).length <= 3, sum(bins(daily, 2))], [true, 92], 'rien ne se perd quand même les mois ne tiennent pas');
+  assert.deepEqual([spanLabel(months[1]), spanLabel(weeks[0]), spanLabel(daily.map((d) => ({ from: d.date, to: d.date }))[0])], ['octobre 2026', '28 sept. au 4 oct. 2026', 'lundi, 28 septembre 2026']);
+  assert.deepEqual([steps(daily).length, steps(daily.slice(-7)).length, steps(daily.slice(-30)).length], [3, 1, 2]);
+  try {
+    state.pas = 'jour'; assert.equal(columnsFor(daily, 20).length, 92, 'le jour choisi reste, on feuillette');
+    state.pas = 'mois'; assert.deepEqual([chosen(daily), chosen(daily.slice(-7))], ['mois', '']);
+  } finally { state.pas = ''; }
 });

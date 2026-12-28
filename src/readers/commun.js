@@ -1,11 +1,12 @@
 // Ce que partagent les lecteurs. Voir docs/COUVERTURE-*.md.
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { open, readFile, readdir, realpath, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
-import { BroadcastChannel } from 'node:worker_threads';
+import { BroadcastChannel, isMainThread } from 'node:worker_threads';
+import { gunzipSync, zstdDecompressSync } from 'node:zlib';
 
 export const num = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
 export const plural = (n, one, many) => `${n.toLocaleString('fr-FR')} ${n > 1 ? many : one}`;
@@ -22,22 +23,27 @@ const absent = (e) => ['ENOENT', 'ENOTDIR', 'ELOOP'].includes(e.code);
 export const folders = (dir, closed) => readdir(dir, { withFileTypes: true })
   .then((l) => l.filter((d) => d.isDirectory()).map((d) => d.name), (e) => { if (!absent(e)) closed?.add(dir); return []; });
 
+// L'analyse a son propre fil et n'y fait attendre personne : elle regarde les fichiers directement, moins cher que par des promesses.
+const LOOK = isMainThread ? { realpath, readdir, stat }
+  : { realpath: async (p) => realpathSync.native(p), readdir: async (p, o) => readdirSync(p, o), stat: async (p) => statSync(p) };
+
 /**
  * Fichiers sous dir dont le chemin relatif répond à wanted, dans l'ordre des noms. Le parcours va dossier par dossier :
  * celui qui refuse la lecture est noté dans closed, les autres sont lus. seen : dossiers déjà parcourus, liens compris.
  */
 export async function listFiles(dir, wanted, { deep = true, closed = new Set(), seen = new Set() } = {}) {
   const out = [];
-  const visit = async (folder, rel) => {
+  // real : le vrai chemin, déjà connu pour un dossier ordinaire ; seuls le départ et les liens sont à résoudre
+  const visit = async (folder, rel, real) => {
     const refused = (e) => { if (!absent(e)) closed.add(folder); return null; };
-    const real = await realpath(folder).catch(refused);
+    real ??= await LOOK.realpath(folder).catch(refused);
     if (!real || seen.has(real)) return;
     seen.add(real);
-    for (const d of await readdir(folder, { withFileTypes: true }).catch(refused) ?? []) {
+    for (const d of await LOOK.readdir(folder, { withFileTypes: true }).catch(refused) ?? []) {
       const path = join(folder, d.name), name = rel + d.name;
       if (d.isFile() && !wanted.test(name)) continue;
-      const s = d.isDirectory() ? d : await stat(path).catch(refused);
-      if (s?.isDirectory()) { if (deep) await visit(path, `${name}/`); }
+      const s = d.isDirectory() ? d : await LOOK.stat(path).catch(refused);
+      if (s?.isDirectory()) { if (deep) await visit(path, `${name}/`, s === d ? join(real, d.name) : null); }
       else if (s?.isFile() && wanted.test(name)) out.push({ path, rel: name, size: s.size, mtimeMs: s.mtimeMs });
     }
   };
@@ -103,35 +109,52 @@ export function gaps(skipped, closed) {
 
 // --- Journaux des autres agents -----------------------------------------------
 
+// Un journal archivé et compressé ne grandit plus : il est lu d'un bloc
+const unpack = { gz: gunzipSync, zst: zstdDecompressSync };
+function* packedLines(bytes, open, size) {
+  const text = open(bytes, { maxOutputLength: 1 << 29 });
+  for (let from = 0, nl; from < text.length; from = nl + 1) {
+    nl = text.indexOf(10, from);
+    if (nl === -1) nl = text.length;
+    yield { line: text.subarray(from, nl), end: size };
+  }
+}
+
+/** Un journal lu par une version corrigée d'un lecteur doit l'être de nouveau en entier. */
+export const outdated = (old, version) => Boolean(old) && old.carry?.v !== version;
+
 /**
  * Lit un journal par session, en reprenant là où la dernière lecture s'est arrêtée. Un .json est un document entier.
  * wanted : une ligne sans aucun de ces textes est écartée sans être analysée ; start(f) : état neuf d'un journal ;
- * consume(d, c, push) : une ligne analysée.
- * Jamais de reset : ces agents réécrivent parfois un journal sans tous ses messages, alors que les appels ont eu lieu.
+ * consume(d, c, push) : une ligne analysée ; push.forget() oublie ce que cette lecture a trouvé jusque-là.
+ * version : à changer quand une correction doit s'appliquer aux journaux déjà lus. Ils sont alors relus en entier et remplacés.
+ * Sinon, jamais de reset : ces agents réécrivent parfois un journal sans tous ses messages, alors que les appels ont eu lieu.
  * Leurs identifiants stables suffisent à ne rien compter deux fois.
  */
-export async function* scanJournals({ files, list, onProgress, onSkip, wanted, start, consume }) {
+export async function* scanJournals({ files, list, onProgress, onSkip, wanted, start, consume, version }) {
   const marks = wanted.map((w) => Buffer.from(w));
-  const todo = list.filter((f) => { const p = files.get(f.path); return !p || p.size !== f.size || p.mtimeMs !== f.mtimeMs; });
+  const todo = list.filter((f) => { const p = files.get(f.path); return !p || p.size !== f.size || p.mtimeMs !== f.mtimeMs || outdated(p, version); });
   const total = todo.reduce((s, f) => s + f.size, 0);
   let done = 0;
   onProgress({ done, total });
   for (const f of todo) {
-    const old = files.get(f.path), whole = f.path.endsWith('.json');
-    const events = new Map();
+    const old = files.get(f.path), again = outdated(old, version), packed = unpack[f.path.split('.').pop()], whole = f.path.endsWith('.json') || Boolean(packed);
+    const events = new Map(), push = (e) => events.set(e.id, e);
+    push.forget = () => events.clear();
     let c, offset = 0;
     try {
-      if (!whole && old?.carry && f.size >= old.offset && await tailHash(f.path, old.offset) === old.carry.tail) {
+      if (!whole && !again && old?.carry && f.size >= old.offset && await tailHash(f.path, old.offset) === old.carry.tail) {
         c = structuredClone(old.carry);
         offset = old.offset;
       } else c = start(f);
-      for await (const { line, end } of whole ? [{ line: await readFile(f.path), end: f.size }] : completeLines(f.path, offset, f.size, () => {})) {
+      for await (const { line, end } of packed ? packedLines(await readFile(f.path), packed, f.size) : whole ? [{ line: await readFile(f.path), end: f.size }] : completeLines(f.path, offset, f.size, () => {})) {
         offset = end;
         if (!marks.some((w) => line.includes(w))) continue;
         let d;
         try { d = JSON.parse(line.toString('utf8')); } catch { continue; }
-        if (d && typeof d === 'object') consume(d, c, (e) => events.set(e.id, e));
+        if (d && typeof d === 'object') consume(d, c, push);
       }
+      if (version) c.v = version;
       if (!whole) c.tail = await tailHash(f.path, offset);
     } catch (e) {
       if (!absent(e)) onSkip(); // illisible ou anormal : réessayé au prochain passage, sans arrêter les autres
@@ -139,7 +162,7 @@ export async function* scanJournals({ files, list, onProgress, onSkip, wanted, s
     }
     onProgress({ done: done += f.size, total });
     const sessionTitle = c.name ?? c.first ?? null;
-    yield { file: { path: f.path, size: f.size, mtimeMs: f.mtimeMs, offset, carry: c }, reset: false, events: [...events.values()].map((e) => ({ ...e, sessionTitle })) };
+    yield { file: { path: f.path, size: f.size, mtimeMs: f.mtimeMs, offset, carry: c }, reset: again, events: [...events.values()].map((e) => ({ ...e, sessionTitle })) };
   }
 }
 

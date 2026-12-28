@@ -1,6 +1,6 @@
 // Mode anonyme : les vrais noms sont remplacés dès la réponse du service local, avant tout affichage.
 // La table de correspondance reste dans ce navigateur pour que « Projet 3 » désigne toujours le même projet.
-const ON = 'tmt.anonyme', NAMES = 'tmt.noms', ALIAS = /^Projet (\d+)$/;
+const ON = 'tmt.anonyme', NAMES = 'tmt.noms', ALIAS = /^Proje(?:t|ct) (\d+)$/;
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch { /* stockage indisponible : vaut pour cette fenêtre */ } };
 
@@ -19,9 +19,9 @@ export function alias(name) {
 }
 export const real = (label) => names[ALIAS.exec(label ?? '')?.[1] - 1] ?? label;
 /** Nom de projet venu de l'adresse : jamais un vrai nom quand le mode est actif. */
-export const safeProject = (p) => (active ? (ALIAS.test(p) ? p : '') : real(p));
+export const safeProject = (p) => (active ? (ALIAS.test(p) ? (names.includes(real(p)) ? alias(real(p)) : p) : '') : real(p));
 
-const tasks = new Map();
+const titles = new Map();
 const number = (id) => { if (!ids.has(id)) ids.set(id, ids.size + 1); return ids.get(id); };
 export const mask = {
   overview(o) {
@@ -33,8 +33,8 @@ export const mask = {
     return r;
   },
   focus(r) {
-    const task = (t) => { if (!t?.trim()) return t; if (!tasks.has(t)) tasks.set(t, tasks.size + 1); return `Tâche ${tasks.get(t)}`; };
-    if (active) for (const s of r.sessions) { s.task = task(s.task); for (const p of s.projects) p.label = alias(p.label); }
+    const title = (t) => { if (!t?.trim()) return t; if (!titles.has(t)) titles.set(t, titles.size + 1); return `Session ${titles.get(t)}`; };
+    if (active) for (const s of r.sessions) { s.task = title(s.task); for (const p of s.projects) p.label = alias(p.label); }
     return r;
   },
   groups(r) {

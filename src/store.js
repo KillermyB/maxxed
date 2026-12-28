@@ -1,14 +1,15 @@
 import { DatabaseSync } from 'node:sqlite';
-import { existsSync, mkdirSync, statfsSync } from 'node:fs';
+import { existsSync, mkdirSync, statfsSync, statSync } from 'node:fs';
 import { rename, rm, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { ownDirs } from './poste.js';
 
 /** L'app s'appelait TrackMyToken : ce dossier, s'il existe, garde l'historique de ceux qui l'avaient déjà. */
 export function dataDir() {
   if (process.env.TMT_DATA_DIR) return process.env.TMT_DATA_DIR;
-  const support = join(homedir(), 'Library/Application Support'), old = join(support, 'TrackMyToken');
-  return existsSync(old) ? old : join(support, 'Maxxed');
+  const dirs = ownDirs();
+  return existsSync(dirs[0]) ? dirs[0] : dirs.at(-1);
 }
 
 /** Remplace un fichier d'un coup : une coupure laisse l'ancien ou le nouveau, jamais une moitié. */
@@ -54,10 +55,16 @@ const SUMMARY = `SELECT day, hour, wd, source, provider, model, project, kind, s
   SUM(CASE WHEN priced=0 THEN input+cacheRead+cacheWrite5m+cacheWrite1h+output ELSE 0 END) unpricedTokens,
   MAX(approx) approx, MIN(priced) priced, SUM(quality='estimated') guesses
   FROM events`;
+export const SUMMARY_COLS = ['day', 'hour', 'wd', 'source', 'provider', 'model', 'project', 'kind', 'sessionId', 'start', 'end',
+  'cost', 'input', 'cacheRead', 'cacheWrite', 'output', 'reasoning', 'calls', 'pInput', 'pRead', 'pWrite', 'pOutput', 'pOther',
+  'cacheSavings', 'estimatedCost', 'unpricedTokens', 'approx', 'priced', 'guesses'];
 const GROUP = 'GROUP BY day, hour, wd, source, provider, model, project, kind, sessionId';
 
+export const TITLES = 'titres'; // à côté des jours, dans la table revisions
 // Avant, aucun agent de code n'existait : une date plus ancienne vient d'une horloge déréglée ou d'un export fautif.
 const OLDEST = +new Date(2020, 0, 1);
+// Un numéro qui monte à chaque jour résumé de nouveau : queries.js ne relit que ce qui a bougé.
+const REVISIONS = 'revisions (what TEXT PRIMARY KEY, n INTEGER NOT NULL) WITHOUT ROWID;';
 const SCHEMA = `
     PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;
     CREATE TABLE IF NOT EXISTS events (
@@ -83,7 +90,18 @@ const SCHEMA = `
 
 function connect(path, alone) {
   const db = new DatabaseSync(path, { timeout: 10_000 });
-  try { db.exec((alone ? 'PRAGMA locking_mode=EXCLUSIVE;' : '') + SCHEMA); return db; } catch (e) { db.close(); throw e; }
+  // Disque plein : rien ne peut plus être créé dans la base. Une version neuve de Maxxed garde alors sa table des révisions en mémoire.
+  try { db.exec(alone ? `PRAGMA locking_mode=EXCLUSIVE; PRAGMA temp_store=MEMORY; ${SCHEMA} CREATE TEMP TABLE ${REVISIONS}` : `${SCHEMA} CREATE TABLE IF NOT EXISTS ${REVISIONS} CREATE INDEX IF NOT EXISTS rev_n ON revisions(n);`); return db; } catch (e) { db.close(); throw e; }
+}
+
+/**
+ * Disque si plein que même le fichier -wal ne peut pas naître. Une base bien fermée n'en a plus besoin : elle est lue comme un fichier figé.
+ * S'il reste un -wal rempli, il porte des écritures que cette lecture ne verrait pas : elle est alors refusée.
+ */
+function frozen(path) {
+  if (statSync(`${path}-wal`, { throwIfNoEntry: false })?.size) return null;
+  const db = new DatabaseSync(new URL(`${pathToFileURL(path)}?immutable=1`), { readOnly: true });
+  try { db.exec(`PRAGMA temp_store=MEMORY; CREATE TEMP TABLE ${REVISIONS}`); return db; } catch (e) { db.close(); throw e; }
 }
 
 /** `alone` : sans fichier de travail à côté de la base, donc lisible sur un disque plein, mais fermée aux autres connexions. */
@@ -93,16 +111,19 @@ export function openStore(path = join(dataDir(), 'data.db'), { alone = false } =
   let db;
   // Deux copies lancées ensemble créent la base en même temps : SQLite répond parfois « verrouillée » sans attendre son délai.
   for (const start = Date.now(); !db;) try { db = connect(path, alone); } catch (e) {
+    if (alone && [8, 10, 13, 14].includes(e.errcode & 255) && (db = frozen(path))) break;
     const why = explain(e, dir);
     if (why.kind !== 'occupee' || Date.now() - start > 9000) throw why;
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
   }
+  // Lue comme un fichier figé, la base refuse toute écriture : la vraie cause est le disque.
+  const say = (e) => (alone && (e?.errcode & 255) === 8 ? told('pleine', e) : explain(e, dir));
   const st = {
     // À sortie égale, la version la plus récente gagne : une réponse est journalisée plusieurs fois pendant le flux.
     // Présente dans deux journaux, elle reste au premier lu : le second, celui de la session reprise, est le plus souvent réécrit.
     upsert: db.prepare(`INSERT INTO events (${COLS}) VALUES (${COLS.map(() => '?')})
       ON CONFLICT(id) DO UPDATE SET ${COLS.slice(1).filter((c) => c !== 'file').map((c) => `${c}=excluded.${c}`)} WHERE excluded.output >= events.output`),
-    title: db.prepare(`INSERT INTO sessions VALUES (?,?,?) ON CONFLICT(source,id) DO UPDATE SET title=excluded.title`),
+    title: db.prepare(`INSERT INTO sessions VALUES (?,?,?) ON CONFLICT(source,id) DO UPDATE SET title=excluded.title WHERE title IS NOT excluded.title`),
     wipe: db.prepare('DELETE FROM events WHERE file=?'),
     file: db.prepare('INSERT OR REPLACE INTO files VALUES (?,?,?,?,?,?)'),
     files: db.prepare('SELECT path,size,mtimeMs,offset,carry FROM files WHERE reader=?'),
@@ -113,9 +134,17 @@ export function openStore(path = join(dataDir(), 'data.db'), { alone = false } =
     clearDay: db.prepare('DELETE FROM summary WHERE day=?'),
     sumDay: db.prepare(`INSERT INTO summary ${SUMMARY} WHERE day=? ${GROUP}`),
     fresh: db.prepare('DELETE FROM stale_days WHERE day=?'),
+    revise: db.prepare('INSERT OR REPLACE INTO revisions SELECT ?, COALESCE(MAX(n), 0) + 1 FROM revisions'),
+    revised: db.prepare('SELECT what, n FROM revisions WHERE n>? ORDER BY n'),
+    titles: db.prepare('SELECT source, id, title FROM sessions'),
+    titleOf: db.prepare('SELECT title FROM sessions WHERE source=? AND id=?'),
     get: db.prepare('SELECT v FROM kv WHERE k=?'),
     set: db.prepare('INSERT OR REPLACE INTO kv VALUES (?,?)'),
   };
+  const cols = SUMMARY_COLS.map((c) => `"${c}"`);
+  const wholeSummary = db.prepare(`SELECT ${cols} FROM summary`), summaryOf = db.prepare(`SELECT ${cols} FROM summary WHERE day=?`);
+  for (const s of [wholeSummary, summaryOf]) s.setReturnArrays(true);
+  let paused = false;
   let writes = 0; // PRAGMA data_version ne voit que les écritures des autres connexions
   const tx = (fn) => {
     db.exec('BEGIN IMMEDIATE');
@@ -130,6 +159,7 @@ export function openStore(path = join(dataDir(), 'data.db'), { alone = false } =
   // Les jours touchés sont notés dans la même transaction que les événements, puis résumés à la lecture suivante.
   const addEvents = (events, file, costOf) => {
     const days = new Set();
+    let named = 0;
     for (const e of events) {
       if (!(e.ts >= OLDEST)) continue;
       const d = new Date(e.ts), was = st.dayOf.get(e.id)?.day;
@@ -139,9 +169,10 @@ export function openStore(path = join(dataDir(), 'data.db'), { alone = false } =
         e.model || 'inconnu', e.project || 'Sans projet', e.projectPath ?? null, e.sessionId || e.id, e.kind || 'main',
         ...NUM.map((k) => Math.max(0, Math.round(e[k] || 0))), e.speed || 'standard', e.quality || 'measured', file,
         ...costValues(costOf(e)));
-      if (e.sessionTitle) st.title.run(e.source, e.sessionId || e.id, String(e.sessionTitle).slice(0, 300));
+      if (e.sessionTitle) named += st.title.run(e.source, e.sessionId || e.id, String(e.sessionTitle).slice(0, 300)).changes;
     }
     for (const day of days) st.stale.run(day);
+    if (named) st.revise.run(TITLES);
   };
   const store = {
     db, tx,
@@ -155,11 +186,27 @@ export function openStore(path = join(dataDir(), 'data.db'), { alone = false } =
       addEvents(events, file.path, costOf);
       st.file.run(reader, file.path, file.size, file.mtimeMs, file.offset, file.carry ? JSON.stringify(file.carry) : null);
     }),
-    refresh: () => {
-      try { for (const { day } of st.anyStale.all()) tx(() => { st.clearDay.run(day); st.sumDay.run(day); st.fresh.run(day); }); } catch (e) {
-        if (!['pleine', 'occupee'].includes(explain(e, dir).kind)) throw e; // ce qui est déjà résumé reste lisible, le reste attend
+    // Les identifiants arrivent dans le désordre : avec les 2 Mo d'origine, chaque ajout à une grosse base la relit sur le disque.
+    // Un huitième de la base suffit, 64 Mo au plus : une petite base ne prend pas plus de mémoire qu'avant.
+    stretch: () => {
+      const { page_count: pages } = db.prepare('PRAGMA page_count').get(), { page_size: size } = db.prepare('PRAGMA page_size').get();
+      db.exec(`PRAGMA cache_size=-${Math.round(Math.min(65_536, Math.max(2000, (pages * size) / 8192)))}`);
+    },
+    // Entre deux analyses : rend la mémoire du cache, sans fermer la base.
+    rest: () => db.exec('PRAGMA shrink_memory'),
+    // Pendant une analyse, l'autre connexion écrit sans arrêt : attendre son tour ici figerait toutes les réponses. Elle résume elle-même à la fin.
+    pause: (on) => { paused = on; },
+    refresh: (now = false) => {
+      if (paused && !now) return;
+      try { for (const { day } of st.anyStale.all()) tx(() => { st.clearDay.run(day); st.sumDay.run(day); st.fresh.run(day); st.revise.run(day); }); } catch (e) {
+        if (!['pleine', 'occupee'].includes(say(e).kind)) throw e; // ce qui est déjà résumé reste lisible, le reste attend
       }
     },
+    // Ce qui a changé depuis la révision n : des jours, ou TITLES pour les titres de sessions.
+    revised: (n) => st.revised.all(n),
+    titles: () => st.titles.iterate(),
+    titleOf: (source, id) => st.titleOf.get(source, id)?.title ?? null,
+    summaryRows: (day = null) => (day === null ? wholeSummary.iterate() : summaryOf.iterate(day)),
     summary: () => db.prepare('SELECT r.*, s.title FROM summary r LEFT JOIN sessions s ON s.source=r.source AND s.id=r.sessionId').all(),
     reports: () => db.prepare('SELECT data FROM cloud_reports ORDER BY project').all().map((r) => JSON.parse(r.data)),
     saveReport: (r) => tx(() => db.prepare('INSERT OR REPLACE INTO cloud_reports VALUES (?,?,?)').run(r.project, r.ts, JSON.stringify(r))),
@@ -176,7 +223,7 @@ export function openStore(path = join(dataDir(), 'data.db'), { alone = false } =
     },
     close: () => db.close(),
   };
-  for (const [name, run] of Object.entries(store)) if (typeof run === 'function') store[name] = (...args) => { try { return run(...args); } catch (e) { throw explain(e, dir); } };
+  for (const [name, run] of Object.entries(store)) if (typeof run === 'function') store[name] = (...args) => { try { return run(...args); } catch (e) { throw say(e); } };
   return Object.assign(store, { alone });
 }
 

@@ -26,7 +26,7 @@ export function columns(s, F, { x, y, w, h, rows, max, t, level, air = 0.24, bw:
 /** Dates sous les colonnes. */
 export function ruler(s, F, k, y, size, alpha, hours = [0, 6, 12, 18]) {
   const o = { size, mono: true, color: s.C.sourd, alpha }, x0 = k.at(0);
-  if (F.oneDay) { for (const hr of hours) s.text(`${hr} h`, k.at(hr), y, o); return s.text('23 h', k.at(23) + k.bw, y, { ...o, align: 'right' }); }
+  if (F.oneDay) { for (const hr of hours) s.text(f.hour(hr), k.at(hr), y, o); return s.text(f.hour(23), k.at(23) + k.bw, y, { ...o, align: 'right' }); }
   s.text(f.dayShort(F.from), x0, y, o);
   const last = k.at(k.data.length - 1) + k.bw, room = !k.loose || k.loose > size * 7;
   if (room && F.from !== F.to) s.text(f.dayShort(F.to), last, y, { ...o, align: 'right' });
@@ -37,7 +37,7 @@ const WAVE = 0.34; // le temps que la vague traverse l'image
 const crest = (i, goal, rows) => Math.min(rows, Math.max(goal * 1.12, rows * (0.3 + 0.5 * chance(i))));
 
 export default {
-  id: 'egaliseur', name: 'Égaliseur', pitch: 'Jour par jour, comme de la musique', length: 7.5, ready: 4.2,
+  id: 'egaliseur', theme: 'rythme', name: 'Égaliseur', pitch: 'Jour par jour, comme de la musique', length: 7.5, ready: 4.2,
   draw(s, F, t) {
     const { w, h, C, wide, format } = s, big = { large: 164, carre: 196, haut: 230 }[format];
     const y0 = { large: 312, carre: 480, haut: 760 }[format], y1 = { large: 604, carre: 890, haut: 1630 }[format], rows = { large: 22, carre: 26, haut: 40 }[format];

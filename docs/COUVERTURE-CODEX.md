@@ -60,3 +60,7 @@ La plupart des sessions tombent juste. Les écarts ont des causes connues :
 - [Quota partagé](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits) : les chats Instant sont hors quota, ceux qui raisonnent partagent celui de Codex.
 
 `src/readers/chatgpt-export.js` estime les tokens d'un export ; ses limites sont décrites en tête du fichier. Le format n'est pas documenté par OpenAI et n'a pas été essayé sur un vrai export.
+
+## Relevé demandé à Codex
+
+Désactivé au départ, il s'active dans Réglages, « Quotas ». Maxxed lance alors `codex app-server`, lui envoie `initialize` puis `account/rateLimits/read`, et le referme. C'est Codex qui interroge OpenAI avec sa propre connexion : Maxxed n'ouvre pas `auth.json`, et rien d'une conversation n'est envoyé. La question n'est posée que si le dernier relevé des journaux a plus de 30 minutes. Une clé API n'a pas de quota. Essayé avec codex-cli 0.163.0 et un vrai compte ChatGPT : réponse en moins d'une seconde.

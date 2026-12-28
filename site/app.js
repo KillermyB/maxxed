@@ -10,51 +10,54 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 
 /* ---------------------------------------------------------------- Langue */
 const EN = {
-  b1: "Mac app", b2: "Free", cta: "Install", free: "Free", mit: "MIT license", open: "Open source",
+  b1: "Mac and Windows", b2: "Free", cta: "Install", free: "Free", mit: "MIT license", open: "Open source",
   fin: "And you,<br>what’s your number?",
   fil1: "At $100 a month, already", fil2: "since you got here", q: "How much do you get<br>out of your AI plan?",
   p1: "Every month, you pay the same price. Behind it, each request to Claude Code or Codex burns tokens, and those tokens have a public rate.",
-  p2: "Maxxed reads that usage on your Mac, prices it at API rates and gives you one number: how many times over your plans have paid for themselves.",
-  s1: "How it works", s2: "The multiple", s3: "Menu bar", s4: "Quotas and sharing", s5: "Analysis", s6: "Install", s7: "Questions", s8: "First launch",
-  l1: "Find", l2: "Choose", l3: "Know", found: "found", l1n: "New, not yet checked with someone who uses them: Gemini CLI, OpenCode, Qwen Code and Pi.", photo: "With your photo<br>or your avatar", c10: "First launch",
-  f6: "Which agents does it read?", f6a: "Claude Code and Codex, checked against real logs. Gemini CLI, OpenCode, Qwen Code and Pi just arrived: reading them hasn’t been checked yet with someone who uses them.",
+  p2: "Maxxed reads that usage on your computer, prices it at API rates and gives you one number: how many times over your plans have paid for themselves.",
+  s1: "How it works", s2: "The multiple", s3: "Today’s cost", s4: "Quotas and sharing", s5: "Analysis", s6: "Install", s7: "Questions", s8: "First launch",
+  l1: "Find", l2: "Choose", l3: "Know", found: "found", l1n: "And eighteen more, including Gemini CLI, Antigravity, Copilot CLI and Cline. New: not yet checked against real logs.", photo: "With your photo<br>or your avatar", c10: "First launch",
+  f6: "Which agents does it read?", f6a: "Twenty. Claude Code and Codex have been checked against real logs. The others are new and have only been tried on made-up logs: Gemini CLI, OpenCode, Qwen Code, Pi, Antigravity, Copilot CLI, Cline, Roo Code, Kilo Code, Kilo CLI, Goose, Kimi, OpenClaw and Oh My Pi. Droid, Mistral Vibe, Zed and Hermes only log a total per session, so its date is approximate.",
   m1: "1 month", m3: "3 months", m6: "6 months", api: "at API rates", abo: "in plans", renta: "paid back",
   ex: "Sample figures",
   w1: "Read.", w2: "Price.", w3: "Compare.",
-  n1: "Claude Code and Codex already log their usage on your Mac. Maxxed reads those logs, nothing to connect.",
+  n1: "Claude Code and Codex already log their usage on your computer. Maxxed reads those logs, nothing to connect.",
   n2: "Every token is counted at the public API rate of the model you used.",
   n3: "The total is set against the price of your plans, prorated to the days tracked.",
-  c2: "How it works", c2b: "Three steps, all on your Mac. Tap a word to read its step.", c4: "The multiple", c4b: "Each column is worth your plan’s price once. Drag to try.",
-  today: "Today", send: "Read the logs again", c5: "In your menu bar",
+  c2: "How it works", c2b: "Three steps, all on your computer. Tap a word to read its step.", c4: "The multiple", c4b: "Each column is worth your plan’s price once. Drag to try.",
+  today: "Today", send: "Read the logs again", c5: "Today’s cost, always in view",
   c6: "Weekly quotas", c6b: "The line marks time elapsed. Go past it and you’re burning faster than the week.", c7: "Share without telling all", c7b: "One switch, and your project names disappear.", anon: "Anonymous mode",
   pr1: "Online store", pr2: "Recipe app", pr3: "Club website",
   a1: "Most expensive day", a1v: "Wednesday 14", a2: "Busiest slot", a2v: "Sunday, 9 pm", a3: "Cache reads", a3v: "44% of cost", a4: "Heaviest project", a4v: "Online store", a5: "Month end, at this pace",
-  c8: "Where your tokens go", s10: "With Promethee", c12: "The price of an hour of focus", c12b: "Connect Promethee over MCP, and Maxxed counts the tokens spent while you concentrate.",
+  c8: "Where your tokens go", s10: "With Promethee", c12: "The price of an hour of focus", c12b: "Connect Promethee over MCP: Maxxed counts the tokens spent while you concentrate, day by day, then hour by hour.",
   pf0: "New", pf1: "per hour of focus", pf2: "The cost of each session", pf3: "Redo the home page", pf4: "Fix the payment flow", pf5: "Write the tests", pf3m: "1h 20m", pf4m: "1h 05m", pf5m: "45m", pf6: "A recap in your daily note", pf7: "Add the recap",
-  pf8: "Optional. You link your account in Maxxed’s settings, and you sign in from your browser, through Promethee’s MCP server.", pf9: "The sessions it reads stay on your Mac. Unlink your account whenever you like: they get deleted.",
-  pf10: "This connection is brand new and hasn’t been checked with a real account yet. If something’s off, <a href=\"#retour\">tell us here</a>.", pf11: "Maxxed isn’t an official Promethee product.",
-  i1: "One line in the Terminal and it’s installed.", copy: "Copy",
+  pf8: "Optional. In Maxxed, it all happens in the “Promethee” tab: “Relier mon compte” sends you to sign in from your browser, through Promethee’s MCP server.", pf9: "The sessions it reads stay on your computer. Unlink your account whenever you like: they get deleted.",
+  pf10: "Once your account is linked, you can share your focus and tokens as an image, with no task or project names.", pf11: "Maxxed isn’t an official Promethee product.",
+  tel: "Maxxed installs on a computer. Send yourself the link, the line to copy is waiting there.", telb: "Send me the link", i1: "One line in the Terminal and it’s installed.", i1w: "One line in PowerShell and it’s installed.", copy: "Copy",
   i2: "Nothing else to set up: everything is in the app.",
   i3: "Maxxed isn’t notarized by Apple, which is why it installs from the Terminal. The code is open, so you can read it first.",
   c9: "For Apple Silicon and Intel Macs", ver: "Latest version on GitHub",
   f1: "Am I really saving that money?", f1a: "No, it’s a comparison. Maxxed estimates what the same usage would have cost at public API rates. It isn’t a bill.",
-  f7: "Can I share my number?", f7a: "Yes, as an MP4 video, a GIF or an image, with five designs, three formats, light or dark. It’s all made on your Mac. Your project names never appear, and you choose whether amounts are visible.",
-  f2: "What isn’t counted automatically?", f2a: "Whatever runs in the cloud. For Claude projects, you paste their usage report into the app and the amount stays an estimate. Codex cloud sessions aren’t covered.",
-  f5: "Where do the quotas come from?", f5a: "Claude’s needs the Claude desktop app on your Mac. ChatGPT’s dates from your last Codex use. Maxxed reads both locally, with no internet request.",
-  f4: "What leaves my Mac?", f4a: "Nothing about your usage, your name or your projects. Your logs, database and profile picture stay on your Mac. At launch, then once a day, Maxxed reads two public files on GitHub: the prices and the latest version number. GitHub then sees your IP address, as with any visit. You can turn this off in the settings. If you link your own Promethee account, Maxxed reads your focus sessions there. If you also turn on the Promethee recap, off by default, it writes your focus time and some amounts in your own daily note. Maxxed isn’t an official Promethee product.",
-  f3: "What about Windows, Linux or English?", f3a: "Maxxed only exists on Mac, and its interface is in French.",
+  f7: "Can I share my number?", f7a: "Yes, as an MP4 video, a GIF or an image, with five designs, three formats, light or dark. A sixth one, “Focus”, appears once you link Promethee. It’s all made on your computer. Your project names never appear, and you choose whether amounts are visible. A short sentence written with your figures comes with it, ready to copy.",
+  f2: "What about my Claude cloud projects?", f2a: `<p>Yes, by hand: a cloud project leaves nothing on your computer, but Claude gives you a usage report to paste into Maxxed.</p><ol><li>Open your project, in the Code tab of the Claude app or at claude.ai/code. <a href="https://claude.ai/code/projects/browse" target="_blank" rel="noopener">See my projects</a></li><li>Click the gear icon at the top of the project.</li><li>Go to “Usage” and copy the whole report. It starts with “Project usage report”.</li><li>In Maxxed, click “Les ajouter” in the overview and paste it. You can paste several in a row, one per project.</li></ol><p>Each project is added to your totals and marked as an estimate. The report has no dates: a new project counts in “Tout” (all time), not in the last 30 days. For fresh figures, paste it again and it replaces the old one.</p>`,
+  f8: "What isn’t counted?", f8a: "Codex cloud sessions, because there’s no report to copy. For claude.ai and ChatGPT, Maxxed makes an estimate from their official export, always labelled as such.",
+  f5: "Where do the quotas come from?", f5a: "Claude’s needs the Claude desktop app on your computer. ChatGPT’s dates from your last Codex use. Maxxed reads both locally, with no internet request. Antigravity’s can be read on Mac if you turn it on: Maxxed then runs Google’s official command, without reading any token.",
+  f4: "What leaves my computer?", f4a: "Nothing about your usage, your name or your projects. Your logs, database and profile picture stay on your computer. At launch, then once a day, Maxxed reads two public files on GitHub: the prices and the latest version number. GitHub then sees your IP address, as with any visit. You can turn this off in the settings. A new version only downloads if you click “Installer”. If you link your own Promethee account, Maxxed reads your focus sessions there. If you also turn on the Promethee recap, off by default, it writes your focus time and some amounts in your own daily note. Maxxed isn’t an official Promethee product.",
+  f3: "Which computers does it run on?", f3a: "Mac, from macOS 13.5, and Windows 10 and 11. It’s the same app. The Windows one isn’t signed, and hasn’t been tried on a personal PC yet. There’s no Linux version. The interface is in French.",
   g1: "Maxxed is an independent project. It isn’t affiliated with or endorsed by Anthropic, OpenAI or the other companies mentioned. Names and trademarks belong to their owners.",
   g2: "Amounts are estimates at public API rates, not bills. The figures on this page are examples.", g3: " · Free, MIT license",
   c11: "Maxxed in 30 seconds", c11b: "From the line you copy to the image you share. The video is in French, this line translates it.", vs: "Turn sound on",
   s9: "Got an idea?", r1: "Idea", r2: "Problem", r3: "Other", r4: "Your message", r5: "Your email, if you’d like a reply", r6: "Send", r7: "Sent. Thank you!", r8: "Write something else",
   r9: "An idea, a problem?", r9b: "Say it here, it goes straight to Myrak. Only your text and your email, if you leave one, are sent.",
   c0: "All your usage, at a glance",
-  c5b: "Today’s cost climbs while your agents work.",
+  c5b: "On Mac, it sits in the menu bar and climbs while your agents work. You can show tokens, your quota or just the icon instead. On Windows, the icon sits near the clock and opens the same summary.",
   c8b: "The day, the hour and the project that weigh the most, and your month end at this pace.",
   c10b: "Maxxed finds your agents, you pick your plans, and your multiple shows up.",
-  c9b: "macOS 13.5 or later.",
-  i4: "The script checks the downloaded file and never uses sudo.",
-  i5: "The same line updates it, without touching your data.",
+  c9b: "macOS 13.5 or later. Tried on macOS 15 and 26.",
+  i4: "The script checks the downloaded file and never uses sudo.", i4w: "The script checks the downloaded file and doesn’t ask for administrator rights.",
+  i6w: "Its icon sits near the clock, sometimes among the hidden icons.", i3w: "The app isn’t signed, so Windows may show a warning. The code is open, so you can read it first.",
+  c9w: "For Windows 10 and 11", c9bw: "Tried on Windows 11 and Windows Server, on test machines. Not on a personal PC yet: <a href=\"#retour\">tell us what you see</a>.",
+  i5: "After that, the app updates itself in one click and leaves your data alone. The same line works too.",
 };
 const FR = { cta: "Installer" };
 const readFR = (page) => page.querySelectorAll("[data-t]").forEach((el) => { FR[el.dataset.t] ??= el.innerHTML; });
@@ -204,7 +207,7 @@ segment($("#periodes"), (b) => { unpoint(); preview(+b.dataset.n); });
 /* ---------------------------------------------------------------- La vidéo : muette au départ, chargée seulement à son approche */
 const film = $("#film-v"), filmGo = $("#film-go"), filmSon = $("#film-son"), filmRange = $("#film-range"), LAST = 29;
 /* Les textes de la vidéo sont en français : sur la page anglaise, la légende les traduit au fil des scènes. */
-const CUES = [[0, "How much do you get out of your AI plan?"], [3, "One line to copy from the site."], [5.4, "It’s installed."], [6.4, "Maxxed finds your agents on its own."], [9.9, "Pick what you pay."], [12.4, "And at API rates?"], [14.9, "Your plans give you 11 times their price back."], [17.3, "Five ways to show it."], [20.3, "As a video, a GIF or an image."], [22.4, "Connect Promethee over MCP."], [24.2, "What an hour of focus costs."], [27.8, "Free, on Mac."]];
+const CUES = [[0, "How much do you get out of your AI plan?"], [2.6, "One line to copy from the site."], [4.5, "It’s installed."], [5.6, "Maxxed finds your agents on its own."], [8.1, "Pick what you pay."], [10.1, "And at API rates?"], [12.5, "Your plans give you 11 times their price back."], [14.1, "Your spending, day by day."], [16.6, "And where it comes from."], [18.6, "Ten ways to show it."], [20.8, "As a video, a GIF or an image."], [22.1, "Connect Promethee over MCP."], [24.1, "What an hour of focus costs."], [27.8, "Free, Mac and Windows."]];
 /* La vidéo part seule quand elle arrive à l'écran, sauf mouvement réduit, économie de données ou pause demandée. */
 let rolls = !still && !navigator.connection?.saveData, second = -1;
 $("#film-cells").append(...Array.from({ length: LAST + 1 }, () => document.createElement("i")));
@@ -226,7 +229,7 @@ function filmState() {
 const filmStart = () => film.play().catch(() => {});
 const filmToggle = () => { if (film.paused || film.ended) { rolls = true; filmStart(); } else { rolls = false; film.pause(); } play("press", 0); };
 film.muted = true;
-new IntersectionObserver(([e], io) => { if (e.isIntersecting) { io.disconnect(); film.poster = "assets/film-v6.webp"; } }, { rootMargin: "900px 0px" }).observe(film);
+new IntersectionObserver(([e], io) => { if (e.isIntersecting) { io.disconnect(); film.poster = "assets/film-v8.webp"; } }, { rootMargin: "900px 0px" }).observe(film);
 new IntersectionObserver(([e]) => { if (document.fullscreenElement) return; if (e.isIntersecting) { if (rolls) filmStart(); } else film.pause(); }, { threshold: 0.45 }).observe(film);
 for (const n of ["play", "pause", "ended", "volumechange"]) film.addEventListener(n, filmState);
 film.addEventListener("ended", () => { rolls = false; });
@@ -395,8 +398,8 @@ rows.forEach((li) => { li.addEventListener("pointerenter", () => heat(li)); li.a
 once($(".index"), () => heat(rows[0], true));
 
 /* ---------------------------------------------------------------- Promethee : ce que coûte une heure de focus */
-/* Exemple sur 28 jours, 26 h et 1 170 $ en tout : [minutes de focus, dollars]. Une case vaut 30 minutes. Le dernier jour est celui des trois sessions. */
-const FOCUS = [[60, 38], [0, 0], [90, 71], [30, 19], [120, 66], [0, 0], [0, 0], [60, 52], [120, 104], [30, 17], [0, 0], [90, 58], [0, 0], [0, 0], [50, 44], [60, 31], [150, 128], [60, 49], [90, 80], [0, 0], [0, 0], [120, 77], [90, 62], [0, 0], [150, 132], [0, 0], [0, 0], [190, 142]];
+/* Exemple sur 28 jours, 26 h et 780 $ en tout, comme dans la vidéo : [minutes de focus, dollars]. Une case vaut 30 minutes. Le dernier jour est celui des trois sessions. */
+const FOCUS = [[60, 25], [0, 0], [90, 47], [30, 13], [120, 44], [0, 0], [0, 0], [60, 35], [120, 69], [30, 11], [0, 0], [90, 39], [0, 0], [0, 0], [50, 29], [60, 21], [150, 85], [60, 33], [90, 53], [0, 0], [0, 0], [120, 51], [90, 41], [0, 0], [150, 89], [0, 0], [0, 0], [190, 95]];
 const focusDays = $("#focus-jours"), focusRange = $("#focus-range"), FOCUS_ROWS = 7;
 const FOCUS_ALL = FOCUS.reduce(([m, c], d) => [m + d[0], c + d[1]], [0, 0]);
 const drawFocus = runner((v) => { $("#focus-h").innerHTML = big(Math.round(v)); }, 420);
@@ -427,7 +430,7 @@ focusRange.addEventListener("input", () => focusOn(focusRange.value - 1, middle(
 focusRange.addEventListener("blur", () => focusOn(-1));
 /** Le bilan tel que l'app l'écrit, mot après mot ; éteint, rien ne part. */
 function recapSay(quiet) {
-  const box = $("#focus-bilan"), text = recap ? t().recap(span(190), usd(142), usd(45), usd(180)) : t().recapOff;
+  const box = $("#focus-bilan"), text = recap ? t().recap(span(190), usd(95), usd(30), usd(130)) : t().recapOff;
   box.classList.toggle("ecrit", recap);
   box.replaceChildren(...text.split(" ").flatMap((w, i) => { const s = document.createElement("span"); s.textContent = w; s.style.setProperty("--i", quiet || !recap ? 0 : i); return [s, " "]; }));
 }
@@ -436,9 +439,22 @@ drawFocus(0, true);
 once($("#promethee"), () => { $("#promethee").classList.add("in"); focusSay(); play("chart", FOCUS.map(([m]) => m / 190)); }, 0.25);
 
 /* ---------------------------------------------------------------- 7. Installer */
+/* Mac ou Windows : le choix de départ suit l'ordinateur qui lit la page. */
+const post = $("#installer");
+if (/Windows/.test(navigator.userAgent)) { post.dataset.machine = "win"; $$("#machine button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.m === "win")); }
+segment($("#machine"), (b) => { post.dataset.machine = b.dataset.m; });
+/* Sur un téléphone, la ligne ne sert à rien : le lien part vers l'ordinateur par le partage du téléphone, ou se copie. */
+if (/Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) post.dataset.tel = "";
+$("#envoyer").addEventListener("click", async (e) => {
+  const b = e.currentTarget, url = `${location.origin}${location.pathname}#installer`;
+  if (navigator.share) { try { await navigator.share({ title: "Maxxed", url }); } catch { /* partage refermé */ } return; }
+  try { await navigator.clipboard.writeText(url); } catch { return; }
+  b.textContent = t().copied; play("copied");
+  setTimeout(() => { b.innerHTML = (lang === "fr" ? FR : EN).telb; }, 1800);
+});
 $("#copier").addEventListener("click", async (e) => {
-  const b = e.currentTarget;
-  try { await navigator.clipboard.writeText($("#commande").textContent); } catch { getSelection().selectAllChildren($("#commande")); return; }
+  const b = e.currentTarget, line = $(`.term code.${post.dataset.machine}`);
+  try { await navigator.clipboard.writeText(line.textContent); } catch { getSelection().selectAllChildren(line); return; }
   b.classList.add("ok"); b.textContent = t().copied; play("copied");
   setTimeout(() => { b.classList.remove("ok"); b.innerHTML = (lang === "fr" ? FR : EN).copy; }, 1800);
 });
@@ -553,17 +569,16 @@ canvas.addEventListener("pointerleave", dotsRest);
 /* ---------------------------------------------------------------- Thème */
 const themeBtn = $("#theme");
 const readTheme = () => { dark = root.dataset.theme === "dark"; ink = dark ? [242, 240, 233] : [23, 23, 20]; themeBtn.setAttribute("aria-label", t().theme[+dark]); if (still && W) paint(performance.now()); };
+let swap = null;
 themeBtn.addEventListener("click", () => {
+  swap?.skipTransition();
   const next = root.dataset.theme === "dark" ? "light" : "dark";
   play("theme", next === "dark");
   const commit = () => { root.dataset.theme = next; root.style.colorScheme = next; store.set("maxxed-theme", next); readTheme(); forms?.tint(); };
   if (!document.startViewTransition || still) return commit();
-  const b = themeBtn.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
-  root.style.setProperty("--tx", `${x}px`); root.style.setProperty("--ty", `${y}px`);
-  root.style.setProperty("--tr", `${Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))) + 8}px`);
-  const v = document.startViewTransition(() => { root.classList.add("swap"); commit(); });
-  const end = () => root.classList.remove("swap");
-  v.ready.catch(() => {}); v.finished.then(end, end);
+  root.classList.add("swap");
+  const mine = swap = document.startViewTransition(commit), end = () => { if (swap === mine) { swap = null; root.classList.remove("swap"); } };
+  mine.ready.catch(() => {}); mine.finished.then(end, end);
 });
 
 /* ---------------------------------------------------------------- Boutons */
@@ -630,8 +645,8 @@ const VIEW = { x: 6, w: 1959.64 };
 /* Quand on tire le d, les autres lettres suivent de moins en moins, de droite à gauche. */
 const REACH = [0.05, 0.09, 0.16, 0.28, 0.52, 1];
 
-/** Anime un mot. `rest(i, now)` donne la hauteur de repos de la lettre i, ou null tant qu'elle attend son tour. */
-function wordmark(host, from, rest) {
+/** Anime un mot. `rest(i, now)` donne la hauteur de repos de la lettre i, ou null tant qu'elle attend son tour. `melt` : le mot fond, voir plus bas. */
+function wordmark(host, from, rest, melt) {
   const svg = $("svg", host), handle = $(".tire", host), label = $(".haut", host), title = $(".titre", host.parentElement);
   const bars = [...$$(".lettres > .lettre", svg), $(".envol", svg)].map((el, i) => ({ el, i, s: from, v: 0, x: 0, w: 1 }));
   const d = bars[5], set = (l) => { l.el.style.transform = `scaleY(${Math.max(0.01, l.s).toFixed(4)})`; };
@@ -661,6 +676,7 @@ function wordmark(host, from, rest) {
     return busy;
   }
   const go = () => act(move);
+  if (melt) { melt.heat = (x) => (near === null || held ? 0 : clamp(1 - Math.abs(near - box.left - (x + VIEW.x) * (box.width / VIEW.w)) / (box.width * 0.16))); melt.height = (i) => bars[i].s; }
   /* Chaque lettre a sa note : passer sur le mot, c'est jouer du xylophone. */
   const ring = (x) => {
     const i = bars.findIndex((l) => Math.abs(x - l.x) < l.w / 2);
@@ -690,7 +706,7 @@ function wordmark(host, from, rest) {
   const drop = () => {
     if (!held) return;
     held = false; play("release", pull, side(d.x));
-    if (pull > 0.08) { spray(box.left + box.width * 0.97, box.top - scrollY + box.height * (1 - d.s) + 30, clamp(box.width / 80, 7, 16)); }
+    if (pull > 0.08) { melt?.shake(); spray(box.left + box.width * 0.97, box.top - scrollY + box.height * (1 - d.s) + 30, clamp(box.width / 80, 7, 16)); }
     pull = 0; go();
   };
   handle.addEventListener("pointerup", drop); handle.addEventListener("pointercancel", drop);
@@ -735,14 +751,55 @@ logo.classList.add("pret");
 /* Le prix d'un abonnement à 100 $, au fil des secondes passées sur la page. */
 const tally = () => { $("#fil").textContent = usd((100 / (30.44 * 86400)) * (performance.now() / 1000), 4); };
 setInterval(() => { if (!document.hidden && scrollY < innerHeight * 1.5) tally(); }, 200);
-/* En bas, elles repoussent au défilement. */
+/* En bas, elles repoussent au défilement, puis elles fondent : le mot devient liquide, coule, goutte, et se reforme. */
+const melting = still ? undefined : (() => {
+  const melt = { heat: () => 0, height: () => 1, shake: () => {} }, svg = $("svg", endHost), cv = document.createElement("canvas");
+  let wax = null, asked = false, seen = false, hot = false, on = false, clock = 0, nap = 0, q = Math.min(2, devicePixelRatio || 1), slow = 0;
+  cv.className = "fonte"; cv.hidden = true; svg.after(cv);
+  async function load() {
+    asked = true;
+    const { fonte, FRAME } = await import("./fonte.js");
+    Object.assign(cv.style, { left: `${((FRAME.x + VIEW.x) / VIEW.w) * 100}%`, width: `${(FRAME.w / VIEW.w) * 100}%`, aspectRatio: `${FRAME.w} / ${FRAME.h}`, transform: `translateY(${((FRAME.y + 6) / FRAME.h) * 100}%)` });
+    wax = await fonte(cv, $$(".lettre, .pic", svg).map((el) => el.getAttribute("d")));
+    if (seen) rest(1200);
+  }
+  cv.addEventListener("webglcontextlost", () => { wax = null; hot = false; show(false); });
+  /* Le canevas ne remplace les lettres que pendant qu'elles fondent. */
+  function show(v) { if (on === v) return; on = v; cv.hidden = !v; svg.classList.toggle("fondu", v); }
+  function fit() { const w = Math.round(cv.clientWidth * q), h = Math.round(cv.clientHeight * q); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
+  function begin() {
+    if (!wax || hot || !seen || grown.filter(Boolean).length < 6) return;
+    hot = true; clock = 0; act(frame);
+  }
+  function rest(ms) { clearTimeout(nap); nap = setTimeout(begin, ms); }
+  function frame(now, dt) {
+    if (!wax) return false;
+    clock += dt;
+    if (hot && (clock > 9 || !seen)) { hot = false; if (seen) play("letter", 3, 0, 0.4); }
+    const alive = wax.step(dt, { hot, heat: melt.heat, tall: melt.height, onDrop: (f) => { const b = svg.getBoundingClientRect(); play("drip", f.i, side(b.left + ((f.x + VIEW.x) / VIEW.w) * b.width), 0.6); } });
+    if (!alive) { show(false); if (seen) rest(4200); return false; }
+    show(true);
+    /* Si la machine peine, on dessine moins fin plutôt que moins vite. */
+    slow = dt > 0.022 ? slow + 1 : Math.max(0, slow - 0.5);
+    if (slow > 24 && q > 1) { q = Math.max(1, q * 0.75); slow = 0; }
+    fit();
+    wax.draw({ ink: getComputedStyle(svg).color.match(/[\d.]+/g).slice(0, 3).map((v) => v / 255), tip: [208 / 255, 1, 65 / 255], tall: melt.height });
+    return true;
+  }
+  /* Le pointeur chauffe : les lettres fondent sous lui. Le d lâché secoue le mot. */
+  if (fine) endHost.addEventListener("pointermove", () => { if (seen && wax) act(frame); }, { passive: true });
+  melt.shake = () => { if (hot) wax?.shake(); else { clearTimeout(nap); begin(); } };
+  new IntersectionObserver(([e]) => { if (e.isIntersecting && !asked) load().catch(() => {}); }, { rootMargin: "700px" }).observe(endHost);
+  new IntersectionObserver(([e]) => { seen = e.intersectionRatio >= 0.55; if (seen && !hot) rest(1200); }, { threshold: [0, 0.55] }).observe(svg);
+  return melt;
+})();
 const grown = [];
 const regrow = wordmark(endHost, still ? 1 : 0.03, (i, now, box) => {
   const h = clamp(clamp((innerHeight + scrollY - box.top - box.height * 0.3) / (box.height * 0.75)) * 1.5 - i * 0.1, 0.03, 1);
   if (h > 0.7 && !grown[i]) play("letter", i, side(box.left + (box.width * (i + 0.5)) / 6), 0.45);
   grown[i] = h > (grown[i] ? 0.3 : 0.7);
   return h;
-});
+}, melting);
 let growing = 0;
 new IntersectionObserver(([e]) => { growing = e.isIntersecting; regrow(); }, { rootMargin: "200px" }).observe(endHost);
 addEventListener("scroll", () => { if (growing) regrow(); }, { passive: true });
@@ -905,6 +962,14 @@ function speak(next, first) {
   $$(".nom").forEach((el, i) => { el.textContent = project(el, i); });
   $("#w-live").textContent = last ? `+${usd(last, 2)} ${t().now}` : t().ok;
   multiple(mult, true); paintDay(true); log(); axis(); plans(); unpoint(); dotsRest(); roll(); hug(); clock(); readTheme(); say(step); hear(); filmState(); filmFrame(); noteLabels(); tally(); focusSay(!$("#promethee").classList.contains("in")); recapSay(true);
+}
+/* Arrivée sur un lien direct comme /#film : la page bouge encore pendant qu'elle se met en place, on garde la section en haut tant que personne ne défile. */
+const goal = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+if (goal) {
+  const hold = new ResizeObserver(() => goal.scrollIntoView({ behavior: "instant" })), leave = () => hold.disconnect();
+  hold.observe(document.body);
+  for (const n of ["wheel", "touchstart", "pointerdown", "keydown", "hashchange"]) addEventListener(n, leave, { once: true, passive: true });
+  addEventListener("load", () => document.fonts.ready.then(() => setTimeout(leave, 2500)));
 }
 /* Une page par langue, pour les liens et les moteurs de recherche. Ici, le changement se fait sur place et l'adresse suit. */
 const TITLE = { fr: "Maxxed · Ton abonnement IA, tu en tires combien\u00a0?", en: "Maxxed · How much do you get out of your AI plan?" };

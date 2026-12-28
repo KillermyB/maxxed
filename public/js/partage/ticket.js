@@ -45,7 +45,7 @@ function lines(F) {
 }
 
 export default {
-  id: 'ticket', name: 'Ticket', pitch: 'La note, ligne par ligne', length: 8, ready: 4.4,
+  id: 'ticket', theme: 'total', name: 'Ticket', pitch: 'La note, ligne par ligne', length: 8, ready: 4.4, gifFps: 20,
   draw(s, F, t) {
     const { w, h, C, wide, format, g, light } = s, T = (F.ticket ??= lines(F));
     s.box(0, 0, w, h, 0, light ? '#ecebe6' : C.fond);
@@ -63,7 +63,8 @@ export default {
     const teeth = 22, step = WIDTH / teeth, low = T.high;
     g.beginPath(); g.moveTo(0, 7); for (let i = 0; i < teeth; i++) { g.lineTo((i + 0.5) * step, 0); g.lineTo((i + 1) * step, 7); }
     g.lineTo(WIDTH, low - 7); for (let i = teeth; i > 0; i--) { g.lineTo((i - 0.5) * step, low); g.lineTo((i - 1) * step, low - 7); } g.closePath();
-    if (light) { g.shadowColor = 'rgba(23,23,20,.16)'; g.shadowBlur = 34; g.shadowOffsetY = 12; }
+    // Dans la fente, le papier est à plat : l'ombre vient quand il se détache.
+    if (light && free > 0) { g.shadowColor = `rgba(23,23,20,${0.16 * clamp(free)})`; g.shadowBlur = 34; g.shadowOffsetY = 12; }
     g.fillStyle = PAPIER; g.fill(); g.shadowColor = 'transparent';
     for (const l of T.L) if (l.y * P.k < P.slot - y0 + 60) l.print(s, l.y);
     if (F.ratio >= 1 && stamp > 0) this.stamp(s, f.times(F.ratio), WIDTH - 72, 44, stamp);

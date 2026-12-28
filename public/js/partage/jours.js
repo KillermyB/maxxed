@@ -15,10 +15,10 @@ export function grid(n, w, h, by = 1) {
 /** Une ligne sur deux repart en sens inverse : deux jours qui se suivent se touchent toujours. */
 export const place = (i, cols) => { const row = Math.floor(i / cols), at = i % cols; return [row % 2 ? cols - 1 - at : at, row]; };
 
-const WORDS = { heure: ['heure', 'heures'], jour: ['jour', 'jours'], semaine: ['semaine', 'semaines'] };
+const WORDS = f.english ? { heure: ['hour', 'hours'], jour: ['day', 'days'], semaine: ['week', 'weeks'] } : { heure: ['heure', 'heures'], jour: ['jour', 'jours'], semaine: ['semaine', 'semaines'] };
 
 export default {
-  id: 'jours', name: 'Jours', pitch: 'Ma régularité, jour après jour', length: 7.5, ready: 4,
+  id: 'jours', theme: 'rythme', name: 'Jours', pitch: 'Ma régularité, jour après jour', length: 7.5, ready: 4,
   draw(s, F, t) {
     const { w, h, C, wide, format, g } = s, beat = F.rhythm, days = beat.days, n = days.length, [one, many] = WORDS[beat.unit];
     // La chaîne à droite du texte dans le format large, dessous dans les autres. Le bord des perles s'aligne sur les marges.

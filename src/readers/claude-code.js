@@ -3,14 +3,16 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
+import { claudeApp, slashed } from '../poste.js';
 import { cachedUsage } from './claude-quota.js';
+import { findClaude, quota } from './claude-usage.js';
+import { consent, newest, patient } from './commande.js';
 import { completeLines, gaps, lastUse, listFiles, modelOf, plural, skippedBy, tailHash } from './commun.js';
 
 export const id = 'claude-code';
 export const agent = { label: 'Claude Code', provider: 'anthropic', url: 'https://claude.com/product/claude-code' };
 
 const HOME = homedir();
-const SUPPORT = join(HOME, 'Library/Application Support/Claude');
 const RECENT = 64; // réponses gardées en mémoire entre deux lectures, pour ne pas recompter leurs répétitions
 const FORMAT = 2; // change quand un journal déjà lu doit l'être à nouveau : identifiants, fournisseur
 
@@ -20,7 +22,7 @@ function resolveRoots(roots) {
   if (Array.isArray(roots)) return { projects: roots, app: null, home: HOME };
   if (roots) return { projects: [roots.projects ?? []].flat(), app: roots.app ?? null, home: roots.home ?? HOME };
   const dirs = [process.env.CLAUDE_CONFIG_DIR, join(HOME, '.claude'), join(HOME, '.config/claude')];
-  return { projects: [...new Set(dirs.filter(Boolean).map((d) => join(d, 'projects')))], app: SUPPORT, home: HOME };
+  return { projects: [...new Set(dirs.filter(Boolean).map((d) => join(d, 'projects')))], app: claudeApp(), home: HOME };
 }
 
 // ~/.config/claude est parfois un lien vers ~/.claude : seen évite de lire deux fois les mêmes journaux.
@@ -59,19 +61,20 @@ function gitRoot(dir, home) {
 // weak : dossier fourre-tout (~/Documents…), à remplacer par le vrai projet dès que la session s'y déplace
 export function projectOf(cwd, home = HOME) {
   if (!cwd || typeof cwd !== 'string') return { name: 'Sans projet', path: null, weak: true };
-  const dir = cwd.replace(/\/\.claude\/worktrees\/.*$/, '');
+  home = slashed(home);
+  const dir = slashed(cwd).replace(/\/\.claude\/worktrees\/.*$/, '');
   const scratch = dir.match(/^(.*\/scratch-workspaces\/.*?\/scratch-(\d{4}-\d\d-\d\d)-[^/]+)(?:\/([^/]+))?/);
   if (scratch) {
     return scratch[3]
       ? { name: scratch[3], path: `${scratch[1]}/${scratch[3]}`, weak: false }
       : { name: `Brouillon du ${scratch[2]}`, path: scratch[1], weak: true };
   }
-  const containers = CONTAINERS.map((c) => (c ? join(home, c) : home));
+  const containers = CONTAINERS.map((c) => (c ? `${home}/${c}` : home));
   if (containers.includes(dir)) return { name: dir === home ? 'Dossier personnel' : basename(dir), path: dir, weak: true };
   const git = gitRoot(dir, home);
   if (git) return { name: basename(git), path: git, weak: false };
-  const base = containers.filter((c) => dir.startsWith(c + sep)).sort((a, b) => b.length - a.length)[0];
-  const path = base ? join(base, dir.slice(base.length + 1).split(sep)[0]) : dir;
+  const base = containers.filter((c) => dir.startsWith(`${c}/`)).sort((a, b) => b.length - a.length)[0];
+  const path = base ? `${base}/${dir.slice(base.length + 1).split('/')[0]}` : dir;
   return { name: basename(path) || dir, path, weak: false };
 }
 
@@ -237,10 +240,20 @@ async function appTitles(app) {
   return titles;
 }
 
+// Ces fichiers pèsent parfois plusieurs Mo et sont relus à chaque analyse : tant qu'un fichier n'a pas bougé, ses trois champs utiles suffisent.
+const appFiles = new Map(); // fichier -> { key, session }
 async function appSessions(app) {
-  const dir = join(app, 'claude-code-sessions');
-  const all = await Promise.all((await listFiles(dir, /(^|\/)local_[^/]*\.json$/)).map((f) => readJson(f.path)));
-  return all.filter((s) => s?.cliSessionId);
+  const list = await listFiles(join(app, 'claude-code-sessions'), /(^|\/)local_[^/]*\.json$/);
+  const all = [];
+  for (const { path, size, mtimeMs } of list) {
+    const key = `${size}:${mtimeMs}`, hit = appFiles.get(path);
+    if (hit?.key === key) { all.push(hit.session); continue; }
+    const s = await readJson(path);
+    const session = s?.cliSessionId ? { cliSessionId: s.cliSessionId, title: s.title, bridgeSessionIds: s.bridgeSessionIds } : null;
+    if (s) appFiles.set(path, { key, session }); // illisible : en cours d'écriture, il sera relu
+    all.push(session);
+  }
+  return all.filter(Boolean);
 }
 
 export async function* scan({ files = new Map(), roots, onProgress = () => {}, onSkip = () => {} } = {}) {
@@ -284,10 +297,10 @@ export async function* scan({ files = new Map(), roots, onProgress = () => {}, o
     yield { file: out.state, reset: wipe, events: out.events };
   }
 
-  const subsOf = Map.groupBy([...states.values()].filter((s) => s.carry.sub), (s) => s.carry.sid);
+  const subsOf = Map.groupBy([...states.values()].filter((s) => s.carry.sub && Array.isArray(s.carry.calls)), (s) => s.carry.sid);
   for (const s of states.values()) {
     const c = s.carry;
-    if (c.sub || !c.cs.length || c.v !== FORMAT) continue;
+    if (c.v !== FORMAT || c.sub || !c.cs.length) continue; // un journal effacé avant un changement de format n'a pas forcément ces champs
     const subs = [...new Set(c.cs.map((x) => x.sid ?? c.sid))].flatMap((sid) => subsOf.get(sid) ?? []).map((x) => x.carry);
     // Ce relevé vit dans carry : une analyse interrompue avant cette étape la refera au prochain passage.
     const last = c.hidden, calls = subs.reduce((k, x) => k + x.calls.length, 0);
@@ -363,7 +376,7 @@ export function planSignal(samples, times) {
 const readJson = (p) => readFile(p, 'utf8').then(JSON.parse).catch(() => null);
 const day = (t) => new Date(t).toLocaleDateString('fr-CH', { day: 'numeric', month: 'long' });
 
-export async function coverage({ roots, skipped = skippedBy(id) } = {}) {
+export async function coverage({ roots, settings, skipped = skippedBy(id) } = {}) {
   const { projects, app } = resolveRoots(roots);
   const closed = new Set();
   const journals = await listJournals(projects, closed);
@@ -403,6 +416,8 @@ export async function coverage({ roots, skipped = skippedBy(id) } = {}) {
   if (signal?.outside) {
     parts.push(`Du ${day(signal.from)} au ${day(signal.to)}, au moins ${Math.floor(signal.share * 100)} % de la hausse relevée du quota hebdomadaire a eu lieu sans aucun appel Claude Code local (cloud, claude.ai ou autre appareil).`);
   }
+  const asked = settings && await quotaLine(roots, settings);
+  if (asked) items.push(asked);
   items.push(
     item({ id: 'claude-code-cloud', label: 'Projets et sessions Claude Code dans le cloud', status: 'uncovered', detail: parts.join(' '),
       action: { label: 'Voir les tokens par fil : réglages du projet, Usage', url: 'https://claude.ai/code' }, signal }),
@@ -413,9 +428,22 @@ export async function coverage({ roots, skipped = skippedBy(id) } = {}) {
   return items;
 }
 
+const WHO = 'C’est elle qui interroge Anthropic avec ta connexion : rien de tes conversations ne part, et Maxxed ne voit aucun jeton.';
+async function quotaLine(roots, settings) {
+  const known = (await kept(roots)).length > 0, command = findClaude(roots?.home);
+  if (settings.quotaClaude) await patient(limits({ roots, settings }));
+  return consent({ id: 'claude-quota', label: 'Quota Claude', provider: 'anthropic', key: 'quotaClaude', settings, command, known, last: quota.last,
+    from: 'L’app Claude le donne tant qu’elle est ouverte.',
+    offer: `Maxxed peut le demander à la commande « claude » toutes les 30 minutes. ${WHO}`, given: `Demandé à la commande « claude » quand l’app Claude n’a rien donné depuis 30 minutes. ${WHO} Lecture nouvelle : compare-la avec /usage.` });
+}
+/** Quota en cours : ce que l'app Claude garde, ou le relevé demandé à Claude Code, si la personne l'a accepté et s'il est plus récent. */
+export async function limits({ roots, settings } = {}) {
+  return newest(quota, settings?.quotaClaude ? findClaude(roots?.home) : null, settings?.quotaClaude, await kept(roots), 'anthropic');
+}
+
 /** Quota en cours de tout le compte, cloud compris : le plus récent entre la réponse d'usage gardée par l'app Claude, qui donne
  *  la remise à zéro, et son historique, qui n'a que des pourcentages. */
-export async function limits({ roots } = {}) {
+async function kept(roots) {
   const { app } = resolveRoots(roots);
   if (!app) return [];
   const [cache, history] = await Promise.all([cachedUsage(app), readJson(join(app, 'plan-usage-history.json'))]);

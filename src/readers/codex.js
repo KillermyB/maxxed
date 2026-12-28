@@ -4,7 +4,10 @@ import { open } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { createZstdDecompress } from 'node:zlib';
+import { slashed } from '../poste.js';
 import { projectOf } from './claude-code.js';
+import { findCodex, quota } from './codex-quota.js';
+import { consent, newest, patient } from './commande.js';
 import { gaps, lastUse, listFiles, oneLine, openBase, plural, skippedBy, tailHash } from './commun.js';
 
 export const id = 'codex';
@@ -33,7 +36,8 @@ async function listRollouts(codex, closed) {
       if (!found.has(key) || !f.path.endsWith('.zst')) found.set(key, { ...f, archived: folder !== 'sessions' });
     }
   }
-  return [...found.values()].sort((a, b) => (basename(a.path) < basename(b.path) ? 1 : -1)); // le plus récent d'abord
+  // Le plus récent d'abord. Le nom est cherché une fois par fichier, pas à chaque comparaison.
+  return [...found.values()].map((f) => [basename(f.path), f]).sort(([a], [b]) => (a < b ? 1 : -1)).map(([, f]) => f);
 }
 
 /** Sessions lancées par la personne : la base de Codex les distingue des sous-agents et des revues ; sans elle, un journal vaut une session. */
@@ -134,8 +138,8 @@ function loadTitles(codex) {
 }
 
 function projectFor(cwd, { codex, home }) {
-  let dir = typeof cwd === 'string' ? cwd : null;
-  const trees = join(codex, 'worktrees') + '/';
+  let dir = typeof cwd === 'string' ? slashed(cwd) : null;
+  const trees = `${slashed(codex)}/worktrees/`;
   if (dir?.startsWith(trees)) {
     // ~/.codex/worktrees/<nom>/<dépôt> : le fichier .git du worktree pointe vers le dépôt parent
     const [name, repo] = dir.slice(trees.length).split('/');
@@ -145,7 +149,7 @@ function projectFor(cwd, { codex, home }) {
     } catch { return { name: repo, path: null }; } // worktree supprimé
   }
   // Codex crée un dossier daté par conversation lancée hors projet
-  const loose = join(home, 'Documents/Codex');
+  const loose = `${slashed(home)}/Documents/Codex`;
   if (dir === loose || dir?.startsWith(loose + '/')) return { name: 'Codex (hors projet)', path: loose };
   const { name, path } = projectOf(dir, home);
   // ~/Documents/GitHub/<dossier> sans .git : le dossier, pas « GitHub »
@@ -291,7 +295,7 @@ export async function* scan({ files = new Map(), roots, onProgress = () => {}, o
 
 // --- Couverture -------------------------------------------------------------
 
-export async function coverage({ roots, skipped = skippedBy(id) } = {}) {
+export async function coverage({ roots, settings, skipped = skippedBy(id) } = {}) {
   const { codex } = resolveRoots(roots);
   const closed = new Set();
   const list = await listRollouts(codex, closed), missing = gaps(skipped, closed);
@@ -301,6 +305,7 @@ export async function coverage({ roots, skipped = skippedBy(id) } = {}) {
   const reviews = count('state_5.sqlite', `SELECT COUNT(*) n FROM threads WHERE source LIKE '%"guardian"%'`);
   const chats = count('sqlite/codex.db', `SELECT COUNT(*) n FROM local_thread_catalog WHERE source_kind='chatgpt'`);
   const item = (key, label, status, detail, action = null) => ({ id: key, label, provider: 'openai', status, detail, action });
+  const asked = settings && await quotaLine(roots, settings);
   return [
     live
       ? item('codex-sessions', 'Codex sur ce Mac', 'measured', `${plural(live, 'journal', 'journaux')} : app Codex, ChatGPT Work en local, terminal et sous-agents.${missing}`)
@@ -308,6 +313,7 @@ export async function coverage({ roots, skipped = skippedBy(id) } = {}) {
     ...(archived ? [item('codex-archived', 'Sessions Codex archivées', 'measured', `${plural(archived, 'journal archivé', 'journaux archivés')}, comptés comme les autres.`)] : []),
     ...(reviews ? [item('codex-reviews', 'Revues automatiques Codex', 'measured',
       `${plural(reviews, 'revue lancée', 'revues lancées')} par Codex pour valider ses propres actions. Codex ne nomme pas toujours le vrai modèle : il écrit « codex-auto-review ».`)] : []),
+    ...(asked ? [asked] : []),
     item('codex-cloud', 'Codex cloud', 'uncovered', 'Les tâches exécutées chez OpenAI ne laissent aucun décompte de tokens sur ce Mac.',
       { label: 'Ouvrir la page d’usage', url: 'https://chatgpt.com/codex/settings/usage' }),
     item('chatgpt', 'Conversations ChatGPT', 'uncovered',
@@ -317,8 +323,21 @@ export async function coverage({ roots, skipped = skippedBy(id) } = {}) {
   ];
 }
 
-/** Quotas en cours, d'après le dernier relevé que Codex écrit dans ses journaux. used : pourcentage déjà utilisé. */
-export async function limits({ roots } = {}) {
+const WHO = 'C’est lui qui interroge OpenAI avec ta connexion : rien de tes conversations ne part, et Maxxed ne voit aucun jeton.';
+async function quotaLine(roots, settings) {
+  const known = (await logged(roots)).length > 0, command = findCodex(roots?.home);
+  if (settings.quotaChatgpt) await patient(limits({ roots, settings }));
+  return consent({ id: 'chatgpt-quota', label: 'Quota ChatGPT', provider: 'openai', key: 'quotaChatgpt', settings, command, known, last: quota.last,
+    from: 'Codex l’écrit dans ses journaux à chaque réponse.',
+    offer: `Maxxed peut le demander à Codex toutes les 30 minutes. ${WHO}`, given: `Demandé à Codex toutes les 30 minutes au plus. ${WHO}` });
+}
+
+/** Quotas en cours : le relevé demandé à Codex, si la personne l'a accepté, ou celui de ses journaux, s'il est plus récent. */
+export async function limits({ roots, settings } = {}) {
+  return newest(quota, settings?.quotaChatgpt ? findCodex(roots?.home) : null, settings?.quotaChatgpt, await logged(roots), 'openai');
+}
+/** Le dernier relevé que Codex écrit dans ses journaux. used : pourcentage déjà utilisé. */
+async function logged(roots) {
   const files = (await listRollouts(resolveRoots(roots).codex)).filter((f) => f.path.endsWith('.jsonl')).sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, 6);
   let last = null;
   for (const f of files) {

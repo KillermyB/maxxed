@@ -1,7 +1,7 @@
 name: Tests
 on:
   push:
-    branches: ['**']
+    branches: ['**', '!windows*', '!essai-*']
   pull_request:
 permissions:
   contents: read

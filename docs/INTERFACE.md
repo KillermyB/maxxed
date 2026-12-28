@@ -10,18 +10,25 @@ HTML, CSS et modules ES servis tels quels depuis `public/`, sans build ni dépen
 | `js/state.js` | période, filtres et vue, conservés dans l'URL |
 | `js/views.js` | synthèse, aperçu, sessions, couverture, réglages |
 | `js/analyse.js` | vue Analyse : à retenir, mois par mois, hausses et baisses, rendement des modèles |
+| `js/bandes.js` | rangées de cases des vues Analyse et Couverture : parts d'un tout, niveaux jour par jour, écarts de part et d'autre d'un axe |
 | `js/anon.js` | mode anonyme : remplace projets et titres dès la réponse du service, donc aussi dans l'adresse et les bulles |
-| `js/partage.js`, `js/partage/`, `css/partage.css` | fenêtre de partage : cinq dessins animés, en vidéo, GIF ou image ; chargée au premier clic |
+| `js/partage.js`, `js/partage/`, `css/partage.css` | fenêtre de partage : dix dessins animés, en vidéo, GIF ou image ; chargée au premier clic |
 | `js/theme.js` | clair (par défaut), sombre ou comme le Mac ; pose `data-theme` avant l'affichage, et la fenêtre Mac suit |
 | `js/portrait.js` | l'avatar de l'en-tête : photo, jeton ou portrait animé ; il s'endort après 22 s sans geste, puis se réveille |
-| `js/jeton.js` | les huit avatars « jeton », dessinés en SVG |
+| `js/jeton.js` | les huit avatars « jeton » et ceux qu'on compose, dessinés en SVG |
 | `js/avatar.js` | le même avatar dessiné dans un canvas, pour le partage |
-| `js/profil.js` | choix de l'avatar, recadrage de la photo, prénom |
+| `js/profil.js` | choix de l'avatar, prénom |
+| `js/atelier.js` | éditeur de photo (cadrage, zoom, rotation, miroir, rendus) et avatar à peindre case par case |
 | `js/charts.js` | égaliseur par jour, calendrier de points, heures |
-| `js/focus.js` | avec Promethee : coût d'une heure de focus, sessions de focus, liaison dans les réglages |
+| `js/temps.js` | le pas des graphiques (jour, semaine du lundi, mois), la page qu'on feuillette, le clavier des colonnes |
+| `js/promethee.js`, `css/focus.css` | onglet Promethee : focus jour par jour, une journée heure par heure, coût de chaque session, bilan, liaison ; sans compte relié, ce que ça donnera |
+| `js/focus.js` | ce que l'aperçu et l'onglet Sessions montrent du focus, et les briques partagées avec l'onglet |
+| `js/liaison.js`, `js/flamme.js` | état de la liaison, bilan, invitation ; le logo de Promethee |
+| `js/guide.js`, `js/guides.js`, `css/guide.css` | les guides animés : la mécanique, puis les étapes et leurs dessins (projets Claude du cloud, Promethee) |
+| `js/signaler.js` | signaler un problème ou proposer une idée ; chargé au premier clic |
 | `js/forms.js` | abonnements, devise, import, tarifs, mises à jour |
 | `js/topo.js` | carte de la première analyse |
-| `js/format.js` | montants, tokens, dates en français |
+| `js/format.js` | montants, tokens, dates, en français ou en anglais |
 | `js/dom.js` | création d'éléments : tout texte passe par des nœuds texte |
 
 ## Règles
@@ -44,7 +51,7 @@ Le langage visuel vient de killermy.ch : tuiles à légende basse, mots surlign�
 
 ## Gestes
 
-`public/js/gestes.js` et la fin de `public/css/app.css` portent les interactions : thème qui s'ouvre en cercle depuis le bouton, sections qui entrent et sortent dans le flou, chiffres lettre à lettre quand ils changent, fond qui s'ouvre sous la souris, onde au clic, points qui s'écartent. Aucune boucle JavaScript ne tourne au repos, et tout s'arrête avec « Réduire les animations ».
+`public/js/gestes.js` et la fin de `public/css/app.css` portent les interactions : thème qui se lève en fondu (opacité seulement, pour rester fluide dans WebKit), sections qui entrent et sortent dans le flou, chiffres lettre à lettre quand ils changent, fond qui s'ouvre sous la souris, onde au clic, points qui s'écartent. Aucune boucle JavaScript ne tourne au repos, et tout s'arrête avec « Réduire les animations ».
 
 ## Premier lancement
 
@@ -58,15 +65,19 @@ Le langage visuel vient de killermy.ch : tuiles à légende basse, mots surlign�
 
 ## Partage
 
-`openShare({ main, base, hours? })` est le seul point d'entrée. `partage/faits.js` prépare tout ce qu'un dessin a le droit de montrer : les projets y sont toujours anonymes, les montants deviennent des parts s'ils sont masqués. **Un dessin ne lit jamais la réponse du service directement.**
+`openShare({ main, base, hours?, focus?, design?, jour? })` est le seul point d'entrée : `design` choisit le dessin montré d'abord, `jour` annonce une seule journée, quelle que soit la période affichée. Un dessin avec `fits(F)` n'est proposé que si ces données le permettent : `focus` demande un compte Promethee relié et du temps de focus, `duel` deux outils, `modeles` deux modèles, `cadran` trois heures d'usage, `romans` au moins dix romans de tokens. `partage/phrases.js` écrit la phrase qui accompagne le fichier : courte, une seule idée, et une autre à chaque ouverture. `partage/faits.js` prépare tout ce qu'un dessin a le droit de montrer : les projets y sont toujours anonymes, les montants deviennent des parts s'ils sont masqués. **Un dessin ne lit jamais la réponse du service directement.**
 
-Un dessin (`multiple`, `ticket`, `egaliseur`, `jours`, `resume`) est `{ id, name, pitch, length, ready, draw(s, F, t) }`, où `draw` ne dépend que de l'instant `t` : aperçu, vidéo, GIF et image viennent du même code. Pour en ajouter un, l'écrire puis l'inscrire dans `partage/dessins.js`. Le chiffre principal est lisible à 1 s, l'instant que beaucoup de réseaux prennent comme vignette.
+Un dessin (`multiple`, `romans`, `duel`, `cadran`, `modeles`, `ticket`, `egaliseur`, `jours`, `resume`, `focus`) est `{ id, theme, name, pitch, length, ready, draw(s, F, t) }`, où `draw` ne dépend que de l'instant `t` : aperçu, vidéo, GIF et image viennent du même code. Pour en ajouter un, l'écrire puis l'inscrire dans `partage/dessins.js`. La fenêtre les range en trois thèmes (`THEMES` : Total, Outils, Rythme) et n'en montre qu'un à la fois, quatre vignettes au plus, sans défilement ; changer de thème reprend le dernier dessin choisi dedans. Le chiffre principal est lisible à 1 s, l'instant que beaucoup de réseaux prennent comme vignette.
 
 | Fichier | Taille | Fabrication |
 | --- | --- | --- |
 | MP4 H.264, 60 i/s, sans son | 1280 × 720, 1080 × 1080, 1080 × 1920 | `VideoEncoder` image par image, puis `partage/mp4.js` écrit le fichier |
-| GIF, 25 i/s, en boucle | 800 × 450, 600 × 600, 486 × 864 | `partage/gif.js` dans un worker, ou dans la page s'il est refusé |
-| PNG | le double de la vidéo | canvas, puis les blocs superflus sont retirés |
+| GIF, 20 ou 25 i/s, en boucle | 800 × 450, 600 × 600, 486 × 864 | `partage/gif.js` dans un worker, ou dans la page s'il est refusé |
+| PNG | le double de la vidéo | `partage/png.js` : 255 couleurs quand elles suffisent, sinon le PNG du canvas, sans ses blocs superflus |
+
+Le poids compte : un fichier léger part vite et reste net une fois recompressé. La vidéo n'a une image complète que toutes les quatre secondes. Dans le GIF, les aplats sont toujours exacts ; ailleurs, une nuance très proche peut en remplacer une autre pendant un mouvement, jamais sur une image qui tient. Un dessin où tout bouge à la fois (le ticket) demande 20 images par seconde avec `gifFps`.
+
+`romans` compte 120 000 tokens par roman, écrit sur l'image. `duel` ne compare que les deux outils les plus utilisés et dit les autres à part. `cadran` n'a pas le cloud, qui n'a pas d'heure ; la fenêtre demande l'usage de chaque outil au service, et le cadran se passe des couleurs s'il ne répond pas.
 
 `VideoEncoder` existe depuis Safari 16.4 (macOS 13.3, [données MDN](https://github.com/mdn/browser-compat-data)). Avant, `MediaRecorder` enregistre le dessin en vrai temps ; sans lui, la fenêtre propose le GIF et l'image. WebKit annonce une vidéo en plage complète alors qu'elle est en plage vidéo : `mp4.js` écrit la bonne valeur, sinon les noirs sont gris. Aucun fichier ne porte de date, de nom ni de logiciel.
 
@@ -74,9 +85,22 @@ Un dessin (`multiple`, `ticket`, `egaliseur`, `jours`, `resume`) est `{ id, name
 
 La tuile des réglages montre la version, la date des tarifs et la ligne d'installation à copier. Une nouvelle version ajoute une ligne au pied de la synthèse, rien de plus. `pricing.error` est une information, jamais une alerte : les tarifs déjà là continuent de servir.
 
+## Langue
+
+Le code et ses textes restent en français. Quand le réglage `language` vaut `en`, le service traduit les fichiers `.js` et `.html` au moment de les servir (`src/traduire.js`), avec le dictionnaire de `src/anglais.js`. La page se recharge après le choix, dans « Réglages », tuile « Langue » ; `<html lang>` dit la langue à `format.js` (`f.english`), qui écrit alors `$1,415`, `2.3B`, `×11` et `Dec 28`.
+
+- **Un nouveau texte** : écris-le en français, puis ajoute sa version anglaise dans `src/anglais.js`. `test/anglais.test.js` échoue et le nomme s'il en manque une, si une traduction ne sert plus ou si une valeur `{0}` se perd.
+- **Un mot court qui change de sens d'un écran à l'autre** : `EN.fichiers['js/views.js']`, ou `plural>jour` pour ce que reçoit `f.plural`.
+- **Un message du service** : une clé par phrase dans `EN.service`. Le service garde tout en français, y compris dans la base ; seuls les champs de texte de ses réponses sont traduits. Un nom de projet ou de session n'est jamais touché.
+- **Hors de la page** : `tr("français", "anglais")` dans `macos/main.swift`, `Words.Say` dans `windows/Maxxed.cs`, les deux phrases côte à côte dans `install.sh` et `install.ps1`. Les deux apps retiennent la langue pour leurs menus et leurs pannes. `windows/textes.mjs` remplace le Mac par le PC dans les deux langues.
+
+## Jamais de flèche
+
+Ni dans un bouton, ni après un lien, ni dans un guide : un lien se souligne et dit « S'ouvre dans ton navigateur » au survol, un jour se change avec « Avant » et « Après », le guide montre un rond. Le contour d'une tuile se devine au repos et se marque au survol ou au clavier.
+
 ## Dollars ajoutés
 
-`public/js/gain.js` garde le dernier total mesuré, par fournisseur, et le compare à `GET /api/total` après une actualisation. Le « +23 $ » est donc un vrai écart, jamais une estimation du cloud ; s'il n'y a rien, l'en-tête dit « Rien de nouveau depuis… » sans animation. Avec les animations réduites, seul le texte s'affiche.
+`public/js/gain.js` garde le dernier total mesuré, par fournisseur, et le compare à `GET /api/total` après une actualisation. Le « +23 $ » est donc un vrai écart, jamais une estimation du cloud ; s'il n'y a rien, l'en-tête dit « Rien de nouveau depuis… » sans animation. Des carreaux marqués de la devise, à la couleur de leur outil et selon sa part, tombent dans le total ; au premier qui touche, les chiffres roulent (`letters()` dans `gestes.js`) et une pastille citron compte ce qui arrive. Avec les animations réduites, seul le texte s'affiche.
 
 ## Widget de la barre des menus
 
@@ -85,6 +109,22 @@ La tuile des réglages montre la version, la date des tarifs et la ligne d'insta
 ## Barres
 
 `climb()` (`public/js/gestes.js`) fait monter les colonnes cellule par cellule avec un léger rebond : depuis zéro à l'ouverture et au retour dans l'Aperçu, depuis la hauteur du moment quand la période ou un filtre change, même en plein mouvement. `grow()` fait la même chose pour les barres horizontales, quand elles arrivent à l'écran. Rien ne bouge si « Réduire les animations » est activé, et une mise à jour de fond ne relance pas l'entrée.
+
+Changer de pas (jour, semaine, mois) empile les colonnes de départ dans celle qui les contient, ou les en fait ressortir (`pile()` dans `charts.js`). Les anciennes colonnes sont des copies `.passage`, retirées à la fin du mouvement.
+
+`band()` (`js/bandes.js`) allume une rangée case par case à sa première apparition, puis se souvient de ce qui était allumé : un redessin ne rejoue rien, il ne bouge que ce qui change.
+
+## Analyse et couverture
+
+- **Analyse.** Un constat principal, puis six autres, chacun avec sa rangée de cases. « Ce qui bouge » est une seule liste autour d'un axe : les hausses à droite, les baisses à gauche. Un mois se choisit d'un clic, et un second clic revient à 30 jours.
+- **Couverture.** La première tuile dit quelle part du montant est lue et quelle part est estimée ; elle n'affiche jamais 100 % s'il reste une estimation. Les sources se rangent en quatre groupes : mesuré, estimé, à ajouter (il y a un bouton pour le compter), non couvert.
+- **Colonne de gauche.** Les cases du calendrier grandissent avec la hauteur libre, de 13 à 30 px. Quand la colonne déborde, son bas s'efface pour dire qu'elle continue. Le pied tient en une ligne (version, sources, Promethee, signalement) : `brief()` dans `dom.js` met le détail dans la bulle, au survol comme au clavier. Seule une nouvelle version y ajoute une ligne entière.
+
+## Clavier et lecteur d'écran
+
+Les flèches, Début et Fin parcourent les onglets ; Échap ferme une bulle. `#dit` annonce le total une fois quand la période ou un filtre change ; un gain en direct n'est pas annoncé. Un élément qui reçoit le focus ne passe pas sous la barre collante (`scroll-padding`).
+
+Quand le service ne répond plus, l'état passe à « Service injoignable », les chiffres pâlissent s'ils ne sont plus ceux de la sélection, et tout se recharge au retour du service.
 
 ## Logo
 
@@ -96,18 +136,26 @@ Le citron (`--pic`) reste une touche, réservée à ce qui touche le plafond ou 
 
 ## Quotas
 
-La tuile « Quotas » montre la part déjà utilisée de chaque abonnement, sans lien avec la période choisie. ChatGPT : dernier `rate_limits` des journaux Codex, avec la remise à zéro, donc un rythme. Claude : la réponse d'usage que l'app Claude garde dans son cache web (`src/readers/claude-quota.js`), sur tout le compte, avec la remise à zéro ; son historique (`plan-usage-history.json`) prend le relais s'il est plus récent. Un relevé de plus de 15 minutes affiche son heure ; plus vieux que sa fenêtre, il n'est plus montré. Le trait vertical est le temps passé.
+La tuile « Quotas » montre la part déjà utilisée de chaque abonnement, sans lien avec la période choisie. ChatGPT : dernier `rate_limits` des journaux Codex, avec la remise à zéro, donc un rythme. Claude : la réponse d'usage que l'app Claude garde dans son cache web (`src/readers/claude-quota.js`), sur tout le compte, avec la remise à zéro ; son historique (`plan-usage-history.json`) prend le relais s'il est plus récent. Si la personne l'active, Maxxed demande aussi un relevé à la commande officielle, `codex` ou `claude`, quand le dernier connu a plus de 30 minutes (`src/readers/commande.js`) ; le plus récent l'emporte. Un relevé de plus de 15 minutes affiche son heure ; plus vieux que sa fenêtre, il n'est plus montré. Le trait vertical est le temps passé.
 
 ## Dollars en direct
 
-Fenêtre ou widget à l'écran, le service lit les journaux toutes les 10 s (`/api/status?vue=1`), sans l'annoncer. Ce qui s'ajoute s'affiche en pastille ; les pièces ne tombent qu'à partir d'un dollar. Une bulle du graphique ouverte retient le redessin.
+Fenêtre ou widget à l'écran, le service lit les journaux toutes les 10 s (`/api/status?vue=1`), sans l'annoncer. Ce qui s'ajoute s'affiche en pastille ; sous un dollar, une seule pièce tombe et la pastille est petite et brève ; à partir d'un dollar, c'est l'averse. Une bulle du graphique ouverte retient le redessin.
+
+## Guides animés
+
+`guide(steps, { label, note })` pose les étapes à côté d'un schéma. Chaque étape a une `scene(r)` qui rend des dessins SVG dans leur état **final** ; `r` (un `reel()`) ajoute les mouvements qui y mènent. En animations réduites, il reste donc des dessins fixes et complets. Un guide joue une fois quand il arrive à l'écran, une étape après l'autre ; cliquer une étape ne rejoue qu'elle.
+
+Ce sont des schémas, pas des captures : aucun faux écran de Claude ou de Promethee, et une note le dit sous le dessin. Quand Claude ou Promethee déplacent un réglage, corriger le texte et la scène dans `guides.js`.
 
 ## Focus, avec Promethee
 
-Facultatif : sans liaison, il n'y a qu'une tuile dans les réglages, et la page ne redemande jamais l'état. Ce qui est lu, écrit et gardé : `docs/PROMETHEE.md`. L'écran est dans `public/js/focus.js` et `public/css/focus.css`.
+Facultatif : sans liaison, l'onglet montre ce que ça donnera, avec des chiffres d'exemple, et la page ne redemande jamais l'état. « Ne plus proposer » retire l'onglet ; la liaison reste possible depuis les réglages. Ce qui est lu, écrit et gardé : `docs/PROMETHEE.md`.
+
+- **Onglet.** Une colonne par jour, puis la journée choisie : les sessions à l'heure exacte, et les tokens de chaque heure dessous, sur la même ligne de temps. Le jour choisi est la seule touche de citron. La liaison et le bilan gardent leurs éléments d'un redessin à l'autre, pour ne pas effacer un message en cours de lecture.
 
 - **Aperçu.** Le grand chiffre est le coût total divisé par les heures de la période, pas la moyenne des jours ; la ligne pointillée le reprend. Deux étages sur les mêmes jours : le coût d'une heure en points, les heures de focus en cases. Un jour sans focus garde sa colonne éteinte, et sa bulle dit ce qu'il a coûté. Sous cinq minutes, pas de coût par heure.
 - **Sessions.** « Agents » et « Focus » sont deux listes du même onglet : une session de focus peut couvrir plusieurs fils. Un filtre porte sur le coût, jamais sur le temps de focus, que Promethee ne relie à aucun outil.
 - **Encre seulement.** Le focus n'a pas de couleur à lui ; les pastilles restent celles des outils.
 - **Liaison.** L'état est relu toutes les 2 s pendant l'attente et la première lecture, toutes les 30 s ensuite. Expirée, elle laisse affiché ce qui a déjà été lu. Aucun bouton n'est désactivé pendant une action : il perdrait le focus du clavier.
-- **Mode anonyme.** Les titres de tâches deviennent « Tâche 1 », « Tâche 2 », dans `js/anon.js` comme les projets.
+- **Mode anonyme.** Les titres des sessions de focus deviennent « Session 1 », « Session 2 », dans `js/anon.js` comme les projets.

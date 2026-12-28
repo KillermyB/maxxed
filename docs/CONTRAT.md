@@ -23,19 +23,21 @@ Les seules requêtes vers Internet sont décrites dans « Requêtes vers Interne
 - **Abîmée** : contrôlée à chaque ouverture (`PRAGMA quick_check`, environ 50 ms pour 50 Mo). Seuls les codes SQLite 11 et 26 comptent. Une base neuve est écrite à côté : la copie de secours si elle est saine, plus tout ce que la base abîmée laisse encore lire (réglages, rapports cloud, titres, appels). Puis les deux sont échangées et les journaux relus. Promethee n'est pas repris : ses sessions se relisent chez lui, mais le bilan du jour est à réactiver.
 - **Occupée** par un autre programme : attente de dix secondes, puis nouvel essai à l'analyse suivante. **Droits refusés** : le service s'arrête avec une phrase. Dans ces deux cas, rien n'est renommé.
 - **Disque plein** : les chiffres déjà enregistrés restent lisibles et rien d'autre n'est écrit. App ouverte, le suivi reprend seul quand la place revient. Au lancement, la base est ouverte en verrou exclusif, sans fichier de travail : il faut relancer l'app une fois la place libérée.
-- La copie de secours n'est pas faite s'il reste moins de trois fois la taille de la base plus 500 Mo.
+- La copie de secours est faite à part (`src/copy-worker.js`) : l'app répond pendant ce temps. Elle n'est pas faite s'il reste moins de trois fois la taille de la base plus 500 Mo.
 - « Délier » Promethee ne nettoie pas les bases `data.db.abimee-…` : elles peuvent contenir des titres de sessions jusqu'à ce que la personne les jette.
 
 ## Lecteur (`src/readers/<id>.js`)
 
 `src/readers/index.js` exporte `readers`, la liste des lecteurs dans l'ordre d'affichage. Ajouter un agent, c'est écrire son module et l'inscrire là ; son libellé et son fournisseur suivent partout. S'il est payé par un abonnement, l'ajouter aussi à `COVERED` dans `src/queries.js`.
 
+Le plus court est de partir de `src/readers/lecteur.js` : il suffit de dire où sont les journaux et ce qu'une ligne, une base ou un cumul contient. `src/readers/copilot-cli.js`, `goose.js` et `cumuls.js` en sont des exemples. Un agent absent vaut mieux qu'un total faux : chaque compteur (entrée, cache lu, cache écrit, sortie) ne doit être compté qu'une fois.
+
 ```js
 export const id = 'claude-code';
 export const agent = { label: 'Claude Code', provider: 'anthropic', url: 'https://…' }; // url : où l'obtenir
 // Rapide, sans lire les journaux. Rien d'installé : { found: false, sessions: 0, lastUsed: null }, sans erreur.
 export async function detect({ roots } = {}) -> { found, sessions, lastUsed /* ms ou null */ }
-// files: Map<path, {size, mtimeMs, offset, carry}> : état de la dernière lecture
+// files: Map<path, {size, mtimeMs, offset, carry}> : état de la dernière lecture. À copier avant de le changer : il resservira tel quel au passage suivant
 // roots: surcharge des dossiers pour les tests
 export async function* scan({ files, roots, onProgress, onSkip }) {
   // onProgress({done, total}) en octets
@@ -52,7 +54,8 @@ export async function* scan({ files, roots, onProgress, onSkip }) {
 // Avec les dossiers illisibles, il finit la phrase de `detail` : « Il manque 2 journaux illisibles et 1 dossier illisible. »
 export async function coverage({ roots, skipped }) -> [CoverageItem]
 // facultatif : derniers relevés de quota, au format de GET /api/limits
-export async function limits({ roots }) -> [Limit]
+// settings : les réglages, pour une source qui ne se lit qu'avec l'accord de la personne (quotaAntigravity, quotaChatgpt, quotaClaude). coverage les reçoit aussi.
+export async function limits({ roots, settings }) -> [Limit]
 ```
 Lecture en flux et incrémentale (reprise à `offset`, dernière ligne incomplète laissée pour plus tard). Un fichier inchangé ne produit rien. Une ligne illisible est ignorée. Un gros fichier peut être rendu en plusieurs lots.
 
@@ -85,7 +88,7 @@ Le jour et l'heure d'un appel sont calculés quand il est lu, dans le fuseau du 
 
 ## CoverageItem
 ```js
-{ id, label, provider, status /* 'measured'|'estimated'|'uncovered' */, detail /* phrase courte, factuelle */, action /* null | {label, url?|kind} */ }
+{ id, label, provider, status /* 'measured'|'estimated'|'uncovered' */, detail /* phrase courte, factuelle */, action /* null | {label, url?|kind} | {label, kind: 'reglage', patch} : le bouton enregistre ce réglage puis relance l'analyse */ }
 ```
 
 ## `data/pricing.json`
@@ -108,7 +111,7 @@ Un fichier reçu est contrôlé par `checkPricing()` (`src/pricing.js`), qui n'e
 
 ## Requêtes vers Internet
 
-Chez GitHub, et chez Promethee si la personne y relie son compte. Nulle part ailleurs.
+Chez GitHub, chez Promethee si la personne y relie son compte, et sur le site de Maxxed si elle écrit un message. Nulle part ailleurs.
 
 ### GitHub
 
@@ -122,9 +125,16 @@ Deux lectures (`GET`), faites par `src/updates.js` si `package.json` a un champ 
 - **Limites** : dix secondes et 1 Mo par réponse. Un tarif refusé, une panne ou l'absence de réseau laissent les tarifs en place. Un 404 (dépôt privé, aucune version publiée) n'est pas une erreur.
 - **Couper** : le réglage `updates: false`. Plus aucune requête ne part sans un clic ; les tarifs déjà reçus restent.
 - **Installer** : dans l'app Mac, le bouton lance `install.sh`, livré dans l'app, le même que la commande du Terminal. Il lit `SHA256SUMS` et l'archive sur GitHub, vérifie la somme et la signature, ferme l'app, l'échange et la rouvre ; en cas d'échec, l'ancienne revient. Le journal est dans le dossier temporaire du Mac (`maxxed-maj.log`), effacé ensuite. L'app Mac répond à la page par `webkit.messageHandlers.mac` (`public/js/mac.js`), seulement à la page de son propre service.
-- **Tests et démos** : `TMT_UPDATE_BASE` remplace les deux hôtes, `TMT_UPDATE_TIMEOUT` le délai en ms. `TMT_UPDATE_BASE=http://127.0.0.1:9` lance l'app comme hors ligne.
+- **Tests et démos** : `TMT_UPDATE_BASE` remplace les deux hôtes et celui du site, `TMT_UPDATE_TIMEOUT` le délai en ms. `TMT_UPDATE_BASE=http://127.0.0.1:9` lance l'app comme hors ligne.
 
 De nouveaux tarifs sont écrits d'un coup dans le dossier de données, puis l'analyse suivante recalcule les coûts qui changent, sans relancer l'app.
+
+### Site de Maxxed
+
+`GET /api/retour` → `{ version, system }`, ce qui accompagnera le message ; rien ne part. `POST /api/retour` avec `{ kind /* probleme, idee ou autre */, message /* 10 à 3000 caractères */, email /* facultatif */, lang }` → `{ ok: true }`, 400 si un champ est faux, 502 si l'envoi a échoué (`src/retour.js`).
+
+- **Quand** : seulement au clic sur « Envoyer », dans la fenêtre ouverte par l'insecte au bas de la colonne.
+- **Ce qui part** : le message, l'e-mail s'il est rempli, la langue, la version de Maxxed et celle du système, affichées dans la fenêtre avant l'envoi. Aucun chiffre, projet ni journal. `site/api/retour.mjs` en fait un mail et ne garde rien.
 
 ### Promethee
 
@@ -138,11 +148,20 @@ Rien tant que la personne n'a pas cliqué sur « Relier » : aucune requête. En
 
 Détail : [PROMETHEE.md](PROMETHEE.md).
 
+### Quotas, par les commandes officielles
+
+Rien tant que la personne ne l'a pas activé dans Réglages, « Quotas ». Maxxed n'interroge alors ni OpenAI, ni Anthropic, ni Google : il lance `codex app-server`, `claude --print /usage` ou `agy usage --json`, et c'est l'outil qui pose la question avec sa propre connexion.
+
+- **Quand** : toutes les 30 min au plus pour Codex et Claude, et seulement si aucun relevé plus récent n'est déjà sur l'ordinateur ; toutes les 10 min au plus pour Antigravity.
+- **Ce qui part** : la question de l'outil sur le quota. Ni projet, ni titre, ni conversation. Maxxed n'ouvre ni jeton, ni cookie, ni trousseau, et retire de l'environnement des commandes les clés et jetons qui y seraient.
+- **Où** : un dossier à part, `<données>/commandes`, où aucune page de connexion ne peut s'ouvrir. Une erreur est dite avec les mots de Maxxed : la sortie d'une commande peut nommer le compte.
+- **Couper** : le même interrupteur. Le relevé demandé est oublié.
+
 ## Sécurité
 
 Le service écoute sur 127.0.0.1 et refuse (403) toute requête dont l'hôte, l'origine ou `Sec-Fetch-Site` n'est pas le sien : un site ouvert dans le navigateur ne peut ni lire ni modifier les données.
 Une seule adresse échappe aux contrôles d'origine et de `Sec-Fetch-Site`, car on y arrive depuis la page de Promethee : `GET /promethee/retour`. L'hôte y est contrôlé comme ailleurs, il faut une vraie navigation (ni image, ni cadre, ni script), et rien ne se passe sans le `state` à usage unique de la demande en cours, valable 10 minutes. La page rendue ne reprend aucun texte de l'adresse.
-Les jetons de Promethee ne sont jamais rendus par l'API, ni écrits dans la base ou un journal. Le titre d'une tâche est du texte libre : à afficher comme texte, jamais comme HTML.
+Les jetons de Promethee ne sont jamais rendus par l'API, ni écrits dans la base ou un journal. Le titre d'une session est du texte libre : à afficher comme texte, jamais comme HTML.
 Il n'y a pas de mot de passe : une autre session ouverte sur le même Mac pourrait lire l'API.
 Les corps sont bornés. Une image n'est acceptée et servie que d'après ses octets (PNG, JPEG, WebP ; jamais de SVG), et les fichiers du portrait viennent d'une liste fermée.
 
@@ -158,30 +177,35 @@ Une erreur vaut `{ error: 'phrase à afficher' }`, avec un code 4xx ou 500. Une 
   bySource: [{ key, label, ...T }], byModel: [{ key, label, provider, approx, unpriced, ...T }],
   byProject: [{ key, label, sources: [], ...T }], byKind: [{ key, label, ...T }],
   heatmap: [[weekday 0=lundi, hour, cost]],
-  subscriptions: [{ provider, label, monthlyUsd /* null si non réglé */, days /* jours comptés, depuis le premier usage couvert */, periodUsd, apiCost, ratio, saved }],
+  subscriptions: [{ provider, label, monthlyUsd /* null si non réglé */, days /* jours comptés, depuis le premier usage couvert */, periodUsd, apiCost, ratio, saved, readable /* absent, ou false : service payé dont l'usage n'est pas lisible ici */ }],
   filters: { sources: [{key,label}], projects: [{key,label}], models: [{key,label}] } }
 T = { cost, input, cacheRead, cacheWrite, output, reasoning, tokens, calls, sessions,
       costParts: { input, cacheRead, cacheWrite, output, other }, cacheSavings, estimatedCost /* imports seulement ; tarif approché : byModel[].approx */, unpricedTokens }
 ```
-`subscriptions` ne compte que les outils payés par l'abonnement (`COVERED` dans `src/queries.js`) : Claude Code, claude.ai et le cloud de Claude ; Codex et ChatGPT ; Gemini CLI. Une source à clé API ou à plusieurs fournisseurs (`opencode`…) reste dans les totaux et les graphiques, jamais dans le ratio.
+`subscriptions` ne compte que les outils payés par l'abonnement (`COVERED` dans `src/queries.js`) : Claude Code, claude.ai et le cloud de Claude ; Codex et ChatGPT ; Gemini CLI. Une source à clé API ou à plusieurs fournisseurs (`opencode`…) reste dans les totaux et les graphiques, jamais dans le ratio. Les autres abonnements (`settings.others`) suivent, avec `provider: 'autre'` : leur prix compte toujours, leur multiple seulement si l'outil tient un journal lisible (`OTHERS`).
 
 `GET /api/sessions?…mêmes filtres&limit=50&offset=0&sort=cost|recent&q=` → `{ total, items: [{ id, title, source, project, models: [], start, end, ...T }] }`
 `GET /api/coverage` → `{ items: [CoverageItem], imported, firstEvent, lastEvent }`. L'inventaire est refait en tâche de fond après chaque analyse, la requête rend le dernier connu.
-`GET /api/limits` → `[{ provider, minutes, used: 0..100, resetsAt: ms | null, at: ms, model? }]` (`model` : quota propre à un modèle), dernier relevé de quota de chaque abonnement
+`GET /api/limits` → `[{ provider, minutes, used: 0..100, resetsAt: ms | null, at: ms, model?, label? }]` (`model` : quota propre à un modèle ; `label` : nom à afficher à la place de celui du fournisseur), dernier relevé de quota de chaque abonnement
 `GET /api/pricing` → les tarifs en service, au format de `pricing.json`
 `GET /api/agents` → `[{ id, label, provider, url, found, sessions, lastUsed }]`, dans l'ordre de `readers`. Un lecteur en panne donne `found: false`.
 `GET /api/settings`, `PUT /api/settings` →
 ```js
 { subscriptions: [{ provider, label, monthlyUsd }], // toujours anthropic, openai et google
+  others: [{ id /* celui de pricing.services, ou null */, label, monthlyUsd }], // la liste envoyée remplace l'ancienne, 30 au plus
   displayCurrency: 'USD'|'CHF'|'EUR', fxRate: 1,    // unités affichées pour 1 USD, saisi à la main
   welcomed: false, // accueil terminé ; vrai d'office si un abonnement était réglé avant que l'accueil existe
   updates: true,   // voir « Requêtes vers Internet »
+  language: 'fr'|'en', // 'fr' au départ, ou la langue de l'ordinateur sur une installation neuve (`TMT_LANGUE`, donné par les apps) ; en anglais, la page et les textes des réponses sont traduits (docs/INTERFACE.md, « Langue »)
   menuBar: 'cout'|'tokens'|'quota'|'icone', // ce que montre la barre des menus
   focusInvite: true, // proposer de relier Promethee dans l'aperçu ; false après « Ne plus proposer »
-  profile: { name /* 40 caractères au plus, '' possible */, avatar /* 'photo' | 'jeton:0'…'jeton:7' | 'portrait' | null */,
+  quotaAntigravity: false, // true : la personne accepte que l'app lance « agy usage », qui interroge Google avec sa propre connexion
+  quotaChatgpt: false,     // true : même accord pour « codex app-server », qui interroge OpenAI
+  quotaClaude: false,      // true : même accord pour « claude --print /usage », qui interroge Anthropic
+  profile: { name /* 40 caractères au plus, '' possible */, avatar /* 'photo' | 'jeton:0'…'jeton:7' | 'carreaux:…' | 'portrait' | null */, own /* le dernier avatar composé, ou null */,
     stamp /* change avec la photo, null sans photo */, portrait /* portrait animé présent sur ce Mac */ } }
 ```
-`PUT` accepte un objet partiel, `profile` compris : une clé absente garde sa valeur, un fournisseur absent de `subscriptions` aussi. `stamp` et `portrait` sont ignorés à l'écriture. Une valeur fausse est refusée (400) sans rien changer. Tant que rien n'est choisi, `avatar` vaut `'portrait'` si le portrait est là, sinon `null`.
+`PUT` accepte un objet partiel, `profile` compris : une clé absente garde sa valeur, un fournisseur absent de `subscriptions` aussi. `stamp` et `portrait` sont ignorés à l'écriture. Une valeur fausse est refusée (400) sans rien changer. Tant que rien n'est choisi, `avatar` vaut `'portrait'` si le portrait est là, sinon `null`. Un avatar composé s'écrit `carreaux:<91 chiffres>:<yeux 0 à 5>` : une case par chiffre (0 vide, 1 encre, 2 vert, 3 corail, 4 citron), colonne après colonne, de bas en haut.
 `GET /api/avatar` → la photo, ou 404. `PUT /api/avatar` : l'image brute (PNG, JPEG ou WebP, 2 Mo au plus ; 413 ou 415 sinon), choisie aussitôt comme avatar → réglages. `DELETE /api/avatar` l'efface du disque → réglages.
 `GET /api/portrait/<fichier>` → un des huit fichiers du portrait, ou 404.
 `GET /api/updates`, `POST /api/updates` (vérifie tout de suite) →
@@ -193,17 +217,18 @@ T = { cost, input, cacheRead, cacheWrite, output, reasoning, tokens, calls, sess
 ```
 `latest` ignore les brouillons, les préversions et les étiquettes qui ne sont pas un numéro (`v1.10.0`). `pricing.error` ne parle que des tarifs et sert à informer dans les réglages, pas à alerter.
 `GET /api/status` (`?vue=1` : une fenêtre est à l'écran, le service lit les journaux toutes les 10 s au lieu d'une fois par minute) → `{ scanning, quiet, progress: 0..1, lastScan: ms, error, version, firstEvent }` (`error` : phrase à afficher ou null, qui sert aussi à dire une fois qu'une base abîmée a été réparée, pendant dix minutes à partir du premier `?vue=1` ; `quiet` : lecture automatique, à ne pas signaler ; `version` ne change que si les données ont changé, et jamais pendant une analyse : la page ne se redessine pas sinon) ; `POST /api/rescan`
-`GET /api/cloud` → `{ reports: [{ project, ts, threads, onMac, partial, tokens, cost, costLow }] }`
+`GET /api/cloud` → `{ reports: [{ project, ts, threads, onMac, partial, tokens, cost, costLow, undated /* part sans aucune date */, start /* jour donné par la personne, ou null */ }] }`
 `POST /api/cloud` : `{ text }`, un ou plusieurs rapports d'usage de projets Claude collés tels quels → `{ imported: [...] }`. Le plus récent de chaque projet remplace l'ancien.
 `DELETE /api/cloud?project=` → `{ reports }`
-`PUT /api/cloud/dates` : `{ dates: { projet: [{ name, from, to }] } }` → `{ reports }`. Remplace les dates connues par fil, gardées dans la base et jamais dans le dépôt. Le coût d'un fil est réparti à parts égales entre ses deux jours.
+`PUT /api/cloud/dates` : `{ dates: { projet: [{ name, from, to }] } }` → `{ reports }`. Remplace les dates connues par fil, gardées dans la base et jamais dans le dépôt. `from` et `to` sont deux jours (`2026-12-20`), ou deux heures avec leur fuseau (`2026-12-20T14:03:00Z`), jamais un mélange. Le coût d'un fil est réparti à parts égales entre ses deux jours, ou entre ses deux heures sans dépasser celle du rapport. Les titres sont comparés aux espaces près.
+`PUT /api/cloud/start` : `{ project, from }` → `{ reports }`. Le jour où un projet sans aucune date a commencé (`from` vide pour l'oublier) : ses fils sont répartis de ce jour à celui du rapport. Une date de fil connue l'emporte.
 `GET /api/total` → `{ openai, anthropic, google, autre, at }`, coût mesuré depuis le début, sans rien d'estimé.
 
 `GET /api/groups` → `{ groups: [{ from, to }] }` : projets rangés sous un autre nom, à la lecture seulement.
 `POST /api/groups` : `{ from, to }` ; `DELETE /api/groups?from=` les sépare.
 
-Ces rapports n'ont pas de date. Sans date connue par ailleurs, leurs fils (source `claude-cloud`, modèle `cloud:<famille>`) n'entrent dans `overview` et `sessions` qu'avec `cloud=1`, que l'interface ajoute pour « Tout ». `overview.cloud` vaut `{ included, projects, cost, costLow }` et `subscriptions[].undatedCost` donne leur part.
-Les fils datés entrent dans les jours, à la semaine près : ils sont donc écartés des périodes de moins de sept jours (`cloud.skipped`) et de `heatmap`. `cloud.undated` donne le coût des fils sans date ; `cloud=0` écarte tout le cloud.
+Ces rapports n'ont pas de date. Un fil sans date connue est réparti sur la période de son projet, du premier fil daté à la dernière activité connue ; `sessions[]` le marque `loose: true`. Si rien n'est daté dans le projet, ses fils (source `claude-cloud`, modèle `cloud:<famille>`) n'entrent dans `overview` et `sessions` qu'avec `cloud=1`, que l'interface ajoute pour « Tout ». `overview.cloud` vaut `{ included, projects, cost, costLow }` et `subscriptions[].undatedCost` donne leur part.
+Les fils datés entrent dans les jours. Datés au jour, ils ne valent qu'à la semaine près : ils sont écartés des périodes de moins de sept jours (`cloud.skipped`). Datés à l'heure, ils comptent dans toutes les périodes, et `sessions[]` les marque `exact: true`, avec `start` et `end` pour leurs deux heures dans la période. Aucun n'entre dans `heatmap`, sauf ceux datés à l'heure quand la période est une seule journée. `cloud.weekly`, `cloud.timed` et `cloud.loose` donnent le coût affiché de chaque sorte, `cloud.undated` celui des projets sans aucune date ; `cloud=0` écarte tout le cloud.
 
 `POST /api/import` : `{ path }`, un `conversations.json` déjà décompressé (export ChatGPT ou claude.ai) → `{ imported, source }`. 500 Mo au plus par fichier ; un export coupé, trop gros, protégé par un mot de passe ou d'un autre format reçoit un 400 qui le dit
 
@@ -215,12 +240,12 @@ Les fils datés entrent dans les jours, à la semaine près : ils sont donc éca
 `POST /api/promethee/connect` → `{ url }`, la page de Promethee à ouvrir dans le navigateur, valable 10 minutes. Sans connexion, `sync` et `note: true` répondent 409.
 `GET /api/focus?…mêmes filtres que overview` →
 ```js
-{ linked, range: {from, to, days}, totals: F, daily: [{ date, ...F }], // tous les jours, zéros compris
+{ linked, range: {from, to, days}, totals: F, daily: [{ date, ...F, bySource: { [source]: cost } }], // tous les jours, zéros compris ; bySource : le coût pendant le focus
   sessions: [{ id, task, start, end, sources: [{ key, label, cost }], projects: [{ label, cost }], ...F }] } // 200 au plus, les plus récentes d'abord ; les plus chères avec `sort=cost`
-F = { seconds /* focus sans les pauses */, cost, tokens /* pendant le focus */, perHour /* null sous 5 min */, dayCost /* tout le coût mesuré de la période */, sessions }
+F = { seconds /* focus sans les pauses */, cost, tokens /* pendant le focus */, estimated /* la part de cost estimée pour le cloud */, perHour /* null sous 5 min */, dayCost /* tout le coût de la période, fils cloud datés compris */, sessions }
 ```
-Seulement du mesuré : ni cloud, ni import. Les filtres portent sur le coût, jamais sur le temps. `sessions[]` ne compte que la part de chaque session comprise dans la période. Règles de calcul : [PROMETHEE.md](PROMETHEE.md).
+Mesuré, plus la part des fils cloud datés qui tombe pendant le focus (`cloud=0` les écarte) ; jamais d'import. `sessions[]` et le bilan restent mesurés : `estimated` y vaut 0. Les filtres portent sur le coût, jamais sur le temps. `sessions[]` ne compte que la part de chaque session comprise dans la période. Règles de calcul : [PROMETHEE.md](PROMETHEE.md).
 
 ## Résumé par jour
 
-La table `summary` garde une ligne par jour, heure, modèle, projet et session. Chaque écriture note les jours touchés dans `stale_days`, dans la même transaction ; `store.refresh()` ne recalcule que ceux-là. Quand les tarifs changent, seuls les appels dont le coût change sont réécrits, par paquets, pour que l'app réponde pendant ce temps. Les réponses de `overview` sont gardées en mémoire jusqu'au prochain changement de données.
+La table `summary` garde une ligne par jour, heure, modèle, projet et session. Chaque écriture note les jours touchés dans `stale_days`, dans la même transaction ; `store.refresh()` ne recalcule que ceux-là et leur donne un nouveau numéro dans `revisions` (les titres de sessions ont le leur, `titres`). `src/queries.js` garde le résumé en mémoire et ne relit que les jours dont le numéro a changé : un appel de plus ne coûte pas la relecture de tout l'historique. Pendant une analyse, le service met `refresh` en pause ; c'est elle qui résume, à la fin. Quand les tarifs changent, seuls les appels dont le coût change sont réécrits, par paquets, pour que l'app réponde pendant ce temps. Les réponses de `overview` sont gardées en mémoire jusqu'au prochain changement de données.
