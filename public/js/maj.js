@@ -8,7 +8,7 @@ const CASES = 32, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const DOING = { recherche: 'Recherche de la dernière version', pose: 'Fichier vérifié. Maxxed se ferme et se rouvre tout seul.' };
 
 /** La page « Nouveautés » du site, dans la langue de l'app. */
-export const newsLink = () => link(`https://maxxed-app.vercel.app/${f.english ? 'whats-new' : 'nouveautes'}`, 'Voir les nouveautés');
+export const newsLink = () => link(`https://maxxed.ch/${f.english ? 'whats-new' : 'nouveautes'}`, 'Voir les nouveautés');
 
 /** Ce qu'un autre endroit de l'app a demandé : « verifier » ou « installer ». Le bloc des réglages s'en charge dès qu'il est là. */
 let wanted = null, box = null;
