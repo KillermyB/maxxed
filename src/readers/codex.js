@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { createZstdDecompress } from 'node:zlib';
 import { slashed } from '../poste.js';
+import { wslHomes, wslPlace } from '../wsl.js';
 import { projectOf } from './claude-code.js';
 import { findCodex, quota } from './codex-quota.js';
 import { consent, newest, patient } from './commande.js';
@@ -18,22 +19,24 @@ const HEAD = 400; // le type d'une ligne est toujours dans ses premiers octets
 const PRINT = 512; // octets relus avant la reprise
 const COPY_MS = 1000; // l'historique recopié est daté de la création du fichier, à quelques centaines de ms près
 
-// roots : { codex: '~/.codex', home }, ou directement le dossier .codex
-function resolveRoots(roots) {
+// roots : { codex: '~/.codex', home }, ou directement le dossier .codex. Rend un dossier par endroit : ce PC, puis chaque WSL.
+async function resolveRoots(roots, who) {
   if (typeof roots === 'string') roots = { codex: roots };
-  const home = roots?.home ?? homedir();
-  return { home, codex: roots?.codex ?? process.env.CODEX_HOME ?? join(home, '.codex') };
+  const home = roots?.home ?? homedir(), place = (codex) => ({ home, codex, ...wslPlace(codex) });
+  if (roots?.codex) return [place(roots.codex)];
+  return [...new Set([process.env.CODEX_HOME ?? join(home, '.codex'), ...(await wslHomes(who)).map((h) => join(h, '.codex'))])].map(place);
 }
 
 // --- Fichiers ---------------------------------------------------------------
 
-async function listRollouts(codex, closed) {
+async function listRollouts(places, closed) {
   const found = new Map();
-  for (const folder of ['sessions', 'archived_sessions']) {
+  for (const place of places) for (const folder of ['sessions', 'archived_sessions']) {
+    const { codex } = place;
     for (const f of await listFiles(join(codex, folder), /rollout-.*\.jsonl(\.zst)?$/, { closed })) {
       // Pendant une compression, les deux formes peuvent coexister : le .jsonl suffit
       const key = f.path.replace(/\.zst$/, '');
-      if (!found.has(key) || !f.path.endsWith('.zst')) found.set(key, { ...f, archived: folder !== 'sessions' });
+      if (!found.has(key) || !f.path.endsWith('.zst')) found.set(key, { ...f, place, archived: folder !== 'sessions' });
     }
   }
   // Le plus récent d'abord. Le nom est cherché une fois par fichier, pas à chaque comparaison.
@@ -42,10 +45,11 @@ async function listRollouts(codex, closed) {
 
 /** Sessions lancées par la personne : la base de Codex les distingue des sous-agents et des revues ; sans elle, un journal vaut une session. */
 export async function detect({ roots } = {}) {
-  const { codex } = resolveRoots(roots);
-  const list = await listRollouts(codex);
-  const own = query(join(codex, 'state_5.sqlite'), `SELECT COUNT(*) n FROM threads WHERE source NOT LIKE '%"subagent"%'`)[0]?.n;
-  return { found: list.length > 0, sessions: list.length && (own || list.length), lastUsed: lastUse(list) };
+  const places = await resolveRoots(roots);
+  const list = await listRollouts(places);
+  const own = (place) => query(join(place.codex, 'state_5.sqlite'), `SELECT COUNT(*) n FROM threads WHERE source NOT LIKE '%"subagent"%'`)[0]?.n;
+  const sessions = places.reduce((s, p) => { const n = list.filter((f) => f.place === p).length; return s + (n && (own(p) || n)); }, 0);
+  return { found: list.length > 0, sessions, lastUsed: lastUse(list) };
 }
 
 async function* chunks(path, start, onBytes) {
@@ -137,21 +141,21 @@ function loadTitles(codex) {
   return titles;
 }
 
-function projectFor(cwd, { codex, home }) {
+function projectFor(cwd, { codex, home, mount = '' }) {
   let dir = typeof cwd === 'string' ? slashed(cwd) : null;
-  const trees = `${slashed(codex)}/worktrees/`;
+  const trees = `${mount ? codex.replaceAll('\\', '/').slice(mount.length) : slashed(codex)}/worktrees/`;
   if (dir?.startsWith(trees)) {
     // ~/.codex/worktrees/<nom>/<dépôt> : le fichier .git du worktree pointe vers le dépôt parent
     const [name, repo] = dir.slice(trees.length).split('/');
     if (!repo) return { name, path: null };
     try {
-      dir = readFileSync(join(trees, name, repo, '.git'), 'utf8').match(/^gitdir: (.+)\/\.git\/worktrees\//)[1];
+      dir = readFileSync(join(mount + trees, name, repo, '.git'), 'utf8').match(/^gitdir: (.+)\/\.git\/worktrees\//)[1];
     } catch { return { name: repo, path: null }; } // worktree supprimé
   }
   // Codex crée un dossier daté par conversation lancée hors projet
   const loose = `${slashed(home)}/Documents/Codex`;
   if (dir === loose || dir?.startsWith(loose + '/')) return { name: 'Codex (hors projet)', path: loose };
-  const { name, path } = projectOf(dir, home);
+  const { name, path } = projectOf(dir, home, mount);
   // ~/Documents/GitHub/<dossier> sans .git : le dossier, pas « GitHub »
   if (name === 'GitHub' && dir !== path) return { name: basename(dir), path: dir };
   return { name, path };
@@ -269,14 +273,13 @@ async function readRollout(f, prev, roots, onBytes) {
 }
 
 export async function* scan({ files = new Map(), roots, onProgress = () => {}, onSkip = () => {} } = {}) {
-  const r = resolveRoots(roots);
-  const todo = (await listRollouts(r.codex)).filter((f) => {
+  const todo = (await listRollouts(await resolveRoots(roots, id))).filter((f) => {
     const p = files.get(f.path);
     return !p || p.size !== f.size || p.mtimeMs !== f.mtimeMs;
   });
   if (!todo.length) return;
   const total = todo.reduce((s, f) => s + f.size, 0);
-  const titles = loadTitles(r.codex);
+  const titles = new Map([...new Set(todo.map((f) => f.place))].map((p) => [p, loadTitles(p.codex)]));
   let done = 0;
   onProgress({ done, total });
   for (const f of todo) {
@@ -284,11 +287,11 @@ export async function* scan({ files = new Map(), roots, onProgress = () => {}, o
     const onBytes = (n) => { seen += n; onProgress({ done: done + Math.min(seen, f.size), total }); };
     let batch = null;
     // Fermé, tronqué, .zst en cours d'écriture : rien n'est retenu, il sera relu au prochain passage
-    try { batch = await readRollout(f, files.get(f.path), r, onBytes); } catch (e) { if (e.code !== 'ENOENT') onSkip(); }
+    try { batch = await readRollout(f, files.get(f.path), f.place, onBytes); } catch (e) { if (e.code !== 'ENOENT') onSkip(); }
     done += f.size;
     onProgress({ done, total });
     if (!batch) continue;
-    for (const e of batch.events) e.sessionTitle = titles.get(e.sessionId) ?? null;
+    for (const e of batch.events) e.sessionTitle = titles.get(f.place).get(e.sessionId) ?? null;
     yield batch;
   }
 }
@@ -296,12 +299,12 @@ export async function* scan({ files = new Map(), roots, onProgress = () => {}, o
 // --- Couverture -------------------------------------------------------------
 
 export async function coverage({ roots, settings, skipped = skippedBy(id) } = {}) {
-  const { codex } = resolveRoots(roots);
+  const places = await resolveRoots(roots);
   const closed = new Set();
-  const list = await listRollouts(codex, closed), missing = gaps(skipped, closed);
+  const list = await listRollouts(places, closed), missing = gaps(skipped, closed);
   const live = list.filter((f) => !f.archived).length;
   const archived = list.length - live;
-  const count = (db, sql) => query(join(codex, db), sql)[0]?.n ?? 0;
+  const count = (db, sql) => places.reduce((s, p) => s + (query(join(p.codex, db), sql)[0]?.n ?? 0), 0);
   const reviews = count('state_5.sqlite', `SELECT COUNT(*) n FROM threads WHERE source LIKE '%"guardian"%'`);
   const chats = count('sqlite/codex.db', `SELECT COUNT(*) n FROM local_thread_catalog WHERE source_kind='chatgpt'`);
   const item = (key, label, status, detail, action = null) => ({ id: key, label, provider: 'openai', status, detail, action });
@@ -338,7 +341,7 @@ export async function limits({ roots, settings } = {}) {
 }
 /** Le dernier relevé que Codex écrit dans ses journaux. used : pourcentage déjà utilisé. */
 async function logged(roots) {
-  const files = (await listRollouts(resolveRoots(roots).codex)).filter((f) => f.path.endsWith('.jsonl')).sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, 6);
+  const files = (await listRollouts(await resolveRoots(roots))).filter((f) => f.path.endsWith('.jsonl')).sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, 6);
   let last = null;
   for (const f of files) {
     if (last && f.mtimeMs < last.at) break;
@@ -365,7 +368,7 @@ async function tailOf(f) {
 /** Les relevés du dernier mois, pour le conseil d'abonnement : ceux de la fin de chaque journal touché depuis `since`, tant qu'ils parlent de la même formule. */
 export async function history({ roots, since = 0 } = {}) {
   const from = Math.max(since - 6e4, Date.now() - MONTH), found = [];
-  for (const f of (await listRollouts(resolveRoots(roots).codex)).filter((x) => x.mtimeMs > from)) {
+  for (const f of (await listRollouts(await resolveRoots(roots))).filter((x) => x.mtimeMs > from)) {
     for (const l of (await tailOf(f).catch(() => '')).split('\n')) {
       if (!l.includes('"rate_limits":{')) continue;
       try { const d = JSON.parse(l), limits = d.payload?.rate_limits, at = Date.parse(d.timestamp); if (limits && (limits.limit_id ?? 'codex') === 'codex' && at > from) found.push({ at, limits }); } catch { /* ligne coupée */ }

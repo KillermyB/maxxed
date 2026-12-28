@@ -84,10 +84,13 @@ export async function* completeLines(path, start, end, onBytes) {
 /**
  * Ouvre la base d'un autre outil sans rien laisser à côté : fermée, elle est lue comme un fichier figé, sinon SQLite
  * créerait un -wal et un -shm. Des écritures en attente ne se lisent que si l'outil tourne, donc si son -shm est là.
+ * Par le réseau, \\wsl$ compris, toujours figée : ouverte pour de bon, SQLite la dit verrouillée et n'en lit rien.
  */
 export function openBase(path) {
-  const live = statSync(`${path}-wal`, { throwIfNoEntry: false })?.size > 0 && existsSync(`${path}-shm`);
-  return new DatabaseSync(live ? path : new URL(`${pathToFileURL(path)}?immutable=1`), { readOnly: true });
+  const far = /^[\\/]{2}/.test(path), live = !far && statSync(`${path}-wal`, { throwIfNoEntry: false })?.size > 0 && existsSync(`${path}-shm`);
+  // SQLite refuse file://serveur/… : le serveur passe dans le chemin
+  const url = far ? `file://${encodeURI(path.replaceAll('\\', '/')).replace(/[?#]/g, encodeURIComponent)}` : pathToFileURL(path);
+  return new DatabaseSync(live ? path : `${url}?immutable=1`, { readOnly: true });
 }
 
 // --- Ce qui n'a pas pu être lu ------------------------------------------------

@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
 import { claudeApp, slashed } from '../poste.js';
+import { wslHomes, wslPlace } from '../wsl.js';
 import { cachedUsage } from './claude-quota.js';
 import { findClaude, quota } from './claude-usage.js';
 import { consent, newest, patient } from './commande.js';
@@ -17,11 +18,11 @@ const RECENT = 64; // réponses gardées en mémoire entre deux lectures, pour n
 const FORMAT = 2; // change quand un journal déjà lu doit l'être à nouveau : identifiants, fournisseur
 
 // roots : { projects: [dossiers], app: dossier de Claude Desktop, home }, ou directement la liste des dossiers de journaux
-function resolveRoots(roots) {
+async function resolveRoots(roots, who) {
   if (typeof roots === 'string') roots = [roots];
   if (Array.isArray(roots)) return { projects: roots, app: null, home: HOME };
   if (roots) return { projects: [roots.projects ?? []].flat(), app: roots.app ?? null, home: roots.home ?? HOME };
-  const dirs = [process.env.CLAUDE_CONFIG_DIR, join(HOME, '.claude'), join(HOME, '.config/claude')];
+  const dirs = [process.env.CLAUDE_CONFIG_DIR, join(HOME, '.claude'), join(HOME, '.config/claude'), ...(await wslHomes(who)).flatMap((h) => [join(h, '.claude'), join(h, '.config/claude')])];
   return { projects: [...new Set(dirs.filter(Boolean).map((d) => join(d, 'projects')))], app: claudeApp(), home: HOME };
 }
 
@@ -34,7 +35,7 @@ async function listJournals(dirs, closed) {
 
 /** Présence de l'outil sur ce Mac, d'après ses journaux seulement : un dossier vide ne compte pas. */
 export async function detect({ roots } = {}) {
-  const mains = (await listJournals(resolveRoots(roots).projects)).filter((f) => !journalSession(f.path).sub);
+  const mains = (await listJournals((await resolveRoots(roots)).projects)).filter((f) => !journalSession(f.path).sub);
   return { found: mains.length > 0, sessions: mains.length, lastUsed: lastUse(mains) };
 }
 
@@ -50,16 +51,18 @@ function journalSession(path) {
 const CONTAINERS = ['', 'Documents', 'Desktop', 'Downloads', 'Documents/ChatGPT'];
 const gitRoots = new Map();
 
-function gitRoot(dir, home) {
-  if (gitRoots.has(dir)) return gitRoots.get(dir);
+function gitRoot(dir, home, mount) {
+  const key = mount + dir;
+  if (gitRoots.has(key)) return gitRoots.get(key);
   const up = dirname(dir);
-  const found = dir === home || up === dir ? null : existsSync(join(dir, '.git')) ? dir : gitRoot(up, home);
-  gitRoots.set(dir, found);
+  const found = dir === home || up === dir ? null : existsSync(join(key, '.git')) ? dir : gitRoot(up, home, mount);
+  gitRoots.set(key, found);
   return found;
 }
 
 // weak : dossier fourre-tout (~/Documents…), à remplacer par le vrai projet dès que la session s'y déplace
-export function projectOf(cwd, home = HOME) {
+// mount : où chercher ce chemin depuis Windows, s'il vient de WSL
+export function projectOf(cwd, home = HOME, mount = '') {
   if (!cwd || typeof cwd !== 'string') return { name: 'Sans projet', path: null, weak: true };
   home = slashed(home);
   const dir = slashed(cwd).replace(/\/\.claude\/worktrees\/.*$/, '');
@@ -71,7 +74,7 @@ export function projectOf(cwd, home = HOME) {
   }
   const containers = CONTAINERS.map((c) => (c ? `${home}/${c}` : home));
   if (containers.includes(dir)) return { name: dir === home ? 'Dossier personnel' : basename(dir), path: dir, weak: true };
-  const git = gitRoot(dir, home);
+  const git = gitRoot(dir, home, mount);
   if (git) return { name: basename(git), path: git, weak: false };
   const base = containers.filter((c) => dir.startsWith(`${c}/`)).sort((a, b) => b.length - a.length)[0];
   const path = base ? `${base}/${dir.slice(base.length + 1).split('/')[0]}` : dir;
@@ -127,7 +130,7 @@ const event = ({ apart, ...o }, v) => ({
 const WANTED = ['"type":"assistant"', '"type":"cost-state"', '"type":"api-request-route"', '"type":"custom-title"', '"type":"ai-title"'].map((s) => Buffer.from(s));
 
 // route : celle de la session, pour ses sous-agents, dont le journal n'en dit rien
-async function readJournal(f, old, { titles, home, route }, onBytes) {
+async function readJournal(f, old, { titles, home, mount, route }, onBytes) {
   const { sid, sub } = journalSession(f.path);
   let offset = old?.offset ?? 0;
   const carry = old ? structuredClone(old.carry) : null;
@@ -165,7 +168,7 @@ async function readJournal(f, old, { titles, home, route }, onBytes) {
     const v = usageVector(m.usage), model = modelOf(m.model);
     c.apart = Boolean(c.route) || otherReply(m);
 
-    const here = projectOf(d.cwd, home);
+    const here = projectOf(d.cwd, home, mount);
     if (!here.weak) {
       if (c.project?.weak && carry) resolvedLate = true; // des events déjà rendus portent encore le dossier fourre-tout
       c.project = here;
@@ -257,7 +260,7 @@ async function appSessions(app) {
 }
 
 export async function* scan({ files = new Map(), roots, onProgress = () => {}, onSkip = () => {} } = {}) {
-  const r = resolveRoots(roots);
+  const r = await resolveRoots(roots, id);
   gitRoots.clear();
   const journals = await listJournals(r.projects);
   const titles = await appTitles(r.app);
@@ -283,7 +286,7 @@ export async function* scan({ files = new Map(), roots, onProgress = () => {}, o
   // Les sessions avant leurs sous-agents, qui en tiennent leur route.
   for (const { f, old, reset } of todo.sort((a, b) => journalSession(a.f.path).sub - journalSession(b.f.path).sub)) {
     const { sid, sub } = journalSession(f.path);
-    const context = { titles, home: r.home, route: sub ? routes.get(sid) : null };
+    const context = { titles, home: r.home, ...wslPlace(f.path), route: sub ? routes.get(sid) : null };
     let out, wipe = reset;
     try {
       out = await readJournal(f, old, context, onBytes);
@@ -309,7 +312,7 @@ export async function* scan({ files = new Map(), roots, onProgress = () => {}, o
     let found = hiddenUsage(c, subs), state = s, again = null;
     if (last && weigh(found.filter((h) => h.at < last.cs)) < last.sum) {
       // Un sous-agent lu après coup : ses appels étaient comptés dans l'écart, qui repart de zéro.
-      again = await readJournal(s, null, { titles, home: r.home }, () => {}).catch(() => null);
+      again = await readJournal(s, null, { titles, home: r.home, ...wslPlace(s.path) }, () => {}).catch(() => null);
       if (!again) continue;
       state = again.state;
       found = hiddenUsage(state.carry, subs);
@@ -377,7 +380,7 @@ const readJson = (p) => readFile(p, 'utf8').then(JSON.parse).catch(() => null);
 const day = (t) => new Date(t).toLocaleDateString('fr-CH', { day: 'numeric', month: 'long' });
 
 export async function coverage({ roots, settings, skipped = skippedBy(id) } = {}) {
-  const { projects, app } = resolveRoots(roots);
+  const { projects, app } = await resolveRoots(roots);
   const closed = new Set();
   const journals = await listJournals(projects, closed);
   const mains = journals.filter((f) => !journalSession(f.path).sub);
@@ -443,7 +446,7 @@ export async function limits({ roots, settings } = {}) {
 
 /** Les relevés du dernier mois que l'app Claude garde, pour le conseil d'abonnement : ceux du dernier compte utilisé, sans remise à zéro. */
 export async function history({ roots, since = 0 } = {}) {
-  const { app } = resolveRoots(roots), all = ((app && await readJson(join(app, 'plan-usage-history.json')))?.samples ?? []).filter((s) => Number.isFinite(s?.t));
+  const { app } = await resolveRoots(roots), all = ((app && await readJson(join(app, 'plan-usage-history.json')))?.samples ?? []).filter((s) => Number.isFinite(s?.t));
   const last = all.reduce((a, s) => (a && a.t >= s.t ? a : s), null);
   return all.filter((s) => s.org === last.org && s.t > since - 36e5).flatMap((s) => [['fh', 300], ['sd', 10080]].filter(([k]) => Number.isFinite(s.u?.[k])).map(([k, minutes]) => ({ provider: 'anthropic', minutes, used: s.u[k], resetsAt: null, at: s.t })));
 }
@@ -451,7 +454,7 @@ export async function history({ roots, since = 0 } = {}) {
 /** Quota en cours de tout le compte, cloud compris : le plus récent entre la réponse d'usage gardée par l'app Claude, qui donne
  *  la remise à zéro, et son historique, qui n'a que des pourcentages. */
 async function kept(roots) {
-  const { app } = resolveRoots(roots);
+  const { app } = await resolveRoots(roots);
   if (!app) return [];
   const [cache, history] = await Promise.all([cachedUsage(app), readJson(join(app, 'plan-usage-history.json'))]);
   const last = (history?.samples ?? []).filter((s) => Number.isFinite(s.t)).reduce((a, s) => (a && a.t >= s.t ? a : s), null);

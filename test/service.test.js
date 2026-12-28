@@ -52,7 +52,7 @@ async function start(name, env = {}) {
   const home = join(dir, name);
   await mkdir(home, { recursive: true });
   const child = spawn(process.execPath, [join(app, 'src/server.js')], { stdio: ['pipe', 'pipe', 'pipe'],
-    env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home, LOCALAPPDATA: join(home, 'AppData/Local'), APPDATA: join(home, 'AppData/Roaming'), NODE_NO_WARNINGS: '1', TMT_PORT: '0', TMT_PARENT: '1', TMT_UPDATE_BASE: base, TMT_UPDATE_TIMEOUT: '250', TMT_CLE: KEY, TMT_DATA_DIR: join(home, 'donnees/pas/encore'), ...env } });
+    env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home, LOCALAPPDATA: join(home, 'AppData/Local'), APPDATA: join(home, 'AppData/Roaming'), NODE_NO_WARNINGS: '1', TMT_PORT: '0', TMT_PARENT: '1', TMT_UPDATE_BASE: base, TMT_UPDATE_TIMEOUT: '250', TMT_CLE: KEY, TMT_WSL: '', TMT_DATA_DIR: join(home, 'donnees/pas/encore'), ...env } });
   const s = { child, home, noise: '' };
   running.push(s);
   child.stderr.on('data', (c) => { s.noise += c; });
