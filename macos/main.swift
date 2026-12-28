@@ -71,6 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     private var unasked: [ObjectIdentifier: URL] = [:]
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        UserDefaults.standard.set(Bundle.main.bundlePath, forKey: "emplacement") // install.sh met à jour cette copie, où qu'elle soit
         buildMenu()
         let config = WKWebViewConfiguration()
         config.applicationNameForUserAgent = "MaxxedApp/1.0"
