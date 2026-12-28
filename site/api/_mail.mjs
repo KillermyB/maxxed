@@ -1,8 +1,10 @@
 /* Le mail reçu quand quelqu'un écrit depuis le site ou depuis l'app : son texte en grand, et chaque mot devenu une barre, comme sur la page.
    Tout est en tableaux et en styles sur place, pour Gmail, Apple Mail et Outlook. Le tiret bas du nom de fichier évite que Vercel en fasse une page. */
-const SITE = "https://maxxed-app.vercel.app", BARS = 32, TALL = 6;
+const SITE = "https://maxxed.ch", BARS = 32, TALL = 6;
 export const KINDS = { idee: ["Idée", "#d0ff41", "#171714"], probleme: ["Problème", "#d97757", "#171714"], autre: ["Message", "#f2f0e9", "#171714"] };
 const FONT = "font-family:Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;";
+/* Dans un lien mailto, « ? » et « & » ajouteraient un destinataire ou un texte : seule l'arobase reste telle quelle. */
+const link = (email) => email.split("@").map(encodeURIComponent).join("@").replace(/'/g, "%27");
 const safe = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Les derniers mots, un par barre : plus le mot est long, plus la barre est haute. La dernière est lime. */
@@ -21,8 +23,8 @@ export function mail({ kind, text, email, lang, app = null }) {
   const from = app ? `Envoyé depuis l’app, ${count}.` : `Écrit depuis la page ${lang === "en" ? "anglaise" : "française"} de Maxxed, ${count}.`;
   const sheet = facts.length ? `<tr><td colspan="2" style="padding-bottom:18px"><table role="presentation" cellpadding="0" cellspacing="0" border="0">${facts.map(([k, v]) => `<tr><td class="doux" style="${FONT}padding:2px 22px 2px 0;font-size:16px;line-height:23px;color:#6e6d66">${k}</td><td class="lien" style="${FONT}padding:2px 0;font-size:16px;line-height:23px;font-weight:600;color:#171714;word-break:break-word">${safe(v)}</td></tr>`).join("")}</table></td></tr>` : "";
   const answer = email
-    ? `<td class="qui" style="${FONT}font-size:16px;line-height:23px;color:#171714;word-break:break-word"><span class="doux" style="color:#6e6d66">Une réponse est attendue à</span><br><a href="mailto:${safe(email)}" class="lien" style="color:#171714;font-weight:600;text-decoration:none">${safe(email)}</a></td>
-          <td class="bouton" align="right" width="130"><a href="mailto:${safe(email)}?subject=${encodeURIComponent(lang === "en" ? "Re: your message about Maxxed" : "Re: ton message sur Maxxed")}" style="${FONT}display:inline-block;padding:12px 22px;border-radius:99px;background:#d0ff41;color:#171714;font-size:15px;line-height:20px;font-weight:600;text-decoration:none">Répondre</a></td>`
+    ? `<td class="qui" style="${FONT}font-size:16px;line-height:23px;color:#171714;word-break:break-word"><span class="doux" style="color:#6e6d66">Une réponse est attendue à</span><br><a href="mailto:${link(email)}" class="lien" style="color:#171714;font-weight:600;text-decoration:none">${safe(email)}</a></td>
+          <td class="bouton" align="right" width="130"><a href="mailto:${link(email)}?subject=${encodeURIComponent(lang === "en" ? "Re: your message about Maxxed" : "Re: ton message sur Maxxed")}" style="${FONT}display:inline-block;padding:12px 22px;border-radius:99px;background:#d0ff41;color:#171714;font-size:15px;line-height:20px;font-weight:600;text-decoration:none">Répondre</a></td>`
     : `<td class="qui" style="${FONT}font-size:16px;line-height:23px;color:#171714"><span class="doux" style="color:#6e6d66">Aucune adresse laissée, donc pas de réponse possible.</span></td>`;
   const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${safe(short)}</title>
 <style>:root{color-scheme:light dark}@media(prefers-color-scheme:dark){.fond{background:#0a0a0a!important}.bas{background:#1c1c1c!important}.lien{color:#f2f0e9!important}.doux{color:#9b9b99!important}}@media(max-width:480px){.marge{padding:24px 20px!important}.cote{padding:12px 10px!important}.qui,.bouton{display:block!important;width:auto!important;text-align:left!important}.bouton{padding-top:16px!important}}</style></head>

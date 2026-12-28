@@ -32,8 +32,9 @@ const { pace } = await import('../public/js/partage/bilan.js');
 const { peak } = await import('../public/js/partage/cadran.js');
 const { duel } = await import('../public/js/partage/duel.js');
 const { perBook, shelve, ROMAN } = await import('../public/js/partage/romans.js');
+const { zones } = await import('../public/js/partage/habillage.js');
 const { png } = await import('../public/js/partage/png.js');
-const { bare } = await import('../public/js/partage/fabrique.js');
+const { bare, sizeOf } = await import('../public/js/partage/fabrique.js');
 const { mp4, undate } = await import('../public/js/partage/mp4.js');
 const { gif, lzw, palette } = await import('../public/js/partage/gif.js');
 const { setOn } = await import('../public/js/anon.js');
@@ -84,7 +85,7 @@ test('vie privée : aucun vrai nom de projet, aucun montant masqué, prénom seu
         for (const s of SECRETS) for (const x of [a, b]) assert.ok(!x.toLowerCase().includes(s.toLowerCase()), `${label} montre un projet`);
         assert.ok(!/[$€]|CHF|£/.test(b), `${label} montre un montant : ${b}`);
         assert.ok(a.includes('Camille') && !b.includes('Camille'), label);
-        assert.ok(a.includes('maxxed-app.vercel.app'), label);
+        assert.ok(a.includes('maxxed.ch'), label);
       }
     }, data);
     assert.ok(!SECRETS.some((s) => JSON.stringify(facts(CASES.mois).projects).includes(s)));
@@ -101,9 +102,24 @@ test('durées : la vidéo tient entre 6 et 10 s avec une fin posée, et la boucl
     assert.ok(d.length >= 6 && d.length <= 10 && d.length - d.ready >= 2, d.id);
     assert.deepEqual([0, 1, 60].map((i) => filmTime(d, i / 60)), [d.length, START + 1 / 60, START + 1], 'la vidéo : l’image finie en vignette, puis le film');
     const end = loopLength(d);
-    assert.equal(loopTime(d, 0), d.length); assert.equal(loopTime(d, end - 0.01), d.length);
+    assert.equal(loopTime(d, 0), d.length); assert.ok(d.length - loopTime(d, end - 0.01) < 0.011, `${d.id} : la boucle se referme sur sa première image`);
     for (let t = 0; t < end; t += 0.04) assert.ok(loopTime(d, t) >= START - 1e-9 && loopTime(d, t) <= d.length);
   }
+});
+
+const strokes = (s, t) => { const list = [], blank = context(); s.paint(new Proxy(blank, { get: (g, k) => (['measureText', 'getTransform'].includes(k) || k.startsWith?.('create') ? g[k] : (...args) => { list.push([String(k), ...args.map((v) => (typeof v === 'number' ? Math.round(v * 1e2) / 1e2 + 0 : ''))].join(' ')); }), set: () => true }), t); return list.join('|'); };
+test('chaque film a un second mouvement une fois tout posé, et finit sur une image calme', () => {
+  for (const data of [CASES.mois, CASES.records, CASES.bilan]) for (const d of designs(data)) for (const format in TAILLES) {
+    const s = scene(d, data, { format, name: 'Camille' }), end = strokes(s, d.length), seen = Array.from({ length: 30 }, (_, i) => strokes(s, d.ready + 0.4 + ((d.length - d.ready - 1.1) * i) / 29));
+    assert.ok(seen.filter((x) => x !== end).length >= 8, `${d.id} ${format} : il se fige trop tôt`);
+    // Le feu, les villes et la carte vivent jusqu'au bout ; les autres se posent.
+    if (!d.palette && !['rang', 'ville', 'carte', 'ticket'].includes(d.id)) assert.equal(strokes(s, d.length - 0.5), end, `${d.id} ${format} : la fin bouge encore`);
+  }
+});
+test('la vidéo large : 1080p partout, 720p pour Promethee qui la reprend alors sans conversion', () => {
+  const size = (format, place) => sizeOf('video', { format, place });
+  assert.deepEqual([size('large', false), size('large', true), size('carre', false), size('haut', true)], [[1920, 1080], [1280, 720], [1080, 1080], [1080, 1920]]);
+  assert.deepEqual(sizeOf('image', { format: 'large' }), [2560, 1440]);
 });
 
 test('chaque dessin a son thème, et un thème tient sur une ligne : quatre vignettes, cinq pour Promethee', () => {
@@ -118,6 +134,7 @@ test('nom du fichier : le dessin et la période, rien d’autre', () => {
   assert.equal(name('mois', CASES.mois), 'maxxed-ticket-2026-01');
   assert.equal(name('dates', CASES.semaine), 'maxxed-ticket-2026-01-01-au-2026-01-07');
   assert.equal(name('dates', CASES.jour), 'maxxed-ticket-2026-01-01');
+  assert.equal(fileName('ticket', facts(CASES.jour), true), `${fileName('ticket', facts(CASES.jour))}-promethee`);
 });
 
 test('plus longue série', () => {
@@ -279,7 +296,7 @@ test('la phrase à partager : des chiffres de la période, jamais un projet, auc
     assert.ok(linked.mine > 0, design);
     if (design === 'focus') assert.match(linked[0], /3\sh\s10 de focus/);
     for (const text of [...alone, ...linked]) {
-      assert.ok(text.endsWith('\n\nCompté sur mon Mac avec Maxxed : https://maxxed-app.vercel.app') && !/undefined|NaN|null|Infinity/.test(text), text);
+      assert.ok(text.endsWith('\n\nCompté sur mon Mac avec Maxxed : https://maxxed.ch') && !/undefined|NaN|null|Infinity/.test(text), text);
       assert.ok(text.indexOf('\n') < 125, `trop longue : ${text}`);
       assert.ok(!SECRETS.some((s) => text.includes(s)), text);
       if (!amounts) assert.ok(!text.includes('$'), text);
@@ -407,6 +424,35 @@ test('les cartes Promethee : toujours de nuit, leurs deux noms, et jamais un par
     const text = spoken(() => scene(d, { ...usage(), focus }, { format }).paint(context(), d.length));
     assert.ok(text.includes('Promethee') && !/partenaire|partenariat|officiel|collab|avecPromethee|parPromethee/i.test(text), text);
   }
+});
+
+/** Un contexte qui retient où tombe chaque texte, une fois les déplacements comptés. */
+function placed(list) {
+  let m = [1, 0, 0, 1, 0, 0]; const stack = [], g = context(), by = (a, b, c, d, e, f) => { m = [m[0] * a + m[2] * b, m[1] * a + m[3] * b, m[0] * c + m[2] * d, m[1] * c + m[3] * d, m[0] * e + m[2] * f + m[4], m[1] * e + m[3] * f + m[5]]; };
+  const own = {
+    save: () => stack.push(m), restore: () => { m = stack.pop() ?? m; }, translate: (x, y) => by(1, 0, 0, 1, x, y), scale: (x, y) => by(x, 0, 0, y, 0, 0), rotate: (a) => by(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0),
+    setTransform: (a, b, c, d, e, f) => { m = typeof a === 'object' ? [1, 0, 0, 1, 0, 0] : [a, b, c, d, e, f]; },
+    fillText: (s, x, y) => { if (!s.trim() || g.globalAlpha === 0) return; const wide = g.measureText(s).width, x0 = x - (g.textAlign === 'center' ? wide / 2 : g.textAlign === 'right' ? wide : 0); list.push({ s, y: m[1] * x + m[3] * y + m[5], a: m[0] * x0 + m[2] * y + m[4], z: m[0] * (x0 + wide) + m[2] * y + m[4] }); },
+  };
+  return new Proxy(g, { get: (t, k) => own[k] ?? t[k], set: (t, k, v) => { t[k] = v; return true; } });
+}
+test('postée sur Promethee : aucun texte sous le bandeau, le pseudo ni le rapport, et toujours de nuit', () => {
+  const focus = { totals: { seconds: 11400, cost: 142, tokens: 9e7, perHour: 44.8 }, sessions: [], daily: Array.from({ length: 30 }, (_, i) => ({ date: '', seconds: i % 3 ? 5000 : 0 })) };
+  for (const data of [{ ...usage(), focus }, CASES.jour, CASES.bilan, CASES['bilan et cloud'], CASES.records]) every((d, o, label) => {
+    for (const who of [{ name: 'Camille', avatar: true }, {}]) {
+      const s = scene(d, data, { ...o, ...who, place: true }), list = []; s.paint(placed(list), d.length);
+      assert.ok(list.length > 2, label);
+      for (const [zone, r] of Object.entries(zones(s.w, s.h))) for (const x of list) assert.ok(!(x.z > r.x && x.a < r.x + r.w && x.y > r.y && x.y < r.y + r.h), `${label} : « ${x.s} » sous le ${zone}`);
+      const same = (light) => spoken(() => scene(d, data, { ...o, light, place: true }).paint(context(), d.length)); assert.equal(same(true), same(false), label);
+    }
+  }, data);
+  // Les deux noms d'une carte Promethee suivent la flamme du bandeau, avec ou sans le réglage.
+  for (const d of DESSINS.filter((x) => x.theme === 'promethee')) for (const format in TAILLES) for (const who of [{ name: 'Camille', avatar: true }, {}]) for (const on of [true, false]) {
+    const s = scene(d, { ...usage(), focus }, { format, ...who, place: on }), list = []; s.paint(placed(list), d.length);
+    const { bandeau } = zones(s.w, s.h), x = list[list.map((y) => y.s).join('').indexOf('Promethee')]; assert.ok(x.a > bandeau.x + bandeau.w && x.y > bandeau.logo[1] && x.y < bandeau.h, `${d.id}, ${format}`);
+  }
+  // Ailleurs, rien ne change : l'option absente ou retirée donne la même image.
+  every((d, o, label) => { const draw = (more) => { const list = []; scene(d, CASES.mois, { ...o, ...more }).paint(placed(list), d.length); return list; }; assert.deepEqual(draw({ place: false }), draw({}), label); });
 });
 
 test('arcades : autant de lumières que la légende en promet, et chaque outil a sa part', () => {

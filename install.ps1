@@ -113,6 +113,8 @@ function Installer-Maxxed([bool]$Retirer) {
       if (-not $ligne.Success) { Stop "pas d'app pour Windows dans la dernière version." "no app for Windows in the latest version." }
       $somme = $ligne.Groups[1].Value; $zip = $ligne.Groups[2].Value; $version = $ligne.Groups[3].Value
       if ($env:MAXXED_FORCER -ne 'oui' -and $ancienne -eq $version) { Dire "Maxxed $version est déjà à jour." "Maxxed $version is already up to date."; Effacer $tmp; Ouvrir; return 0 }
+      # Le bouton de l'app n'est là que pour avancer : il ne remet jamais une version plus ancienne.
+      if ($env:MAXXED_APP -and $ancienne -and [Version]$ancienne -gt [Version]$version) { Stop "la version proposée ($version) est plus ancienne que la tienne ($ancienne). Rien n'a changé." "the offered version ($version) is older than yours ($ancienne). Nothing changed." }
       Dire "Téléchargement de Maxxed $version" "Downloading Maxxed $version"
       $archive = Join-Path $tmp $zip
       try { Charger "$base/download/v$version/$zip" $archive } catch { Arreter $_ "téléchargement interrompu. Rien n'a changé, réessaie." "download interrupted. Nothing changed, try again." }

@@ -4,6 +4,17 @@
   "functions": { "api/retour.mjs": { "maxDuration": 15 } },
   "redirects": [
     {
+      "source": "/:path((?!api/).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "maxxed-app.vercel.app"
+        }
+      ],
+      "destination": "https://maxxed.ch/:path",
+      "permanent": true
+    },
+    {
       "source": "/",
       "has": [
         {

@@ -99,6 +99,11 @@ installer() {
     fi
   fi
 
+  # Le bouton de l'app n'est là que pour avancer : il ne remet jamais une version plus ancienne.
+  if [ -n "${MAXXED_APP:-}" ] && [ -n "$ancienne" ] && [ "$ancienne" != "$version" ] && [ "$(printf '%s\n%s\n' "$ancienne" "$version" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)" = "$ancienne" ]; then
+    stop "la version proposée ($version) est plus ancienne que la tienne ($ancienne). Rien n'a changé." "the offered version ($version) is older than yours ($ancienne). Nothing changed."
+  fi
+
   # Dans le dossier d'arrivée : l'échange se réduit à deux renommages.
   TMP=$(mktemp -d "$dest/.Maxxed.XXXXXX" 2>/dev/null) || stop "impossible d'écrire dans $dest." "can't write to $dest."
   trap menage EXIT
@@ -108,6 +113,10 @@ installer() {
   charger --progress-bar -o "$TMP/$zip" "$base/download/v$version/$zip" || stop "téléchargement interrompu. Rien n'a changé, réessaie." "download interrupted. Nothing changed, try again."
   [ "$(shasum -a 256 "$TMP/$zip" | cut -d' ' -f1)" = "$somme" ] || stop "fichier refusé, sa somme SHA-256 est différente. Rien n'a changé, réessaie." "file rejected, its SHA-256 checksum doesn't match. Nothing changed, try again."
   ditto -x -k "$TMP/$zip" "$TMP" && codesign --verify --deep --strict "$TMP/Maxxed.app" || stop "archive abîmée. Rien n'a changé." "damaged archive. Nothing changed."
+  # Le bon nom sur une autre app, ou sur une version qui a déjà servi : refusé aussi.
+  for ligne in "CFBundleIdentifier $ID" "CFBundleShortVersionString $version"; do
+    [ "$(plutil -extract "${ligne% *}" raw -o - "$TMP/Maxxed.app/Contents/Info.plist" 2>/dev/null)" = "${ligne#* }" ] || stop "cette archive ne contient pas Maxxed $version. Rien n'a changé." "this archive doesn't contain Maxxed $version. Nothing changed."
+  done
 
   quitter
   if [ -e "$APP" ]; then

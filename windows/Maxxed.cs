@@ -171,6 +171,8 @@ namespace Maxxed
             File.Copy(Path.Combine(Program.Home, "install.ps1"), script, true);
             File.WriteAllText(Journal, "");
             var info = Program.Script(script);
+            // Ces deux-là servent aux essais dans un terminal : hérités ici, ils feraient venir la mise à jour d'ailleurs.
+            foreach (var name in new[] { "MAXXED_BASE", "MAXXED_DOSSIER" }) info.EnvironmentVariables.Remove(name);
             info.EnvironmentVariables["MAXXED_APP"] = "oui";
             info.EnvironmentVariables["MAXXED_FORCER"] = again ? "oui" : "non";
             info.EnvironmentVariables["MAXXED_LANGUE"] = Words.Say("fr", "en");
@@ -459,12 +461,12 @@ namespace Maxxed
         bool Ours(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && origin != null && u.GetLeftPart(UriPartial.Authority) == origin.GetLeftPart(UriPartial.Authority);
         void External(string url)
         {
-            if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme != "https") return;
-            try { Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); }
+            try { if (Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == "https") Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is FileNotFoundException)
             {
                 // Aucun navigateur par défaut, ou il a été désinstallé. Hors de l'événement de la page : une question n'y a pas sa place.
-                Later(() => { if (Notice.Ask(Visible ? this : null, Words.Say("Aucun navigateur ne s'est ouvert", "No browser opened"), u.AbsoluteUri, Dark, Words.Say("Copier l'adresse", "Copy the address"), Words.Say("Fermer", "Close")) == DialogResult.OK) Copy(u.AbsoluteUri); });
+                var address = new Uri(url).AbsoluteUri;
+                Later(() => { if (Notice.Ask(Visible ? this : null, Words.Say("Aucun navigateur ne s'est ouvert", "No browser opened"), address, Dark, Words.Say("Copier l'adresse", "Copy the address"), Words.Say("Fermer", "Close")) == DialogResult.OK) Copy(address); });
             }
         }
         /// <summary>Une autre app tient parfois le presse-papiers un instant.</summary>
