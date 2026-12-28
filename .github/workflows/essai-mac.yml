@@ -32,6 +32,24 @@ jobs:
           swiftc -O -swift-version 5 outils/essai-mac.swift -o "$RUNNER_TEMP/essai-mac"
           uname -m; file build/Maxxed.app/Contents/MacOS/Maxxed build/Maxxed.app/Contents/Helpers/node
           "$RUNNER_TEMP/essai-mac" build/Maxxed.app "$RUNNER_TEMP/demo/maison" "$RUNNER_TEMP/preuves"
+      # Une version 1.99.0 servie sur cette machine : l'app 1.14 l'installe elle-même, par ses propres boutons.
+      - name: Version d'après
+        if: always()
+        run: |
+          arch=$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64); s=$RUNNER_TEMP/serveur; mkdir -p "$s/download/v1.99.0" "$s/latest/download" "$s/repos/KillermyB/maxxed/releases"
+          cp package.json /tmp/p.json; sed -i '' -E 's/"version": "[^"]+"/"version": "1.99.0"/' package.json; bash macos/build.sh "$arch" dist/apres; cp /tmp/p.json package.json
+          ditto -c -k --keepParent dist/apres/Maxxed.app "$s/download/v1.99.0/Maxxed-1.99.0-$arch.zip"
+          (cd "$s/download/v1.99.0" && shasum -a 256 *.zip) > "$s/latest/download/SHA256SUMS"; echo '{"tag_name":"v1.99.0"}' > "$s/repos/KillermyB/maxxed/releases/latest"; cat "$s/latest/download/SHA256SUMS"
+      - name: Mise à jour en un clic
+        if: always()
+        run: |
+          pkill -x Maxxed || true
+          (cd "$RUNNER_TEMP/serveur" && exec python3 -m http.server 4799 --bind 127.0.0.1 > /dev/null 2>&1) &
+          for d in .claude .codex .gemini .local; do [ -d "$RUNNER_TEMP/demo/maison/$d" ] && ditto "$RUNNER_TEMP/demo/maison/$d" "$HOME/$d"; done
+          mkdir -p "$HOME/Library/Application Support/Maxxed"; ditto "$RUNNER_TEMP/demo/maison/Library/Application Support/Maxxed" "$HOME/Library/Application Support/Maxxed"
+          mkdir -p "$RUNNER_TEMP/apps"; ditto build/Maxxed.app "$RUNNER_TEMP/apps/Maxxed.app"
+          swiftc -O -swift-version 5 outils/essai-maj.swift -o "$RUNNER_TEMP/essai-maj"
+          "$RUNNER_TEMP/essai-maj" "$RUNNER_TEMP/apps/Maxxed.app" http://127.0.0.1:4799 "$RUNNER_TEMP/preuves"
       - if: always()
         uses: actions/upload-artifact@v7
         with:

@@ -42,7 +42,7 @@ func windows(_ pid: pid_t) -> [Win] {
 }
 func get(_ e: AXUIElement, _ a: String) -> Any? { var v: CFTypeRef?; return AXUIElementCopyAttributeValue(e, a as CFString, &v) == .success ? v : nil }
 func kids(_ e: AXUIElement) -> [AXUIElement] { get(e, "AXChildren") as? [AXUIElement] ?? [] }
-func name(_ e: AXUIElement) -> String { ["AXTitle", "AXDescription", "AXValue"].compactMap { get(e, $0) as? String }.first { !$0.isEmpty } ?? "" }
+func name(_ e: AXUIElement) -> String { ["AXTitle", "AXDescription", "AXValue"].compactMap { get(e, $0) as? String }.first { !$0.isEmpty }.map { $0.replacingOccurrences(of: "\u{a0}", with: " ") } ?? "" }
 func role(_ e: AXUIElement) -> String { get(e, "AXRole") as? String ?? "" }
 func frame(_ e: AXUIElement) -> CGRect {
     var p = CGPoint.zero, s = CGSize.zero
@@ -70,7 +70,7 @@ func main() -> Win? { windows(pid).filter { $0.layer == 0 && $0.frame.width > 40
 func panel() -> Win? { windows(pid).first { $0.layer > 25 && abs($0.frame.width - 320) < 2 && $0.frame.height > 200 } }
 func page(_ what: String, _ r: String? = nil, _ s: Double = 6) -> AXUIElement? {
     var hit: AXUIElement?
-    _ = until(s) { hit = find(app) { (r == nil || role($0) == r) && name($0).contains(what) && frame($0).width > 0 }; return hit != nil }
+    _ = until(s) { hit = find(app) { (r == nil || role($0) == r) && name($0) == what && frame($0).width > 0 } ?? find(app) { (r == nil || role($0) == r) && name($0).contains(what) && frame($0).width > 0 }; return hit != nil }
     return hit
 }
 @discardableResult func press(_ what: String, _ r: String? = "AXButton", _ after: Double = 0.9) -> Bool {
@@ -120,8 +120,8 @@ for (kind, label, ext) in [("Image", "Enregistrer l’image", "png"), ("GIF", "E
     guard let radio = page(kind, "AXRadioButton") else { check("choix " + kind, false); continue }
     AXUIElementPerformAction(radio, kAXPressAction as CFString); wait(0.6)
     if kind == "Image" {
-        NSPasteboard.general.clearContents(); press("Copier", "AXButton", 2)
-        check("« Copier » : image dans le presse-papiers", NSPasteboard.general.data(forType: .png) != nil, NSPasteboard.general.types?.map(\.rawValue).joined(separator: " ") ?? "")
+        NSPasteboard.general.clearContents(); press("Copier", "AXButton", 1)
+        check("« Copier » : image dans le presse-papiers", until(20) { NSPasteboard.general.data(forType: .png) != nil }, NSPasteboard.general.types?.map(\.rawValue).joined(separator: " ") ?? "")
     }
     guard press(label, "AXButton", 0.5) else { continue }
     let asked = until(90) { sheets() > 0 }
@@ -134,10 +134,12 @@ for (kind, label, ext) in [("Image", "Enregistrer l’image", "png"), ("GIF", "E
     if let file { try? FileManager.default.copyItem(at: file, to: proof.appendingPathComponent(file.lastPathComponent)) }
     if ext == "mp4", let file { check("vidéo lisible", AVURLAsset(url: file).isPlayable) }
 }
+press("Copier la phrase", "AXButton", 1); check("« Copier la phrase »", (NSPasteboard.general.string(forType: .string) ?? "").contains("maxxed-app.vercel.app"), NSPasteboard.general.string(forType: .string)?.components(separatedBy: "\n").first ?? "")
 shot("partage-fini"); key(ESC, [], 0.8)
 
 // Panneaux et menus
 press("Réglages", nil, 1.5)
+press("Profil", "AXButton", 1.2)
 if let photo = page("photo", "AXButton") ?? page("photo", nil) {
     AXUIElementPerformAction(photo, "AXScrollToVisible" as CFString); wait(0.3); click(center(frame(photo)), 1.5)
     check("choix d'une photo : panneau ouvert", until(5) { sheets() > 0 }, name(photo)); shot("photo"); key(ESC, [], 1); check("Échap : panneau fermé", sheets() == 0)
