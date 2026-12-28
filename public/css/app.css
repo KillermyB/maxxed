@@ -96,7 +96,6 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
 /* Actualiser : un demi-tour au survol, et l'icône tourne tant que les journaux se lisent. Le dessin est le même à l'endroit et à l'envers. */
 #relancer svg { transition: transform 520ms var(--sortie); } #relancer:disabled { opacity: 1; } #relancer:disabled svg { animation: relance 700ms linear infinite; }
 @keyframes relance { to { transform: rotate(180deg); } }
-@media (hover: hover) { #relancer:hover:not(:disabled) svg { transform: rotate(180deg); } }
 .lien { color: inherit; font-size: 13px; text-decoration: underline; text-decoration-color: var(--pale); text-underline-offset: 3px; }
 
 /* Interrupteurs : la piste et le curseur des onglets du site */
@@ -505,7 +504,9 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 .ascension-texte .ascension-valeur { color: var(--encre); font-size: 68px; font-weight: 600; letter-spacing: -.055em; line-height: 1; white-space: nowrap; }
 
 @media (hover: hover) and (pointer: fine) {
-  .pilule:hover, .rond:hover:not(:disabled) { background: var(--puce-forte); }
+  /* Un seul effet par bouton : le fond change de ton, d'un bloc. Rien d'autre ne bouge en même temps. */
+  .pilule.discrete:hover, .rond:hover:not(:disabled) { background: var(--puce-forte); }
+  .pilule.pleine:hover:not(:disabled) { background: color-mix(in srgb, var(--encre) 82%, var(--fond)); }
   :is(button.index-ligne, .session, .cle, .mois-ligne, .ecart):not([aria-pressed="true"]):hover .surligne { background: var(--survol); }
   .choix-bouton:hover, .prix-connu:not([aria-pressed="true"]):hover, .choix input:not(:checked) + span:hover { background: var(--puce-forte); }
   .rubriques > button:hover, .onglets > button:hover, .segment > button:not([aria-pressed="true"]):hover, .lien-pied:hover, .bref:hover { color: var(--encre); }
@@ -565,7 +566,7 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 .clin ellipse { fill: #fff; } .clin path { fill: none; stroke: #000; stroke-width: 18.5px; stroke-linecap: round; }
 .etoile { position: absolute; top: 18px; right: 0; font-size: 13px; line-height: 1; color: var(--signal); -webkit-text-stroke: .7px var(--lisere); opacity: 0; transform: scale(.92) rotate(-12deg); transition: opacity 180ms ease, transform 220ms var(--sortie); pointer-events: none; }
 .portrait.cligne img { transform: scale(1.035); }
-.portrait.cligne .clin { opacity: 1; transform: scale(1.035); }
+.portrait.cligne .clin { opacity: 1; transform: none; }
 .portrait.cligne .etoile { opacity: 1; animation: etoile 620ms var(--sortie) both; }
 .portrait[data-sommeil] :is(.clin, .etoile) { visibility: hidden; }
 @keyframes etoile { from { opacity: 0; transform: scale(.5) rotate(-24deg); } 38% { opacity: 1; transform: scale(1.18) rotate(8deg); } to { opacity: 1; transform: none; } }
@@ -576,14 +577,10 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 @keyframes veille { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(3); } }
 
 .pilule, .rond { position: relative; isolation: isolate; overflow: hidden; -webkit-tap-highlight-color: transparent; }
-.pilule:not(.discrete)::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--signal); clip-path: circle(0 at var(--x, 50%) var(--y, 50%)); transition: clip-path 550ms cubic-bezier(.77, 0, .175, 1); }
-.pilule:not(.discrete) { transition: background-color 190ms ease, color 350ms ease 50ms, transform 140ms var(--sortie); }
-.pilule:not(.discrete):focus-visible:not(:disabled)::before { clip-path: circle(150% at 50% 50%); }
-.pilule:not(.discrete):focus-visible:not(:disabled) { color: var(--sur-signal); }
+.pilule:not(.discrete) { transition: background-color 180ms ease, color 180ms ease, transform 140ms var(--sortie); }
+.pilule:not(.discrete, .pleine):focus-visible:not(:disabled) { background: var(--signal); color: var(--sur-signal); }
 .ondee { position: absolute; z-index: -1; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: currentColor; opacity: .18; pointer-events: none; animation: ondee 600ms var(--sortie) forwards; }
 @keyframes ondee { to { opacity: 0; transform: scale(60); } }
-.roule { display: inline-flex; height: 1.3em; line-height: 1.3em; overflow: hidden; }
-.roule > span { text-shadow: 0 1.3em currentColor; transition: transform 450ms var(--sortie) calc(var(--l) * 18ms); }
 #theme svg { transition: transform 220ms var(--sortie); } #theme:active svg { transform: rotate(12deg) scale(.9); }
 
 .lettres > span { display: inline-block; }
@@ -615,12 +612,9 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 @keyframes monte { from { opacity: 0; transform: rotate(-70deg) scale(.6); } }
 
 @media (hover: hover) and (pointer: fine) {
-  .portrait:hover img { transform: scale(1.035); }
-  .portrait:hover .clin { opacity: 1; transform: scale(1.035); transition-delay: 70ms; }
+  .portrait:hover .clin { opacity: 1; transform: none; transition-delay: 70ms; }
   .portrait:hover .etoile { opacity: 1; transform: none; transition-delay: 130ms; }
-  .pilule:not(.discrete):hover:not(:disabled)::before { clip-path: circle(150% at var(--x, 50%) var(--y, 50%)); }
-  .pilule:not(.discrete):hover:not(:disabled) { color: var(--sur-signal); }
-  .pilule:hover .roule > span { transform: translateY(-1.3em); }
+  .pilule:not(.discrete, .pleine):hover:not(:disabled) { background: var(--signal); color: var(--sur-signal); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after, ::backdrop { transition-duration: 1ms !important; transition-delay: 0s !important; animation: none !important; }

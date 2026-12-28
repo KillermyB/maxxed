@@ -6,7 +6,7 @@ import { state } from './state.js';
 import { cell, restart, wave } from './charts.js';
 import { currencyFields, importBox, planFields, sender } from './forms.js';
 import { playGain } from './gain.js';
-import { calm, climb, enter, leave, letters, roll } from './gestes.js';
+import { calm, climb, enter, leave, letters } from './gestes.js';
 import { openShare } from './partage.js';
 import { attachAvatar } from './portrait.js';
 import { openCloud } from './nuage.js';
@@ -176,7 +176,6 @@ export function openWelcome({ ctx, host, again, onDone }) {
     const v = verdict(data, sold, period === 'tout'), open = main('Ouvrir Maxxed', finish);
     if (v.kind === 'rien') return lay([title('Rien à compter pour l’instant.'), h('p', null, 'Sers-toi de tes agents comme d’habitude. Maxxed suit tout seul, et ton × N apparaîtra dans l’app.'), h('div', { class: 'actions' }, open, back())], [profileTile()]);
     const share = button('Partager', () => openShare({ main: data, base: data }));
-    roll(share);
     const plot = h('div', { class: 'onde', tabindex: 0, role: 'group', 'aria-label': `Usage par jour. Flèches pour parcourir. Total ${f.cost(data.totals.cost)}.` });
     const labels = Object.fromEntries(data.filters.sources.map((s) => [s.key, s.label])), who = sides(data.bySource).filter((s) => s.cost > 0);
     const big = h('p', { class: `geant ${v.kind}${v.big.includes(',') ? ' decimale' : ''}`, vars: { '--n': [...v.big].length } }, h('span', null, letters(Symbol('geant'), v.big)));

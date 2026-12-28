@@ -8,7 +8,7 @@ import { renderAnalysis } from './analyse.js';
 import { forgetBands } from './bandes.js';
 import { openShare } from './partage.js';
 import { liveGain, takeGain, gainText, playGain } from './gain.js';
-import { attachPresses, roll, enter, forget, leave, changeTheme } from './gestes.js';
+import { attachPresses, enter, forget, leave, changeTheme } from './gestes.js';
 import { attachAvatar } from './portrait.js';
 import { setProfile } from './avatar.js';
 import { openProfile } from './profil.js';
@@ -405,7 +405,6 @@ const drawAvatar = attachAvatar($('portrait'));
 $('portrait').addEventListener('click', () => openProfile(ctx));
 addEventListener('profil', drawProfile);
 attachPresses();
-roll($('partager'));
 for (const k of ['pointerdown', 'keydown', 'wheel']) addEventListener(k, stay, { capture: true, passive: true }); // un geste : le bilan ne vient plus le couvrir
 document.addEventListener('visibilitychange', () => { if (!document.hidden && booted) { arrive(); poll(); } });
 /** « Partager ma journée », depuis le widget. */

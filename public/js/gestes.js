@@ -16,14 +16,6 @@ export function attachPresses() {
   }
   const trial = h('div', { vars: { position: 'absolute', width: '50px', height: '50px', overflow: 'scroll', visibility: 'hidden' } });
   document.body.append(trial); document.documentElement.toggleAttribute('data-barres', trial.offsetWidth > trial.clientWidth); trial.remove();
-  const place = (e) => {
-    const b = e.target.closest?.('.pilule');
-    if (!b || b.contains(e.relatedTarget)) return;
-    const r = b.getBoundingClientRect();
-    b.style.setProperty('--x', `${e.clientX - r.left}px`); b.style.setProperty('--y', `${e.clientY - r.top}px`);
-  };
-  addEventListener('pointerover', place, { passive: true });
-  addEventListener('pointerout', place, { passive: true });
   addEventListener('pointerdown', (e) => {
     const b = e.target.closest?.('.pilule, .rond');
     if (!b || b.disabled || calm()) return;
@@ -31,13 +23,6 @@ export function attachPresses() {
     wave.addEventListener('animationend', () => wave.remove());
     b.append(wave);
   }, { passive: true });
-}
-
-/** Libellé dont les lettres roulent au survol. */
-export function roll(button) {
-  const text = button.textContent;
-  button.setAttribute('aria-label', text);
-  button.replaceChildren(h('span', { class: 'roule', 'aria-hidden': 'true' }, [...text].map((c, i) => h('span', { vars: { '--l': i } }, c))));
 }
 
 /** Texte qui sort du flou lettre à lettre, seulement quand il vient de changer. De la même longueur que l'ancien : ses chiffres roulent, unités d'abord. */

@@ -50,7 +50,7 @@
 .relie b { font-weight: 500; } .relie-etat { color: var(--sourdine); font-variant-numeric: tabular-nums; }
 .relie-gerer { margin-left: auto; color: var(--sourdine); text-decoration: underline; text-decoration-color: var(--pale); text-underline-offset: 3px; }
 .relie-corps { padding: 18px 12px 6px; } .relie .temoin { width: 8px; height: 8px; }
-@media (hover: hover) { .relie > summary:hover { background: var(--puce); } .relie > summary:hover .relie-gerer { color: var(--encre); } }
+@media (hover: hover) { .relie > summary:hover { background: var(--puce); } }
 .bilan-choix { display: grid; gap: 6px; }
 .temoin.attend { border-color: var(--encre); animation: attend 1.2s ease-in-out infinite alternate; }
 @keyframes attend { from { opacity: .25; } }
