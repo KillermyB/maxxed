@@ -26,7 +26,7 @@ const push = (map, key, cell) => { (map[key] ??= []).push(cell); };
 const HIT = 2.3, READY = 4, LOOP = 3.5;
 
 /** Les carreaux du rang, du bas vers le haut, et ceux de son aura, une trame deux fois plus fine. */
-function sigil(R, format, w, h) {
+function sigil(R, format, w, h, kept) {
   const { wide, p, cx, x, y } = stand(format, R.plus), spots = [], has = new Set();
   const put = (glyph, dx, dy) => GLYPHS[glyph].split(' ').forEach((row, r) => [...row].forEach((c, i) => { if (c === '#') { spots.push([i + dx, r + dy]); has.add((i + dx) * 99 + r + dy); } }));
   put(R.glyph, 0, 0); if (R.plus) put('+', 9, 2);
@@ -35,7 +35,7 @@ function sigil(R, format, w, h) {
   const body = [], within = (c, r) => { const on = (dc, dr) => { for (let i = 0, a = c, b = r; i < 16; i++, a += dc, b += dr) if (has.has(a * 99 + b)) return true; return false; }; return (on(1, 0) && on(-1, 0)) || (on(0, 1) && on(0, -1)); };
   for (let c = 0; c < wide; c++) for (let r = 0; r < 10; r++) if (within(c, r)) body.push([c, r]);
   // S'il manque de la place au-dessus, la flamme se tasse au lieu de s'écraser contre le bord.
-  const roof = Math.max(0, ...LAYOUT[format].clear.filter(([a, b, z, e]) => a <= cx && z >= cx && e < y).map((b) => b[3])), tall = Math.min(1, (y - roof) / p / (R.reach * 1.3)), field = [], clear = [...LAYOUT[format].clear, [-99, 0, 0, h], [w, 0, w + 99, h], [0, -99, w, 0]];
+  const roof = Math.max(0, ...LAYOUT[format].clear.filter(([a, b, z, e]) => a <= cx && z >= cx && e < y).map((b) => b[3])), tall = Math.min(1, (y - roof) / p / (R.reach * 1.3)), field = [], clear = [...LAYOUT[format].clear, ...kept, [-99, 0, 0, h], [w, 0, w + 99, h], [0, -99, w, 0]];
   for (let c = Math.ceil(-x / p * 2) / 2 + 0.25; c * p + x < w; c += 0.5) for (let r = Math.ceil(-y / p * 2) / 2 + 0.25; r < 9.5; r += 0.5) {
     let far = 1e9, up = 0, gap = 1e9;
     for (const [a, b] of body) {
@@ -58,7 +58,7 @@ export default {
     const { w, h, C, format, g } = s, W = F.week, all = [...W.days, ...(W.apart > 0 ? [{ by: { [CLOUD]: { cost: W.apart } }, cost: W.apart }] : [])], B = boxes(format, all.length), L = LAYOUT[format];
     const gap = Math.max(2.5, B.pitch * 0.13), side = B.pitch - gap, r = side * 0.2, most = B.rows * B.across;
     const spot = (i, k) => [B.list[i].x + (k % B.across) * B.pitch + gap / 2, B.y + B.h - (Math.floor(k / B.across) + 1) * B.pitch + gap / 2];
-    const R = rank(F), Z = (s.sigil ??= sigil(R, format, w, h)), air = Z.p * 0.13, big = Z.p - air, plan = (s.plan ??= flight());
+    const R = rank(F), Z = (s.sigil ??= sigil(R, format, w, h, s.place ? [[s.Z.pseudo.x, 0, w, s.Z.pseudo.y + s.Z.pseudo.h]] : [])), air = Z.p * 0.13, big = Z.p - air, plan = (s.plan ??= flight());
 
     /** Qui se pose où et quand : calculé une fois. Chaque carreau du rang est un carreau d'un jour, de la même couleur. */
     function flight() {

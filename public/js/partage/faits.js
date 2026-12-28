@@ -60,8 +60,8 @@ export function facts({ main, base, hours, focus, jour, semaine, palier }, { amo
   };
 }
 
-/** « maxxed-ticket-30-jours » : dit ce que c'est, sans montant ni nom. */
-export function fileName(design, F) {
+/** « maxxed-ticket-30-jours » : dit ce que c'est, sans montant ni nom. place : la version pour Promethee ne prend pas le nom de l'autre. */
+export function fileName(design, F, place = false) {
   const { periode } = state, days = { jour: 'aujourd-hui', '7j': '7-jours', '30j': '30-jours', mois: F.from.slice(0, 7), tout: 'tout' };
-  return `maxxed-${design}-${(!F.alone && days[periode]) || (F.from === F.to ? F.from : `${F.from}-au-${F.to}`)}`;
+  return `maxxed-${design}-${(!F.alone && days[periode]) || (F.from === F.to ? F.from : `${F.from}-au-${F.to}`)}${place ? '-promethee' : ''}`;
 }

@@ -8,6 +8,8 @@ import { pathToFileURL } from 'node:url';
 import { BroadcastChannel, isMainThread } from 'node:worker_threads';
 import { gunzipSync, zstdDecompressSync } from 'node:zlib';
 
+// Aucun appel n'approche ces mille milliards de tokens : au-delà, le journal est abîmé, et SQLite ne saurait plus rendre la somme.
+export const MOST = 1e12;
 export const num = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
 export const plural = (n, one, many) => `${n.toLocaleString('fr-FR')} ${n > 1 ? many : one}`;
 export const oneLine = (s) => {
@@ -62,21 +64,28 @@ export async function tailHash(path, offset, size = 256) {
   } finally { await fh.close(); }
 }
 
-export async function* completeLines(path, start, end, onBytes) {
+const HEAVY = 1 << 28; // 256 Mo : aucune ligne ni aucun document d'un agent n'en approche, et au-delà la mémoire du Mac y passerait
+export const tooHeavy = (f) => f.size > HEAVY;
+
+/** Une ligne plus longue que `most` est passée sans être gardée en mémoire. */
+export async function* completeLines(path, start, end, onBytes, most = HEAVY) {
   if (start >= end) return;
   let rest = [];
-  let pos = start;
+  let pos = start, held = 0, lost = 0;
   for await (const chunk of createReadStream(path, { start, end: end - 1, highWaterMark: 1 << 20 })) {
     let from = 0;
     for (let nl = chunk.indexOf(10); nl !== -1; nl = chunk.indexOf(10, from)) {
       const part = chunk.subarray(from, nl);
       const line = rest.length ? Buffer.concat([...rest, part]) : part;
       rest = [];
-      pos += line.length + 1;
+      pos += lost + line.length + 1;
       from = nl + 1;
-      yield { line, end: pos };
+      const cut = lost > 0;
+      held = lost = 0;
+      if (!cut) yield { line, end: pos };
     }
-    if (from < chunk.length) rest.push(chunk.subarray(from));
+    if (from < chunk.length) { rest.push(chunk.subarray(from)); held += chunk.length - from; }
+    if (held > most) { lost += held; held = 0; rest = []; }
     onBytes(chunk.length);
   }
 }
@@ -146,6 +155,7 @@ export async function* scanJournals({ files, list, onProgress, onSkip, wanted, s
     push.forget = () => events.clear();
     let c, offset = 0;
     try {
+      if (whole && tooHeavy(f)) throw new Error('journal trop lourd');
       if (!whole && !again && old?.carry && f.size >= old.offset && await tailHash(f.path, old.offset) === old.carry.tail) {
         c = structuredClone(old.carry);
         offset = old.offset;
@@ -182,7 +192,7 @@ export const providerOf = (name) => /^(anthropic|openai|google)/.exec(name ?? ''
 
 /** Les passerelles (OpenRouter, Bedrock, Vertex) renomment les modèles : on rend le nom du fabricant, sinon aucun tarif ne répond. */
 export function modelOf(raw) {
-  const m = String(raw || 'inconnu').replace(/^.*\//, '').replace(/^(?:[a-z-]+\.)?anthropic\./, '');
+  const m = String(raw || 'inconnu').slice(0, 200).replace(/^.*\//, '').replace(/^(?:[a-z-]+\.)?anthropic\./, '');
   if (!m.startsWith('claude-')) return m;
   return m.replace(/-v\d+(?::\d+)?$/, '').replace(/@default$/, '').replace(/@(?=\d{8}$)/, '-').replace(/(\d)\.(\d)/g, '$1-$2');
 }

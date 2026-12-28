@@ -9,7 +9,7 @@
 
 <p align="center">Une app gratuite, pour Mac et Windows, qui lit l'usage de tes agents de code, le chiffre au tarif API<br>et te dit combien de fois tu as rentabilisé tes abonnements Claude et ChatGPT.</p>
 
-<p align="center"><a href="https://maxxed-app.vercel.app"><b>Voir le site</b></a> · <a href="https://maxxed-app.vercel.app/#film">Voir la vidéo</a> · <a href="#installer">Installer</a> · <a href="#ce-que-lapp-montre">Ce qu'elle montre</a> · <a href="#vie-privée">Vie privée</a> · <a href="#in-english">In English</a></p>
+<p align="center"><a href="https://maxxed.ch"><b>Voir le site</b></a> · <a href="https://maxxed.ch/#film">Voir la vidéo</a> · <a href="#installer">Installer</a> · <a href="#ce-que-lapp-montre">Ce qu'elle montre</a> · <a href="#vie-privée">Vie privée</a> · <a href="#in-english">In English</a></p>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/apercu-sombre.webp">
@@ -61,7 +61,7 @@ Télécharge l'archive `win-x64` de la [dernière version](https://github.com/Ki
 
 ## Ce que l'app montre
 
-<a href="https://maxxed-app.vercel.app/#film"><img src="docs/images/film.webp" alt="Voir la vidéo : Maxxed en 30 secondes, de la ligne à copier jusqu'à l'image à partager." width="640"></a>
+<a href="https://maxxed.ch/#film"><img src="docs/images/film.webp" alt="Voir la vidéo : Maxxed en 30 secondes, de la ligne à copier jusqu'à l'image à partager." width="640"></a>
 
 <sub>La vidéo de 30 secondes, sur le site.</sub>
 
@@ -87,7 +87,7 @@ Le lundi, une petite carte en bas de la colonne de gauche te prévient que ton b
 
 ### Partager ton chiffre
 
-« Partager » fait une vidéo, un GIF ou une image, sur ton ordinateur, avec neuf dessins au choix. L'onglet « Promethee » en a quatre de plus, dans la nuit : Arcades, Balance, Constellation et Aqueduc. « Sablier » et « Focus » s'ajoutent si tu relies [ton compte Promethee](#promethee-si-tu-lutilises). Le bilan de la semaine a les trois siens, et tes records aussi : clique sur un palier atteint. Les projets y restent toujours anonymes, et tu choisis si les montants se voient. Une phrase courte va avec, écrite avec tes chiffres et prête à copier. « Une autre » en propose une nouvelle.
+« Partager » fait une vidéo, un GIF ou une image, sur ton ordinateur, avec neuf dessins au choix. L'onglet « Promethee » en a quatre de plus, dans la nuit : Arcades, Balance, Constellation et Aqueduc. « Sablier » et « Focus » s'ajoutent si tu relies [ton compte Promethee](#promethee-si-tu-lutilises). Le bilan de la semaine a les trois siens, et tes records aussi : clique sur un palier atteint. Les projets y restent toujours anonymes, et tu choisis si les montants se voient. Si tu postes sur Promethee, choisis-le dans « Où je poste » : l'image laisse la place au bandeau, au pseudo et au rapport qu'il ajoute. Une phrase courte va avec, écrite avec tes chiffres et prête à copier. « Une autre » en propose une nouvelle.
 
 Depuis le résumé, « Partager ma journée » fait la même chose avec ta journée.
 
@@ -183,7 +183,7 @@ La dernière ligne demande les outils de développement d'Apple (`xcode-select -
 
 ## Proposer un tarif ou un agent
 
-- **Une idée ou un problème** : écris-le dans l'app, avec l'insecte au bas de la colonne, [sur le site](https://maxxed-app.vercel.app/#retour), ou [ouvre un ticket](https://github.com/KillermyB/maxxed/issues).
+- **Une idée ou un problème** : écris-le dans l'app, avec l'insecte au bas de la colonne, [sur le site](https://maxxed.ch/#retour), ou [ouvre un ticket](https://github.com/KillermyB/maxxed/issues).
 - **Un tarif** : modifie `data/pricing.json`, avec la page officielle dans `source` et la date dans `checkedAt`. Une fois accepté, il arrive chez tout le monde en un jour. Les règles de calcul sont dans [docs/TARIFS.md](docs/TARIFS.md).
 - **Un agent** : ajoute un lecteur dans `src/readers/`, puis inscris-le dans `src/readers/index.js`. Le contrat tient en une page, [docs/CONTRAT.md](docs/CONTRAT.md). Dans les tests, n'utilise que des journaux inventés.
 
@@ -195,7 +195,7 @@ Maxxed n'est lié ni à Anthropic, ni à OpenAI, ni à Google.
 
 ## In English
 
-**How much do you get out of your AI plan?** There is an [English page](https://maxxed-app.vercel.app/en) with the details.
+**How much do you get out of your AI plan?** There is an [English page](https://maxxed.ch/en) with the details.
 
 Maxxed is a small app for Mac and Windows that counts the tokens your coding agents use (Claude Code and Codex, plus eighteen newer ones tested only on made-up logs) and compares what they would cost at public API prices with what you pay for your Claude and ChatGPT subscriptions. A new install follows your system language, French or English. To change it, open Settings, then General (Réglages, then Général). On Monday, it sums up your week in an animated image you can share. It also notifies you at 80% and 95% of your weekly quota, and sooner if you're about to run out. From your quota readings, it tells you whether your plan is too big, too small or right. For ChatGPT, it can say you have room to spare, but not that a smaller plan would do, because OpenAI doesn't publish the quota gap between its plans.
 

@@ -3,18 +3,19 @@ import { h, fill, $, onWidth, watched } from '../dom.js';
 import { currentProfile, prepareAvatar } from '../avatar.js';
 import { calm } from '../gestes.js';
 import { designs, loopLength, loopTime, scene, START, THEMES } from './dessins.js';
-import { FABRIQUES, SIZES, videoWay } from './fabrique.js';
+import { FABRIQUES, sizeOf, videoWay } from './fabrique.js';
 import { facts as gather, fileName } from './faits.js';
+import { habillage } from './habillage.js';
 import { copyText, phrases } from './phrases.js';
 import * as api from '../api.js';
 import { inApp, inWindows, mac } from '../mac.js';
 import { english } from '../format.js';
 import { filters, state } from '../state.js';
 
-const KINDS = [['video', 'Vidéo'], ['gif', 'GIF'], ['image', 'Image']], FORMATS = [['large', 'Large'], ['carre', 'Carré'], ['haut', 'Vertical']], FONDS = [['clair', 'Clair'], ['sombre', 'Sombre']];
+const KINDS = [['video', 'Vidéo'], ['gif', 'GIF'], ['image', 'Image']], FORMATS = [['large', 'Large'], ['carre', 'Carré'], ['haut', 'Vertical']], FONDS = [['clair', 'Clair'], ['sombre', 'Sombre']], LIEUX = [['partout', 'Partout'], ['promethee', 'Promethee']];
 const SAVE = { video: 'Enregistrer la vidéo', gif: 'Enregistrer le GIF', image: 'Enregistrer l’image' }, READY = { video: 'Vidéo prête', gif: 'GIF prêt', image: 'Image prête' };
 /** Gardé tant que la page est ouverte : masquer les montants une fois suffit. */
-const memory = { design: 'multiple', kind: 'video', format: 'large', amounts: true };
+const memory = { design: 'multiple', kind: 'video', format: 'large', amounts: true, place: false };
 let turn = -1;
 const number = (v) => v.toLocaleString(english ? 'en-US' : 'fr-FR', { maximumFractionDigits: 1 }), weight = (b) => (b < 1e6 ? `${Math.round(b / 1e3)} ko` : `${number(b / 1e6)} Mo`);
 const icon = (d) => h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d }));
@@ -43,11 +44,11 @@ export async function openShare(data) {
   turn++;
   const DESSINS = designs(data), profile = currentProfile(), choice = { ...memory, design: [data.design, memory.design].find((id) => DESSINS.some((x) => x.id === id)) ?? DESSINS[0].id, avatar: /^(photo|jeton|carreaux)/.test(profile?.avatar), name: profile?.name || null, light: data.light ?? !window.theme.dark };
   if (!way && choice.kind === 'video') choice.kind = 'gif';
-  const options = () => ({ format: choice.format, light: choice.light, amounts: choice.amounts, avatar: choice.avatar, name: choice.name });
+  const options = () => ({ format: choice.format, light: choice.light, amounts: choice.amounts, avatar: choice.avatar, name: choice.name, place: choice.place });
   const design = () => DESSINS.find((x) => x.id === choice.design), moving = () => choice.kind !== 'image', seconds = () => (choice.kind === 'gif' ? loopLength(design()) : design().length);
 
   // Aperçu : at est l'avancée en secondes, ou null pour l'image finie.
-  const canvas = h('canvas', { role: 'img' }), stage = h('div', { class: 'partage-scene' }, canvas), g = canvas.getContext('2d');
+  const canvas = h('canvas', { role: 'img' }), dress = habillage(), stage = h('div', { class: 'partage-scene' }, canvas, dress), g = canvas.getContext('2d');
   let film, at = calm() ? null : 0, playing = !calm(), frame = 0, last = 0, work = null, made = null;
   const paint = () => film.paint(g, at === null || !moving() ? film.length : choice.kind === 'gif' ? loopTime(design(), at) : START + at, canvas.width / film.w);
   const tick = (now) => { frame = requestAnimationFrame(tick); const step = Math.min(0.1, (now - last) / 1000); last = now; if (!watched()) return; at = ((at ?? 0) + step) % seconds(); paint(); };
@@ -60,7 +61,7 @@ export async function openShare(data) {
   const fit = () => {
     const k = Math.min(stage.clientWidth / film.w, stage.clientHeight / film.h), px = Math.min(1, k * devicePixelRatio);
     if (!(k > 0)) return;
-    canvas.style.width = `${film.w * k}px`; canvas.style.height = `${film.h * k}px`; canvas.width = Math.round(film.w * px); canvas.height = Math.round(film.h * px); paint();
+    canvas.style.width = `${film.w * k}px`; canvas.style.height = `${film.h * k}px`; Object.assign(dress.style, { width: canvas.style.width, height: canvas.style.height, fontSize: `${(film.h * k) / 100}px` }); canvas.width = Math.round(film.w * px); canvas.height = Math.round(film.h * px); paint();
   };
 
   const facts = h('p', { class: 'partage-fichier' }), pitch = h('p', { class: 'note' }), note = h('p', { class: 'note avis' }), msg = h('p', { class: 'message', role: 'status' });
@@ -68,15 +69,17 @@ export async function openShare(data) {
   const fillBar = h('i'), percent = h('span'), bar = h('div', { class: 'partage-avancee', role: 'progressbar', 'aria-label': 'Fabrication', 'aria-valuemin': 0, 'aria-valuemax': 100 }, fillBar, percent), stop = h('button', { type: 'button', class: 'pilule', onclick: () => work?.abort() }, 'Annuler');
   const key = () => JSON.stringify([choice.design, choice.kind, options()]);
   const describe = () => {
-    const [w, hh] = SIZES[choice.kind][choice.format], known = made?.key === key() ? weight(made.blob.size) : null;
+    const [w, hh] = sizeOf(choice.kind, options()), known = made?.key === key() ? weight(made.blob.size) : null;
     facts.replaceChildren(...[{ video: 'MP4', gif: 'GIF', image: 'PNG' }[choice.kind], `${w} × ${hh}`, moving() && `${number(seconds())} s`, choice.kind === 'video' ? 'sans son' : choice.kind === 'gif' && 'en boucle', known].filter(Boolean).map((x) => h('span', null, x)));
     save.textContent = SAVE[choice.kind]; copy.hidden = choice.kind !== 'image'; pitch.textContent = design().pitch;
     note.textContent = !way ? 'La vidéo demande macOS 13.3 ou plus récent. Le GIF et l’image marchent ici.' : way === 'direct' && choice.kind === 'video' ? `Ce Mac enregistre la vidéo en la jouant : compte ${number(seconds())} s, fenêtre ouverte.` : '';
     canvas.setAttribute('aria-label', `Aperçu, ${design().name} : ${design().says?.(film.F) ?? `${film.F.hero} ${film.F.unit}`}`);
   };
   const radios = (legend, name, list, value, apply, off, cls = null) => h('fieldset', null, h('legend', { class: cls }, legend), h('div', { class: 'segment' }, list.map(([k, label]) => h('label', null, h('input', { type: 'radio', name, value: k, checked: k === value, disabled: k === off, onchange: () => apply(k) }), h('span', null, label)))));
-  // Une carte Promethee est toujours de nuit : le choix du fond ne s'y montre pas.
+  // Une carte Promethee, ou postée là-bas, est toujours de nuit : le choix du fond ne s'y montre pas.
   const fond = radios('Fond', 'partage-fond', FONDS, choice.light ? 'clair' : 'sombre', (k) => pick({ light: k === 'clair' }, { all: true }));
+  // Sur Promethee, l'image laisse la place à ce qu'il ajoute ; partout ailleurs, elle se sert de toute sa surface.
+  const lieu = radios('Où je poste', 'partage-lieu', LIEUX, choice.place ? 'promethee' : 'partout', (k) => pick({ place: k === 'promethee' }, { all: true })), hint = h('p', { class: 'note' }, 'Promethee ajoute lui-même le bandeau, le pseudo et le rapport.'); lieu.append(hint);
   // La phrase suit le dessin et les réglages, tant que la personne ne l'a pas réécrite.
   const words = h('textarea', { class: 'champ zone partage-phrase', id: 'partage-phrase', rows: 5, spellcheck: 'false', oninput: () => { said.own = true; } }), said = { list: [], at: 0, own: false };
   const another = h('button', { type: 'button', class: 'pilule', onclick: () => { said.own = false; said.at = (said.at + 1) % said.list.length; words.value = said.list[said.at]; if (!calm()) words.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); } }, 'Une autre');
@@ -103,7 +106,7 @@ export async function openShare(data) {
   const turnTo = (theme) => pick({ design: kept[theme] ?? DESSINS.find((x) => x.theme === theme).id }, { all: true });
   const refresh = ({ all = false } = {}) => {
     film = scene(design(), data, options()); msg.textContent = '';
-    kept[design().theme] = choice.design; fond.hidden = !!design().palette; if (all) shelf();
+    kept[design().theme] = choice.design; fond.hidden = !!design().palette || choice.place; dress.hidden = hint.hidden = !choice.place; if (all) shelf();
     describe(); fit(); run(); speak(choice.design + choice.amounts);
   };
   const pick = (patch, o) => { Object.assign(choice, patch); for (const k in patch) if (k in memory) memory[k] = patch[k]; if (patch.design || patch.kind) at = playing ? 0 : null; refresh(o); };
@@ -124,7 +127,7 @@ export async function openShare(data) {
       work = null; working(false); if (!d.open) return; save.focus({ preventScroll: true });
       if (!made) return;
     }
-    describe(); deliver(made.blob, `${fileName(design().id, made.F)}.${made.ext}`);
+    describe(); deliver(made.blob, `${fileName(design().id, made.F, choice.place)}.${made.ext}`);
     msg.textContent = `${READY[kind]}, ${weight(made.blob.size)}. Il ne reste qu’à copier la phrase.`;
     words.closest('fieldset').scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }); // sur un petit écran, elle est sous le bouton
   }
@@ -147,10 +150,11 @@ export async function openShare(data) {
         h('div', { class: 'partage-themes' }, themes.length > 1 && radios('Thème', 'partage-theme', themes, design().theme, turnTo, null, 'cache-visuel'), pitch),
         rail),
       h('div', { class: 'partage-reglages' },
+        lieu,
         radios('Fichier', 'partage-fichier', KINDS, choice.kind, (kind) => pick({ kind }), way ? null : 'video'),
         radios('Format', 'partage-format', FORMATS, choice.format, (format) => pick({ format })),
         fond,
-        h('fieldset', null, h('legend', null, 'Afficher'), h('div', { class: 'choix-liste' }, check('Montants', choice.amounts, (amounts) => ({ amounts })), check('Mon avatar', choice.avatar, (avatar) => ({ avatar })), profile?.name && check('Mon prénom', true, (on) => ({ name: on ? profile.name : null })))),
+        h('fieldset', null, h('legend', null, 'Afficher'), h('div', { class: 'choix-liste' }, check('Montants', choice.amounts, (amounts) => ({ amounts })), check('Avatar', choice.avatar, (avatar) => ({ avatar })), profile?.name && check('Prénom', true, (on) => ({ name: on ? profile.name : null })))),
         h('fieldset', { class: 'partage-mots' }, h('legend', null, h('label', { for: 'partage-phrase' }, 'La phrase qui va avec')), words, h('div', { class: 'actions' }, h('button', { type: 'button', class: 'pilule', onclick: async () => { msg.textContent = await copyText(words.value, words); } }, 'Copier la phrase'), another)),
         note, h('div', { class: 'partage-fin' }, actions, msg)))));
   d.classList.add('large-fiche', 'fiche-partage');

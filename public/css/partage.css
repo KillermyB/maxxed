@@ -26,6 +26,14 @@
 
 .partage-scene { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100dvh - 436px); min-height: 180px; overflow: hidden; border-radius: 12px; background: var(--puce); box-shadow: 0 0 0 1px var(--filet); }
 .partage-scene canvas { display: block; }
+/* Ce que Promethee ajoutera, montré par-dessus l'aperçu seulement. 1em vaut un centième de la hauteur de l'image ; les places sont celles de partage/habillage.js. */
+.habillage { position: absolute; inset: 0; margin: auto; overflow: hidden; color: #fff; font-family: "DM Sans", var(--texte); font-weight: 600; line-height: 1; pointer-events: none; }
+.habillage[hidden] { display: none; }
+.habillage-bandeau { position: absolute; top: 0; left: 8.52%; display: grid; place-items: center; width: 6.25em; height: 12.2em; padding-bottom: 1.6em; background: rgb(150 150 155 / .42); clip-path: polygon(0 0, 100% 0, 100% 86%, 50% 100%, 0 86%); transform: translateX(-50%); }
+.habillage-bandeau svg { width: 3.6em; height: 3.6em; fill: currentColor; }
+.habillage-pseudo, .habillage-rapport { position: absolute; opacity: .72; white-space: nowrap; }
+.habillage-pseudo { top: calc(3.7em / 2.4 - .5em); right: calc(2.75em / 2.4); font-size: 2.4em; }
+.habillage-rapport { bottom: calc(4.4em / 2.4 - .5em); left: 50%; display: flex; gap: 1.6em; font-size: 2.4em; transform: translateX(-50%); }
 .partage-legende { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 32px; margin-top: 10px; }
 .fiche .partage-lire { position: relative; inset: auto; width: 32px; height: 32px; }
 .partage-lire svg { width: 16px; height: 16px; }
@@ -52,7 +60,7 @@
 .partage-dessins:disabled label, .partage-lire:disabled { opacity: .4; }
 .partage-phrase { display: block; min-height: calc(6lh + 22px); field-sizing: content; padding: 10px 12px; border-radius: 12px; font: 400 13px/1.45 var(--texte); resize: none; }
 .fiche .partage-mots .actions { gap: 6px; margin-top: 8px; } .partage-mots .actions .pilule { min-height: 32px; padding: 0 14px; font-size: 12px; }
-.partage-reglages .note { margin: 0; }
+.partage-reglages .note { margin: 0; } .partage-reglages .segment + .note { margin-top: 8px; }
 .partage-reglages .avis:empty { display: none; }
 .fiche .partage-fin .message { min-height: 20px; margin: 12px 0 0; }
 /* Les boutons restent sous la main pendant qu'on règle, même dans une petite fenêtre. */
@@ -70,7 +78,7 @@
 @media (hover: hover) and (pointer: fine) {
   .partage-dessins label:hover span { color: var(--encre); }
 }
-@media (min-width: 861px) and (max-height: 780px) { .partage-reglages { gap: 13px; } .partage-phrase { min-height: calc(5lh + 22px); } }
+@media (min-width: 861px) and (max-height: 900px) { .partage-reglages { gap: 13px; } .partage-phrase { min-height: calc(5lh + 22px); } }
 @media (max-width: 860px) {
   .partage-corps { display: flex; flex-direction: column; gap: 22px; }
   .partage-reglages { display: contents; }
@@ -87,5 +95,5 @@
 }
 @media (max-width: 720px) { .fiche-corps.partage > .rond:first-child + h2 { margin-top: 1px; } }
 
-/* La police des cartes Maxxed × Promethee, chargée avec la fenêtre de partage. */
+/* La police des cartes Promethee × Maxxed, chargée avec la fenêtre de partage. */
 @font-face { font-family: "DM Sans"; font-weight: 400 600; src: url("/fonts/dm-sans.woff2") format("woff2"); }

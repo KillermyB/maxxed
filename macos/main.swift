@@ -287,7 +287,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         let out = try FileHandle(forWritingTo: Self.journal), p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/bash")
         p.arguments = ["-c", text]
-        p.environment = ProcessInfo.processInfo.environment.merging(["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "MAXXED_APP": "oui", "MAXXED_FORCER": again ? "oui" : "non", "MAXXED_LANGUE": tr("fr", "en"),
+        // MAXXED_BASE sert aux essais dans un terminal : hérité ici, il ferait venir la mise à jour d'une autre adresse.
+        p.environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("MAXXED_") }.merging(["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "MAXXED_APP": "oui", "MAXXED_FORCER": again ? "oui" : "non", "MAXXED_LANGUE": tr("fr", "en"),
                                                                     "MAXXED_DEST": Bundle.main.bundleURL.deletingLastPathComponent().path]) { $1 }
         p.standardInput = FileHandle.nullDevice
         p.standardOutput = out

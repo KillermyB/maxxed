@@ -1,7 +1,7 @@
 // Le résumé : l'image d'origine, avec tout dessus. Le total, le multiple, les jours, les projets et les modèles.
 import * as f from '../format.js';
 import { columns, ruler } from './egaliseur.js';
-import { out, seg, spring } from './toile.js';
+import { bell, out, seg, spring } from './toile.js';
 
 export default {
   id: 'resume', theme: 'total', name: 'Résumé', pitch: 'Tout, d’un coup d’œil', length: 6.5, ready: 2.9,
@@ -20,10 +20,10 @@ export default {
       if (format === 'haut') { const bw = s.mark(value, s.mx, y, q, { size: L.chip }); s.text('le prix de mes', s.mx + bw + 26, y - L.cap * 0.95, { size: L.cap, color: C.sourd, part: seg(q, 0.2, 0.7) }); s.text('abonnements', s.mx + bw + 26, y + L.cap * 0.2, { size: L.cap, color: C.sourd, part: seg(q, 0.3, 0.8) }); }
       else { s.mark(value, w - s.mx, y, q, { size: L.chip, align: 'right' }); s.text('le prix de mes abonnements', w - s.mx, y1, { size: L.cap * 0.92, color: C.sourd, align: 'right', part: seg(q, 0.2, 0.7) }); }
     }
-    const k = columns(s, F, { x: s.mx, y: L.y, w: w - 2 * s.mx, h: L.high, rows: L.rows, max: L.max, t, bw: 60, level: (i, n, goal) => goal * spring(t - 0.08 - (0.3 * i) / n) + (goal && goal < L.rows - 2 ? 2 * Math.sin(Math.PI * seg(t, 1.7 + (0.6 * i) / n, 2.2 + (0.6 * i) / n)) : 0) });
+    const k = columns(s, F, { x: s.mx, y: L.y, w: w - 2 * s.mx, h: L.high, rows: L.rows, max: L.max, t, bw: 60, level: (i, n, goal) => goal * spring(t - 0.08 - (0.3 * i) / n) + (goal && goal < L.rows - 2 ? 2 * Math.sin(Math.PI * seg(t, 1.7 + (0.6 * i) / n, 2.2 + (0.6 * i) / n)) + 2 * bell(t, 3.8 + 0.7 * (1 - i / n), 4.4 + 0.7 * (1 - i / n)) : 0) });
     const small = L.font * 0.86, under = L.y + L.high + small * 1.5;
     ruler(s, F, k, under, small, out(seg(t, 0.4, 0.8)), [0]);
-    s.legend(F.who.map((x) => ({ name: x.name, color: s.ink[x.cls] })), k.at(0) + (k.dated - s.mx) / 2, under, t - 0.6, { size: small, align: 'center' });
+    s.legend(F.who.map((x) => ({ name: x.name, color: s.ink[x.cls] })), k.at(0) + (k.dated - s.mx) / 2, under, t - 0.6, { size: small, align: 'center', max: k.dated - s.mx - small * 12 });
 
     const gap = wide ? 64 : 56, two = format !== 'haut', cw = two ? (w - 2 * s.mx - gap) / 2 : w - 2 * s.mx;
     const list = (title, items, x, y, from) => {

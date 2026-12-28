@@ -171,6 +171,8 @@ namespace Maxxed
             File.Copy(Path.Combine(Program.Home, "install.ps1"), script, true);
             File.WriteAllText(Journal, "");
             var info = Program.Script(script);
+            // Ces deux-là servent aux essais dans un terminal : hérités ici, ils feraient venir la mise à jour d'ailleurs.
+            foreach (var name in new[] { "MAXXED_BASE", "MAXXED_DOSSIER" }) info.EnvironmentVariables.Remove(name);
             info.EnvironmentVariables["MAXXED_APP"] = "oui";
             info.EnvironmentVariables["MAXXED_FORCER"] = again ? "oui" : "non";
             info.EnvironmentVariables["MAXXED_LANGUE"] = Words.Say("fr", "en");
