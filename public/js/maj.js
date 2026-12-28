@@ -7,6 +7,9 @@ import { inWindows, mac, needsConsent, openConsent } from './mac.js';
 const CASES = 32, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const DOING = { recherche: 'Recherche de la dernière version', pose: 'Fichier vérifié. Maxxed se ferme et se rouvre tout seul.' };
 
+/** La page « Nouveautés » du site, dans la langue de l'app. */
+export const newsLink = () => link(`https://maxxed-app.vercel.app/${f.english ? 'whats-new' : 'nouveautes'}`, 'Voir les nouveautés');
+
 /** Ce qu'un autre endroit de l'app a demandé : « verifier » ou « installer ». Le bloc des réglages s'en charge dès qu'il est là. */
 let wanted = null, box = null;
 export function ask(what) { wanted = what; if (box?.host.isConnected) box.serve(); }
@@ -71,9 +74,9 @@ export function updateBox({ ctx }) {
     fill(host,
       u.newer && h('div', { class: 'nouveaute' },
         h('p', null, h('b', null, `Maxxed ${u.latest} est sorti.`), able ? ' Le fichier vient de GitHub et il est vérifié avant d’être posé. L’app se ferme et se rouvre toute seule, tes données restent.' : ' Colle cette ligne dans le Terminal : l’app est remplacée, tes données restent.'),
-        able && h('div', { class: 'actions' }, h('button', { type: 'button', class: 'pilule pleine', 'data-fk': 'installer', onclick: () => install() }, `Installer la ${u.latest}`), stuck && needsConsent(shell.echec) && h('button', { type: 'button', class: 'pilule', onclick: openConsent }, 'Ouvrir les réglages du Mac'), u.url && link(u.url, 'Voir les nouveautés')),
+        able && h('div', { class: 'actions' }, h('button', { type: 'button', class: 'pilule pleine', 'data-fk': 'installer', onclick: () => install() }, `Installer la ${u.latest}`), stuck && needsConsent(shell.echec) && h('button', { type: 'button', class: 'pilule', onclick: openConsent }, 'Ouvrir les réglages du Mac'), u.url && newsLink()),
         able && stuck && h('p', { class: 'note' }, 'Tu peux aussi coller cette ligne dans le Terminal.'),
-        (!able || stuck) && command, !able && u.url && link(u.url, 'Voir les nouveautés')),
+        (!able || stuck) && command, !able && u.url && newsLink()),
       u.repo && h('div', { class: 'actions' },
         h('button', { type: 'button', class: 'pilule', 'data-fk': 'verifier', onclick: (e) => { e.currentTarget.disabled = true; check(); } }, 'Vérifier les mises à jour'),
         able && u.latest === u.version && h('button', { type: 'button', class: 'pilule nue', 'data-fk': 'encore', onclick: () => { if (confirm(`Réinstaller Maxxed ${u.version} depuis GitHub ? L’app se ferme et se rouvre, tes données restent.`)) install(true); } }, 'Réinstaller'), msg),

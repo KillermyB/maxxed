@@ -17,13 +17,13 @@ import { learn, ofAgents } from './sources.js';
 import { arrive, markSeen, offerWeek, openWeek, stay, weekKnown, weekName } from './semaine.js';
 import { logo } from './logo.js';
 import { renderFocusSessions, restartFocus } from './focus.js';
-import { ask, justUpdated, later, seenUpdate } from './maj.js';
+import { ask, justUpdated, later, newsLink, seenUpdate } from './maj.js';
 import { inApp, mac, needsConsent, openConsent } from './mac.js';
 import { followPromethee, footLine, linked, wanted } from './liaison.js';
 import { withLogo } from './flamme.js';
 import { dayData, renderPromethee, restartPromethee } from './promethee.js';
 import { topo } from './topo.js';
-import { renderOverview, renderSessions, renderCoverage, renderSettings, renderVerdict, covered, coverageCounts, quotaTile } from './views.js';
+import { renderOverview, renderSessions, renderCoverage, renderSettings, renderVerdict, showSetting, covered, coverageCounts, quotaTile } from './views.js';
 
 if (navigator.userAgent.includes('MaxxedApp')) document.documentElement.dataset.app = '';
 
@@ -186,7 +186,7 @@ function renderView(fresh) {
   else if (state.vue === 'promethee') renderPromethee(host, data, ctx, changed);
   else if (state.vue === 'couverture') renderCoverage(host, ctx.coverage, ctx, data.main);
   else if (changed) renderSettings(host, ctx);
-  if (changed) { const tiles = [...host.querySelectorAll('.tuile')]; enter(host, tiles.length ? tiles : [...host.children]); }
+  if (changed) { const tiles = [...host.querySelectorAll('.tuile:not([hidden])')]; enter(host, tiles.length ? tiles : [...host.children]); }
   if (anchored) { reach(anchored); anchored = null; }
 }
 
@@ -232,13 +232,14 @@ function renderFoot() {
   const news = (text, ...actions) => h('div', { class: 'bandeau' }, h('p', null, text), actions), quiet = (label, onclick) => h('button', { type: 'button', class: 'pilule nue', onclick: () => { onclick(); renderFoot(); } }, label);
   const dismiss = () => { ctx.missed = ''; mac('vu').catch(() => {}); };
   fill($('annonce'), ctx.missed && state.vue !== 'reglages' ? news(`La mise à jour n’est pas passée. ${ctx.missed}`, needsConsent(ctx.missed) && h('button', { type: 'button', class: 'pilule', onclick: openConsent }, 'Ouvrir les réglages du Mac'), u?.newer && h('button', { type: 'button', class: 'pilule pleine', onclick: () => { ctx.missed = ''; toInstall(); } }, 'Réessayer'), quiet('Fermer', dismiss)) : u?.newer && state.vue !== 'reglages' && !later(u.latest) ? news(`Maxxed ${u.latest} est sorti.`, h('button', { type: 'button', class: 'pilule pleine', onclick: toInstall }, inApp ? 'Installer' : 'Mettre à jour'), quiet('Plus tard', () => later(u.latest, true)))
-    : fresh && news(`Maxxed ${u.version} est installé.`, link(`https://github.com/${u.repo}/releases/tag/v${u.version}`, 'Voir les nouveautés'), quiet('Fermer', () => { seenUpdate(u.version); fresh = false; })));
+    : fresh && news(`Maxxed ${u.version} est installé.`, newsLink(), quiet('Fermer', () => { seenUpdate(u.version); fresh = false; })));
 }
 const toInstall = () => { goto('reglages', 'maj'); ask('installer'); };
 
 function reach(anchor) {
   const target = $(anchor);
   if (!target) return;
+  if (state.vue === 'reglages') showSetting(anchor);
   const top = () => $(anchor)?.scrollIntoView({ block: 'start' });
   top(); (target.querySelector('[data-vise]') ?? target.querySelector('textarea, input, button'))?.focus({ preventScroll: true });
   // Ce qui se remplit encore au-dessus ne doit pas pousser la tuile hors de l'écran ; dès que la personne bouge, on la laisse faire.

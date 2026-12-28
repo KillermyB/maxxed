@@ -786,6 +786,8 @@ export const EN = {
     '« nouveau » : lecture récente, à comparer avec le compteur de l’outil.': '“new”: recently added, worth checking against the tool’s own counter.',
     'Aucun appel enregistré pour l’instant.': 'No calls recorded yet.',
     'Projets du cloud': 'Cloud projects',
+    'Général': 'General',
+    'Données': 'Data',
     'Profil': 'Profile',
     'Ton avatar et ton prénom': 'Your avatar and first name',
     'Couleur de l’app': 'App color',

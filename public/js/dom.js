@@ -37,18 +37,18 @@ export const link = (url, label, cls) => {
 };
 
 const bulle = $('bulle');
-export function showTip(x, y, content) {
+export function showTip(x, y, content, under = false) {
   if (!bulle) return;
   bulle.replaceChildren(...content);
   bulle.hidden = false;
   const { width, height } = bulle.getBoundingClientRect();
   const left = x + 16 + width > innerWidth - 8 ? x - width - 16 : x + 16;
-  bulle.style.transform = `translate(${Math.max(8, left)}px, ${Math.max(8, Math.min(innerHeight - height - 8, y - height - 8))}px)`;
+  bulle.style.transform = `translate(${Math.max(8, left)}px, ${Math.max(8, Math.min(innerHeight - height - 8, under ? y + 8 : y - height - 8))}px)`;
 }
 export const hideTip = () => { if (bulle) bulle.hidden = true; };
 /** Une bulle au survol comme au clavier, sur un bouton. */
-const telling = (content) => {
-  const tell = (e) => { const b = e.currentTarget.getBoundingClientRect(); showTip(b.left - 16, b.top, content().filter(Boolean)); };
+export const telling = (content, under = false) => {
+  const tell = (e) => { const b = e.currentTarget.getBoundingClientRect(); showTip(b.left - 16, under ? b.bottom : b.top, content().filter(Boolean), under); };
   return { onpointerenter: (e) => { if (e.pointerType === 'mouse') tell(e); }, onpointerleave: hideTip, onfocus: (e) => { if (e.currentTarget.matches(':focus-visible')) tell(e); }, onblur: hideTip };
 };
 /** Un mot du pied de colonne : l'essentiel à l'écran, le détail dans la bulle. */

@@ -458,8 +458,10 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 .pose { display: grid; gap: 12px; } .pose-barre { display: flex; gap: 3px; height: 22px; max-width: 420px; }
 .pose-barre i { flex: 1; border-radius: 2px; background: var(--puce-forte); transition: background-color 180ms ease; } .pose-barre i[data-plein] { background: var(--encre); }
 .reglage-mac { display: grid; justify-items: start; gap: 10px; } .reglage-mac p { font-weight: 500; }
-.sommaire { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 26px; } .sommaire .pilule { min-height: 34px; padding: 0 14px; font-size: 13px; }
-.visee-ici > .plaque { animation: visee 1400ms ease-out; } @keyframes visee { 0%, 40% { border-color: var(--encre); } }
+.rubriques { display: flex; gap: 26px; margin-bottom: 24px; border-bottom: 1px solid var(--filet); }
+.rubriques > button { position: relative; min-height: 44px; color: var(--sourdine); font-size: 15px; font-weight: 500; white-space: nowrap; transition: color 200ms ease; }
+.rubriques > button::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--encre); transform: scaleX(0); transform-origin: 0 50%; transition: transform 260ms var(--sortie); }
+.rubriques > button[aria-selected="true"] { color: var(--encre); } .rubriques > button[aria-selected="true"]::after { transform: none; }
 .commande { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: 100%; }
 .commande code { flex: 1 1 260px; min-width: 0; padding: 11px 14px; border-radius: 6px; background: var(--puce); font: 400 12px/18px var(--donnees); white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
 
@@ -505,7 +507,7 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
   .pilule:hover, .rond:hover:not(:disabled) { background: var(--puce-forte); }
   :is(button.index-ligne, .session, .cle, .mois-ligne, .ecart):not([aria-pressed="true"]):hover .surligne { background: var(--survol); }
   .choix-bouton:hover, .prix-connu:not([aria-pressed="true"]):hover, .choix input:not(:checked) + span:hover { background: var(--puce-forte); }
-  .onglets > button:hover, .segment > button:not([aria-pressed="true"]):hover, .lien-pied:hover, .bref:hover { color: var(--encre); }
+  .rubriques > button:hover, .onglets > button:hover, .segment > button:not([aria-pressed="true"]):hover, .lien-pied:hover, .bref:hover { color: var(--encre); }
   .onglets > button[aria-selected="true"]:hover { color: var(--fond); }
 }
 
@@ -529,6 +531,7 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
   .autres-lignes li { grid-template-columns: 1fr auto; } .autres-prix { grid-column: 1 / -1; grid-row: 2; } .autres-prix .libre { margin-left: 0; }
   :root { --marge: 18px; }
   .tuiles { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .rubriques { justify-content: space-between; gap: 12px; } .rubriques > button { font-size: 14px; }
   .plaque { padding: 18px 16px; }
   .portrait { width: 58px; height: 58px; } .tete { gap: 10px; } .tete .rond { width: 36px; height: 36px; }
   .mot { gap: 0 12px; } .mot-valeur { font-size: clamp(38px, 14cqi, 64px); }

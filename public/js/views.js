@@ -1,6 +1,6 @@
-import { h, fill, link, safeUrl, showTip, hideTip, hint, $ } from './dom.js';
+import { h, fill, link, safeUrl, showTip, hideTip, hint, telling, $ } from './dom.js';
 import { cloudPart, cloudShort, cloudUndated, dotted } from './cloud.js';
-import { calm, grow, letters } from './gestes.js';
+import { enter, grow, letters } from './gestes.js';
 import { band, shares } from './bandes.js';
 import * as f from './format.js';
 import * as api from './api.js';
@@ -272,6 +272,16 @@ export function renderCoverage(host, cov, ctx, main) {
 
 /* Réglages */
 const SHORT = { cloud: 'Projets du cloud', regrouper: 'Regrouper' };
+/** Quatre rubriques, et les tuiles de chacune dans l'ordre de la page. */
+const GROUPS = [
+  ['general', 'Général', ['profil', 'apparence', 'langue', 'mac']],
+  ['forfaits', 'Abonnements', ['abonnements', 'quotas', 'devise', 'tarifs']],
+  ['donnees', 'Données', ['cloud', 'regrouper', 'import', 'promethee', 'analyse']],
+  ['versions', 'Mises à jour', ['maj']],
+];
+let group = GROUPS[0][0], pickGroup = null;
+/** Une tuile demandée depuis un autre endroit de l'app : sa rubrique s'ouvre. */
+export const showSetting = (id) => { const g = GROUPS.find(([, , ids]) => ids.includes(id)); if (g) pickGroup?.(g[0]); };
 export function renderSettings(host, ctx) {
   const { pricing } = ctx, claude = present({ agents: ctx.agents, sources: ctx.sources(), settings: ctx.settings }).includes('anthropic');
   const tileId = (id, el) => { el.id = id; return el; };
@@ -291,9 +301,25 @@ export function renderSettings(host, ctx) {
     tileId('maj', tile('large', 'Mises à jour', 'Tarifs et nouvelles versions', null, updateBox({ ctx }))),
     tileId('analyse', tile('large', 'Analyse', 'Journaux de ce Mac', ctx.status?.lastScan ? `dernière : ${f.stamp(ctx.status.lastScan)}` : null, h('div', { class: 'analyse' }, h('p', null, `Relit les journaux ${ofAgents(ctx.agents)}. Seuls les fichiers modifiés sont repris.`), h('div', { class: 'actions' }, h('button', { type: 'button', class: 'pilule pleine', onclick: ctx.rescan }, 'Relancer l’analyse'), h('button', { type: 'button', class: 'pilule', onclick: () => ctx.welcome(true) }, 'Revoir l’accueil'))))),
   ].filter(Boolean);
-  // Le sommaire : un bouton par bloc, avec le titre du bloc.
-  const jump = (el) => { el.scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' }); el.classList.remove('visee-ici'); void el.offsetWidth; el.classList.add('visee-ici'); };
-  fill(host, h('nav', { class: 'sommaire', 'aria-label': 'Réglages' }, tiles.map((el) => h('button', { type: 'button', class: 'pilule', onclick: () => jump(el) }, SHORT[el.id] ?? el.querySelector('h2').firstChild.data))), h('div', { class: 'tuiles' }, tiles));
+  // Toutes les tuiles restent dans la page : une saisie en cours survit au changement de rubrique.
+  const byId = new Map(tiles.map((el) => [el.id, el])), name = (id) => SHORT[id] ?? byId.get(id).querySelector('h2').firstChild.data;
+  const panel = h('div', { class: 'tuiles', id: 'rubrique', role: 'tabpanel' }, GROUPS.flatMap(([, , ids]) => ids.map((id) => byId.get(id))));
+  const tabs = GROUPS.map(([key, label, ids]) => h('button', { type: 'button', role: 'tab', id: 'rubrique-' + key, 'data-k': key, 'aria-controls': 'rubrique', onclick: () => { hideTip(); if (key !== group) pickGroup(key, true); }, ...(ids.length > 1 && telling(() => [h('span', null, ids.filter((id) => byId.has(id)).map(name).join(', '))], true)) }, label));
+  pickGroup = (key, moved) => {
+    group = key;
+    const [, , ids] = GROUPS.find(([k]) => k === key);
+    for (const b of tabs) { const on = b.dataset.k === key; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
+    panel.setAttribute('aria-labelledby', 'rubrique-' + key);
+    for (const [id, el] of byId) el.hidden = !ids.includes(id);
+    if (moved) enter(panel, tiles.filter((el) => !el.hidden));
+  };
+  const keys = (e) => {
+    const n = tabs.length, i = tabs.findIndex((b) => b.dataset.k === group), to = { ArrowLeft: (i - 1 + n) % n, ArrowRight: (i + 1) % n, Home: 0, End: n - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault(); pickGroup(tabs[to].dataset.k, true); tabs[to].focus();
+  };
+  pickGroup(group);
+  fill(host, h('div', { class: 'rubriques', role: 'tablist', 'aria-label': 'Réglages', onkeydown: keys }, tabs), panel);
 }
 
 /* Synthèse, colonne de gauche */
