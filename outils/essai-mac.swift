@@ -1,0 +1,160 @@
+// Essai de l'app Mac de bout en bout, à la vraie souris et au vrai clavier : fenêtre, barre des menus, ⌃⌥T, partage, panneaux.
+//   essai-mac <Maxxed.app> <dossier personnel de la démo> <dossier des preuves>
+// Il prend l'écran et la souris : à lancer sur une machine d'essai, voir .github/workflows/essai-mac.yml. Données inventées seulement.
+import AppKit
+import AVFoundation
+
+setvbuf(stdout, nil, _IOLBF, 0)
+let bundle = URL(fileURLWithPath: CommandLine.arguments[1]), home = CommandLine.arguments[2], proof = URL(fileURLWithPath: CommandLine.arguments[3])
+try? FileManager.default.createDirectory(at: proof, withIntermediateDirectories: true)
+var good = 0, bad: [String] = [], shots = 0
+
+func wait(_ s: Double) { RunLoop.current.run(until: Date().addingTimeInterval(s)) }
+func until(_ s: Double, _ test: () -> Bool) -> Bool { let end = Date().addingTimeInterval(s); while Date() < end { if test() { return true }; wait(0.1) }; return test() }
+@discardableResult func check(_ name: String, _ ok: Bool, _ more: String = "") -> Bool {
+    if ok { good += 1 } else { bad.append(name) }
+    print(ok ? "  ok " : "  KO ", name, more); return ok
+}
+func shot(_ name: String) {
+    shots += 1
+    let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+    p.arguments = ["-x", proof.appendingPathComponent(String(format: "%02d-%@.png", shots, name)).path]; try? p.run(); p.waitUntilExit()
+}
+
+// Souris et clavier
+let source = CGEventSource(stateID: .hidSystemState)
+func mouse(_ type: CGEventType, _ p: CGPoint) { CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap) }
+func click(_ p: CGPoint, _ after: Double = 0.7) { mouse(.mouseMoved, p); wait(0.15); mouse(.leftMouseDown, p); wait(0.06); mouse(.leftMouseUp, p); wait(after) }
+func key(_ code: Int, _ flags: CGEventFlags = [], _ after: Double = 0.7) {
+    for down in [true, false] { let e = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(code), keyDown: down); e?.flags = flags; e?.post(tap: .cghidEventTap); wait(0.04) }
+    wait(after)
+}
+func type(_ text: String) { for c in text.utf16 { for down in [true, false] { let e = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down); var u = c; e?.keyboardSetUnicodeString(stringLength: 1, unicodeString: &u); e?.post(tap: .cghidEventTap) }; wait(0.015) }; wait(0.3) }
+let T = 17, ESC = 53, RETURN = 36, W = 13, R = 15, Q = 12, TWO = 19, G = 5, F = 3
+
+// Fenêtres et arbre d'accessibilité
+struct Win { let id: Int, layer: Int, frame: CGRect }
+func windows(_ pid: pid_t) -> [Win] {
+    (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []).compactMap {
+        guard $0[kCGWindowOwnerPID as String] as? pid_t == pid, ($0[kCGWindowAlpha as String] as? Double ?? 1) > 0.01, let b = $0[kCGWindowBounds as String], let r = CGRect(dictionaryRepresentation: b as! CFDictionary) else { return nil }
+        return Win(id: $0[kCGWindowNumber as String] as! Int, layer: $0[kCGWindowLayer as String] as! Int, frame: r)
+    }
+}
+func get(_ e: AXUIElement, _ a: String) -> Any? { var v: CFTypeRef?; return AXUIElementCopyAttributeValue(e, a as CFString, &v) == .success ? v : nil }
+func kids(_ e: AXUIElement) -> [AXUIElement] { get(e, "AXChildren") as? [AXUIElement] ?? [] }
+func name(_ e: AXUIElement) -> String { ["AXTitle", "AXDescription", "AXValue"].compactMap { get(e, $0) as? String }.first { !$0.isEmpty } ?? "" }
+func role(_ e: AXUIElement) -> String { get(e, "AXRole") as? String ?? "" }
+func frame(_ e: AXUIElement) -> CGRect {
+    var p = CGPoint.zero, s = CGSize.zero
+    if let v = get(e, "AXPosition") { AXValueGetValue(v as! AXValue, .cgPoint, &p) }
+    if let v = get(e, "AXSize") { AXValueGetValue(v as! AXValue, .cgSize, &s) }
+    return CGRect(origin: p, size: s)
+}
+func find(_ e: AXUIElement, _ depth: Int = 40, _ test: (AXUIElement) -> Bool) -> AXUIElement? {
+    if test(e) { return e }
+    if depth == 0 { return nil }
+    for k in kids(e) { if let hit = find(k, depth - 1, test) { return hit } }
+    return nil
+}
+func center(_ r: CGRect) -> CGPoint { CGPoint(x: r.midX, y: r.midY) }
+
+// Lancement, dans le dossier personnel de la démo
+let started = Process()
+started.executableURL = bundle.appendingPathComponent("Contents/MacOS/Maxxed")
+started.environment = ["HOME": home, "CFFIXED_USER_HOME": home, "PATH": "/usr/bin:/bin", "TMPDIR": NSTemporaryDirectory(), "LANG": "fr_FR.UTF-8",
+                       "TMT_DATA_DIR": home + "/Library/Application Support/Maxxed", "TMT_UPDATE_BASE": "http://127.0.0.1:9"]
+print("accessibilité", AXIsProcessTrusted(), "· macOS", ProcessInfo.processInfo.operatingSystemVersionString, "· écran", NSScreen.main?.frame.size ?? .zero)
+try started.run()
+let pid = started.processIdentifier, app = AXUIElementCreateApplication(pid)
+func main() -> Win? { windows(pid).filter { $0.layer == 0 && $0.frame.width > 400 }.max { $0.frame.width < $1.frame.width } }
+func panel() -> Win? { windows(pid).first { $0.layer > 25 && abs($0.frame.width - 320) < 2 && $0.frame.height > 200 } }
+func page(_ what: String, _ r: String? = nil, _ s: Double = 6) -> AXUIElement? {
+    var hit: AXUIElement?
+    _ = until(s) { hit = find(app) { (r == nil || role($0) == r) && name($0).contains(what) && frame($0).width > 0 }; return hit != nil }
+    return hit
+}
+@discardableResult func press(_ what: String, _ r: String? = "AXButton", _ after: Double = 0.9) -> Bool {
+    guard let e = page(what, r) else { check("trouvé : " + what, false); return false }
+    AXUIElementPerformAction(e, "AXScrollToVisible" as CFString); wait(0.2)
+    click(center(frame(e)), after); return true
+}
+
+check("fenêtre ouverte", until(20) { main() != nil }); wait(6); shot("ouverture")
+let first = main()?.frame ?? .zero
+check("page affichée", page("Partager", "AXButton", 20) != nil, "\(first)")
+
+// Barre des menus
+let bar = get(app, "AXExtrasMenuBar").map { $0 as! AXUIElement }, icon = bar.flatMap { kids($0).first }
+let spot = icon.map(frame) ?? .zero
+check("montant dans la barre des menus", icon.map { name($0).contains("$") } ?? false, "« \(icon.map(name) ?? "") » \(spot)")
+if spot.width > 0 {
+    click(center(spot), 1.2); check("clic sur l'icône : widget ouvert", panel() != nil, "\(panel()?.frame ?? .zero)"); shot("widget")
+    if let p = panel() { check("widget sous l'icône", abs(p.frame.midX - spot.midX) < 200 && p.frame.minY < 80, "\(p.frame)") }
+    click(center(spot), 0.9); check("second clic sur l'icône : fermé", panel() == nil)
+}
+key(T, [.maskControl, .maskAlternate], 1); check("⌃⌥T ouvre", panel() != nil)
+key(T, [.maskControl, .maskAlternate], 0.8); check("⌃⌥T referme", panel() == nil)
+key(T, [.maskControl, .maskAlternate], 1); key(ESC, [], 0.7); check("Échap ferme", panel() == nil)
+key(T, [.maskControl, .maskAlternate], 1); check("rouvert", panel() != nil)
+if let m = main() { click(CGPoint(x: m.frame.midX, y: m.frame.maxY - 14), 0.8) }; check("clic dans la fenêtre de Maxxed : fermé", panel() == nil)
+let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
+finder?.activate(options: [.activateIgnoringOtherApps]); wait(1)
+key(T, [.maskControl, .maskAlternate], 1); check("⌃⌥T depuis une autre app", panel() != nil && NSWorkspace.shared.frontmostApplication?.processIdentifier != pid, NSWorkspace.shared.frontmostApplication?.localizedName ?? ""); shot("widget-depuis-finder")
+if let p = panel(), let analyse = find(app, 40, { role($0) == "AXButton" && name($0) == "Analyse" && p.frame.contains(center(frame($0))) }) {
+    click(center(frame(analyse)), 1.5); check("« Analyse » : widget fermé, app devant", panel() == nil && NSWorkspace.shared.frontmostApplication?.processIdentifier == pid); shot("analyse")
+} else { check("bouton « Analyse » du widget", false) }
+
+// Partage : image, GIF, vidéo, par le vrai bouton et le vrai panneau
+NSRunningApplication(processIdentifier: pid)?.activate(options: [.activateIgnoringOtherApps]); wait(0.6)
+let down = FileManager.default.temporaryDirectory.appendingPathComponent("essai-\(pid)"); try? FileManager.default.createDirectory(at: down, withIntermediateDirectories: true)
+press("Partager"); wait(1.5); shot("partager")
+for (kind, label, ext) in [("Image", "Enregistrer l’image", "png"), ("GIF", "Enregistrer le GIF", "gif"), ("Vidéo", "Enregistrer la vidéo", "mp4")] {
+    guard let radio = page(kind, "AXRadioButton") else { check("choix " + kind, false); continue }
+    AXUIElementPerformAction(radio, kAXPressAction as CFString); wait(0.6)
+    if kind == "Image" {
+        NSPasteboard.general.clearContents(); press("Copier", "AXButton", 2)
+        check("« Copier » : image dans le presse-papiers", NSPasteboard.general.data(forType: .png) != nil, NSPasteboard.general.types?.map(\.rawValue).joined(separator: " ") ?? "")
+    }
+    let before = Set(windows(pid).map(\.id))
+    guard press(label, "AXButton", 0.5) else { continue }
+    let asked = until(60) { windows(pid).contains { !before.contains($0.id) && $0.frame.width > 300 } }
+    wait(1); shot("enregistrer-" + ext)
+    guard check("panneau d'enregistrement " + kind, asked) else { continue }
+    key(G, [.maskCommand, .maskShift], 1.2); type(down.path); key(RETURN, [], 1.2); key(RETURN, [], 1.5)
+    let hit = until(15) { (try? FileManager.default.contentsOfDirectory(atPath: down.path))?.contains { $0.hasSuffix("." + ext) } ?? false }
+    let file = (try? FileManager.default.contentsOfDirectory(at: down, includingPropertiesForKeys: [.fileSizeKey]))?.first { $0.pathExtension == ext }
+    check("\(kind) enregistré", hit, file.map { "\($0.lastPathComponent) \((try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) o" } ?? "")
+    if let file { try? FileManager.default.copyItem(at: file, to: proof.appendingPathComponent(file.lastPathComponent)) }
+    if ext == "mp4", let file { check("vidéo lisible", AVURLAsset(url: file).isPlayable) }
+}
+shot("partage-fini"); key(ESC, [], 0.8)
+
+// Panneaux et menus
+press("Réglages", nil, 1.5)
+if let photo = page("photo", "AXButton") ?? page("photo", nil) {
+    let before = Set(windows(pid).map(\.id)); AXUIElementPerformAction(photo, "AXScrollToVisible" as CFString); wait(0.3); click(center(frame(photo)), 1.5)
+    check("choix d'une photo : panneau ouvert", windows(pid).contains { !before.contains($0.id) && $0.frame.width > 300 }, name(photo)); shot("photo"); key(ESC, [], 0.8)
+}
+key(TWO, .maskCommand, 1.2); check("⌘2 ouvre l'analyse", page("Analyse", "AXRadioButton") != nil || page("Analyse", nil) != nil); shot("commande-2")
+key(R, .maskCommand, 3); check("⌘R recharge", page("Partager", "AXButton", 10) != nil)
+
+// Fenêtre : petite, plein écran, fermée, rouverte
+if let w = (get(app, "AXWindows") as? [AXUIElement])?.first {
+    var tiny = CGSize(width: 200, height: 200); AXUIElementSetAttributeValue(w, "AXSize" as CFString, AXValueCreate(.cgSize, &tiny)!); wait(1.5)
+    check("taille minimale tenue", (main()?.frame.width ?? 0) >= 480 && (main()?.frame.height ?? 0) >= 560, "\(main()?.frame.size ?? .zero)"); shot("petite")
+    AXUIElementSetAttributeValue(w, "AXFullScreen" as CFString, kCFBooleanTrue); wait(3); shot("plein-ecran")
+    key(T, [.maskControl, .maskAlternate], 1.2); check("⌃⌥T par-dessus le plein écran", panel() != nil); shot("widget-plein-ecran"); key(ESC, [], 0.6)
+    AXUIElementSetAttributeValue(w, "AXFullScreen" as CFString, kCFBooleanFalse); wait(3)
+    key(W, .maskCommand, 1); check("⌘W ferme la fenêtre, l'app reste", main() == nil && started.isRunning)
+    key(T, [.maskControl, .maskAlternate], 1); check("⌃⌥T sans fenêtre", panel() != nil)
+    if let p = panel(), let open = find(app, 40, { role($0) == "AXButton" && name($0).hasPrefix("Ouvrir") && p.frame.contains(center(frame($0))) }) { click(center(frame(open)), 1.5) }
+    check("« Ouvrir l'app » rouvre la fenêtre", main() != nil); shot("rouverte")
+}
+
+// Fin : le moteur s'arrête avec l'app
+func engines() -> Int { let p = Process(), out = Pipe(); p.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep"); p.arguments = ["-P", "\(pid)"]; p.standardOutput = out; try? p.run(); p.waitUntilExit(); return String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n").count }
+let child = engines()
+key(Q, .maskCommand, 2); check("⌘Q quitte, le moteur aussi", until(6) { !started.isRunning } && child > 0, "moteur : \(child)")
+if started.isRunning { started.terminate() }
+print("\(good) bons, \(bad.count) mauvais", bad)
+exit(bad.isEmpty ? 0 : 1)

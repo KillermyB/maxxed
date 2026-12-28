@@ -1,0 +1,41 @@
+# L'app Mac pour de vrai, sur des machines d'essai : fenêtre, barre des menus, raccourci, partage, panneaux. Données inventées.
+name: Essai Mac
+on:
+  workflow_dispatch:
+  push:
+    branches: ['essai-mac*']
+permissions:
+  contents: read
+jobs:
+  essai:
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [macos-15-intel, macos-26-intel, macos-15, macos-26]
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: npm test
+      - run: bash macos/build.sh
+      - name: Démo
+        run: |
+          node outils/demo.mjs "$RUNNER_TEMP/demo" --port 4755 > "$RUNNER_TEMP/demo.log" 2>&1 & demo=$!
+          for _ in $(seq 60); do curl -fsS http://127.0.0.1:4755/api/status 2>/dev/null | grep -q '"lastScan":[0-9]' && break; sleep 1; done
+          kill $demo; sleep 2; cat "$RUNNER_TEMP/demo.log"
+      - name: Essai
+        run: |
+          swiftc -O -swift-version 5 outils/essai-mac.swift -o "$RUNNER_TEMP/essai-mac"
+          uname -m; file build/Maxxed.app/Contents/MacOS/Maxxed build/Maxxed.app/Contents/Helpers/node
+          "$RUNNER_TEMP/essai-mac" build/Maxxed.app "$RUNNER_TEMP/demo/maison" "$RUNNER_TEMP/preuves"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: preuves-${{ matrix.machine }}
+          path: ${{ runner.temp }}/preuves
+          retention-days: 3
