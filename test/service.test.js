@@ -104,6 +104,21 @@ test('langue : une installation neuve suit l’ordinateur, une base déjà là g
   assert.deepEqual([await run('langue-fr', 'fr'), await run('langue-fr', 'en')], ['fr', 'fr']);
 });
 
+// WebKit ressert les modules importés du chargement précédent : une même adresse ne doit jamais dire deux langues.
+test('langue : chaque langue a ses adresses de scripts, dans la page comme dans le widget', async () => {
+  const s = await start('langue-adresses'), read = async (path) => { const r = await fetch(s.url + path); return [r.status, r.headers.get('content-type'), await r.text()]; };
+  const scripts = (html) => [...html.matchAll(/(?:src|href)="([^"]+\.js)"/g)].map((m) => m[1]);
+  const before = await read('/js/state.js');
+  for (const [language, from] of [['en', '/en/js/'], ['fr', '/js/']]) {
+    await s.call('PUT', 'settings', { language });
+    for (const page of ['/', '/widget.html']) { const all = scripts((await read(page))[2]); assert.ok(all.length > 1); for (const src of all) assert.ok(src.startsWith(from), `${language} ${page} ${src}`); }
+    assert.deepEqual(await read('/js/state.js'), before);
+    const [code, type, text] = await read('/en/js/state.js');
+    assert.deepEqual([code, type.startsWith('text/javascript'), /["'`]Today["'`]/.test(text), text.includes('Auj.')], [200, true, true, false]);
+  }
+  for (const path of ['/en/js/absent.js', '/en/js/../index.html', '/en/js/..%2f..%2fpackage.json', '/en/', '/en/css/app.css']) assert.equal((await read(path))[0], 404, path);
+});
+
 test('réglages : une clé absente garde sa valeur, une valeur fausse est refusée', async () => {
   const s = await start('reglages'), put = async (body) => (await s.call('PUT', 'settings', body)).data;
   let r = await put({ subscriptions: [{ provider: 'openai', monthlyUsd: '20' }] });
