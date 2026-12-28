@@ -315,6 +315,18 @@ test('le bilan : il change chaque semaine, et pas le même pour tout le monde', 
   }
 });
 
+test('la ville : la hauteur d’une tour est la dépense du jour, et un jour vide n’en a pas', () => {
+  const ville = DESSINS.find((d) => d.id === 'ville');
+  for (const data of [weekly(), weekly({ weekly: 900 }), weekly({ k: 90000 })]) for (const format in TAILLES) {
+    const F = facts(data), { days, best } = F.week, high = ville.zones(format, F).filter(([k]) => typeof k === 'number').map(([, b]) => b.h), top = high[days.indexOf(best)], none = Math.min(...high);
+    assert.ok(days.some((d) => !d.cost) || none < top);
+    // Le nom du jour est compris dans chaque boîte : l'écart entre deux tours suit l'écart entre leurs dépenses.
+    const tall = days.map((d, i) => [d.cost / best.cost, high[i]]).filter(([part]) => part > 0.3), [a, z] = [tall[0], tall.at(-1)], scale = (z[1] - a[1]) / (z[0] - a[0] || 1);
+    for (const [part, h] of tall) assert.ok(Math.abs(h - a[1] - scale * (part - a[0])) < 0.01, `${format} ${part}`);
+    assert.equal(Math.max(...high), top);
+  }
+});
+
 test('le bilan : son meilleur jour, et le cloud sans jour précis à part', () => {
   const plain = facts(weekly()).week, day3 = plain.days.reduce((a, d) => (d.cost > a.cost ? d : a));
   assert.deepEqual([plain.days.length, plain.apart, plain.guess, plain.about, plain.best.date], [7, 0, null, false, day3.date]);
