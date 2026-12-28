@@ -262,7 +262,7 @@ export default {
     for (let i = 0; i < 26; i++) { const x = w / 2 + (chance(i + 610) * 2 - 1) * L.u * 2.4 + Math.sin(t * 0.5 + i) * 9, y = mix(L.y, L.sol + L.u * 0.5, (chance(i + 640) + 1 - t * 0.012 * (0.5 + chance(i + 3))) % 1); g.fillStyle = ivoire(0.34 * dawn * chance(i + 670) * (0.6 + 0.4 * Math.sin(t * 1.1 + i * 1.7))); g.beginPath(); g.arc(x, y, (0.7 + chance(i + 690)) * (wide ? 1 : 1.5), 0, 7); g.fill(); }
     g.restore();
     const dusk = g.createLinearGradient(0, cut - L.size * 1.15, 0, cut); dusk.addColorStop(0, noir(0)); dusk.addColorStop(1, noir(1)); g.fillStyle = dusk; g.fillRect(0, cut - L.size * 1.15, w, L.size * 1.15 + 1);
-    const head = g.createLinearGradient(0, 0, 0, L.y * 0.62); head.addColorStop(0, noir(0.62)); head.addColorStop(1, noir(0)); g.fillStyle = head; g.fillRect(0, 0, w, L.y * 0.62);
+    const head = g.createLinearGradient(0, 0, 0, L.y * 0.62); head.addColorStop(0, noir(s.place ? 0.84 : 0.62)); head.addColorStop(1, noir(0)); g.fillStyle = head; g.fillRect(0, 0, w, L.y * 0.62);
     if (dawn < 1) { g.fillStyle = noir(0.8 * (1 - dawn)); g.fillRect(0, 0, w, h); }
 
     top(s, F, t);
@@ -271,8 +271,10 @@ export default {
     const say = F.amounts ? `${F.guessed ? 'estimés ' : ''}au tarif API, ${F.tokens} tokens` : `tokens avec ${F.names || 'mes agents'}`;
     title(s, say, w / 2, L.sub, { size: s.fit(say, w - 2 * s.mx, { ...o, tight: 0, weight: 400, size: L.cap }), weight: 400, tight: 0, color: DA.sourd, align: 'center', part: seg(t, 0.35, 0.9) });
     const items = F.who.map((x) => ({ name: x.name, color: s.ink[x.cls] })), key = `1 lumière = ${f.tokens(u)}${u < 1e6 ? '' : ' de'} tokens`;
-    if (wide) { title(s, key, s.mx, h - s.my + 8, { weight: 400, tight: 0, size: L.note, color: '#9a9a96', part: seg(t, 1.6, 2.2) }); s.legend(items, w - s.mx, h - s.my + 8, t - 1.2, { size: L.note, align: 'right', max: w * 0.34, font: 'titre' }); }
-    else { s.legend(items, w / 2, L.sub + L.cap * 2.2, t - 1.2, { size: L.note, align: 'center', max: w - 2 * s.mx, font: 'titre' }); if (format === 'haut') title(s, key, w / 2, L.sub + L.cap * 3.6, { weight: 400, tight: 0, size: L.note, color: '#9a9a96', align: 'center', part: seg(t, 1.6, 2.2) }); }
+    // Pour Promethee, la légende se range à gauche du rapport, au-dessus de sa clé.
+    if (wide && s.place) { const y = s.line + L.note * 0.35; s.legend(items, s.mx, y - L.note * 1.6, t - 1.2, { size: L.note, max: s.Z.rapport.x - s.mx - 20, font: 'titre' }); title(s, key, s.mx, y, { weight: 400, tight: 0, size: L.note, color: '#9a9a96', part: seg(t, 1.6, 2.2) }); }
+    else if (wide) { title(s, key, s.mx, h - s.my + 8, { weight: 400, tight: 0, size: L.note, color: '#9a9a96', part: seg(t, 1.6, 2.2) }); s.legend(items, w - s.mx, h - s.my + 8, t - 1.2, { size: L.note, align: 'right', max: w * 0.34, font: 'titre' }); }
+    else { s.legend(items, w / 2, L.sub + L.cap * 2.2, t - 1.2, { size: L.note, align: 'center', max: w - 2 * s.mx, font: 'titre' }); if (format === 'haut') title(s, key, w / 2, L.sub + L.cap * (s.place ? 3.4 : 3.6), { weight: 400, tight: 0, size: L.note, color: '#9a9a96', align: 'center', part: seg(t, 1.6, 2.2) }); }
     bottom(s, F, t);
   },
 };

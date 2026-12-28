@@ -9,7 +9,7 @@ const LAYOUT = {
   carre: { x: 540, y: 474, arm: 270, drop: 186, pan: 110, foot: 922, land: 880, blaze: 154, at: [540, 356], size: 164, small: 32, room: 900, tag: 44, under: 104 },
   haut: { x: 540, y: 800, arm: 300, drop: 330, pan: 140, foot: 1590, land: 1490, blaze: 262, at: [540, 560], size: 290, small: 44, room: 920, tag: 60, under: 142 },
 };
-const CIEL = [[0, 14, 15, 30], [0.4, 32, 36, 62], [0.68, 88, 70, 86], [0.9, 184, 118, 86], [1, 214, 140, 94]];
+const CIEL = [[0, 14, 15, 30], [0.4, 32, 36, 62], [0.68, 88, 70, 86], [0.9, 152, 94, 76], [1, 178, 108, 78]];
 
 const post = (s, L) => croquis(`mat ${s.format}`, ({ line, tick, mass }) => {
   const e = s.wide ? 1 : 1.45, a = 8 * e, b = 15 * e, top0 = L.y + 10 * e, foot = L.foot - 46 * e;
@@ -56,7 +56,7 @@ export default {
   draw(s, F, t) {
     const { w, h, wide, format, g } = s, L = LAYOUT[format], e = wide ? 1 : 1.45, k = seg(t, -0.15, 1.7);
     sky(s, 'balance', CIEL.map(([p, ...c]) => [p * (L.land / h), ...c]).concat([[1, 4, 5, 10]]));
-    trace(g, country(s, 'balance', { land: L.land, far: wide ? 74 : 120, clouds: wide ? 6 : 5, stars: 60, seed: 40, ridge: '#241a20', free: [[L.at[0] - L.room / 2, L.at[1] - L.size * 1.2, L.room, L.size * 1.35], [L.x - L.arm * 1.5, L.y - 60 * e, L.arm * 3, L.land - L.y]] }), k);
+    trace(g, country(s, 'balance', { land: L.land, far: wide ? 74 : 120, clouds: wide ? 6 : 5, stars: 60, seed: 40, ridge: '#241a20', valleys: [-1, 1].map((u) => [L.x + u * L.arm, L.pan * 0.72]), free: [[L.at[0] - L.room / 2, L.at[1] - L.size * 1.2, L.room, L.size * 1.35], [L.x - L.arm * 1.5, L.y - 60 * e, L.arm * 3, L.land - L.y]] }), k);
     trace(g, soil(s, 'balance', { top: L.land + 12, bottom: h, n: wide ? 50 : 64, seed: 21, free: [[L.x - 130 * e, L.land, 260 * e, L.foot - L.land + 8]] }), k);
     // Elle oscille en se chargeant, puis trouve son équilibre : l'angle suit le multiple, sans jamais le dépasser.
     const rest = clamp(Math.log2(F.ratio) * 0.075, -0.2, 0.2), x = Math.max(0, t - 0.55), tilt = rest * (1 - Math.exp(-1.9 * x) * Math.cos(3.6 * x)) + 0.004 * Math.sin(t * 1.3), end = (u) => [L.x + u * L.arm * Math.cos(tilt), L.y + u * L.arm * Math.sin(tilt)], lag = rest * Math.exp(-1.6 * x) * Math.sin(3.6 * x) * 0.5;

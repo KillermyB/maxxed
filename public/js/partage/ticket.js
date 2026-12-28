@@ -49,7 +49,7 @@ export default {
   draw(s, F, t) {
     const { w, h, C, wide, format, g, light } = s, T = (F.ticket ??= lines(F));
     s.box(0, 0, w, h, 0, light ? '#ecebe6' : C.fond);
-    const P = { large: { x: 742, slot: 654, k: Math.min(1.06, 600 / T.high) }, carre: { x: 536, slot: 950, k: Math.min(1.12, 606 / T.high) }, haut: { x: 0, slot: 1660, k: Math.min(1.7, 980 / T.high) } }[format];
+    const P = { large: s.place ? { x: 742, slot: 660, k: Math.min(1.06, 584 / T.high) } : { x: 742, slot: 654, k: Math.min(1.06, 600 / T.high) }, carre: { x: 536, slot: 950, k: Math.min(1.12, 606 / T.high) }, haut: { x: 0, slot: 1660, k: Math.min(1.7, 980 / T.high) } }[format];
     const pw = WIDTH * P.k, aside = format !== 'haut', px = aside ? P.x + (w - s.mx - P.x - pw) / 2 : (w - pw) / 2;
     // L'imprimante avance par à-coups : d'abord jusqu'au total, puis elle s'arrête un instant avant les abonnements.
     const at = (i) => (i <= T.total ? 0.04 + (0.8 * i) / T.total : 1.35 + 0.17 * (i - T.total)), cut = at(T.L.length) + 0.25;

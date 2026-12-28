@@ -23,7 +23,7 @@ export default {
       haut: { size: 260, base: 484, cap: 46, y: 640, high: 960, max: 46, small: 32 },
     }[format];
     const D = (F.duel ??= {})[format] ??= duel(F, L.max), room = w - 2 * s.mx, mid = w / 2, n = D.rows.length, step = Math.min(L.high / n, format === 'haut' ? 96 : 64), top = L.y + (L.high - step * n) / 2, bar = step - Math.min(step * 0.2, 8), r = Math.min(9, bar * 0.36);
-    s.head(F.period, t, { side: wide ? 'right' : 'left' }); // ailleurs que dans le format large, l'avance prend le coin droit
+    s.head(s.place && s.named && !wide ? '' : F.period, t, { side: wide ? 'right' : 'left' }); // ailleurs que dans le format large, l'avance prend le coin droit
     const first = f.pct(D.part / 100), second = f.pct(1 - D.part / 100), o = { size: L.size, weight: 600, tight: -0.055 }, both = s.width(first, o) + s.width(second, o); o.size = Math.floor(L.size * Math.min(1, (room - (wide ? 300 : 60)) / both));
     const y1 = L.base + L.cap * 1.45;
     s.count(first, s.mx - o.size * 0.04, L.base, t - 0.03, o); s.count(second, w - s.mx, L.base, t - 0.18, { ...o, align: 'right', color: D.part > 50 ? C.sourd : C.encre });
