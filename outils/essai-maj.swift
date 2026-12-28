@@ -115,13 +115,14 @@ check("menu « Vérifier les mises à jour »", menu("Maxxed", "Vérifier les mi
 sh("/usr/bin/chflags", "uchg", bundle.path); var old = pid
 press("Installer la 1.99.0", "AXButton", 0.4); shot("maj-refusee-1")
 check("refus : l'app s'est rouverte", attach(60, not: old) && until(20) { main() != nil }, version()); check("refus : même version", version() == before, version())
-_ = page("Partager", "AXButton", 30); key(43, .maskCommand, 1.5); press("Mises à jour", "AXButton", 1.5); check("refus : la raison est affichée", page("macOS refuse", nil, 8) != nil); shot("maj-refusee-2")
+_ = page("Partager", "AXButton", 30); check("refus : la raison est affichée d'elle-même", page("macOS refuse", nil, 8) != nil && page("Ouvrir les réglages du Mac", "AXButton", 2) != nil); shot("maj-refusee-2")
+key(43, .maskCommand, 1.5); press("Mises à jour", "AXButton", 1.5); check("refus : la raison est aussi dans les réglages", page("macOS refuse", nil, 8) != nil); shot("maj-refusee-3")
 sh("/usr/bin/chflags", "nouchg", bundle.path); running()?.terminate(); _ = until(10) { running() == nil }; wait(1)
 
 // La vraie mise à jour, en un clic depuis le bandeau ou les réglages
 launch(); check("relancée", attach(20) && until(20) { main() != nil } && page("Partager", "AXButton", 30) != nil); wait(2); shot("maj-bandeau")
 if page("Installer", "AXButton", 2) == nil { _ = menu("Maxxed", "Vérifier les mises à jour"); wait(3) }
-old = pid; press("Installer", "AXButton", 0.3); for i in 1...3 { shot("maj-pose-\(i)"); wait(0.4) }
+old = pid; press("Installer", "AXButton", 0.3); check("progression à l'écran", { () -> Bool in guard let m = main(), let t = page("Installation de Maxxed", nil, 3) else { return false }; return m.frame.contains(center(frame(t))) }()); for i in 1...3 { shot("maj-pose-\(i)"); wait(0.3) }
 check("mise à jour : l'app s'est fermée puis rouverte", attach(90, not: old) && until(25) { main() != nil }); check("mise à jour : version", version() == "1.99.0", "\(before) puis \(version())")
 check("mise à jour : page affichée", page("Partager", "AXButton", 30) != nil); check("mise à jour : annoncée", page("1.99.0 est installé", nil, 8) != nil); wait(1); shot("maj-faite")
 check("aucun reste à côté de l'app", (try? FileManager.default.contentsOfDirectory(atPath: bundle.deletingLastPathComponent().path)) == ["Maxxed.app"], "\((try? FileManager.default.contentsOfDirectory(atPath: bundle.deletingLastPathComponent().path)) ?? [])")
