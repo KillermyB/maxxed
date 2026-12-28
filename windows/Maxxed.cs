@@ -160,7 +160,7 @@ namespace Maxxed
             var trial = Path.Combine(Path.GetDirectoryName(Program.Home) ?? "", ".maxxed-" + Process.GetCurrentProcess().Id);
             try { Directory.CreateDirectory(trial); Directory.Delete(trial); return true; } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return false; }
         }
-        static void Forget() { try { File.Delete(Journal); } catch (IOException) { /* encore tenu : il sera réécrit */ } }
+        static void Forget() { try { File.Delete(Journal); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { /* encore tenu : il sera réécrit */ } }
 
         public void Start(bool again, Action<Action> later)
         {
@@ -192,7 +192,7 @@ namespace Maxxed
         {
             string text;
             try { using (var f = new FileStream(Journal, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) using (var r = new StreamReader(f, Encoding.UTF8)) text = r.ReadToEnd(); }
-            catch (IOException) { return ("", 0, null); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return ("", 0, null); }
             var lines = text.Split('\r', '\n');
             var error = lines.Select(l => Regex.Match(l, "^Maxxed ?: (.*)")).LastOrDefault(m => m.Success)?.Groups[1].Value;
             if (!string.IsNullOrEmpty(error)) error = char.ToUpper(error[0]) + error.Substring(1);
@@ -327,6 +327,12 @@ namespace Maxxed
             Activate();
             Web.Focus();
         }
+        /// <summary>Alt+F4 : comme un clic ailleurs. Détruit, le widget ne se rouvrirait plus.</summary>
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Dismiss(); }
+            base.OnFormClosing(e);
+        }
         public void Dismiss()
         {
             if (!Visible) return;
@@ -345,15 +351,17 @@ namespace Maxxed
         readonly NotifyIcon tray = new NotifyIcon();
         readonly Engine engine = new Engine();
         readonly Updater updater = new Updater();
-        readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+        readonly HttpClient http = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(10) };
         readonly System.Windows.Forms.Timer minute = new System.Windows.Forms.Timer { Interval = 60_000 };
         readonly List<string> pending = new List<string>();
         readonly HashSet<string> warned = new HashSet<string>();
         CoreWebView2Environment environment;
         Uri origin;
         string theme = "clair";
-        bool loading, loaded, told, leaving, gone, failed;
+        bool loading, loaded, told, leaving, gone, failed, wide;
 
+        /// <summary>Agrandie, ou réduite depuis cet état : elle le retrouve en revenant.</summary>
+        bool Wide => WindowState == FormWindowState.Maximized || WindowState == FormWindowState.Minimized && wide;
         bool Dark => theme == "sombre" || theme == "auto" && Theme.SystemDark;
 
         public Shell(bool quiet)
@@ -368,11 +376,10 @@ namespace Maxxed
             Dress();
             _ = Handle; // la fenêtre existe sans se montrer : le raccourci et les messages ont besoin d'elle
             Native.RegisterHotKey(Handle, 1, 0x4003, 'T'); // Ctrl+Alt+T, sans répétition
-            Resize += (_, __) => TellVisible();
+            Resize += (_, __) => { if (WindowState != FormWindowState.Minimized) wide = Wide; TellVisible(); };
             DpiChanged += (_, e) => { MinimumSize = Screens.Least(e.SuggestedRectangle); Later(Settle); };
             SystemEvents.DisplaySettingsChanged += Rearranged;
             SystemEvents.UserPreferenceChanged += Repaint;
-            SystemEvents.SessionEnding += Ending;
             Native.RegisterSuspendResumeNotification(Handle, 0);
             BuildMenu();
             BuildTray();
@@ -450,7 +457,18 @@ namespace Maxxed
         /// <summary>Le service échange la clé contre un cookie, puis renvoie vers la même page sans elle.</summary>
         string Opening(string page) => new Uri(origin, page + "?cle=" + engine.Key).AbsoluteUri;
         bool Ours(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && origin != null && u.GetLeftPart(UriPartial.Authority) == origin.GetLeftPart(UriPartial.Authority);
-        static void External(string url) { if (Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == "https") Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); }
+        void External(string url)
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme != "https") return;
+            try { Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is FileNotFoundException)
+            {
+                // Aucun navigateur par défaut, ou il a été désinstallé. Hors de l'événement de la page : une question n'y a pas sa place.
+                Later(() => { if (Notice.Ask(Visible ? this : null, Words.Say("Aucun navigateur ne s'est ouvert", "No browser opened"), u.AbsoluteUri, Dark, Words.Say("Copier l'adresse", "Copy the address"), Words.Say("Fermer", "Close")) == DialogResult.OK) Copy(u.AbsoluteUri); });
+            }
+        }
+        /// <summary>Une autre app tient parfois le presse-papiers un instant.</summary>
+        static void Copy(string text) { try { Clipboard.SetDataObject(text, true, 10, 100); } catch (ExternalException) { /* tenu trop longtemps */ } }
         static string ReadBridge() { using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("pont.js")) using (var r = new StreamReader(s, Encoding.UTF8)) return r.ReadToEnd(); }
 
         // --- Ce que disent les pages ---
@@ -463,7 +481,7 @@ namespace Maxxed
                 case "theme": theme = body as string ?? "clair"; Dress(); break;
                 case "touche": Press(body as string); break;
                 case "widget":
-                    if (body is Dictionary<string, object> d && d.TryGetValue("hauteur", out var tall)) { var css = Convert.ToDouble(tall); if (css >= 200 && css <= 700) widget.Tall(css); }
+                    if (body is Dictionary<string, object> d && d.TryGetValue("hauteur", out var tall)) { var css = Convert.ToDouble(tall); if (css >= 200) widget.Tall(Math.Min(css, 700)); }
                     else if (body as string == "chiffres") Refresh(null);
                     else { widget.Dismiss(); if (body as string != "fermer") Press(body as string); } // Échap ferme le widget, pas la fenêtre derrière
                     break;
@@ -511,11 +529,12 @@ namespace Maxxed
 
         public void Reveal()
         {
-            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            if (WindowState == FormWindowState.Minimized) WindowState = wide ? FormWindowState.Maximized : FormWindowState.Normal;
             Settle(); // cachée, elle a pu rester sur un écran débranché
             Show();
             Native.SetForegroundWindow(Handle);
             Activate();
+            foreach (var asked in OwnedForms) asked.Activate(); // une question attend : c'est elle qui reçoit le clavier
             LoadPage();
             TellVisible();
         }
@@ -614,7 +633,6 @@ namespace Maxxed
         }
         /// <summary>Le PC sort de veille : l'heure a sauté, les chiffres et l'icône se remettent à jour sans attendre la minute.</summary>
         void Woke() { Refresh(null); TellVisible(); Rearranged(null, null); }
-        void Ending(object s, SessionEndingEventArgs e) => leaving = true;
 
         /// <summary>La page choisit clair, sombre ou « comme Windows » ; la barre de titre et le widget suivent.</summary>
         void Dress()
@@ -631,6 +649,9 @@ namespace Maxxed
 
         // --- Fichiers et questions ---
 
+        CoreWebView2DownloadOperation saving;
+        /// <summary>L'app a pu quitter pendant la question : sa page n'attend plus de réponse.</summary>
+        void Finish(CoreWebView2Deferral wait) { try { wait.Complete(); } catch (Exception) when (gone) { } }
         /// <summary>Image ou vidéo à partager : l'emplacement est choisi par la personne.</summary>
         void Save(object s, CoreWebView2DownloadStartingEventArgs e)
         {
@@ -644,19 +665,34 @@ namespace Maxxed
                     var kind = Path.GetExtension(name).TrimStart('.');
                     using (var box = new SaveFileDialog { FileName = name, DefaultExt = kind, AddExtension = true, Filter = kind.ToUpper() + "|*." + kind })
                     {
-                        if (box.ShowDialog(this) != DialogResult.OK) { e.Cancel = true; return; }
-                        try { File.Delete(box.FileName); } catch (IOException) { /* ouvert ailleurs : l'enregistrement le dira */ }
+                        // Le fichier à remplacer est peut-être ouvert ailleurs, ou protégé : la boîte revient, rien n'est perdu.
+                        for (var free = false; !free;)
+                        {
+                            if (box.ShowDialog(this) != DialogResult.OK || leaving) { e.Cancel = true; return; }
+                            try { File.Delete(box.FileName); free = true; }
+                            catch (Exception x) when (x is IOException || x is UnauthorizedAccessException)
+                            {
+                                Notice.Ask(this, Words.Say("Ce fichier ne peut pas être remplacé", "This file can't be replaced"), Words.Say("Il est ouvert dans une autre app, ou protégé. Ferme-le, ou choisis un autre nom.", "It's open in another app, or protected. Close it, or pick another name."), Dark, "OK");
+                                box.FileName = Path.GetFileName(box.FileName);
+                            }
+                        }
                         e.ResultFilePath = box.FileName;
                     }
+                    saving = e.DownloadOperation;
+                    saving.StateChanged += (_, __) =>
+                    {
+                        if (saving?.State == CoreWebView2DownloadState.Interrupted && saving.InterruptReason != CoreWebView2DownloadInterruptReason.UserCanceled)
+                            Later(() => Notice.Ask(this, Words.Say("Le fichier n'a pas été enregistré", "The file wasn't saved"), Words.Say("Vérifie la place sur le disque et l'accès au dossier, puis réessaie.", "Check the disk space and access to the folder, then try again."), Dark, "OK"));
+                    };
                 }
-                finally { wait.Complete(); }
+                finally { Finish(wait); }
             });
         }
         void Confirm(object s, CoreWebView2ScriptDialogOpeningEventArgs e)
         {
             var wait = e.GetDeferral();
             var text = e.Message;
-            Later(() => { try { if (Notice.Ask(this, text, "", Dark, "OK", Words.Say("Annuler", "Cancel")) == DialogResult.OK) e.Accept(); } finally { wait.Complete(); } });
+            Later(() => { try { if (Notice.Ask(this, text, "", Dark, "OK", Words.Say("Annuler", "Cancel")) == DialogResult.OK && !gone) e.Accept(); } finally { Finish(wait); } });
         }
 
         // --- L'icône dit la journée ---
@@ -708,7 +744,7 @@ namespace Maxxed
                 return;
             }
             base.OnFormClosing(e);
-            Quit();
+            if (e.CloseReason != CloseReason.WindowsShutDown) Quit(); // Windows demande seulement : une autre app peut encore tout annuler, WndProc attend la réponse
         }
         public void Quit()
         {
@@ -717,7 +753,6 @@ namespace Maxxed
             Remember();
             tray.Visible = false;
             SystemEvents.UserPreferenceChanged -= Repaint;
-            SystemEvents.SessionEnding -= Ending;
             SystemEvents.DisplaySettingsChanged -= Rearranged;
             Native.UnregisterHotKey(Handle, 1);
             engine.Stop();
@@ -734,7 +769,7 @@ namespace Maxxed
             var known = Regex.Match(engine.Trace, @"(?<=Error: )Maxxed [^\r\n]+").Value;
             var advice = (origin == null ? Words.Say("Relance l'installation de Maxxed.", "Run the Maxxed installer again.") : Words.Say("Rouvre l'app.", "Reopen the app.")) + Words.Say(" Si ça recommence, copie le détail et ouvre un ticket sur GitHub. Tes données restent en place.", " If it happens again, copy the details and open an issue on GitHub. Your data stays in place.");
             var answer = Notice.Ask(Visible ? this : null, origin == null ? Words.Say("Maxxed n'a pas pu démarrer", "Maxxed couldn't start") : Words.Say("Maxxed s'est arrêté", "Maxxed stopped"), known != "" ? known : advice, Dark, Words.Say("Quitter", "Quit"), Words.Say("Copier le détail et quitter", "Copy the details and quit"), Words.Say("Fermer", "Close"));
-            if (answer == DialogResult.Yes) Clipboard.SetText("Maxxed " + Program.Version + " (Windows " + Environment.OSVersion.Version + ")\r\n" + cause + "\r\n" + engine.Trace);
+            if (answer == DialogResult.Yes) Copy("Maxxed " + Program.Version + " (Windows " + Environment.OSVersion.Version + ")\r\n" + cause + "\r\n" + engine.Trace);
             Quit();
         }
 
@@ -751,12 +786,12 @@ namespace Maxxed
                 if (n[4] == 1) WindowState = FormWindowState.Maximized;
                 (theme, told) = (m[1], m[2] == "dit");
             }
-            catch (Exception e) when (e is IOException || e is IndexOutOfRangeException || e is FormatException || e is OverflowException) { /* première ouverture */ }
+            catch (Exception e) when (e is IOException || e is IndexOutOfRangeException || e is FormatException || e is OverflowException || e is UnauthorizedAccessException) { /* première ouverture */ }
         }
         void Remember()
         {
             var r = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
-            try { File.WriteAllLines(Memory, new[] { r.X + " " + r.Y + " " + r.Width + " " + r.Height + " " + (WindowState == FormWindowState.Maximized ? 1 : 0) + " " + Math.Round(Native.Scale(Screen.FromRectangle(r)) * 96), theme, told ? "dit" : "", Words.Say("fr", "en") }); } catch (IOException) { /* la fenêtre reprendra sa place d'origine */ }
+            try { File.WriteAllLines(Memory, new[] { r.X + " " + r.Y + " " + r.Width + " " + r.Height + " " + (Wide ? 1 : 0) + " " + Math.Round(Native.Scale(Screen.FromRectangle(r)) * 96), theme, told ? "dit" : "", Words.Say("fr", "en") }); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { /* la fenêtre reprendra sa place d'origine */ }
         }
 
         protected override void WndProc(ref Message m)
@@ -764,6 +799,13 @@ namespace Maxxed
             if (m.Msg == 0x0312) Toggle(); // WM_HOTKEY
             else if (m.Msg == 0x0218 && (int)m.WParam == 0x12) Later(Woke); // WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC
             else if (m.Msg == 0x0231 || m.Msg == 0x0232) dragged = m.Msg == 0x0231; // WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE
+            else if (m.Msg == 0x0011) { leaving = true; Remember(); } // WM_QUERYENDSESSION : le service peut s'arrêter avant l'app, ce n'est pas une panne
+            else if (m.Msg == 0x0016) // WM_ENDSESSION
+            {
+                if (m.WParam != IntPtr.Zero) { Quit(); return; }
+                leaving = gone;
+                Refresh(null);
+            }
             base.WndProc(ref m);
         }
     }

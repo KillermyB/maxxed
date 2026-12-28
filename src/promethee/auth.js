@@ -1,9 +1,9 @@
 // Connexion à Promethee : OAuth 2.1, client public, PKCE. Règles : spécification MCP 2026-07-28 (basic/authorization) et serveur OAuth de Supabase.
 // Le jeton ne sort de ce fichier que vers les adresses ci-dessous. Il n'est ni journalisé, ni mis dans la base, ni rendu par l'API.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { dataDir } from '../store.js';
+import { dataDir, swapSync } from '../store.js';
 
 const REAL = { mcp: 'https://mcp.promethee.io/mcp', origins: ['https://qnnqnfitlaffcadtunuk.supabase.co', 'https://auth.promethee.io'] };
 const WAIT = 10 * 60_000;
@@ -53,7 +53,7 @@ export function openAuth({ onNewAccount, where = place() }) {
   function save(c) {
     rmSync(draft(), { force: true });
     writeFileSync(draft(), JSON.stringify(c), { mode: 0o600, flag: 'wx' });
-    renameSync(draft(), file());
+    swapSync(draft(), file());
   }
 
   async function discover() {

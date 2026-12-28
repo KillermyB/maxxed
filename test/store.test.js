@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { localDay, openStore } from '../src/store.js';
+import { localDay, openStore, replaceFile, swapSync } from '../src/store.js';
+import { WINDOWS } from './aide.js';
 import { measured, overview, sessions, span, readRange } from '../src/queries.js';
 
 const price = (e) => ({ cost: e.output / 100, parts: { input: 0, cacheRead: 0, cacheWrite: 0, output: e.output / 100, other: 0 },
@@ -155,4 +157,23 @@ test('en pause pendant une analyse : les chiffres restent lisibles, rien n’est
   s.commit('codex', { file: file('/c'), events: [ev('3', '2026-12-10')] }, price);
   s.pause(false);
   assert.equal(calls(), 3);
+});
+
+test('un fichier tenu un instant par un antivirus est quand même remplacé', { skip: !WINDOWS }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'maxxed-tenu-')), path = join(dir, 'a'), draft = join(dir, 'b');
+  // Ouvert en lecture sans laisser effacer, comme le fait une analyse, puis relâché.
+  const hold = async (ms) => {
+    const p = spawn('powershell.exe', ['-NoProfile', '-Command', `$f = [IO.File]::Open('${path}', 'Open', 'Read', 'Read'); 'tenu'; Start-Sleep -Milliseconds ${ms}; $f.Dispose()`]);
+    const end = new Promise((r) => { p.once('exit', r); });
+    await new Promise((r) => { p.stdout.once('data', r); });
+    return { end };
+  };
+  writeFileSync(path, 'un');
+  let held = await hold(700);
+  await replaceFile(path, 'deux');
+  assert.equal(readFileSync(path, 'utf8'), 'deux'); await held.end;
+  writeFileSync(draft, 'trois'); held = await hold(700); swapSync(draft, path);
+  assert.equal(readFileSync(path, 'utf8'), 'trois'); await held.end;
+  assert.deepEqual(readdirSync(dir), ['a'], 'aucun brouillon oublié');
+  rmSync(dir, { recursive: true, force: true });
 });
