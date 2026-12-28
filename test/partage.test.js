@@ -21,7 +21,7 @@ const { facts, fileName, rhythm, streak } = await import('../public/js/partage/f
 const { phrases } = await import('../public/js/partage/phrases.js');
 const { grid, place } = await import('../public/js/partage/jours.js');
 const { TAILLES } = await import('../public/js/partage/toile.js');
-const { boxes: places } = await import('../public/js/partage/semaine.js');
+const { boxes: places, rank } = await import('../public/js/partage/semaine.js');
 const { due, lastWeek } = await import('../public/js/semaine.js');
 const { peak } = await import('../public/js/partage/cadran.js');
 const { duel } = await import('../public/js/partage/duel.js');
@@ -293,6 +293,15 @@ test('le bilan : la semaine finie, du lundi au dimanche, une seule fois', () => 
   assert.ok(!due(week, { seen: null, status: { scanning: false, lastScan: monday - 1 } }) && !due(week, { seen: null, status: { ...status, scanning: true } }));
 });
 
+test('le bilan : le rang ne suit que le multiple, et les jours actifs sans abonnement', () => {
+  const W = facts(weekly()).week, at = (ratio) => { const r = rank({ ratio, week: W }); return r.glyph + (r.plus ? '+' : ''); };
+  assert.deepEqual([28, 10, 9.99, 5, 4.9, 3, 2.9, 1.5, 1.49, 1, 0.99, 0.01].map(at), ['S+', 'S+', 'S', 'S', 'A', 'A', 'B', 'B', 'C', 'C', 'D', 'D']);
+  const free = rank(facts(CASES['bilan sans abonnement']));
+  assert.deepEqual([free.days, free.glyph], [true, String(W.days.filter((d) => d.cost > 0).length)]);
+  assert.ok(rank({ ratio: 28, week: W }).reach > rank({ ratio: 2, week: W }).reach);
+  for (let n = 1; n <= 7; n++) assert.equal(rank({ ratio: null, week: { days: W.days.map((d, i) => ({ ...d, cost: i < n ? 1 : 0 })) } }).glyph, String(n));
+});
+
 test('le bilan : son meilleur jour, et le cloud sans jour précis à part', () => {
   const plain = facts(weekly()).week, day3 = plain.days.reduce((a, d) => (d.cost > a.cost ? d : a));
   assert.deepEqual([plain.days.length, plain.apart, plain.guess, plain.about, plain.best.date], [7, 0, null, false, day3.date]);
@@ -349,6 +358,11 @@ test('quotas : une ligne courte, le détail à part', async () => {
   const fast = quotaText({ ...week, used: 80 }, now);
   assert.match(flat(fast.short), /^plein dans .+, à ce rythme$/);
   assert.deepEqual(fast.rows.map(([k]) => k), ['Remise à zéro', 'À ce rythme', 'Temps passé, le trait', 'Relevé']);
+  // Le rythme récent, donné par le service, passe devant la moyenne de la semaine.
+  assert.equal(flat(quotaText({ ...week, used: 80, full: null }, now).short), 'encore 4 jours');
+  const slow = quotaText({ ...week, used: 60, full: now + 192 * H }, now);
+  assert.deepEqual([flat(slow.short), flat(slow.rows[1][1])], ['encore 4 jours', '80 % d’ici là']);
+  assert.match(flat(quotaText({ ...week, used: 50, full: now + 48 * H }, now).short), /^plein dans 2 jours/);
   assert.deepEqual([quotaText({ ...week, resetsAt: now - H }, now).short, quotaText({ at: now }, now).short], ['remis à zéro', 'cloud compris']);
 });
 
