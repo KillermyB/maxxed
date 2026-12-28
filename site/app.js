@@ -43,7 +43,7 @@ const EN = {
   f7: "Can I share my number?", f7a: "Yes, as an MP4 video, a GIF or an image, with nine designs, three formats, light or dark. A tenth one, “Focus”, appears once you link Promethee. On Monday, your week in review brings three more, and your records another three. <a href='#partage'>See them</a>. It’s all made on your computer. Your project names never appear, and you choose whether amounts are visible. A short sentence written with your figures comes with it, ready to copy.",
   f2: "What about my Claude cloud projects?", f2a: `<p>Yes, by hand: a cloud project leaves nothing on your computer, but Claude gives you a usage report to paste into Maxxed.</p><ol><li>Open your project, in the Code tab of the Claude app or at claude.ai/code. <a href="https://claude.ai/code/projects/browse" target="_blank" rel="noopener">See my projects</a></li><li>Click the gear icon at the top of the project.</li><li>Go to “Usage” and copy the whole report. It starts with “Project usage report”.</li><li>In Maxxed, click “Add your Claude cloud projects” in the overview and paste it. You can paste several in a row, one per project.</li></ol><p>Each project is added to your totals and marked as an estimate. The report has no dates: say when the project started, and its amount is spread over its days. Otherwise it only counts in “All”. For fresh figures, paste it again and it replaces the old one.</p>`,
   f8: "What isn’t counted?", f8a: "Codex cloud sessions, because there’s no report to copy. For claude.ai and ChatGPT, Maxxed makes an estimate from their official export, always labelled as such.",
-  f8: "Am I on the right plan?", f8a: "Maxxed gives you its opinion, based on your quota weeks: too big, too small or the right one. It waits for three recorded weeks before suggesting a smaller one. For ChatGPT, it can say you have room to spare, but not that a smaller plan would do: OpenAI doesn’t publish the quota gap between its plans.",
+  f9: "Am I on the right plan?", f9a: "Maxxed gives you its opinion, based on your quota weeks: too big, too small or the right one. It waits for three recorded weeks before suggesting a smaller one. For ChatGPT, it can say you have room to spare, but not that a smaller plan would do: OpenAI doesn’t publish the quota gap between its plans.",
   f5: "Where do the quotas come from?", f5a: "Claude’s needs the Claude desktop app on your computer. ChatGPT’s dates from your last Codex use. Maxxed reads both locally, with no internet request. If you turn it on, Maxxed also asks Codex or Claude Code for a reading every 30 minutes; the tool does the connecting, Maxxed never sees a token. Antigravity’s can be read on Mac if you turn it on: Maxxed then runs Google’s official command, without reading any token. Alerts use these same readings. To turn them off: Settings, Plans, then Quotas.",
   f4: "What leaves my computer?", f4a: "Nothing about your usage, your name or your projects. Your logs, database and profile picture stay on your computer. At launch, then once a day, Maxxed reads two public files on GitHub: the prices and the latest version number. GitHub then sees your IP address, as with any visit. You can turn this off in the settings. A new version only downloads if you click “Install”. Quota readings through Codex or Claude Code are off by default. If you report a problem from the app, it sends your text, your email if you leave it, its version and your system’s. If you link your own Promethee account, Maxxed reads your focus sessions there. If you also turn on the Promethee recap, off by default, it writes your focus time and some amounts in your own daily note. Maxxed isn’t an official Promethee product.",
   cmd: "curl -fsSL https://raw.githubusercontent.com/KillermyB/maxxed/main/install.sh | MAXXED_LANGUE=en bash", cmdw: "$env:MAXXED_LANGUE='en'; irm https://raw.githubusercontent.com/KillermyB/maxxed/main/install.ps1 | iex",
@@ -320,16 +320,17 @@ const drawL = runner((v) => { $("#l-x").textContent = times(v); }, 500);
 const launch = (instant) => drawL(MONTH / (abo.c + abo.g), instant);
 for (const k of ["c", "g"]) segment($(`#abo-${k}`), (b) => { abo[k] = +b.dataset.p; launch(); play("result", MONTH / (abo.c + abo.g) / 45); });
 once($("#lancement"), () => { $("#lancement").classList.add("in"); launch(); }, 0.3);
-/* La photo choisie reste dans la page : elle n'est ni envoyée ni gardée. */
-let photo = "";
+/* La photo choisie reste dans la page : elle n'est ni envoyée ni gardée. En « data: », car la politique de contenu du site refuse « blob: ». */
 $("#photo").addEventListener("change", (e) => {
   const file = e.target.files[0];
   if (!file) return;
-  URL.revokeObjectURL(photo);
-  photo = URL.createObjectURL(file);
-  const img = new Image(); img.alt = ""; img.src = photo;
-  $("#rond").replaceChildren(img);
-  play("photo");
+  const reader = new FileReader();
+  reader.addEventListener("load", () => {
+    const img = new Image(); img.alt = ""; img.src = reader.result;
+    $("#rond").replaceChildren(img);
+    play("photo");
+  });
+  reader.readAsDataURL(file);
 });
 
 /* ---------------------------------------------------------------- 4. Barre des menus */

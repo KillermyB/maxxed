@@ -14,6 +14,7 @@ export const versions = [
       "**Records** : ta plus longue série, ton meilleur jour, et vingt et un paliers à débloquer et à partager.",
       "**Bilan de la semaine** : une petite carte te prévient quand il est prêt. Il ne s’ouvre plus tout seul.",
       "**1.19.1** : cinq onglets au lieu de sept. Records passe dans Analyse, et Couverture dans les Réglages, sous le nom « Sources ».",
+      "**1.19.2** : tes chiffres sont mieux protégés. L’app et son service se reconnaissent par une clé, neuve à chaque lancement, et la fabrication de l’app est mieux contrôlée.",
     ] },
     en: { titre: "Are you on the right plan?", points: [
       "**Advice**: too big, too small or the right one, based on your quota weeks. For ChatGPT, Maxxed can say you have room to spare, not that a smaller plan would do.",
@@ -21,6 +22,7 @@ export const versions = [
       "**Records**: your longest streak, your best day, and twenty-one tiers to unlock and share.",
       "**Your week in review**: a small card tells you when it’s ready. It no longer opens by itself.",
       "**1.19.1**: five tabs instead of seven. Records moves to Analysis, and Coverage to Settings, under the name “Sources”.",
+      "**1.19.2**: your figures are better protected. The app and its service recognize each other with a key, renewed at every launch, and the way the app is built is under tighter control.",
     ] },
   },
   {
