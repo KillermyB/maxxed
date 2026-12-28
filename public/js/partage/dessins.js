@@ -30,8 +30,10 @@ export function scene(design, data, { format = 'large', light = true, amounts = 
     s.use(g, k); g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; s.box(0, 0, w, h, 0, s.C.fond); design.draw(s, F, t); g.setTransform(1, 0, 0, 1, 0, 0);
   } };
 }
-/** Le film part en plein mouvement : certaines messageries prennent la toute première image comme vignette. */
+/** Le dessin part en plein mouvement : à zéro, la page serait vide. */
 export const START = 0.2;
+/** La vidéo : sa toute première image, un soixantième de seconde, est l'image finie. C'est elle que beaucoup de messageries montrent avant la lecture. */
+export const filmTime = (design, t) => (t < 1 / 60 ? design.length : START + t);
 /** La boucle du GIF : l'image finie d'abord (c'est elle qu'on voit quand il ne joue pas), elle se défait, se refait, et tient. Le raccord est exact. */
 const HOLD = 1.3, BACK = 0.5, FAST = 1.25;
 export const loopLength = (design) => HOLD + BACK + (design.ready - START) / FAST + HOLD;

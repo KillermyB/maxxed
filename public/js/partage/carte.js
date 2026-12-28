@@ -151,7 +151,7 @@ function pose(s, { c, fx, fy }, { angle, dy, spin, zoom }) {
 }
 
 export default {
-  id: 'carte', theme: 'semaine', name: 'Carte', pitch: 'Le rang de ma semaine, et mon meilleur jour', length: 7.8, ready: 4.4, fits: (F) => !!F.week,
+  id: 'carte', theme: 'semaine', name: 'Carte', pitch: 'Ma semaine en carte à collectionner', length: 7.8, ready: 4.4, fits: (F) => !!F.week,
   /** Où poser le survol dans la fenêtre du bilan : 'rang', un jour (son numéro) ou 'cloud'. */
   zones(format, F) {
     const { card: L } = LAYOUT[format], n = F.week.apart > 0 ? 8 : 7, Z = rose(format, n), z = Z.R * (n === 8 ? 0.46 : 0.52), [gx, gy, gp] = L.rank, box = (x, y, w, h) => ({ x: L.x + x * L.u, y: L.y + y * L.u, w: w * L.u, h: h * L.u });

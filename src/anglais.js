@@ -1094,6 +1094,7 @@ export const EN = {
     '{0} {1} prix de mes abonnements': '{0} {1} price of my plans',
     // partage/ville.js
     'Ma semaine en ville, une tour par jour': 'My week as a city, one tower a day',
+    'Ma semaine en carte à collectionner': 'My week as a trading card',
     // index.html et widget.html
     'Aller au détail': 'Skip to details',
     'Synthèse': 'Summary',
