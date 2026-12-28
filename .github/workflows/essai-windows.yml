@@ -1,0 +1,85 @@
+# L'app Windows essayée à la souris sur de vraies machines. Données inventées.
+name: Essai Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: ['windows-1213']
+permissions:
+  contents: read
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025 }
+          - { os: windows-11-arm }
+          - { os: windows-2022 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 26
+      - run: ./windows/build.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: maxxed-${{ matrix.os }}
+          path: |
+            dist/win/*.zip
+            dist/win/SHA256SUMS
+      # Deux versions servies sur cette machine : celle d'ici, puis une 1.99.0 que l'app installe elle-même par ses boutons.
+      - name: Versions
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version; $s = "$env:RUNNER_TEMP/serveur"
+          New-Item -ItemType Directory -Force "$s/download/v$v", "$s/download/v1.99.0" | Out-Null
+          Copy-Item "dist/win/*.zip", "dist/win/SHA256SUMS" "$s/download/v$v"; Copy-Item install.ps1 $s
+          ./windows/build.ps1 -Version 1.99.0 -Sortie dist/apres
+          Copy-Item "dist/apres/*.zip", "dist/apres/SHA256SUMS" "$s/download/v1.99.0"
+          # Les versions par où passe quelqu'un qui met à jour, telles que publiées
+          foreach ($o in '1.19.1', '1.20.0', '1.21.0', '1.21.1', '1.21.2') {
+            New-Item -ItemType Directory -Force "$s/download/v$o" | Out-Null
+            foreach ($f in "Maxxed-$o-win-x64.zip", 'SHA256SUMS') { Invoke-WebRequest "https://github.com/KillermyB/maxxed/releases/download/v$o/$f" -OutFile "$s/download/v$o/$f" }
+          }
+          Get-ChildItem "$s/download" -Recurse -File | ForEach-Object FullName
+      - name: Démo
+        shell: pwsh
+        run: |
+          $d = "$env:RUNNER_TEMP/demo"
+          $p = Start-Process node "outils/demo.mjs `"$d`" --port 4755" -PassThru -NoNewWindow -RedirectStandardOutput "$env:RUNNER_TEMP/demo.log"
+          for ($i = 0; $i -lt 60; $i++) { Start-Sleep 1; try { $k = [regex]::Match((Get-Content "$env:RUNNER_TEMP/demo.log" -Raw), 'cle=([\w-]+)').Groups[1].Value; if ((Invoke-RestMethod http://127.0.0.1:4755/api/status -Headers @{ 'Maxxed-Cle' = $k }).lastScan) { break } } catch { } }
+          Stop-Process $p -Force; Start-Sleep 2; Get-Content "$env:RUNNER_TEMP/demo.log"
+          Copy-Item "$d/maison/*" $env:USERPROFILE -Recurse -Force
+      # La machine Windows 11 s'ouvre sur l'écran d'accueil de Windows, qui couvre tout
+      - name: Bureau
+        shell: pwsh
+        run: |
+          New-Item -Force HKLM:/SOFTWARE/Policies/Microsoft/Windows/OOBE | Out-Null
+          Set-ItemProperty HKLM:/SOFTWARE/Policies/Microsoft/Windows/OOBE DisablePrivacyExperience 1 -Type DWord
+          if (Get-Process WWAHost, CloudExperienceHostBroker, UserOOBEBroker -ErrorAction SilentlyContinue) {
+            Stop-Process -Name WWAHost, CloudExperienceHostBroker, UserOOBEBroker, explorer -Force -ErrorAction SilentlyContinue; Start-Sleep 8
+            if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 8 }
+          }
+          # La machine ouvre parfois une fenêtre WSL, qui passe devant l'app et prend les clics
+          Stop-Process -Name wsl, wslhost, wslsettings -Force -ErrorAction SilentlyContinue
+          # La console de GitHub couvre l'app et prend ses clics : réduite
+          $t = Add-Type -PassThru -Name W -Namespace X -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);'; Get-Process hosted-compute-agent -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { [void]$t::ShowWindow($_.MainWindowHandle, 6) }
+          Get-Process | Where-Object MainWindowTitle | Format-Table Name, MainWindowTitle
+      - name: Essai
+        shell: powershell
+        run: |
+          Add-Type -Path outils/essai-windows.cs -ReferencedAssemblies System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes, WindowsBase -OutputAssembly "$env:RUNNER_TEMP/essai.exe" -OutputType ConsoleApplication
+          Start-Job { while ($true) { Stop-Process -Name wsl, wslhost, wslsettings -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 400 } } | Out-Null
+          node outils/essai-windows.mjs "$env:RUNNER_TEMP/serveur" "$env:RUNNER_TEMP/preuves" (Get-Content package.json -Raw | ConvertFrom-Json).version 1.99.0 1.19.1 1.20.0 1.21.0 1.21.1 1.21.2
+          exit $LASTEXITCODE
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: preuves-${{ matrix.os }}
+          path: ${{ runner.temp }}/preuves
+          retention-days: 3
