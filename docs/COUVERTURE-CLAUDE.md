@@ -79,3 +79,9 @@ Le rapport d'un projet donne, par fil, les tokens d'entrée, de sortie, de cache
 - **Prix** : version actuelle de chaque famille. Cache écrit au tarif 1 h, celui des conversations principales de Claude Code ; au tarif 5 min, on obtient la borne basse affichée.
 - **Doublons** : un fil lancé sur ce Mac figure aussi dans le rapport. Il est retiré si son titre et son volume, à la date du rapport, correspondent à une session locale, ou si ses trois compteurs sont égaux à 0,6 % près.
 - **Limites** : pas de date par fil dans le rapport. Quand la semaine de création est connue par ailleurs, le fil y est réparti ; sinon il ne compte que dans « Tout ». Rien sous sept jours. Le rapport ne se met pas à jour seul, il faut en recoller un.
+
+## Relevé demandé à Claude Code
+
+Désactivé au départ, il s'active dans Réglages, « Quotas ». Maxxed lance alors `claude auth status`, puis `claude --print --no-session-persistence --strict-mcp-config /usage`, sans conversation, sans serveur MCP et sans les crochets de la personne (`disableAllHooks`), depuis un dossier à part. C'est Claude Code qui interroge Anthropic avec sa propre connexion. La question n'est posée que si l'app Claude n'a rien donné depuis 30 minutes. Sous Windows, où le cache de l'app Claude ne se lit pas, c'est la seule source qui donne la remise à zéro.
+
+Maxxed ne lit jamais le jeton de Claude dans le trousseau ou dans un fichier : [les conditions d'Anthropic](https://code.claude.com/docs/en/legal-and-compliance) n'autorisent pas une autre app à recueillir ces identifiants. Le format de la réponse vient des essais de [Codenotch](https://github.com/vinzdg/codenotch) ; il n'est pas documenté et n'a pas été comparé à un vrai compte depuis Maxxed.

@@ -4,9 +4,9 @@ import * as anon from './anon.js';
 async function call(path, options) {
   let res;
   try { res = await fetch('/api/' + path, options); }
-  catch { throw new Error('Le service local ne répond pas. Vérifie que Maxxed est bien lancé.'); }
+  catch { throw Object.assign(new Error('Le service local ne répond pas. Vérifie que Maxxed est bien lancé.'), { offline: true }); }
   const body = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(body?.error || `Le service local a renvoyé une erreur ${res.status}.`);
+  if (!res.ok) throw new Error(body?.error || `Le service local a renvoyé une erreur ${res.status}. Réessaie, puis relance Maxxed si elle revient.`);
   return body;
 }
 

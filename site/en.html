@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Maxxed · How much do you get out of your AI plan?</title>
-<meta name="description" content="Free Mac app that prices your Claude Code and Codex usage at API rates and tells you how many times over your AI plans have paid for themselves.">
+<meta name="description" content="Free app for Mac and Windows that prices your Claude Code and Codex usage at API rates and tells you how many times over your AI plans have paid for themselves.">
 <meta property="og:title" content="How much do you get out of your AI plan?">
 <meta property="og:site_name" content="Maxxed">
-<meta property="og:description" content="Maxxed reads your Claude Code and Codex usage on your Mac and tells you how many times over your plans have paid for themselves. Free.">
+<meta property="og:description" content="Maxxed reads your Claude Code and Codex usage on your Mac or PC and tells you how many times over your plans have paid for themselves. Free.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://maxxed-app.vercel.app/en">
 <meta property="og:image" content="https://maxxed-app.vercel.app/assets/og-en.png">
@@ -41,9 +41,9 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
  "@type": "SoftwareApplication",
  "name": "Maxxed",
  "url": "https://maxxed-app.vercel.app/",
- "description": "Free Mac app that prices your Claude Code and Codex usage at API rates and compares it with what you pay for your plans.",
+ "description": "Free app for Mac and Windows that prices your Claude Code and Codex usage at API rates and compares it with what you pay for your plans.",
  "applicationCategory": "DeveloperApplication",
- "operatingSystem": "macOS 13.5",
+ "operatingSystem": "macOS 13.5, Windows 10",
  "image": "https://maxxed-app.vercel.app/assets/icone-512.png",
  "downloadUrl": "https://github.com/KillermyB/maxxed/releases/latest",
  "license": "https://github.com/KillermyB/maxxed/blob/main/LICENSE",
@@ -66,9 +66,9 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
  "@context": "https://schema.org",
  "@type": "VideoObject",
  "name": "Maxxed in 30 seconds",
- "description": "From the line you copy to the image you share: the Mac app that prices your Claude Code and Codex usage at API rates.",
+ "description": "From the line you copy to the image you share: the Mac and Windows app that prices your Claude Code and Codex usage at API rates.",
  "thumbnailUrl": "https://maxxed-app.vercel.app/assets/film-v6.webp",
- "contentUrl": "https://maxxed-app.vercel.app/assets/film-v6.mp4",
+ "contentUrl": "https://maxxed-app.vercel.app/assets/film-v7.mp4",
  "uploadDate": "2026-12-28T02:00:00+01:00",
  "duration": "PT30S",
  "inLanguage": "fr"
@@ -78,13 +78,13 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
 <body>
 <header class="hero">
   <div class="barre" data-enter>
-    <div class="mono barre-mots"><span data-t="b1">Mac app</span><span data-t="b2">Free</span><span data-t="open">Open source</span></div>
+    <div class="mono barre-mots"><span data-t="b1">Mac and Windows</span><span data-t="b2">Free</span><span data-t="open">Open source</span></div>
     <div class="controls">
       <button class="theme son" id="son" type="button" aria-pressed="false" aria-label="Turn sound on"><span class="theme-face son-face" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
       <div class="lang" role="group" aria-label="Langue / Language">
         <span class="lang-thumb" aria-hidden="true"></span>
-        <button type="button" data-lang-set="fr" aria-pressed="false"><span>FR</span></button>
-        <button type="button" data-lang-set="en" aria-pressed="true"><span>EN</span></button>
+        <button type="button" lang="fr" aria-label="Français" data-lang-set="fr" aria-pressed="false"><span class="long">Français</span><span class="court">FR</span></button>
+        <button type="button" lang="en" aria-label="English" data-lang-set="en" aria-pressed="true"><span class="long">English</span><span class="court">EN</span></button>
       </div>
       <button class="theme" id="theme" type="button" aria-label="Change theme">
         <span class="theme-face" aria-hidden="true">
@@ -105,7 +105,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
   </div>
   <div class="article">
     <p data-enter data-t="p1">Every month, you pay the same price. Behind it, each request to Claude Code or Codex burns tokens, and those tokens have a public rate.</p>
-    <p data-enter data-t="p2">Maxxed reads that usage on your Mac, prices it at API rates and gives you one number: how many times over your plans have paid for themselves.</p>
+    <p data-enter data-t="p2">Maxxed reads that usage on your computer, prices it at API rates and gives you one number: how many times over your plans have paid for themselves.</p>
   <div class="agir" data-enter>
   <p class="fil"><span data-t="fil1">At $100 a month, already</span> <b id="fil">$0.0000</b> <span data-t="fil2">since you got here</span></p>
   <div class="actions">
@@ -144,7 +144,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
 
 <section class="vitrine" id="film">
   <div class="tile film">
-    <video id="film-v" src="assets/film-v6.mp4" width="1600" height="900" muted playsinline preload="none" aria-describedby="film-mot"></video>
+    <video id="film-v" src="assets/film-v7.mp4" width="1600" height="900" muted playsinline preload="none" aria-describedby="film-mot"></video>
     <div class="film-barre">
       <button class="theme" id="film-go" type="button" aria-label="Play the video"><span class="theme-face" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="lire" d="M8.5 5.8v12.4L18.6 12Z"/><path class="pause" d="M7.5 6h3v12h-3zM13.5 6h3v12h-3z"/></svg></span></button>
       <div class="film-temps"><div class="film-cells" id="film-cells" aria-hidden="true"></div><input type="range" id="film-range" min="0" max="29" step="1" value="0" aria-label="Position in the video"></div>
@@ -166,7 +166,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
   <nav class="sommaire" id="sommaire" aria-label="Contents" data-enter>
     <a href="#methode"><span data-t="s1">How it works</span><i></i></a>
     <a href="#multiple"><span data-t="s2">The multiple</span><i></i></a>
-    <a href="#bureau"><span data-t="s3">Menu bar</span><i></i></a>
+    <a href="#bureau"><span data-t="s3">Today’s cost</span><i></i></a>
     <a href="#quotas"><span data-t="s4">Quotas and sharing</span><i></i></a>
     <a href="#analyse"><span data-t="s5">Analysis</span><i></i></a>
     <a href="#promethee"><span data-t="s10">With Promethee</span><i></i></a>
@@ -186,7 +186,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
 
   <div class="foot-left" data-enter>
     <div class="rule"></div>
-    <div class="mono spread"><span>Apple Silicon · Intel</span><span data-t="open">Open source</span></div>
+    <div class="mono spread"><span>Mac · Windows</span><span data-t="open">Open source</span></div>
   </div>
 </aside>
 
@@ -202,12 +202,12 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
       </div>
       <canvas class="formes" id="formes" aria-hidden="true"></canvas>
       <div class="note">
-        <p data-on="true"><span class="mono">01 / 03</span><span data-t="n1">Claude Code and Codex already log their usage on your Mac. Maxxed reads those logs, nothing to connect.</span></p>
+        <p data-on="true"><span class="mono">01 / 03</span><span data-t="n1">Claude Code and Codex already log their usage on your computer. Maxxed reads those logs, nothing to connect.</span></p>
         <p><span class="mono">02 / 03</span><span data-t="n2">Every token is counted at the public API rate of the model you used.</span></p>
         <p><span class="mono">03 / 03</span><span data-t="n3">The total is set against the price of your plans, prorated to the days tracked.</span></p>
       </div>
     </div>
-    <div class="caption"><div><h2 data-t="c2">How it works</h2><p data-t="c2b">Three steps, all on your Mac. Tap a word to read its step.</p></div></div>
+    <div class="caption"><div><h2 data-t="c2">How it works</h2><p data-t="c2b">Three steps, all on your computer. Tap a word to read its step.</p></div></div>
   </section>
 
   <section class="card" data-enter>
@@ -241,7 +241,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
         <div class="w-days" id="w-days" aria-hidden="true"></div>
       </div>
     </div>
-    <div class="caption"><div><h2 data-t="c5">In your menu bar</h2><p data-t="c5b">Today’s cost climbs while your agents work. You can show tokens, your quota or just the icon instead, and open Maxxed with your Mac.</p></div><span data-t="ex">Sample figures</span></div>
+    <div class="caption"><div><h2 data-t="c5">Today’s cost, always in view</h2><p data-t="c5b">On Mac, it sits in the menu bar and climbs while your agents work. You can show tokens, your quota or just the icon instead. On Windows, the icon sits near the clock and opens the same summary.</p></div><span data-t="ex">Sample figures</span></div>
   </section>
 
   <div class="pair">
@@ -300,7 +300,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
       </div>
       <ul class="faits">
         <li data-t="pf8">Optional. In Maxxed, it all happens in the “Promethee” tab: “Relier mon compte” sends you to sign in from your browser, through Promethee’s MCP server.</li>
-        <li data-t="pf9">The sessions it reads stay on your Mac. Unlink your account whenever you like: they get deleted.</li>
+        <li data-t="pf9">The sessions it reads stay on your computer. Unlink your account whenever you like: they get deleted.</li>
         <li data-t="pf10">Once your account is linked, you can share your focus and tokens as an image, with no task or project names.</li>
         <li data-t="pf11">Maxxed isn’t an official Promethee product.</li>
       </ul>
@@ -313,7 +313,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
       <ol>
         <li><span class="mono">01</span><h3 data-t="l1">Find</h3>
           <div class="l-c"><p class="trouve"><i class="c"></i>Claude Code <b data-t="found">found</b></p><p class="trouve"><i class="g"></i>Codex <b data-t="found">found</b></p>
-            <p class="l-n" data-t="l1n">New, not yet checked with someone who uses them: Gemini CLI, OpenCode, Qwen Code and Pi.</p></div></li>
+            <p class="l-n" data-t="l1n">And eighteen more, including Gemini CLI, Antigravity, Copilot CLI and Cline. New: not yet checked against real logs.</p></div></li>
         <li><span class="mono">02</span><h3 data-t="l2">Choose</h3>
           <div class="l-c"><div class="l-p"><span>Claude</span><div class="seg" id="abo-c" role="group" aria-label="Claude"><span class="seg-mark" aria-hidden="true"></span><button type="button" aria-pressed="false" data-p="20"></button><button type="button" aria-pressed="true" data-p="100"></button><button type="button" aria-pressed="false" data-p="200"></button></div></div>
             <div class="l-p"><span>ChatGPT</span><div class="seg deux" id="abo-g" role="group" aria-label="ChatGPT"><span class="seg-mark" aria-hidden="true"></span><button type="button" aria-pressed="true" data-p="20"></button><button type="button" aria-pressed="false" data-p="200"></button></div></div></div></li>
@@ -324,29 +324,34 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
     <div class="caption"><div><h2 data-t="c10">First launch</h2><p data-t="c10b">Maxxed finds your agents, you pick your plans, and your multiple shows up.</p></div><span data-t="ex">Sample figures</span></div>
   </section>
 
-  <section class="card" id="installer" data-enter>
+  <section class="card" id="installer" data-machine="mac" data-enter>
     <div class="tile install">
-      <p class="big" data-t="i1">One line in the Terminal and it’s installed.</p>
-      <div class="term"><div class="term-haut"><span class="mono">Terminal</span><button class="chipbtn" id="copier" type="button" data-t="copy">Copy</button></div><code id="commande">curl -fsSL https://raw.githubusercontent.com/KillermyB/maxxed/main/install.sh | bash</code></div>
+      <div class="seg deux machine" id="machine" role="group" aria-label="Your computer"><span class="seg-mark" aria-hidden="true"></span><button type="button" aria-pressed="true" data-m="mac">Mac</button><button type="button" aria-pressed="false" data-m="win">Windows</button></div>
+      <p class="big mac" data-t="i1">One line in the Terminal and it’s installed.</p>
+      <p class="big win" data-t="i1w">One line in PowerShell and it’s installed.</p>
+      <div class="term"><div class="term-haut"><span class="mono mac">Terminal</span><span class="mono win">PowerShell</span><button class="chipbtn" id="copier" type="button" data-t="copy">Copy</button></div><code class="mac">curl -fsSL https://raw.githubusercontent.com/KillermyB/maxxed/main/install.sh | bash</code><code class="win">irm https://raw.githubusercontent.com/KillermyB/maxxed/main/install.ps1 | iex</code></div>
       <ul class="faits">
         <li data-t="i2">Nothing else to set up: everything is in the app.</li>
-        <li data-t="i4">The script checks the downloaded file and never uses sudo.</li>
+        <li class="mac" data-t="i4">The script checks the downloaded file and never uses sudo.</li>
+        <li class="win" data-t="i4w">The script checks the downloaded file and doesn’t ask for administrator rights.</li>
         <li data-t="i5">After that, the app updates itself in one click and leaves your data alone. The same line works too.</li>
-        <li data-t="i3">Maxxed isn’t notarized by Apple, which is why it installs from the Terminal. The code is open, so you can read it first.</li>
+        <li class="win" data-t="i6w">Its icon sits near the clock, sometimes among the hidden icons.</li>
+        <li class="mac" data-t="i3">Maxxed isn’t notarized by Apple, which is why it installs from the Terminal. The code is open, so you can read it first.</li>
+        <li class="win" data-t="i3w">The app isn’t signed, so Windows may show a warning. The code is open, so you can read it first.</li>
       </ul>
     </div>
-    <div class="caption"><div><h2 data-t="c9">For Apple Silicon and Intel Macs</h2><p data-t="c9b">macOS 13.5 or later. Tried on macOS 15 and 26.</p></div><span id="etat"><a href="https://github.com/KillermyB/maxxed/releases/latest" target="_blank" rel="noopener" data-t="ver">Latest version on GitHub</a></span></div>
+    <div class="caption"><div><h2 class="mac" data-t="c9">For Apple Silicon and Intel Macs</h2><h2 class="win" data-t="c9w">For Windows 10 and 11</h2><p class="mac" data-t="c9b">macOS 13.5 or later. Tried on macOS 15 and 26.</p><p class="win" data-t="c9bw">Tried on Windows 11 and Windows Server, on test machines. Not on a personal PC yet: <a href="#retour">tell us what you see</a>.</p></div><span id="etat"><a href="https://github.com/KillermyB/maxxed/releases/latest" target="_blank" rel="noopener" data-t="ver">Latest version on GitHub</a></span></div>
   </section>
 
   <section class="faq" id="questions" data-enter>
     <details name="faq"><summary data-t="f1">Am I really saving that money?</summary><p data-t="f1a">No, it’s a comparison. Maxxed estimates what the same usage would have cost at public API rates. It isn’t a bill.</p></details>
-    <details name="faq"><summary data-t="f6">Which agents does it read?</summary><p data-t="f6a">Claude Code and Codex, checked against real logs. Gemini CLI, OpenCode, Qwen Code and Pi just arrived: reading them hasn’t been checked yet with someone who uses them.</p></details>
-    <details name="faq"><summary data-t="f7">Can I share my number?</summary><p data-t="f7a">Yes, as an MP4 video, a GIF or an image, with five designs, three formats, light or dark. A sixth one, “Focus”, appears once you link Promethee. It’s all made on your Mac. Your project names never appear, and you choose whether amounts are visible. A short sentence written with your figures comes with it, ready to copy.</p></details>
-    <details name="faq"><summary data-t="f2">What about my Claude cloud projects?</summary><div class="rep" data-t="f2a"><p>Yes, by hand: a cloud project leaves nothing on your Mac, but Claude gives you a usage report to paste into Maxxed.</p><ol><li>Open your project, in the Code tab of the Claude app or at claude.ai/code. <a href="https://claude.ai/code/projects/browse" target="_blank" rel="noopener">See my projects</a></li><li>Click the gear icon at the top of the project.</li><li>Go to “Usage” and copy the whole report. It starts with “Project usage report”.</li><li>In Maxxed, click “Les ajouter” in the overview and paste it. You can paste several in a row, one per project.</li></ol><p>Each project is added to your totals and marked as an estimate. The report has no dates: a new project counts in “Tout” (all time), not in the last 30 days. For fresh figures, paste it again and it replaces the old one.</p></div></details>
+    <details name="faq"><summary data-t="f6">Which agents does it read?</summary><p data-t="f6a">Twenty. Claude Code and Codex have been checked against real logs. The others are new and have only been tried on made-up logs: Gemini CLI, OpenCode, Qwen Code, Pi, Antigravity, Copilot CLI, Cline, Roo Code, Kilo Code, Kilo CLI, Goose, Kimi, OpenClaw and Oh My Pi. Droid, Mistral Vibe, Zed and Hermes only log a total per session, so its date is approximate.</p></details>
+    <details name="faq"><summary data-t="f7">Can I share my number?</summary><p data-t="f7a">Yes, as an MP4 video, a GIF or an image, with five designs, three formats, light or dark. A sixth one, “Focus”, appears once you link Promethee. It’s all made on your computer. Your project names never appear, and you choose whether amounts are visible. A short sentence written with your figures comes with it, ready to copy.</p></details>
+    <details name="faq"><summary data-t="f2">What about my Claude cloud projects?</summary><div class="rep" data-t="f2a"><p>Yes, by hand: a cloud project leaves nothing on your computer, but Claude gives you a usage report to paste into Maxxed.</p><ol><li>Open your project, in the Code tab of the Claude app or at claude.ai/code. <a href="https://claude.ai/code/projects/browse" target="_blank" rel="noopener">See my projects</a></li><li>Click the gear icon at the top of the project.</li><li>Go to “Usage” and copy the whole report. It starts with “Project usage report”.</li><li>In Maxxed, click “Les ajouter” in the overview and paste it. You can paste several in a row, one per project.</li></ol><p>Each project is added to your totals and marked as an estimate. The report has no dates: a new project counts in “Tout” (all time), not in the last 30 days. For fresh figures, paste it again and it replaces the old one.</p></div></details>
     <details name="faq"><summary data-t="f8">What isn’t counted?</summary><p data-t="f8a">Codex cloud sessions, because there’s no report to copy. For claude.ai and ChatGPT, Maxxed makes an estimate from their official export, always labelled as such.</p></details>
-    <details name="faq"><summary data-t="f5">Where do the quotas come from?</summary><p data-t="f5a">Claude’s needs the Claude desktop app on your Mac. ChatGPT’s dates from your last Codex use. Maxxed reads both locally, with no internet request.</p></details>
-    <details name="faq"><summary data-t="f4">What leaves my Mac?</summary><p data-t="f4a">Nothing about your usage, your name or your projects. Your logs, database and profile picture stay on your Mac. At launch, then once a day, Maxxed reads two public files on GitHub: the prices and the latest version number. GitHub then sees your IP address, as with any visit. You can turn this off in the settings. A new version only downloads if you click “Installer”. If you link your own Promethee account, Maxxed reads your focus sessions there. If you also turn on the Promethee recap, off by default, it writes your focus time and some amounts in your own daily note. Maxxed isn’t an official Promethee product.</p></details>
-    <details name="faq"><summary data-t="f3">What about Windows, Linux or English?</summary><p data-t="f3a">Maxxed only exists on Mac, and its interface is in French.</p></details>
+    <details name="faq"><summary data-t="f5">Where do the quotas come from?</summary><p data-t="f5a">Claude’s needs the Claude desktop app on your computer. ChatGPT’s dates from your last Codex use. Maxxed reads both locally, with no internet request. Antigravity’s can be read on Mac if you turn it on: Maxxed then runs Google’s official command, without reading any token.</p></details>
+    <details name="faq"><summary data-t="f4">What leaves my computer?</summary><p data-t="f4a">Nothing about your usage, your name or your projects. Your logs, database and profile picture stay on your computer. At launch, then once a day, Maxxed reads two public files on GitHub: the prices and the latest version number. GitHub then sees your IP address, as with any visit. You can turn this off in the settings. A new version only downloads if you click “Installer”. If you link your own Promethee account, Maxxed reads your focus sessions there. If you also turn on the Promethee recap, off by default, it writes your focus time and some amounts in your own daily note. Maxxed isn’t an official Promethee product.</p></details>
+    <details name="faq"><summary data-t="f3">What about Windows, Linux or English?</summary><p data-t="f3a">Windows, yes, since version 1.16: it’s the same app. It isn’t signed, and hasn’t been tried on a personal PC yet. There’s no Linux version. The interface is in French.</p></details>
   </section>
 
   <section class="card" id="retour" data-enter>
@@ -388,6 +393,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
     <p data-t="g2">Amounts are estimates at public API rates, not bills. The figures on this page are examples.</p>
     <div class="signe">
       <p>© 2026 Maxxed<span class="licence" data-t="g3"> · Free, MIT license</span><a id="depot" href="https://github.com/KillermyB/maxxed" target="_blank" rel="noopener">GitHub</a></p>
+      <div class="langues" role="group" aria-label="Langue / Language"><button type="button" lang="fr" data-lang-set="fr" aria-pressed="false">Français</button><button type="button" lang="en" data-lang-set="en" aria-pressed="true">English</button></div>
       <a class="myrak" href="https://myrak.ch" target="_blank" rel="noopener" aria-label="Made by Myrak"><span>Made by</span><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 286 87"><g fill="currentColor"><path d="M58.7062 47.9748C57.428 59.9668 50.8886 68.7826 38.3279 67.5561C30.9698 66.8361 25.1386 61.7169 23.9295 54.3446C22.0226 42.7142 28.4135 30.4259 35.1498 20.7524C33.1669 20.711 31.7471 21.5757 30.5 22.7505C25.3597 27.5907 23.0382 32.9925 20.4888 39.538C17.7597 47.9989 15.8217 56.3427 14.6472 65.3651L0 65.3823V1.56028L14.661 1.58095L14.8994 18.0515C17.8253 14.5514 20.7859 11.2476 24.5824 8.94292C31.3671 4.82614 39.3988 4.74691 45.8243 9.83517C50.9888 5.52203 56.6093 2.52488 63.0071 0.81272C73.3706-1.9605 83.6962 2.47666 88.4876 12.1399C94.7023 24.8416 95.0616 42.0528 93.4449 56.198L92.1805 67.2736L77.6473 64.8725L78.6215 56.1876L79.1259 49.022C79.7719 39.8687 79.2675 27.7216 75.7715 19.6086C74.0339 15.5711 70.4377 13.8348 66.1334 15.1232C61.9811 16.3669 58.2018 18.582 54.692 21.5551C58.1811 30.0539 59.67 38.9075 58.7027 47.9748H58.7062ZM42.8395 51.5093C44.8915 46.3832 44.5426 40.506 43.4821 35.2627C40.4214 39.9858 36.573 49.4354 38.9705 52.4739C40.0621 53.8554 42.0865 52.97 42.8361 51.5128L42.8395 51.5093Z" /><path d="M140.333 67.8943C138.015 82.9317 124.968 88.8536 110.925 85.884C100.562 83.693 95.3072 74.6912 96.3436 64.3425L106.624 64.2977C100.62 61.4487 97.3143 56.7566 96.2503 50.4936L96.2261 16.7119H111.461L111.495 47.5825C112.031 51.093 114.172 52.7397 117.492 52.7328C121.765 52.7259 125.344 49.932 125.106 45.4122V16.7188L140.351 16.7154L140.327 67.8977L140.333 67.8943ZM117.292 73.0135C120.37 73.2065 122.594 71.9697 124.073 69.4411C124.968 67.35 125.272 64.9936 125.051 62.5786C120.698 65.3277 115.796 66.4646 110.759 65.314C110.182 69.5651 112.901 72.7414 117.292 73.0135Z" /><path d="M242.031 44.9744C244.908 49.6699 249.309 55.0407 252.498 51.2098C253.773 49.6803 254.284 47.6202 254.737 45.2913L268.213 45.2397C267.808 50.5691 266.199 55.7331 262.758 59.8534C257.766 65.8235 249.869 67.5943 242.777 64.3594C238.469 62.3958 235.415 59.1988 232.51 55.2267L232.4 65.1586L217.338 65.107V1.70177L232.375 1.68799L232.168 20.3013L232.03 35.8107L245.544 21.8998L265.694 21.9205L254.913 32.5621L242.027 44.9744H242.031Z" /><path d="M215.31 33.8676L214.595 28.6106C212.857 15.8262 196.03 13.4112 183.929 16.9389C177.649 18.7682 173.334 23.8358 172.778 30.2331L172.391 34.6738L186.865 34.6634C187.135 32.6998 187.38 30.3503 189.042 29.2789C192.99 26.733 200.145 28.1799 199.626 31.6111C199.499 32.4586 198.262 33.6713 197.236 33.847L185.287 35.9071C181.68 36.5272 178.046 37.9017 175.303 40.4579C171.99 43.5481 171.248 47.6476 171.082 51.8161C170.854 57.5313 173.534 62.6816 179.038 64.845C186.026 67.5873 194.065 66.9052 200.342 62.9296L201.302 65.3928L215.348 65.3859L215.31 33.8745V33.8676ZM193.391 54.1552C191.284 54.7857 189.114 54.951 187.325 53.6488C186.371 52.9564 186.244 50.662 186.627 49.5389C186.986 48.4882 188.42 47.1584 189.878 46.8105L199.592 44.4954C200.456 49.0497 197.782 52.8461 193.395 54.1552H193.391Z" /><path d="M157.989 65.3619L142.351 65.3894V16.7185L157.108 16.7116L157.326 18.913C159.81 17.1526 162.528 15.716 165.71 15.6471L172.177 15.5059L172.125 31.3735C169.261 30.8774 166.38 30.5364 163.413 31.253C160.307 32.004 158.518 34.4396 157.993 37.5642L157.982 65.355L157.989 65.3619Z" /></g><path class="point" d="M278.266 65.2895C273.909 65.2895 270.559 62.0753 270.559 57.7036C270.559 53.3319 273.989 50.1177 278.266 50.1177C282.542 50.1177 285.976 53.3319 285.976 57.6519C285.976 61.9719 282.573 65.2895 278.266 65.2895Z" /></svg></a>
     </div>
   </footer>

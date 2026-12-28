@@ -5,6 +5,8 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
 import { claudeApp, slashed } from '../poste.js';
 import { cachedUsage } from './claude-quota.js';
+import { findClaude, quota } from './claude-usage.js';
+import { consent, newest, patient } from './commande.js';
 import { completeLines, gaps, lastUse, listFiles, modelOf, plural, skippedBy, tailHash } from './commun.js';
 
 export const id = 'claude-code';
@@ -364,7 +366,7 @@ export function planSignal(samples, times) {
 const readJson = (p) => readFile(p, 'utf8').then(JSON.parse).catch(() => null);
 const day = (t) => new Date(t).toLocaleDateString('fr-CH', { day: 'numeric', month: 'long' });
 
-export async function coverage({ roots, skipped = skippedBy(id) } = {}) {
+export async function coverage({ roots, settings, skipped = skippedBy(id) } = {}) {
   const { projects, app } = resolveRoots(roots);
   const closed = new Set();
   const journals = await listJournals(projects, closed);
@@ -404,6 +406,8 @@ export async function coverage({ roots, skipped = skippedBy(id) } = {}) {
   if (signal?.outside) {
     parts.push(`Du ${day(signal.from)} au ${day(signal.to)}, au moins ${Math.floor(signal.share * 100)} % de la hausse relevée du quota hebdomadaire a eu lieu sans aucun appel Claude Code local (cloud, claude.ai ou autre appareil).`);
   }
+  const asked = settings && await quotaLine(roots, settings);
+  if (asked) items.push(asked);
   items.push(
     item({ id: 'claude-code-cloud', label: 'Projets et sessions Claude Code dans le cloud', status: 'uncovered', detail: parts.join(' '),
       action: { label: 'Voir les tokens par fil : réglages du projet, Usage', url: 'https://claude.ai/code' }, signal }),
@@ -414,9 +418,22 @@ export async function coverage({ roots, skipped = skippedBy(id) } = {}) {
   return items;
 }
 
+const WHO = 'C’est elle qui interroge Anthropic avec ta connexion : rien de tes conversations ne part, et Maxxed ne voit aucun jeton.';
+async function quotaLine(roots, settings) {
+  const known = (await kept(roots)).length > 0, command = findClaude(roots?.home);
+  if (settings.quotaClaude) await patient(limits({ roots, settings }));
+  return consent({ id: 'claude-quota', label: 'Quota Claude', provider: 'anthropic', key: 'quotaClaude', settings, command, known, last: quota.last,
+    from: 'L’app Claude le donne tant qu’elle est ouverte.',
+    offer: `Maxxed peut le demander à la commande « claude » toutes les 30 minutes. ${WHO}`, given: `Demandé à la commande « claude » quand l’app Claude n’a rien donné depuis 30 minutes. ${WHO} Lecture nouvelle : compare-la avec /usage.` });
+}
+/** Quota en cours : ce que l'app Claude garde, ou le relevé demandé à Claude Code, si la personne l'a accepté et s'il est plus récent. */
+export async function limits({ roots, settings } = {}) {
+  return newest(quota, settings?.quotaClaude ? findClaude(roots?.home) : null, settings?.quotaClaude, await kept(roots), 'anthropic');
+}
+
 /** Quota en cours de tout le compte, cloud compris : le plus récent entre la réponse d'usage gardée par l'app Claude, qui donne
  *  la remise à zéro, et son historique, qui n'a que des pourcentages. */
-export async function limits({ roots } = {}) {
+async function kept(roots) {
   const { app } = resolveRoots(roots);
   if (!app) return [];
   const [cache, history] = await Promise.all([cachedUsage(app), readJson(join(app, 'plan-usage-history.json'))]);

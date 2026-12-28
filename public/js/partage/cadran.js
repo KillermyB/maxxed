@@ -1,0 +1,66 @@
+// Le cadran : les 24 heures de la journée en rond, minuit en haut. Une aiguille fait un tour, chaque heure pousse vers le bord à son passage.
+import * as f from '../format.js';
+import { cells } from '../charts.js';
+import { sourceClass } from '../sources.js';
+import { clamp, inout, out, seg, spring, PIC } from './toile.js';
+
+const TURN = 2 * Math.PI, sum = (list) => list.reduce((n, x) => n + x.cost, 0);
+/** Ce que l'horloge raconte : l'heure de pointe, et la part de la nuit, de 22 h à 6 h. */
+export function peak(clock) {
+  const total = sum(clock), best = clock.reduce((a, b) => (b.cost > a.cost ? b : a));
+  return { best, share: best.cost / total, night: sum(clock.filter((c) => c.hour >= 22 || c.hour < 6)) / total };
+}
+
+export default {
+  id: 'cadran', name: 'Cadran', pitch: 'Les heures où mes agents travaillent', length: 7.5, ready: 3.6,
+  fits: (F) => F.clock.filter((c) => c.cost > 0).length > 2,
+  draw(s, F, t) {
+    const { w, h, C, wide, format, g } = s, L = {
+      large: { cx: 928, cy: 352, R: 268, rows: 9, size: 250, base: 330, cap: 40, small: 24, tag: 19, room: 540 },
+      carre: { cx: 706, cy: 622, R: 272, rows: 9, size: 236, base: 350, cap: 40, small: 28, tag: 24, room: 936 },
+      haut: { cx: 540, cy: 1196, R: 372, rows: 11, size: 380, base: 530, cap: 62, small: 38, tag: 32, room: 936 },
+    }[format];
+    const P = (F.peak ??= peak(F.clock)), inner = L.R * 0.3, pitch = (L.R - inner) / L.rows, slot = TURN / 24, angle = (hr) => hr * slot - TURN / 4, unit = P.best.cost / L.rows;
+    // Sans le détail par outil, le cadran est d'une seule encre : une légende y nommerait des couleurs absentes.
+    const who = F.clock.some((c) => Object.keys(c.by).some(Boolean)) ? F.who : [];
+    s.head(F.period, t);
+
+    // Une case est un morceau d'anneau. L'écart entre deux rayons reste le même du centre au bord.
+    const air = Math.max(4, L.R * 0.016), ring = (hr, n, grow = 1) => {
+      const a = inner + n * pitch, z = a + pitch * 0.72, half = (r) => (slot / 2 - air / 2 / r) * grow, mid = angle(hr + 0.5), { g } = s; // s.g : la couche fixe a son propre canvas
+      g.moveTo(L.cx + a * Math.cos(mid - half(a)), L.cy + a * Math.sin(mid - half(a))); g.arc(L.cx, L.cy, z, mid - half(z), mid + half(z)); g.arc(L.cx, L.cy, a, mid + half(a), mid - half(a), true); g.closePath();
+    };
+    const paint = (color, list) => { const { g } = s; if (!list.length) return; g.fillStyle = color; g.strokeStyle = color; g.lineWidth = Math.min(4, pitch * 0.14); g.lineJoin = 'round'; g.beginPath(); for (const [hr, n] of list) ring(hr, n, 0.97); g.fill(); g.stroke(); };
+    s.layer('cadran', () => paint(C.eteint, F.clock.flatMap((c) => Array.from({ length: L.rows }, (_, n) => [c.hour, n]))));
+
+    const from = 0.05, turn = 1.75, hand = inout(seg(t, from, from + turn)) * 24, passed = (hr) => { let a = 0, z = 1; for (let i = 0; i < 18; i++) { const m = (a + z) / 2; if (inout(m) * 24 < hr) a = m; else z = m; } return from + turn * z; };
+    const born = (F.born ??= F.clock.map((c) => passed(c.hour + 0.5))), again = (hr) => Math.sin(Math.PI * seg(t, 2.7 + hr * 0.03, 3.15 + hr * 0.03));
+    const by = {}; let tip = 0;
+    for (const c of F.clock) {
+      if (!(c.cost > 0)) continue;
+      const lit = cells(c.by, 'cost', unit), goal = lit.at(-1)?.[2] ?? 0, level = Math.round(goal * Math.max(0, spring(t - born[c.hour] + 0.12)) + (c === P.best ? 0 : again(c.hour) * Math.min(1, L.rows - goal)));
+      for (let n = 0; n < Math.min(L.rows, level); n++) (by[sourceClass((lit.find(([, a, z]) => n >= a && n < z) ?? lit.at(-1))[0])] ??= []).push([c.hour, n]);
+      if (c === P.best) tip = Math.min(L.rows, level);
+    }
+    for (const [cls, list] of Object.entries(by)) paint(s.ink[cls], list);
+    // La touche citron : l'heure de pointe touche le plafond.
+    const q = t - born[P.best.hour] - 0.35;
+    if (q > 0 && tip) { const k = spring(q), r = L.R + pitch * 0.12 + 50 * (1 - k) ** 2, mid = angle(P.best.hour + 0.5), half = slot / 2 - air / 2 / r; g.strokeStyle = PIC; g.lineWidth = Math.max(6, pitch * 0.34); g.lineCap = 'butt'; g.globalAlpha = clamp(q / 0.1); g.beginPath(); g.arc(L.cx, L.cy, r, mid - half, mid + half); g.stroke(); g.globalAlpha = 1; }
+    if (hand > 0 && hand < 24) { const a = angle(hand); g.strokeStyle = C.encre; g.lineWidth = wide ? 4 : 6; g.lineCap = 'round'; g.globalAlpha = Math.min(1, hand * 2, (24 - hand) * 2); g.beginPath(); g.moveTo(L.cx, L.cy); g.lineTo(L.cx + (L.R + pitch * 0.5) * Math.cos(a), L.cy + (L.R + pitch * 0.5) * Math.sin(a)); g.stroke(); g.globalAlpha = 1; }
+    for (const [hr, dx, dy, align] of [[0, 0, -1, 'center'], [6, 1, 0, 'left'], [12, 0, 1, 'center'], [18, -1, 0, 'right']]) { const r = L.R + L.tag * (dx ? 0.9 : dy < 0 ? 0.8 : 1.5); s.text(`${hr} h`, L.cx + dx * r, L.cy + dy * r + (dx ? L.tag * 0.35 : 0), { size: L.tag, mono: true, color: C.sourd, align, alpha: out(seg(t, 0.1, 0.5)) }); }
+
+    const hero = `${P.best.hour}\u00a0h`, o = { size: L.size, weight: 600, tight: -0.055 }, y1 = L.base + L.cap * 1.35;
+    s.count(hero, s.mx - L.size * 0.05, L.base, t - 0.03, o);
+    s.text(F.oneDay ? 'l’heure de pointe' : 'mon heure de pointe', s.mx, y1, { size: L.cap, weight: 600, tight: -0.02, part: seg(t, 0.3, 0.8) });
+    const lines = [`${f.pct(P.share)} de ${F.oneDay ? 'la journée' : 'mon usage'}${F.amounts ? `, ${f.cost(P.best.cost)}` : ''}`, P.night >= 0.01 && `${f.pct(P.night)} entre 22 h et 6 h`, F.cloud && 'hors cloud, sans heure'].filter(Boolean);
+    if (format === 'carre') {
+      // Dans le carré, le cadran prend le coin bas droit : le détail descend le long de la marge.
+      const y = h - s.my - 100; lines.forEach((x, i) => x.split(', ').forEach((p, k) => s.text(p, s.mx, y1 + L.small * (2 + 1.5 * (i + (i && lines[0].includes(', ') ? 1 : 0) + k)), { size: L.small, color: C.sourd, part: seg(t, 0.7 + 0.15 * (i + k), 1.2 + 0.15 * (i + k)), max: 300 })));
+      who.slice(0, 5).forEach((x, i, all) => s.legend([{ name: x.name, color: s.ink[x.cls] }], s.mx, y - (all.length - 1 - i) * L.small * 1.5, t - 1 - i * 0.09, { size: L.small }));
+    } else {
+      lines.forEach((x, i) => s.text(x, s.mx, y1 + L.small * (1.8 + 1.45 * i), { size: L.small, color: C.sourd, part: seg(t, 0.7 + 0.15 * i, 1.2 + 0.15 * i), max: L.room }));
+      if (who.length > 1) s.legend(who.map((x) => ({ name: x.name, color: s.ink[x.cls] })), wide ? s.mx : w / 2, wide ? h - s.my - 72 : L.cy + L.R + L.tag * 3.2, t - 1, { size: wide ? 20 : 32, max: L.room, align: wide ? 'left' : 'center' });
+    }
+    s.foot(t, Math.sin(Math.PI * clamp((t - born[P.best.hour] - 0.35) / 0.6)));
+  },
+};

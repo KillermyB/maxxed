@@ -21,6 +21,10 @@ const { facts, fileName, rhythm, streak } = await import('../public/js/partage/f
 const { phrases } = await import('../public/js/partage/phrases.js');
 const { grid, place } = await import('../public/js/partage/jours.js');
 const { TAILLES } = await import('../public/js/partage/toile.js');
+const { peak } = await import('../public/js/partage/cadran.js');
+const { duel } = await import('../public/js/partage/duel.js');
+const { perBook, shelve, ROMAN } = await import('../public/js/partage/romans.js');
+const { png } = await import('../public/js/partage/png.js');
 const { bare } = await import('../public/js/partage/fabrique.js');
 const { mp4, undate } = await import('../public/js/partage/mp4.js');
 const { gif, lzw, palette } = await import('../public/js/partage/gif.js');
@@ -35,22 +39,22 @@ function usage({ days = 30, k = 1, paid = [20, 100], only = false } = {}) {
   const total = (key) => daily.reduce((n, d) => n + (d.bySource[key]?.cost ?? 0), 0), claude = total('claude-code'), codex = total('codex'), cost = claude + codex;
   const sub = (provider, monthlyUsd, apiCost) => ({ provider, monthlyUsd, periodUsd: monthlyUsd && (monthlyUsd * days) / 30, apiCost, ratio: monthlyUsd ? apiCost / ((monthlyUsd * days) / 30) : null });
   const main = {
-    range: { from: day(0), to: day(days - 1), days }, totals: { cost, tokens: cost * 1e6, calls: 420 }, daily, heatmap: [[1, 9, cost]], cloud: { included: false, cost: 0 },
+    range: { from: day(0), to: day(days - 1), days }, totals: { cost, tokens: cost * 1e6, calls: 420 }, daily, heatmap: [[1, 9, cost * 0.5], [2, 9, cost * 0.1], [3, 14, cost * 0.3], [4, 23, cost * 0.1]], cloud: { included: false, cost: 0 },
     bySource: [{ key: 'claude-code', label: 'Claude Code', cost: claude, tokens: claude * 1e6 }, ...(codex ? [{ key: 'codex', label: 'Codex', cost: codex, tokens: codex * 1e6 }] : [])],
-    byModel: [{ label: 'Claude Opus 5.5', cost: claude }, { label: 'GPT-6 Astra', cost: codex }], byProject: SECRETS.map((s) => ({ key: s, label: s, cost: cost / 2 })),
+    byModel: [{ label: 'Claude Opus 5.5', cost: claude, provider: 'anthropic' }, { label: 'GPT-6 Astra', cost: codex, provider: 'openai' }], byProject: SECRETS.map((s) => ({ key: s, label: s, cost: cost / 2 })),
     subscriptions: [sub('openai', paid[0], codex), sub('anthropic', paid[1], claude)],
   };
   return { main, base: main };
 }
 const CASES = { mois: usage(), jour: usage({ days: 1 }), semaine: usage({ days: 7 }), trimestre: usage({ days: 90 }), annee: usage({ days: 365 }), 'montants énormes': usage({ k: 90000 }), 'sous le prix payé': usage({ k: 0.2 }), 'sans abonnement': usage({ paid: [null, null] }), 'un seul fournisseur': usage({ only: true, paid: [null, 100] }), 'presque rien': usage({ days: 1, k: 0.0004 }) };
 const spoken = (paint) => { said.length = 0; paint(); return said.join('').replace(/\s/g, ''); };
-const every = (fn) => { for (const d of DESSINS.filter((x) => !x.fits)) for (const format in TAILLES) for (const light of [true, false]) fn(d, { format, light }, `${d.id}, ${format}, ${light ? 'clair' : 'sombre'}`); };
+const every = (fn, data = CASES.mois) => { for (const d of designs(data)) for (const format in TAILLES) for (const light of [true, false]) fn(d, { format, light }, `${d.id}, ${format}, ${light ? 'clair' : 'sombre'}`); };
 
 test('dessins : chaque cas limite se dessine, à tout instant, sans nombre impossible', () => {
   for (const [name, data] of Object.entries(CASES)) every((d, o, label) => {
     const s = scene(d, data, { ...o, name: 'Camille' });
     for (const t of [0, START, 0.5, 1, 1.7, 3, d.ready, d.length]) assert.doesNotThrow(() => s.paint(context(), t), `${name} : ${label} à ${t} s`);
-  });
+  }, data);
 });
 
 test('vie privée : aucun vrai nom de projet, aucun montant masqué, prénom seulement si voulu', () => {
@@ -165,6 +169,35 @@ test('PNG : seuls les pixels et leur espace de couleur restent', async () => {
   assert.deepEqual(out, Buffer.concat([sign, chunk('IHDR', 13), chunk('sRGB', 1), chunk('IDAT', 40), chunk('IEND', 0)]));
 });
 
+test('PNG à palette : les aplats sont exacts, une photo est refusée', async () => {
+  const { inflateSync, crc32 } = await import('node:zlib'), W = 300, H = 80, flat = [[217, 119, 87], [16, 163, 127], [19, 19, 17]], px = picture(W, H, (x, y) => flat[(x >> 5) + (y >> 4) & 1 ? 2 : x > 150 ? 1 : 0]);
+  const out = Buffer.concat(await png(px, W, H)), parts = {};
+  for (let at = 8; at < out.length;) { const n = out.readUInt32BE(at), type = out.toString('latin1', at + 4, at + 8); assert.equal(out.readUInt32BE(at + 8 + n), crc32(out.subarray(at + 4, at + 8 + n)), type); parts[type] = out.subarray(at + 8, at + 8 + n); at += 12 + n; }
+  assert.deepEqual(Object.keys(parts), ['IHDR', 'sRGB', 'PLTE', 'IDAT', 'IEND']); assert.deepEqual([parts.IHDR.readUInt32BE(0), parts.IHDR.readUInt32BE(4), parts.IHDR[8], parts.IHDR[9]], [W, H, 8, 3]);
+  const raw = inflateSync(parts.IDAT);
+  for (let y = 0; y < H; y++) { assert.equal(raw[y * (W + 1)], 0); for (let x = 0; x < W; x++) { const c = raw[y * (W + 1) + 1 + x] * 3, i = (y * W + x) * 4; assert.deepEqual([...parts.PLTE.subarray(c, c + 3)], [px[i], px[i + 1], px[i + 2]]); } }
+  let s = 7; const noise = picture(256, 128, () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return [s >> 8 & 255, s >> 16 & 255, s >> 20 & 255]; });
+  assert.equal(await png(noise, 256, 128), null);
+});
+
+test('cadran, duel et romans : les chiffres annoncés sont ceux des données', () => {
+  const F = facts(CASES.mois), p = peak(F.clock);
+  assert.equal(p.best.hour, 9); assert.ok(Math.abs(p.share - 0.6) < 1e-9 && Math.abs(p.night - 0.1) < 1e-9);
+  const d = duel(F, 40), all = d.rows.reduce((n, r) => n + r.a + r.b, 0);
+  assert.equal(d.a.name, 'Claude'); assert.ok(d.part > 50 && Math.abs(all - F.total) < 1e-6); assert.equal(duel(F, 40).rows.length, 30);
+  assert.deepEqual([...F.models[0]].slice(0, 1).concat(F.models.map((m) => m[2])), ['Claude Opus 5.5', 's-claude', 's-codex']);
+  for (const n of [10, 91, 250, 18844, 5e6]) assert.ok(n / perBook(n) <= 90 && (n < 90 || n / perBook(n) >= 24), `${n}`);
+  for (const [n, shelves] of [[1, 1], [7, 2], [38, 3], [90, 3]]) for (const b of shelve(n, shelves, 584)) assert.ok(b.shelf < shelves && b.x >= 0 && b.x + b.w <= 584 + 1e-6 && b.w > 0);
+  const ids = (data) => designs(data).map((x) => x.id);
+  assert.ok(!ids(CASES['un seul fournisseur']).includes('duel') && !ids(CASES['presque rien']).includes('romans') && ids(CASES.mois).includes('romans'));
+  assert.ok(spoken(() => scene(DESSINS.find((x) => x.id === 'romans'), CASES.mois).paint(context(), 6)).includes(Math.round(F.rawTokens / ROMAN).toLocaleString('fr-FR').replace(/\s/g, '')));
+});
+
+test('une couche fixe se dessine sur son propre canvas', () => {
+  // Sinon elle n'apparaît que sur la première image du film.
+  every((d, o, label) => { const s = scene(d, CASES.mois, o); let n = 0; const count = () => { n = 0; const g = context(); return new Proxy(g, { get: (t, k) => (k === 'fill' ? () => { n++; } : t[k]), set: (t, k, v) => { t[k] = v; return true; } }); }; s.paint(count(), 5); const first = n; s.paint(count(), 5); assert.equal(n, first, label); });
+});
+
 function unlzw(data, min = 8) {
   const out = []; let size = min + 1, bits = 0, held = 0, table, before = null; const reset = () => { table = Array.from({ length: 258 }, (_, i) => (i < 256 ? [i] : [])); size = 9; before = null; }; reset();
   for (const byte of data) { held |= byte << bits; bits += 8;
@@ -235,7 +268,7 @@ test('l’image focus : seulement avec Promethee, aux bonnes heures, sans titre 
   const sessions = [{ id: 'b', task, start: at(1, 14), end: at(1, 16), seconds: 6600 }, { id: 'a', task, start: at(1, 9), end: +new Date(2026, 0, 1, 10, 30), seconds: 4800 }];
   const spread = (days) => Array.from({ length: days }, (_, i) => ({ date: '', seconds: i % 3 ? 5000 : 0 }));
   const one = { ...usage({ days: 1 }), focus: { totals, sessions, daily: [{ date: '', seconds: 11400 }] } }, month = { ...usage(), focus: { totals, sessions, daily: spread(30) } };
-  const parse = (d) => { d.main.range.from = d.main.range.to = '2026-01-01'; return d; }; parse(one);
+  const parse = (d) => { d.main.range.from = d.main.range.to = '2026-01-01'; d.main.heatmap = [[3, 9, d.main.totals.cost]]; return d; }; parse(one);
   assert.ok(!designs(usage()).some((d) => d.id === 'focus'));
   assert.ok(!designs({ ...usage(), focus: { totals: { ...totals, seconds: 0 }, sessions: [], daily: spread(30) } }).some((d) => d.id === 'focus'));
   assert.deepEqual(facts(one).focus.spans, [[14, 16], [9, 10.5]]);

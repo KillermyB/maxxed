@@ -86,7 +86,7 @@ function plot(host, daily, names, onPick, onSize) {
 }
 
 const table = (rows) => h('div', { class: 'tableau-defile', tabindex: 0, role: 'region', 'aria-label': 'Focus dans le temps' }, h('table', { class: 'tableau' },
-  h('thead', null, h('tr', null, [{ jour: 'Jour', semaine: 'Semaine', mois: 'Mois' }[rows.step], 'Focus', 'Tokens pendant ce temps', 'Par heure', 'En tout'].map((x) => h('th', null, x)))),
+  h('thead', null, h('tr', null, [{ jour: 'Jour', semaine: 'Semaine', mois: 'Mois' }[rows.step], 'Focus', 'Tokens pendant ce temps', 'Par heure', 'En tout'].map((x) => h('th', { scope: 'col' }, x)))),
   h('tbody', null, rows.toReversed().map((d) => h('tr', null, h('th', { scope: 'row' }, d.from === d.to ? f.dayYear(d.from) : spanLabel(d)), [d.seconds ? hours(d.seconds) : '–', d.seconds ? f.cost(d.cost) : '–', d.perHour != null ? hourly(d.perHour) : '–', f.cost(d.dayCost)].map((x) => h('td', null, x)))))));
 
 /** Une ligne de plus dans la bulle du grand graphique. */

@@ -13,9 +13,11 @@
 .partage-lire[hidden] { display: none; }
 .partage-fichier { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--sourdine); font: 400 12px/18px var(--donnees); }
 
-.partage-dessins { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 10px; }
-.partage .partage-dessins { margin-top: 12px; }
-.partage-dessins label { cursor: pointer; }
+/* Une seule rangée qui défile : le bout de la septième vignette dit qu'il y en a d'autres. La marge laisse la place du contour choisi. */
+.partage-dessins { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 6 * 10px) / 6.4); gap: 10px; overflow-x: auto; scroll-padding-inline: 5px; scrollbar-width: none; }
+.partage-dessins::-webkit-scrollbar { display: none; }
+.partage .partage-dessins { margin: 7px -5px 0; padding: 5px 5px 2px; }
+.partage-dessins label { position: relative; cursor: pointer; }
 .partage-dessins input { position: absolute; opacity: 0; pointer-events: none; }
 .partage-dessins canvas { display: block; width: 100%; height: auto; border-radius: 7px; box-shadow: 0 0 0 1px var(--filet); transition: box-shadow 180ms ease, transform 140ms var(--sortie); }
 .partage-dessins span { display: block; margin-top: 7px; color: var(--sourdine); font-size: 12px; font-weight: 500; text-align: center; transition: color 180ms ease; }
@@ -59,6 +61,6 @@
 }
 @media (max-width: 560px) {
   .partage.fiche-corps { padding: 22px 18px 18px; }
-  .partage-dessins { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
+  .partage-dessins { grid-auto-columns: calc((100% - 3 * 10px) / 3.3); }
   .partage-fin { margin: 0 -18px -18px; padding-inline: 18px; }
 }
