@@ -3,7 +3,7 @@ name: Windows
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'windows*']
+    branches: [main, 'windows*', '!windows-solide']
 permissions:
   contents: read
 jobs:
