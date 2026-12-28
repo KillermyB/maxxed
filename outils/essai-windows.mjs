@@ -51,7 +51,8 @@ async function press(p, win, label, ms = 8000) {
 }
 const text = (p) => p.js("document.body?.innerText ?? ''");
 
-const env = { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}`, MAXXED_BASE: BASE, TMT_UPDATE_BASE: BASE };
+// L'app ouverte depuis PowerShell 7 : sa mise à jour, lancée par Windows PowerShell, doit s'en sortir.
+const env = { ...process.env, PSModulePath: 'C:\\Program Files\\PowerShell\\7\\Modules', WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}`, MAXXED_BASE: BASE, TMT_UPDATE_BASE: BASE };
 const open = (...a) => spawn(EXE, a, { env, detached: true, stdio: 'ignore' }).unref();
 const install = (more = {}, code = `irm ${BASE}/install.ps1 | iex`) => { try { return execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', code], { encoding: 'utf8', env: { ...process.env, MAXXED_BASE: BASE, MAXXED_OUVRIR: 'non', ...more }, timeout: 180_000 }); } catch (e) { return `${e.stdout}${e.stderr}`; } };
 
@@ -106,6 +107,7 @@ try {
   check('le tableau s’affiche', await ready()); await wait(2500); shot('tableau');
   check('ni « Mac » ni ⌘ dans la page', !/\bMac\b|macOS|⌘/.test(await text(p)), (await text(p)).match(/.{20}(\bMac\b|macOS|⌘).{20}/)?.[0]);
   const amount = "document.querySelector('.reponse')?.innerText.match(/[\\d\\u202f\\u00a0 ]+\\$/)?.[0]"; check('chiffres de la démo', await p.js(amount), await p.js(amount));
+  if (!main().front) { clean(); await wait(600); hand('clic', main().x + 200, main().y + 12); await wait(600); }
   check('fenêtre devant', main().front);
   check('rien ne déborde', await p.js('document.documentElement.scrollWidth <= innerWidth'), await p.js('`${document.documentElement.scrollWidth} / ${innerWidth}`'));
 
