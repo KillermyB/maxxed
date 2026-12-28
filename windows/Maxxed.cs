@@ -30,14 +30,15 @@ namespace Maxxed
         public static bool Again;
 
         [STAThread]
-        static void Main(string[] args)
+        static int Main(string[] args)
         {
+            if (args.Contains("--installer")) return Install();
             using (var open = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Maxxed-ouvrir"))
             using (var quit = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Maxxed-quitter"))
             using (var one = new Mutex(true, @"Local\Maxxed", out var first))
             {
                 // Une seule app à la fois : la deuxième montre la fenêtre de la première.
-                if (!first) { Native.AllowSetForegroundWindow(-1); open.Set(); return; }
+                if (!first) { Native.AllowSetForegroundWindow(-1); open.Set(); return 0; }
                 quit.Reset();
                 // Pas dans le dossier de l'app : une mise à jour doit pouvoir le renommer.
                 Directory.SetCurrentDirectory(Environment.SystemDirectory);
@@ -51,6 +52,24 @@ namespace Maxxed
                 one.ReleaseMutex();
             }
             if (Again) Process.Start(new ProcessStartInfo(Application.ExecutablePath) { UseShellExecute = true });
+            return 0;
+        }
+
+        /// <summary>Maxxed.exe --installer : range l'app à sa place depuis son dossier décompressé, sans fenêtre ni téléchargement. C'est ce que lance winget (windows/winget.mjs).</summary>
+        static int Install()
+        {
+            var info = Script(Path.Combine(Home, "install.ps1"));
+            info.EnvironmentVariables["MAXXED_DOSSIER"] = Home;
+            info.EnvironmentVariables["MAXXED_OUVRIR"] = "rouvrir";
+            info.EnvironmentVariables["MAXXED_LANGUE"] = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fr" ? "fr" : "en";
+            using (var p = Process.Start(info)) { p.WaitForExit(); return p.ExitCode; }
+        }
+        /// <summary>install.ps1, lancé sans fenêtre par le PowerShell de Windows.</summary>
+        public static ProcessStartInfo Script(string path)
+        {
+            var info = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"), "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + path + "\"") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetTempPath() };
+            info.EnvironmentVariables.Remove("PSModulePath"); // Celui de PowerShell 7, s'il a ouvert l'app, cache ses propres commandes à Windows PowerShell.
+            return info;
         }
     }
 
@@ -146,9 +165,7 @@ namespace Maxxed
             var script = Path.Combine(Path.GetTempPath(), "maxxed-maj.ps1");
             File.Copy(Path.Combine(Program.Home, "install.ps1"), script, true);
             File.WriteAllText(Journal, "");
-            var shell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
-            var info = new ProcessStartInfo(shell, "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + script + "\"") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetTempPath() };
-            info.EnvironmentVariables.Remove("PSModulePath"); // Celui de PowerShell 7, s'il a ouvert l'app, cache ses propres commandes à Windows PowerShell.
+            var info = Program.Script(script);
             info.EnvironmentVariables["MAXXED_APP"] = "oui";
             info.EnvironmentVariables["MAXXED_FORCER"] = again ? "oui" : "non";
             info.EnvironmentVariables["MAXXED_LANGUE"] = Words.Say("fr", "en");
@@ -183,16 +200,18 @@ namespace Maxxed
     /// <summary>Une question ou une panne, aux couleurs de l'app.</summary>
     sealed class Notice : Form
     {
-        Notice(string title, string text, string[] buttons, bool dark)
+        Notice(Screen screen, string title, string text, string[] buttons, bool dark)
         {
-            var k = DeviceDpi / 96f;
-            Font = SystemFonts.MessageBoxFont;
-            (Text, FormBorderStyle, MaximizeBox, MinimizeBox, ShowInTaskbar, StartPosition) = ("Maxxed", FormBorderStyle.FixedDialog, false, false, false, FormStartPosition.CenterParent);
+            // Mesurée pour l'écran où elle s'ouvre : DeviceDpi et les polices de Windows restent à l'échelle du démarrage de l'app.
+            var k = (float)Native.Scale(screen);
+            Font = Native.Scaled(SystemFonts.MessageBoxFont, k);
+            (Text, FormBorderStyle, MaximizeBox, MinimizeBox, ShowInTaskbar, StartPosition) = ("Maxxed", FormBorderStyle.FixedDialog, false, false, false, FormStartPosition.Manual);
+            Location = new Point(screen.WorkingArea.Left + screen.WorkingArea.Width / 2, screen.WorkingArea.Top + screen.WorkingArea.Height / 2);
             (BackColor, ForeColor) = (Theme.Paper(dark), Theme.Ink(dark));
             (AutoSize, AutoSizeMode, Padding) = (true, AutoSizeMode.GrowAndShrink, new Padding((int)(22 * k)));
-            var stack = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 1 };
+            var stack = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 1, Location = new Point((int)(22 * k), (int)(22 * k)) };
             var width = new Size((int)(420 * k), 0);
-            stack.Controls.Add(new Label { Text = title, AutoSize = true, MaximumSize = width, Font = new Font(Font.FontFamily, Font.Size * 1.25f, FontStyle.Bold), Margin = new Padding(0, 0, 0, (int)(8 * k)), UseMnemonic = false });
+            stack.Controls.Add(new Label { Text = title, AutoSize = true, MaximumSize = width, Font = new Font(Font.FontFamily, Font.Size * 1.25f, FontStyle.Bold, GraphicsUnit.Pixel), Margin = new Padding(0, 0, 0, (int)(8 * k)), UseMnemonic = false });
             if (text != "") stack.Controls.Add(new Label { Text = text, AutoSize = true, MaximumSize = width, UseMnemonic = false });
             var row = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Anchor = AnchorStyles.Right, Margin = new Padding(0, (int)(18 * k), 0, 0), WrapContents = false };
             for (var i = 0; i < buttons.Length; i++)
@@ -210,9 +229,16 @@ namespace Maxxed
         }
         public static DialogResult Ask(IWin32Window owner, string title, string text, bool dark, params string[] buttons)
         {
-            using (var n = new Notice(title, text, buttons, dark))
+            var form = owner as Form;
+            var screen = form == null ? Screen.PrimaryScreen : Screen.FromControl(form);
+            using (var n = new Notice(screen, title, text, buttons, dark))
             {
-                if (owner == null) { n.StartPosition = FormStartPosition.CenterScreen; n.ShowInTaskbar = true; n.TopMost = true; }
+                n.Load += (_, __) =>
+                {
+                    Rectangle area = screen.WorkingArea, about = form == null || form.WindowState == FormWindowState.Minimized ? area : form.Bounds;
+                    n.Location = new Point(Math.Max(area.Left, Math.Min(about.Left + (about.Width - n.Width) / 2, area.Right - n.Width)), Math.Max(area.Top, Math.Min(about.Top + (about.Height - n.Height) / 2, area.Bottom - n.Height)));
+                };
+                if (owner == null) { n.ShowInTaskbar = true; n.TopMost = true; }
                 return n.ShowDialog(owner);
             }
         }
@@ -229,12 +255,40 @@ namespace Maxxed
         public static bool TaskbarDark => !Light("SystemUsesLightTheme");
     }
 
+    /// <summary>Les écrans changent pendant que l'app tourne : échelle, écran débranché, bureau à distance. Une place notée hier doit tenir dans l'écran d'aujourd'hui.</summary>
+    static class Screens
+    {
+        /// <summary>La même place, à l'échelle de son écran et sans en dépasser. scale : l'échelle quand elle a été notée, 0 si c'est celle de maintenant.</summary>
+        public static Rectangle Fit(Rectangle r, double scale)
+        {
+            var screen = Screen.FromRectangle(r);
+            var area = screen.WorkingArea;
+            double k = Native.Scale(screen), z = scale > 0 ? k / scale : 1;
+            var rim = (int)(8 * k); // le bord invisible d'une fenêtre, qui dépasse quand elle est collée à un côté
+            var size = new Size(Math.Min((int)Math.Round(r.Width * z), area.Width + 2 * rim), Math.Min((int)Math.Round(r.Height * z), area.Height + rim));
+            if (!area.IntersectsWith(r)) return Middle(area, size);
+            return new Rectangle(new Point(Math.Max(area.Left - rim, Math.Min(r.X, area.Right + rim - size.Width)), Math.Max(area.Top, Math.Min(r.Y, area.Bottom + rim - size.Height))), size);
+        }
+        public static Rectangle Middle(Rectangle area, Size size)
+        {
+            size = new Size(Math.Min(size.Width, area.Width), Math.Min(size.Height, area.Height));
+            return new Rectangle(area.Left + (area.Width - size.Width) / 2, area.Top + (area.Height - size.Height) / 2, size.Width, size.Height);
+        }
+        /// <summary>La plus petite fenêtre utile, sans jamais demander plus que l'écran.</summary>
+        public static Size Least(Rectangle place)
+        {
+            var screen = Screen.FromRectangle(place);
+            var k = Native.Scale(screen);
+            return new Size(Math.Min((int)(496 * k), screen.WorkingArea.Width), Math.Min((int)(600 * k), screen.WorkingArea.Height));
+        }
+    }
+
     /// <summary>Le widget : une petite fenêtre sans cadre, au coin de l'horloge. Un clic ailleurs la ferme.</summary>
     sealed class Widget : Form
     {
         public readonly WebView2 Web = new WebView2 { Dock = DockStyle.Fill };
         double height = 462;
-        DateTime closed;
+        readonly Stopwatch closed = new Stopwatch(); // pas l'heure du PC : elle recule parfois, au réveil ou à la main
         public Widget()
         {
             (FormBorderStyle, ShowInTaskbar, TopMost, StartPosition, AutoScaleMode, Text) = (FormBorderStyle.None, false, true, FormStartPosition.Manual, AutoScaleMode.None, "Maxxed, widget");
@@ -242,16 +296,19 @@ namespace Maxxed
             Controls.Add(Web);
             ActiveControl = Web; // sinon Windows cherche un premier bouton à cercler
             Deactivate += (_, __) => Dismiss();
+            DpiChanged += (_, __) => BeginInvoke((Action)Replace);
         }
+        /// <summary>L'écran a changé sous le widget ouvert.</summary>
+        public void Replace() { if (Visible) Place(); }
         protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x80; p.ClassStyle |= 0x20000; return p; } } // hors d'Alt+Tab, avec une ombre
         /// <summary>Le clic sur l'icône retire d'abord le focus au widget : sans ce délai il se rouvrirait aussitôt.</summary>
-        public bool JustClosed => (DateTime.UtcNow - closed).TotalMilliseconds < 300;
-        public void Tall(double css) { height = css; if (Visible) Place(); }
+        public bool JustClosed => closed.IsRunning && closed.ElapsedMilliseconds < 300;
+        public void Tall(double css) { height = css; Replace(); }
         void Place()
         {
             var screen = Screen.PrimaryScreen;
             var area = screen.WorkingArea;
-            double k = Native.Scale(screen, this), gap = 12 * k;
+            double k = Native.Scale(screen), gap = 12 * k;
             var size = new Size((int)Math.Round(320 * k) + 2, Math.Min((int)Math.Round(height * k) + 2, area.Height - (int)(2 * gap)));
             var top = area.Top > screen.Bounds.Top ? area.Top + (int)gap : area.Bottom - size.Height - (int)gap;
             Bounds = new Rectangle(new Point(area.Left > screen.Bounds.Left ? area.Left + (int)gap : area.Right - size.Width - (int)gap, top), size);
@@ -268,7 +325,7 @@ namespace Maxxed
         public void Dismiss()
         {
             if (!Visible) return;
-            closed = DateTime.UtcNow;
+            closed.Restart();
             Hide();
             Web.CoreWebView2?.ExecuteScriptAsync("window.regarde = false; document.activeElement?.blur()");
         }
@@ -286,6 +343,7 @@ namespace Maxxed
         readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
         readonly System.Windows.Forms.Timer minute = new System.Windows.Forms.Timer { Interval = 60_000 };
         readonly List<string> pending = new List<string>();
+        readonly HashSet<string> warned = new HashSet<string>();
         CoreWebView2Environment environment;
         Uri origin;
         string theme = "clair";
@@ -295,22 +353,22 @@ namespace Maxxed
 
         public Shell(bool quiet)
         {
-            var k = DeviceDpi / 96.0;
             (Text, AutoScaleMode, KeyPreview, StartPosition) = ("Maxxed", AutoScaleMode.None, true, FormStartPosition.Manual);
             using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Maxxed.ico")) Icon = new Icon(s);
-            MinimumSize = new Size((int)(496 * k), (int)(600 * k));
-            var area = Screen.PrimaryScreen.WorkingArea;
-            var size = new Size(Math.Min((int)(1296 * k), area.Width), Math.Min((int)(900 * k), area.Height));
-            Bounds = new Rectangle(area.Left + (area.Width - size.Width) / 2, area.Top + (area.Height - size.Height) / 2, size.Width, size.Height);
+            var k = Native.Scale(Screen.PrimaryScreen);
+            Bounds = Screens.Middle(Screen.PrimaryScreen.WorkingArea, new Size((int)(1296 * k), (int)(900 * k)));
             Recall();
+            MinimumSize = Screens.Least(Bounds);
             Controls.Add(web);
             Dress();
             _ = Handle; // la fenêtre existe sans se montrer : le raccourci et les messages ont besoin d'elle
             Native.RegisterHotKey(Handle, 1, 0x4003, 'T'); // Ctrl+Alt+T, sans répétition
             Resize += (_, __) => TellVisible();
-            DpiChanged += (_, e) => MinimumSize = new Size((int)(496 * e.DeviceDpiNew / 96.0), (int)(600 * e.DeviceDpiNew / 96.0));
+            DpiChanged += (_, e) => { MinimumSize = Screens.Least(e.SuggestedRectangle); Later(Settle); };
+            SystemEvents.DisplaySettingsChanged += Rearranged;
             SystemEvents.UserPreferenceChanged += Repaint;
             SystemEvents.SessionEnding += Ending;
+            Native.RegisterSuspendResumeNotification(Handle, 0);
             BuildMenu();
             BuildTray();
             engine.Ready += url => Later(() => { origin = url; Fill(); });
@@ -446,6 +504,7 @@ namespace Maxxed
         public void Reveal()
         {
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            Settle(); // cachée, elle a pu rester sur un écran débranché
             Show();
             Native.SetForegroundWindow(Handle);
             Activate();
@@ -465,9 +524,12 @@ namespace Maxxed
             widget.Web.CoreWebView2.ExecuteScriptAsync("window.ouvre?.()");
             Refresh(null);
         }
+        double menuScale;
         void BuildMenu()
         {
-            var menu = new ContextMenuStrip { ShowImageMargin = false };
+            // Windows garde au menu la taille de son premier affichage : sa police suit l'écran principal, celui de l'horloge.
+            menuScale = Native.Scale(Screen.PrimaryScreen);
+            var menu = new ContextMenuStrip { ShowImageMargin = false, Font = Native.Scaled(SystemFonts.MenuFont, menuScale) };
             void Add(string label, Action what, string keys = null) => menu.Items.Add(new ToolStripMenuItem(label, null, (_, __) => what()) { ShortcutKeyDisplayString = keys });
             Add(Words.Say("Ouvrir Maxxed", "Open Maxxed"), Reveal);
             menu.Items[0].Font = new Font(menu.Font, FontStyle.Bold);
@@ -488,6 +550,7 @@ namespace Maxxed
             tray.Text = "Maxxed";
             tray.Icon = Glyph();
             tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) Toggle(); };
+            tray.MouseDown += (_, e) => { if (e.Button == MouseButtons.Right && menuScale != Native.Scale(Screen.PrimaryScreen)) BuildMenu(); };
             tray.BalloonTipClicked += (_, __) => Reveal();
             tray.Visible = true;
         }
@@ -502,7 +565,7 @@ namespace Maxxed
         /// <summary>Le jeton rond du logo, réduit à cinq colonnes, clair ou foncé selon la barre des tâches.</summary>
         static Icon Glyph()
         {
-            var n = SystemInformation.SmallIconSize.Width;
+            var n = Native.SmallIcon();
             var k = n / 16f;
             using (var image = new Bitmap(n, n))
             {
@@ -526,7 +589,23 @@ namespace Maxxed
                 try { using (var icon = Icon.FromHandle(handle)) return (Icon)icon.Clone(); } finally { Native.DestroyIcon(handle); }
             }
         }
-        void Repaint(object s, UserPreferenceChangedEventArgs e) { if (e.Category == UserPreferenceCategory.General) Later(() => { Dress(); var old = tray.Icon; tray.Icon = Glyph(); old?.Dispose(); }); }
+        void Redraw() { var old = tray.Icon; tray.Icon = Glyph(); old?.Dispose(); }
+        void Repaint(object s, UserPreferenceChangedEventArgs e) { if (e.Category == UserPreferenceCategory.General) Later(() => { Dress(); Redraw(); }); }
+
+        // --- Écrans et veille ---
+
+        bool dragged;
+        void Rearranged(object s, EventArgs e) => Later(() => { Settle(); widget.Replace(); Redraw(); });
+        /// <summary>Remet la fenêtre dans l'écran s'il a rétréci ou disparu. Jamais pendant que la personne la déplace.</summary>
+        void Settle()
+        {
+            if (dragged || WindowState != FormWindowState.Normal) return;
+            MinimumSize = Screens.Least(Bounds);
+            var place = Screens.Fit(Bounds, 0);
+            if (place != Bounds) Bounds = place;
+        }
+        /// <summary>Le PC sort de veille : l'heure a sauté, les chiffres et l'icône se remettent à jour sans attendre la minute.</summary>
+        void Woke() { Refresh(null); TellVisible(); Rearranged(null, null); }
         void Ending(object s, SessionEndingEventArgs e) => leaving = true;
 
         /// <summary>La page choisit clair, sombre ou « comme Windows » ; la barre de titre et le widget suivent.</summary>
@@ -593,8 +672,18 @@ namespace Maxxed
                 if (top != null) line += "\nQuota " + (top["provider"] as string == "anthropic" ? "Claude" : top["provider"] as string == "openai" ? "ChatGPT" : "Gemini") + Words.Say(" à ", " at ") + Math.Round(Number(top, "used")) + Words.Say(" %", "%");
                 line = Words.Say("Aujourd'hui : ", "Today: ") + line;
                 tray.Text = line.Length > 63 ? line.Substring(0, 63) : line;
+                await Warn();
             }
             catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException || e is KeyNotFoundException) { /* le service redémarre : la minute suivante le dira */ }
+        }
+
+        /// <summary>Une alerte de quota. Le service dit quoi annoncer, une fois par seuil et par semaine ; une à la fois, car Windows remplace la précédente.</summary>
+        async Task Warn()
+        {
+            if (!(((object[])await Fetch("/api/alertes")).FirstOrDefault() is Dictionary<string, object> alert)) return;
+            var id = (string)alert["id"];
+            if (warned.Add(id)) tray.ShowBalloonTip(10_000, (string)alert["title"], (string)alert["text"], ToolTipIcon.None);
+            using (var body = new StringContent(Json.Serialize(new { id }), Encoding.UTF8, "application/json")) (await http.PostAsync(new Uri(origin, "/api/alertes"), body)).Dispose();
         }
 
         // --- Fermer, quitter, tomber en panne ---
@@ -621,6 +710,7 @@ namespace Maxxed
             tray.Visible = false;
             SystemEvents.UserPreferenceChanged -= Repaint;
             SystemEvents.SessionEnding -= Ending;
+            SystemEvents.DisplaySettingsChanged -= Rearranged;
             Native.UnregisterHotKey(Handle, 1);
             engine.Stop();
             Hide(); widget.Hide();
@@ -649,7 +739,8 @@ namespace Maxxed
                 Words.English = m.Length > 3 && m[3] == "en";
                 var n = m[0].Split(' ').Select(int.Parse).ToArray();
                 var r = new Rectangle(n[0], n[1], n[2], n[3]);
-                if (Screen.AllScreens.Any(s => { var i = Rectangle.Intersect(s.WorkingArea, r); return i.Width > 200 && i.Height > 100; })) { Bounds = r; if (n[4] == 1) WindowState = FormWindowState.Maximized; }
+                Bounds = Screens.Fit(r, n.Length > 5 ? n[5] / 96.0 : 0);
+                if (n[4] == 1) WindowState = FormWindowState.Maximized;
                 (theme, told) = (m[1], m[2] == "dit");
             }
             catch (Exception e) when (e is IOException || e is IndexOutOfRangeException || e is FormatException || e is OverflowException) { /* première ouverture */ }
@@ -657,12 +748,14 @@ namespace Maxxed
         void Remember()
         {
             var r = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
-            try { File.WriteAllLines(Memory, new[] { r.X + " " + r.Y + " " + r.Width + " " + r.Height + " " + (WindowState == FormWindowState.Maximized ? 1 : 0), theme, told ? "dit" : "", Words.Say("fr", "en") }); } catch (IOException) { /* la fenêtre reprendra sa place d'origine */ }
+            try { File.WriteAllLines(Memory, new[] { r.X + " " + r.Y + " " + r.Width + " " + r.Height + " " + (WindowState == FormWindowState.Maximized ? 1 : 0) + " " + Math.Round(Native.Scale(Screen.FromRectangle(r)) * 96), theme, told ? "dit" : "", Words.Say("fr", "en") }); } catch (IOException) { /* la fenêtre reprendra sa place d'origine */ }
         }
 
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == 0x0312) Toggle(); // WM_HOTKEY
+            else if (m.Msg == 0x0218 && (int)m.WParam == 0x12) Later(Woke); // WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC
+            else if (m.Msg == 0x0231 || m.Msg == 0x0232) dragged = m.Msg == 0x0231; // WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE
             base.WndProc(ref m);
         }
     }
@@ -704,9 +797,16 @@ namespace Maxxed
         [DllImport("kernel32.dll")] static extern bool SetInformationJobObject(IntPtr job, int kind, IntPtr info, uint size);
         [DllImport("kernel32.dll")] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
 
-        /// <summary>Échelle de l'écran où le widget va s'ouvrir, avant qu'il y soit.</summary>
-        public static double Scale(Screen screen, Control fallback) =>
-            GetDpiForMonitor(MonitorFromPoint(new Point(screen.Bounds.Left + 1, screen.Bounds.Top + 1), 2), 0, out var x, out _) == 0 ? x / 96.0 : fallback.DeviceDpi / 96.0;
+        [DllImport("user32.dll")] static extern int GetSystemMetricsForDpi(int name, uint dpi);
+        [DllImport("user32.dll")] public static extern IntPtr RegisterSuspendResumeNotification(IntPtr window, int kind);
+
+        /// <summary>Échelle d'un écran en ce moment : 1,5 pour 150 %.</summary>
+        public static double Scale(Screen screen) =>
+            GetDpiForMonitor(MonitorFromPoint(new Point(screen.Bounds.Left + 1, screen.Bounds.Top + 1), 2), 0, out var x, out _) == 0 ? x / 96.0 : 1;
+        /// <summary>Une police de Windows, à l'échelle d'un écran.</summary>
+        public static Font Scaled(Font font, double scale) => new Font(font.FontFamily, (float)(font.SizeInPoints * 96 / 72 * scale), GraphicsUnit.Pixel);
+        /// <summary>Côté d'une icône près de l'horloge, à l'échelle de l'écran principal.</summary>
+        public static int SmallIcon() => GetSystemMetricsForDpi(49, (uint)Math.Round(Scale(Screen.PrimaryScreen) * 96));
 
         /// <summary>Barre de titre claire ou sombre, de la couleur de la page, et coins ronds pour le widget. Un Windows plus ancien ignore ce qu'il ne connaît pas.</summary>
         public static void Dress(IntPtr window, bool dark, Color paper, Color? line)

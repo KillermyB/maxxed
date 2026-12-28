@@ -3,6 +3,7 @@
 # Rien ne demande les droits d'administrateur : l'app va dans ton dossier personnel.
 # Pour l'essayer sans GitHub : MAXXED_BASE (adresse des versions), MAXXED_DEST (dossier de l'app), MAXXED_OUVRIR=non.
 # En anglais : MAXXED_LANGUE=en. Chaque phrase est écrite dans les deux langues, côte à côte ; l'app lit leurs premiers mots.
+# Depuis un dossier déjà décompressé, sans rien télécharger : MAXXED_DOSSIER (c'est ce que fait « Maxxed.exe --installer », pour winget), et MAXXED_OUVRIR=rouvrir n'ouvre l'app que si elle l'était.
 # Le bouton « Installer » de l'app lance ce même fichier, avec MAXXED_APP=oui ; MAXXED_FORCER=oui remet la version déjà en place.
 # Désinstaller : Paramètres, Applications, Maxxed. Les données restent dans %LOCALAPPDATA%\Maxxed.
 param([switch]$Retirer)
@@ -26,7 +27,7 @@ function Installer-Maxxed([bool]$Retirer) {
   function Version($chemin) { if (Test-Path -LiteralPath $chemin) { ([Version](Get-Item -LiteralPath $chemin).VersionInfo.FileVersion).ToString(3) } }
   # Les programmes ouverts depuis CE dossier, et eux seuls.
   function Ouverts { @(Get-Process -Name Maxxed, node -ErrorAction SilentlyContinue | Where-Object { try { $_.Path -and $_.Path.StartsWith("$dest\", 'OrdinalIgnoreCase') } catch { $false } }) }
-  function Ouvrir { if ($env:MAXXED_OUVRIR -ne 'non') { Start-Process -FilePath $exe -WorkingDirectory $env:USERPROFILE } }
+  function Ouvrir { if ($env:MAXXED_OUVRIR -ne 'non' -and ($env:MAXXED_OUVRIR -ne 'rouvrir' -or $fermee)) { Start-Process -FilePath $exe -WorkingDirectory $env:USERPROFILE } }
   function Quitter {
     if (-not (Ouverts)) { return $false }
     Dire 'Maxxed est ouvert : je lui demande de quitter.' "Maxxed is open: asking it to quit."
@@ -89,24 +90,29 @@ function Installer-Maxxed([bool]$Retirer) {
 
     $tmp = Join-Path $parent ('.Maxxed.' + [Guid]::NewGuid().ToString('N').Substring(0, 6))
     try { [void](New-Item -ItemType Directory -Path $tmp); (Get-Item -LiteralPath $tmp -Force).Attributes = 'Directory, Hidden' } catch { $tmp = $null; Stop "impossible d'écrire dans $parent." "can't write to $parent." }
-    $sommes = Join-Path $tmp 'SHA256SUMS'
-    try { Charger "$base/latest/download/SHA256SUMS" $sommes } catch { Stop 'impossible de lire la dernière version. Vérifie ta connexion, puis réessaie.' "can't read the latest version. Check your connection, then try again." }
-    $ligne = [regex]::Match([IO.File]::ReadAllText($sommes), '(?m)^([0-9a-f]{64})  (Maxxed-(\d+\.\d+\.\d+)-win-x64\.zip)\r?$')
-    if (-not $ligne.Success) { Stop "pas d'app pour Windows dans la dernière version." "no app for Windows in the latest version." }
-    $somme = $ligne.Groups[1].Value; $zip = $ligne.Groups[2].Value; $version = $ligne.Groups[3].Value
-
     $ancienne = Version $exe
-    if ($env:MAXXED_FORCER -ne 'oui' -and $ancienne -eq $version) { Dire "Maxxed $version est déjà à jour." "Maxxed $version is already up to date."; Effacer $tmp; Ouvrir; return 0 }
-
-    Dire "Téléchargement de Maxxed $version" "Downloading Maxxed $version"
-    $archive = Join-Path $tmp $zip
-    try { Charger "$base/download/v$version/$zip" $archive } catch { Stop "téléchargement interrompu. Rien n'a changé, réessaie." "download interrupted. Nothing changed, try again." }
-    # Par .NET : lancé depuis PowerShell 7, Windows PowerShell hérite de ses modules et ne trouve plus Get-FileHash.
-    $flux = [IO.File]::OpenRead($archive); try { $lue = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($flux)).Replace('-', '') } finally { $flux.Dispose() }
-    if ($lue -ne $somme) { Stop "fichier refusé, sa somme SHA-256 est différente. Rien n'a changé, réessaie." "file rejected, its SHA-256 checksum doesn't match. Nothing changed, try again." }
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
     $neuve = Join-Path $tmp 'Maxxed'
-    try { [IO.Compression.ZipFile]::ExtractToDirectory($archive, $tmp) } catch { Stop "archive abîmée. Rien n'a changé." "damaged archive. Nothing changed." }
+    if ($env:MAXXED_DOSSIER) {
+      $source = $env:MAXXED_DOSSIER.TrimEnd('\')
+      if ($source -eq $dest.TrimEnd('\')) { Dire "Maxxed est déjà à sa place." "Maxxed is already in place."; Effacer $tmp; return 0 }
+      $version = Version (Join-Path $source 'Maxxed.exe')
+      try { Copy-Item -LiteralPath $source -Destination $neuve -Recurse -Force } catch { Stop "copie impossible depuis $source. Rien n'a changé." "can't copy from $source. Nothing changed." }
+    } else {
+      $sommes = Join-Path $tmp 'SHA256SUMS'
+      try { Charger "$base/latest/download/SHA256SUMS" $sommes } catch { Stop 'impossible de lire la dernière version. Vérifie ta connexion, puis réessaie.' "can't read the latest version. Check your connection, then try again." }
+      $ligne = [regex]::Match([IO.File]::ReadAllText($sommes), '(?m)^([0-9a-f]{64})  (Maxxed-(\d+\.\d+\.\d+)-win-x64\.zip)\r?$')
+      if (-not $ligne.Success) { Stop "pas d'app pour Windows dans la dernière version." "no app for Windows in the latest version." }
+      $somme = $ligne.Groups[1].Value; $zip = $ligne.Groups[2].Value; $version = $ligne.Groups[3].Value
+      if ($env:MAXXED_FORCER -ne 'oui' -and $ancienne -eq $version) { Dire "Maxxed $version est déjà à jour." "Maxxed $version is already up to date."; Effacer $tmp; Ouvrir; return 0 }
+      Dire "Téléchargement de Maxxed $version" "Downloading Maxxed $version"
+      $archive = Join-Path $tmp $zip
+      try { Charger "$base/download/v$version/$zip" $archive } catch { Stop "téléchargement interrompu. Rien n'a changé, réessaie." "download interrupted. Nothing changed, try again." }
+      # Par .NET : lancé depuis PowerShell 7, Windows PowerShell hérite de ses modules et ne trouve plus Get-FileHash.
+      $flux = [IO.File]::OpenRead($archive); try { $lue = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($flux)).Replace('-', '') } finally { $flux.Dispose() }
+      if ($lue -ne $somme) { Stop "fichier refusé, sa somme SHA-256 est différente. Rien n'a changé, réessaie." "file rejected, its SHA-256 checksum doesn't match. Nothing changed, try again." }
+      Add-Type -AssemblyName System.IO.Compression.FileSystem
+      try { [IO.Compression.ZipFile]::ExtractToDirectory($archive, $tmp) } catch { Stop "archive abîmée. Rien n'a changé." "damaged archive. Nothing changed." }
+    }
     if ((Version (Join-Path $neuve 'Maxxed.exe')) -ne $version -or -not (Test-Path -LiteralPath (Join-Path $neuve 'node.exe'))) { Stop "archive abîmée. Rien n'a changé." "damaged archive. Nothing changed." }
 
     $fermee = Quitter
@@ -116,8 +122,18 @@ function Installer-Maxxed([bool]$Retirer) {
     try { Deplacer $neuve $dest } catch { Stop "impossible d'installer l'app dans $dest." "can't install the app in $dest." }
 
     # Menu Démarrer, et la ligne de désinstallation dans Paramètres, Applications.
-    $lien = (New-Object -ComObject WScript.Shell).CreateShortcut($menu)
-    $lien.TargetPath = $exe; $lien.WorkingDirectory = $env:USERPROFILE; $lien.Description = Choisir 'Tes tokens Claude et ChatGPT, au tarif API' 'Your Claude and ChatGPT tokens, at API rates'; $lien.Save()
+    $propos = Choisir 'Tes tokens Claude et ChatGPT, au tarif API' 'Your Claude and ChatGPT tokens, at API rates'
+    if ("$exe$menu$env:USERPROFILE" -notmatch '[^\x00-\x7f]') {
+      $lien = (New-Object -ComObject WScript.Shell).CreateShortcut($menu)
+      $lien.TargetPath = $exe; $lien.WorkingDirectory = $env:USERPROFILE; $lien.Description = $propos; $lien.Save()
+    } else {
+      # WScript.Shell perd les lettres absentes de la langue du PC (Łukasz, 李) : l'Explorateur, lui, les garde. Sans raccourci, l'app marche quand même.
+      try {
+        [IO.File]::WriteAllBytes($menu, (New-Object byte[] 0))
+        $lien = (New-Object -ComObject Shell.Application).Namespace((Split-Path $menu)).ParseName('Maxxed.lnk').GetLink
+        $lien.Path = $exe; $lien.WorkingDirectory = $env:USERPROFILE; $lien.Description = $propos; $lien.Save($menu)
+      } catch { Remove-Item -LiteralPath $menu -ErrorAction SilentlyContinue; Dire "Le raccourci du menu Démarrer n'a pas pu être créé. L'app est dans $dest." "The Start menu shortcut couldn't be created. The app is in $dest." }
+    }
     $retrait = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $dest 'install.ps1')`" -Retirer"
     [void](New-Item $fiche -Force)
     $valeurs = @{ DisplayName = 'Maxxed'; DisplayVersion = $version; DisplayIcon = $exe; Publisher = 'Maxxed'; InstallLocation = $dest; UninstallString = $retrait; URLInfoAbout = "https://github.com/$depot" }

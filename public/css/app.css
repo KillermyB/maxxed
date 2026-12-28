@@ -171,7 +171,7 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
 .pied { border-top: 1px solid var(--filet); }
 .lien-pied + .lien-pied { padding-top: 6px; } .lien-pied.neuf { color: var(--encre); font-weight: 500; } .lien-pied.neuf span:last-child { text-decoration: underline; text-underline-offset: 3px; }
 .lien-pied { display: flex; justify-content: space-between; gap: 16px; width: 100%; padding: 14px 0 4px; color: var(--sourdine); font: 400 12px var(--donnees); }
-.brefs { display: flex; justify-content: space-between; gap: 4px 16px; margin: 6px -8px 0; } .brefs > :only-child { margin-left: auto; }
+.brefs { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 6px -8px 0; } .brefs > :only-child { margin-left: auto; }
 .bref { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 8px; border-radius: 4px; color: var(--sourdine); font: 400 12px var(--donnees); text-align: left; } .bref .flamme { width: 14px; height: 14px; flex: none; }
 .insecte { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .coche { flex: none; } .coche circle { fill: var(--vert); } .coche path { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -306,9 +306,7 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 .propositions { margin-top: 10px; }
 
 /* Image à partager */
-.reglages-image { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
 .fiche.large-fiche { width: min(860px, calc(100vw - 32px)); }
-.apercu-image { display: block; width: 100%; height: auto; margin: 16px 0 0; border-radius: 10px; }
 .fiche .actions { margin-top: 18px; } .fiche .actions .pilule { margin: 0; }
 
 /* Sessions */
@@ -452,7 +450,7 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 .bascule input { appearance: none; position: relative; flex: none; width: 40px; height: 24px; margin: 0; border-radius: 12px; background: var(--pale); cursor: pointer; transition: background-color 200ms ease; }
 .bascule input::before { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--fond); transition: transform 220ms var(--sortie); }
 .bascule input:checked { background: var(--encre); } .bascule input:checked::before { transform: translateX(16px); }
-.releve { display: grid; gap: 6px; } .releve + .releve { margin-top: 8px; } .releve .note { max-width: 68ch; padding-left: 52px; text-wrap: pretty; }
+.releve { display: grid; gap: 6px; } .releve + .releve { margin-top: 8px; } .releve .note { max-width: 68ch; padding-left: 52px; text-wrap: pretty; } .releve .actions { padding-left: 52px; } .releve .actions .note { padding: 0; }
 .faits { display: grid; gap: 7px; } .faits div { display: flex; justify-content: space-between; gap: 20px; max-width: 420px; }
 .faits dt { color: var(--sourdine); } .faits dd { text-align: right; font-variant-numeric: tabular-nums; }
 .formulaire > .note { max-width: 68ch; text-wrap: pretty; }
@@ -621,6 +619,3 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after, ::backdrop { transition-duration: 1ms !important; transition-delay: 0s !important; animation: none !important; }
 }
-
-/* L'aperçu laisse toujours les boutons visibles. */
-.apercu-image { width: auto; max-width: 100%; height: auto; max-height: max(200px, calc(100dvh - 330px)); margin-inline: auto; box-shadow: 0 0 0 1px var(--filet); }

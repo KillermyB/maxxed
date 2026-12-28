@@ -11,11 +11,14 @@ import cadran from './cadran.js';
 import duel from './duel.js';
 import modeles from './modeles.js';
 import romans from './romans.js';
+import rang from './rang.js';
+import ville from './ville.js';
+import carte from './carte.js';
 
-export const DESSINS = [multiple, ticket, romans, resume, duel, modeles, egaliseur, jours, cadran, focus];
+export const DESSINS = [rang, ville, carte, multiple, ticket, romans, resume, duel, modeles, egaliseur, jours, cadran, focus];
 /** Ce que chaque dessin raconte. Quatre au plus par thème : la fenêtre les montre tous sans défiler. */
-export const THEMES = [['total', 'Total'], ['outils', 'Outils'], ['rythme', 'Rythme']];
-/** Ceux que ces données permettent : un duel demande deux outils, le focus un compte Promethee relié et du temps de focus sur la période. */
+export const THEMES = [['semaine', 'Semaine'], ['total', 'Total'], ['outils', 'Outils'], ['rythme', 'Rythme']];
+/** Ceux que ces données permettent : les trois bilans de la semaine viennent avec celui du lundi, un duel demande deux outils, le focus un compte Promethee relié et du temps de focus sur la période. */
 export const designs = (data) => { const F = facts(data); return DESSINS.filter((d) => !d.fits || d.fits(F)); };
 
 /** Prépare un dessin : { w, h, length, F, paint(g, t, échelle) }. Le même instant donne toujours la même image. */
@@ -27,8 +30,10 @@ export function scene(design, data, { format = 'large', light = true, amounts = 
     s.use(g, k); g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; s.box(0, 0, w, h, 0, s.C.fond); design.draw(s, F, t); g.setTransform(1, 0, 0, 1, 0, 0);
   } };
 }
-/** Le film part en plein mouvement : certaines messageries prennent la toute première image comme vignette. */
+/** Le dessin part en plein mouvement : à zéro, la page serait vide. */
 export const START = 0.2;
+/** La vidéo : sa toute première image, un soixantième de seconde, est l'image finie. C'est elle que beaucoup de messageries montrent avant la lecture. */
+export const filmTime = (design, t) => (t < 1 / 60 ? design.length : START + t);
 /** La boucle du GIF : l'image finie d'abord (c'est elle qu'on voit quand il ne joue pas), elle se défait, se refait, et tient. Le raccord est exact. */
 const HOLD = 1.3, BACK = 0.5, FAST = 1.25;
 export const loopLength = (design) => HOLD + BACK + (design.ready - START) / FAST + HOLD;

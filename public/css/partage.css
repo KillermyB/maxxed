@@ -1,3 +1,22 @@
+/* Le bilan de la semaine : l'image à partager, une zone par jour, et une ligne qui dit le détail du jour montré. */
+.fiche:has(> .hebdo) { width: min(860px, calc(100vw - 32px)); }
+.hebdo > h2 { margin: 0; padding-right: 40px; outline: none; }
+.hebdo-place { margin-top: 20px; }
+.hebdo-scene { position: relative; margin: 0 auto; border-radius: 12px; box-shadow: 0 0 0 1px var(--filet); }
+.hebdo-scene canvas { display: block; width: 100%; height: 100%; border-radius: inherit; cursor: pointer; }
+/* L'image est toujours sur fond noir : le survol et le focus y sont clairs dans les deux thèmes. */
+.hebdo-scene button { position: absolute; border-radius: 8px; cursor: pointer; transition: background-color 160ms ease, box-shadow 160ms ease; }
+.hebdo-scene button:focus-visible { outline: 2px solid #f2f0e9; outline-offset: 2px; }
+.hebdo-pied { display: flex; align-items: flex-start; gap: 16px; margin-top: 10px; }
+.hebdo-detail { flex: 1; min-width: 0; padding: 6px 0; color: var(--sourdine); font-size: 13px; line-height: 20px; }
+/* L'image vient avec la fenêtre ; la ligne puis les boutons la suivent. */
+.hebdo > .hebdo-pied { animation: pose 420ms var(--sortie) 110ms backwards; }
+.hebdo > .actions { animation: pose 420ms var(--sortie) 180ms backwards; }
+@media (hover: hover) and (pointer: fine) { .hebdo-scene button:hover { background: rgb(255 255 255 / .06); box-shadow: 0 0 0 3px rgb(255 255 255 / .06); } }
+@media (prefers-reduced-motion: reduce) { .hebdo-scene canvas, .hebdo-scene button[data-vide] { cursor: default; } }
+.hebdo-detail b { color: var(--encre); font-weight: 600; }
+.bref .sept { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+
 /* Fenêtre de partage : le dessin à gauche, les réglages à droite. Rien ne bouge de place quand on change de format. */
 .fiche.large-fiche.fiche-partage { width: min(1060px, calc(100vw - 32px)); }
 .partage .note { margin-top: 6px; }

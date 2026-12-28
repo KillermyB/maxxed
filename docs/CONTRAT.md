@@ -124,7 +124,7 @@ Deux lectures (`GET`), faites par `src/updates.js` si `package.json` a un champ 
 - **Ce qui part** : l'adresse, un `User-Agent: Maxxed` identique pour tout le monde, et ce que toute requête montre à GitHub (l'adresse IP). Ni usage, ni nom, ni identifiant, ni version de l'app, ni cookie.
 - **Limites** : dix secondes et 1 Mo par réponse. Un tarif refusé, une panne ou l'absence de réseau laissent les tarifs en place. Un 404 (dépôt privé, aucune version publiée) n'est pas une erreur.
 - **Couper** : le réglage `updates: false`. Plus aucune requête ne part sans un clic ; les tarifs déjà reçus restent.
-- **Installer** : dans l'app Mac, le bouton lance `install.sh`, livré dans l'app, le même que la commande du Terminal. Il lit `SHA256SUMS` et l'archive sur GitHub, vérifie la somme et la signature, ferme l'app, l'échange et la rouvre ; en cas d'échec, l'ancienne revient. Le journal est dans le dossier temporaire du Mac (`maxxed-maj.log`), effacé ensuite. L'app Mac répond à la page par `webkit.messageHandlers.mac` (`public/js/mac.js`), seulement à la page de son propre service.
+- **Installer** : dans l'app Mac, le bouton lance `install.sh`, livré dans l'app, le même que la commande du Terminal. Il lit `SHA256SUMS` et l'archive sur GitHub, vérifie la somme et la signature, ferme l'app, l'échange et la rouvre ; en cas d'échec, l'ancienne revient. Le journal est dans le dossier temporaire du Mac (`maxxed-maj.log`), effacé ensuite. L'app Mac répond à la page par `webkit.messageHandlers.mac` (`public/js/mac.js`), seulement à la page de son propre service. Sans `MAXXED_DEST`, il met à jour la copie ouverte, sinon la dernière ouverte (réglage `emplacement`, écrit par l'app), sinon celle de `/Applications`, et signale une deuxième copie restée là.
 - **Tests et démos** : `TMT_UPDATE_BASE` remplace les deux hôtes et celui du site, `TMT_UPDATE_TIMEOUT` le délai en ms. `TMT_UPDATE_BASE=http://127.0.0.1:9` lance l'app comme hors ligne.
 
 De nouveaux tarifs sont écrits d'un coup dans le dossier de données, puis l'analyse suivante recalcule les coûts qui changent, sans relancer l'app.
@@ -186,7 +186,8 @@ T = { cost, input, cacheRead, cacheWrite, output, reasoning, tokens, calls, sess
 
 `GET /api/sessions?…mêmes filtres&limit=50&offset=0&sort=cost|recent&q=` → `{ total, items: [{ id, title, source, project, models: [], start, end, ...T }] }`
 `GET /api/coverage` → `{ items: [CoverageItem], imported, firstEvent, lastEvent }`. L'inventaire est refait en tâche de fond après chaque analyse, la requête rend le dernier connu.
-`GET /api/limits` → `[{ provider, minutes, used: 0..100, resetsAt: ms | null, at: ms, model?, label? }]` (`model` : quota propre à un modèle ; `label` : nom à afficher à la place de celui du fournisseur), dernier relevé de quota de chaque abonnement
+`GET /api/limits` → `[{ provider, minutes, used: 0..100, resetsAt: ms | null, at: ms, model?, label?, full? }]` (`model` : quota propre à un modèle ; `label` : nom à afficher à la place de celui du fournisseur), dernier relevé de quota de chaque abonnement. `full`, pour une semaine : l'heure où le quota sera plein au rythme des derniers jours, `null` s'il ne le sera pas, absent quand les relevés ne permettent pas de le dire.
+`GET /api/alertes` → `[{ id, title, text }]`, ce que l'app doit annoncer maintenant, dans la langue réglée ; vide si `quotaAlerts` est coupé. `POST /api/alertes` : `{ id }` → `{ ok }`, une fois la notification partie : elle ne revient plus. Voir « Alertes de quota ».
 `GET /api/pricing` → les tarifs en service, au format de `pricing.json`
 `GET /api/agents` → `[{ id, label, provider, url, found, sessions, lastUsed }]`, dans l'ordre de `readers`. Un lecteur en panne donne `found: false`.
 `GET /api/settings`, `PUT /api/settings` →
@@ -202,6 +203,8 @@ T = { cost, input, cacheRead, cacheWrite, output, reasoning, tokens, calls, sess
   quotaAntigravity: false, // true : la personne accepte que l'app lance « agy usage », qui interroge Google avec sa propre connexion
   quotaChatgpt: false,     // true : même accord pour « codex app-server », qui interroge OpenAI
   quotaClaude: false,      // true : même accord pour « claude --print /usage », qui interroge Anthropic
+  quotaAlerts: true,       // prévenir à 80 % et 95 % de la semaine, et si l'on va tomber à court
+  semaineVue: null, // lundi de la dernière semaine dont le bilan s'est présenté, 'AAAA-MM-JJ'
   profile: { name /* 40 caractères au plus, '' possible */, avatar /* 'photo' | 'jeton:0'…'jeton:7' | 'carreaux:…' | 'portrait' | null */, own /* le dernier avatar composé, ou null */,
     stamp /* change avec la photo, null sans photo */, portrait /* portrait animé présent sur ce Mac */ } }
 ```
@@ -245,6 +248,16 @@ Les fils datés entrent dans les jours. Datés au jour, ils ne valent qu'à la s
 F = { seconds /* focus sans les pauses */, cost, tokens /* pendant le focus */, estimated /* la part de cost estimée pour le cloud */, perHour /* null sous 5 min */, dayCost /* tout le coût de la période, fils cloud datés compris */, sessions }
 ```
 Mesuré, plus la part des fils cloud datés qui tombe pendant le focus (`cloud=0` les écarte) ; jamais d'import. `sessions[]` et le bilan restent mesurés : `estimated` y vaut 0. Les filtres portent sur le coût, jamais sur le temps. `sessions[]` ne compte que la part de chaque session comprise dans la période. Règles de calcul : [PROMETHEE.md](PROMETHEE.md).
+
+## Alertes de quota
+
+`src/alertes.js` décide, l'app Mac ou Windows affiche. Rien de plus n'est lu ni demandé : tout vient des relevés de `limits`, notés dans la base sous la clé `alertes`.
+
+- **Quoi** : les quotas de la semaine (`minutes: 10080`), celui d'un modèle compris. 80 %, 95 %, et la prévision. Chacun une fois par quota et par semaine ; un premier relevé à 97 % ne donne qu'une alerte.
+- **Semaine** : reconnue à sa remise à zéro, à deux heures près. Deux comptes lus tour à tour gardent chacun ce qui leur a été dit, et une remise à zéro qui glisse n'en fait pas une nouvelle.
+- **Relevé périmé** : muet après une heure, après 15 minutes si la remise à zéro est inconnue, et dès que la remise à zéro est passée.
+- **Prévision** : la hausse des deux derniers jours, ou du dernier, donc des jours entiers, nuit comprise. Elle se tait s'il manque un relevé près du début de ces jours, sans remise à zéro connue, ou avant un jour de recul. Seule, elle n'est dite qu'à partir de 50 % et si le quota finit au moins six heures trop tôt ; sinon elle complète l'alerte des 80 %.
+- **App** : elle demande `GET /api/alertes` chaque minute, affiche, puis confirme. Sans autorisation de macOS, rien n'est confirmé : l'alerte attend, puis se périme. Sous Windows, une bulle envoyée en « Ne pas déranger » est perdue, centre de notifications compris, et rien ne le signale à l'app.
 
 ## Résumé par jour
 
