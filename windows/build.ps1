@@ -27,7 +27,8 @@ $licences = New-Item -ItemType Directory "$app/licences"
 Move-Item "$Sortie/node-v$node-win-x64/LICENSE" "$licences/Node.txt"
 Copy-Item LICENSE "$licences/Maxxed.txt"
 Copy-Item LICENCES-TIERCES.md "$licences/Autres.md"
-Copy-Item (Get-ChildItem "$HOME/.nuget/packages/microsoft.web.webview2" -Recurse -Filter LICENSE.txt | Select-Object -First 1).FullName "$licences/WebView2.txt"
+$webview = (Get-ChildItem "$HOME/.nuget/packages/microsoft.web.webview2" -Recurse -Filter LICENSE.txt | Select-Object -First 1).DirectoryName
+[IO.File]::WriteAllText("$licences/WebView2.txt", (Get-Content "$webview/LICENSE.txt" -Raw) + "`n`n" + (Get-Content "$webview/NOTICE.txt" -Raw))
 
 $dedans = New-Item -ItemType Directory "$app/app"
 Copy-Item src, public, data $dedans -Recurse
