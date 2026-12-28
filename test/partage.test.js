@@ -17,6 +17,7 @@ Object.assign(globalThis, {
 });
 const { DESSINS, loopLength, loopTime, scene, START } = await import('../public/js/partage/dessins.js');
 const { facts, fileName, rhythm, streak } = await import('../public/js/partage/faits.js');
+const { phrases } = await import('../public/js/partage/phrases.js');
 const { grid, place } = await import('../public/js/partage/jours.js');
 const { TAILLES } = await import('../public/js/partage/toile.js');
 const { bare } = await import('../public/js/partage/fabrique.js');
@@ -207,4 +208,20 @@ test('GIF : la compression tient quand la table de codes déborde', () => {
   let s = 7; const px = Uint8Array.from({ length: 60000 }, () => (s = (s * 1103515245 + 12345) & 0x7fffffff) >> 16 & 255), [body] = blocks(lzw(px), 0);
   assert.deepEqual(Uint8Array.from(unlzw(body)), px);
   assert.deepEqual(unlzw(blocks(lzw(Uint8Array.of(4)), 0)[0]), [4]);
+});
+
+test('la phrase à partager : des chiffres de la période, jamais un projet, aucun montant une fois masqués', () => {
+  const data = usage(), focus = { totals: { seconds: 11400, cost: 142, tokens: 9e7, perHour: 44.8, dayCost: 180 } }, days = data.main.range.days;
+  state.periode = '30j';
+  for (const design of DESSINS.map((x) => x.id)) for (const amounts of [true, false]) {
+    const alone = phrases(facts(data, { amounts }), { design, days }), linked = phrases(facts(data, { amounts }), { design, focus, days });
+    assert.ok(alone.length >= 3 && linked.length === alone.length + 1, design);
+    assert.match(linked[0], /3\sh\s10 de focus/);
+    for (const text of [...alone, ...linked]) {
+      assert.ok(text.endsWith('https://maxxed-app.vercel.app') && !/undefined|NaN|null|Infinity/.test(text), text);
+      assert.ok(!SECRETS.some((s) => text.includes(s)), text);
+      if (!amounts) assert.ok(!text.includes('$'), text);
+    }
+  }
+  assert.match(phrases(facts(data), { design: 'ticket', days })[0], /^L’addition/);
 });

@@ -140,14 +140,15 @@ function sessionList(items, when = span) {
 }
 
 function openFocus(s) {
-  const d = $('fiche'), row = (k, v) => h('div', null, h('dt', null, k), h('dd', null, v));
+  const told = h('p', { class: 'message', role: 'status' }), d = $('fiche'), row = (k, v) => h('div', null, h('dt', null, k), h('dd', null, v));
   fill(d, h('div', { class: 'fiche-corps' },
     h('button', { type: 'button', class: 'rond', 'aria-label': 'Fermer', onclick: () => d.close() }, h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: 'M6 6l12 12M18 6L6 18' }))),
     h('p', { class: 'fiche-prix' }, f.cost(s.cost)), h('h2', { id: 'fiche-titre' }, taskName(s)),
     h('dl', null, row('Session de focus', span(s)), row('Focus compté', hours(s.seconds)), row('Coût par heure', s.perHour != null ? hourly(s.perHour) : 'moins de cinq minutes'), row('Tokens', f.tokens(s.tokens))),
     s.sources.length > 0 && h('dl', null, s.sources.map((x) => row([h('i', { class: 'pastille ' + sourceClass(x.key) }), ' ', x.label], f.cost(x.cost)))),
     s.projects.length > 0 && h('dl', null, s.projects.map((x) => row(x.label || 'Sans projet', f.cost(x.cost)))),
-    h('p', { class: 'note' }, 'Sans les pauses. Seuls les tokens mesurés sur ce Mac pendant la session comptent.')));
+    h('p', { class: 'note' }, 'Sans les pauses. Seuls les tokens mesurés sur ce Mac pendant la session comptent.'),
+    h('div', { class: 'actions' }, button('Copier une phrase à partager', async () => { const { copyText, focusPhrase } = await import('./partage/phrases.js'); told.textContent = await copyText(focusPhrase(s)); }), told)));
   d.showModal();
 }
 

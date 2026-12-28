@@ -4,7 +4,8 @@ import { currentProfile, prepareAvatar } from '../avatar.js';
 import { calm } from '../gestes.js';
 import { DESSINS, loopLength, loopTime, scene, START } from './dessins.js';
 import { FABRIQUES, SIZES, videoWay } from './fabrique.js';
-import { fileName } from './faits.js';
+import { facts as gather, fileName } from './faits.js';
+import { copyText, phrases } from './phrases.js';
 
 const KINDS = [['video', 'Vidéo'], ['gif', 'GIF'], ['image', 'Image']], FORMATS = [['large', 'Large'], ['carre', 'Carré'], ['haut', 'Vertical']], FONDS = [['clair', 'Clair'], ['sombre', 'Sombre']];
 const SAVE = { video: 'Enregistrer la vidéo', gif: 'Enregistrer le GIF', image: 'Enregistrer l’image' }, READY = { video: 'Vidéo prête', gif: 'GIF prêt', image: 'Image prête' };
@@ -58,11 +59,19 @@ export async function openShare(data) {
     note.textContent = !way ? 'La vidéo demande macOS 13.3 ou plus récent. Le GIF et l’image marchent ici.' : way === 'direct' && choice.kind === 'video' ? `Ce Mac enregistre la vidéo en la jouant : compte ${number(seconds())} s, fenêtre ouverte.` : '';
     canvas.setAttribute('aria-label', `Aperçu, ${design().name} : ${film.F.hero} ${film.F.unit}`);
   };
+  // La phrase suit le dessin et les réglages, tant que la personne ne l'a pas réécrite.
+  const words = h('textarea', { class: 'champ zone partage-phrase', id: 'partage-phrase', rows: 6, spellcheck: 'false', oninput: () => { said.own = true; } }), said = { list: [], at: 0, own: false };
+  const another = h('button', { type: 'button', class: 'pilule', onclick: () => { said.own = false; said.at = (said.at + 1) % said.list.length; words.value = said.list[said.at]; if (!calm()) words.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); } }, 'Une autre');
+  const speak = (id) => {
+    if (said.id === id) return;
+    said.id = id; said.list = phrases(gather(data, { amounts: choice.amounts }), { design: choice.design, focus: data.focus, days: data.main.range.days }); another.hidden = said.list.length < 2;
+    if (!said.own) { said.at = 0; words.value = said.list[0] ?? ''; }
+  };
   const thumbs = DESSINS.map((x) => h('canvas', { width: 320, height: 180, 'aria-hidden': 'true' }));
   const refresh = ({ all = false } = {}) => {
     film = scene(design(), data, options()); msg.textContent = '';
     if (all) DESSINS.forEach((x, i) => scene(x, data, { ...options(), format: 'large' }).paint(thumbs[i].getContext('2d'), x.length, 0.25));
-    describe(); fit(); run();
+    describe(); fit(); run(); speak(choice.design + choice.amounts);
   };
   const pick = (patch, o) => { Object.assign(choice, patch); for (const k in memory) memory[k] = choice[k]; if (patch.design || patch.kind) at = playing ? 0 : null; refresh(o); };
 
@@ -83,7 +92,7 @@ export async function openShare(data) {
       if (!made) return;
     }
     describe(); deliver(made.blob, `${fileName(design().id, made.F)}.${made.ext}`);
-    msg.textContent = `${READY[kind]}, ${weight(made.blob.size)}.`;
+    msg.textContent = `${READY[kind]}, ${weight(made.blob.size)}. Il ne reste qu’à copier la phrase.`;
   }
   async function copyImage() {
     // Safari veut la promesse dans le geste, pas l'image après coup.
@@ -103,6 +112,7 @@ export async function openShare(data) {
         radios('Format', 'partage-format', FORMATS, choice.format, (format) => pick({ format })),
         radios('Fond', 'partage-fond', FONDS, choice.light ? 'clair' : 'sombre', (k) => pick({ light: k === 'clair' }, { all: true })),
         h('fieldset', null, h('legend', null, 'Afficher'), h('div', { class: 'choix-liste' }, check('Montants', choice.amounts, (amounts) => ({ amounts })), check('Mon avatar', choice.avatar, (avatar) => ({ avatar })), profile?.name && check('Mon prénom', true, (on) => ({ name: on ? profile.name : null })))),
+        h('fieldset', { class: 'partage-mots' }, h('legend', null, h('label', { for: 'partage-phrase' }, 'La phrase qui va avec')), words, h('div', { class: 'actions' }, h('button', { type: 'button', class: 'pilule', onclick: async () => { msg.textContent = await copyText(words.value, words); } }, 'Copier la phrase'), another)),
         note, h('div', { class: 'partage-fin' }, actions, msg)))));
   d.classList.add('large-fiche', 'fiche-partage');
   d.addEventListener('close', () => {

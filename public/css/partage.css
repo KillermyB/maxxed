@@ -28,9 +28,14 @@
 .partage-reglages .segment { display: grid; }
 .partage-reglages input:disabled + span { opacity: .4; cursor: default; }
 .partage-dessins:disabled label, .partage-lire:disabled { opacity: .4; }
+.partage-phrase { display: block; min-height: 92px; padding: 10px 12px; border-radius: 12px; font: 400 13px/1.45 var(--texte); resize: none; }
+.fiche .partage-mots .actions { gap: 6px; margin-top: 8px; } .partage-mots .actions .pilule { min-height: 32px; padding: 0 14px; font-size: 12px; }
 .partage-reglages .note { margin: 0; }
 .partage-reglages .avis:empty { display: none; }
 .fiche .partage-fin .message { min-height: 20px; margin: 12px 0 0; }
+/* Les boutons restent sous la main pendant qu'on règle, même dans une petite fenêtre. */
+.partage-fin { position: sticky; z-index: 1; bottom: 0; margin: 0 -4px -18px; padding: 0 4px 18px; background: var(--fond); }
+.partage-fin::before { content: ""; position: absolute; inset: -20px 0 100%; background: linear-gradient(to top, var(--fond), transparent); pointer-events: none; }
 .partage :disabled { cursor: default; }
 
 /* La progression prend la place exacte des boutons. */
@@ -46,9 +51,7 @@
   .partage-corps { display: flex; flex-direction: column; gap: 22px; }
   .partage-reglages { display: contents; }
   .partage-scene { max-height: 36dvh; }
-  /* Les boutons restent sous le pouce pendant qu'on règle. */
-  .partage-fin { position: sticky; z-index: 1; bottom: 0; margin: 0 -30px -30px; padding: 12px 30px 18px; background: var(--fond); }
-  .partage-fin::before { content: ""; position: absolute; inset: -24px 0 100%; background: linear-gradient(to top, var(--fond), transparent); pointer-events: none; }
+  .partage-fin { margin: 0 -30px -30px; padding: 12px 30px 18px; }
   .fiche .partage-fin .actions { margin: 0; }
   .fiche .partage-fin .message { min-height: 0; margin-top: 8px; } .partage-fin .message:empty { display: none; }
 }

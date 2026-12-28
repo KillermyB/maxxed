@@ -319,7 +319,12 @@ $('anonyme').addEventListener('click', () => {
   $('vue').replaceChildren();
   set({ projet, q: '' }, { replace: true });
 });
-$('partager').addEventListener('click', () => data && openShare(data));
+$('partager').addEventListener('click', async () => {
+  if (!data) return;
+  // Le focus n'est chargé que dans l'aperçu : ailleurs, il est demandé pour la phrase.
+  const focus = data.focus ?? (linked(ctx.promethee) ? await api.focus({ ...range(ctx.firstEvent), ...filters() }).catch(() => null) : null);
+  openShare({ ...data, focus });
+});
 const drawTheme = () => { const label = window.theme.dark ? 'Passer en mode clair' : 'Passer en mode sombre'; $('theme').setAttribute('aria-label', label); $('theme').title = label; };
 $('theme').addEventListener('click', () => changeTheme(window.theme.dark ? 'clair' : 'sombre', $('theme')));
 addEventListener('theme', drawTheme);
