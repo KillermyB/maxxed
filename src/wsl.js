@@ -60,10 +60,11 @@ export async function wslHomes(who) {
 export const missing = (paths, on, all) => [...new Set(paths.map((p) => wslPlace(p)?.mount.split('/').at(-1)))].some((n) => n && !on.includes(n) && all.includes(n));
 /** WSL dort-il, pour ces journaux déjà lus ? Demander la liste ne le réveille pas. Sans réponse, on ne sait pas : c'est oui. */
 export async function wslAsleep(paths) {
-  const on = await look().names, command = wslCommand();
+  const now = look(), on = await now.names, command = wslCommand();
   if (!on) return true;
   if (!command || !missing(paths, on, paths.map((p) => wslPlace(p)?.mount.split('/').at(-1)))) return false;
-  return list(command).then((all) => missing(paths, on, all), () => true);
+  const all = await (now.all ??= list(command).catch(() => null)); // une seule demande pour tous les lecteurs du moment
+  return !all || missing(paths, on, all);
 }
 
 const JOURNALS = new Set(['claude-code-local', 'claude-code-subagents', 'claude-code-cloud', 'codex-sessions', 'codex-archived', 'codex-reviews']); // les lignes de la couverture tirées des journaux
