@@ -45,7 +45,7 @@ function lines(F) {
 }
 
 export default {
-  id: 'ticket', name: 'Ticket', pitch: 'La note, ligne par ligne', length: 8, ready: 4.4, gifFps: 20,
+  id: 'ticket', theme: 'total', name: 'Ticket', pitch: 'La note, ligne par ligne', length: 8, ready: 4.4, gifFps: 20,
   draw(s, F, t) {
     const { w, h, C, wide, format, g, light } = s, T = (F.ticket ??= lines(F));
     s.box(0, 0, w, h, 0, light ? '#ecebe6' : C.fond);

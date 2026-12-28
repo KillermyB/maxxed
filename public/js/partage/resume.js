@@ -4,7 +4,7 @@ import { columns, ruler } from './egaliseur.js';
 import { out, seg, spring } from './toile.js';
 
 export default {
-  id: 'resume', name: 'Résumé', pitch: 'Tout, d’un coup d’œil', length: 6.5, ready: 2.9,
+  id: 'resume', theme: 'total', name: 'Résumé', pitch: 'Tout, d’un coup d’œil', length: 6.5, ready: 2.9,
   draw(s, F, t) {
     const { w, h, C, wide, format } = s, L = {
       large: { size: 118, base: 200, cap: 23, chip: 72, y: 262, high: 190, rows: 18, max: 92, list: 520, step: 30, font: 20, n: 3, foot: 0 },

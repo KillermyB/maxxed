@@ -25,7 +25,7 @@ export function slices(F, max) {
 }
 
 export default {
-  id: 'focus', name: 'Focus', pitch: 'Mes heures de focus et mes tokens, ensemble', length: 7, ready: 3.4,
+  id: 'focus', theme: 'rythme', name: 'Focus', pitch: 'Mes heures de focus et mes tokens, ensemble', length: 7, ready: 3.4,
   fits: (F) => !!F.focus,
   draw(s, F, t) {
     const { w, h, C, wide, format, g } = s, { focus } = F, L = {

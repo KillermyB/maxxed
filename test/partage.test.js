@@ -15,7 +15,7 @@ Object.assign(globalThis, {
   window: { theme: { dark: false } }, getComputedStyle: () => ({ color: 'rgb(1, 2, 3)' }), matchMedia: () => ({ matches: false, addEventListener() {} }), Path2D: class {},
   ResizeObserver: class { observe() {} }, IntersectionObserver: class { observe() {} unobserve() {} }, localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
 });
-const { DESSINS, designs, loopLength, loopTime, scene, START } = await import('../public/js/partage/dessins.js');
+const { DESSINS, designs, loopLength, loopTime, scene, START, THEMES } = await import('../public/js/partage/dessins.js');
 const { slices } = await import('../public/js/partage/focus.js');
 const { facts, fileName, rhythm, streak } = await import('../public/js/partage/faits.js');
 const { phrases } = await import('../public/js/partage/phrases.js');
@@ -86,6 +86,12 @@ test('durées : la vidéo tient entre 6 et 10 s avec une fin posée, et la boucl
     assert.equal(loopTime(d, 0), d.length); assert.equal(loopTime(d, end - 0.01), d.length);
     for (let t = 0; t < end; t += 0.04) assert.ok(loopTime(d, t) >= START - 1e-9 && loopTime(d, t) <= d.length);
   }
+});
+
+test('chaque dessin a son thème, et un thème tient en quatre vignettes', () => {
+  const known = THEMES.map(([k]) => k);
+  for (const d of DESSINS) assert.ok(known.includes(d.theme), d.id);
+  for (const k of known) { const n = DESSINS.filter((d) => d.theme === k).length; assert.ok(n > 0 && n <= 4, `${k} : ${n}`); }
 });
 
 test('nom du fichier : le dessin et la période, rien d’autre', () => {
