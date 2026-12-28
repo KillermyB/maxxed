@@ -62,12 +62,12 @@ jobs:
           }
           # La machine ouvre parfois une fenêtre WSL, qui passe devant l'app et prend les clics
           Stop-Process -Name wsl, wslhost, wslsettings -Force -ErrorAction SilentlyContinue
-          Start-Job { while ($true) { Stop-Process -Name wsl, wslhost, wslsettings -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 400 } } | Out-Null
           Get-Process | Where-Object MainWindowTitle | Format-Table Name, MainWindowTitle
       - name: Essai
         shell: powershell
         run: |
           Add-Type -Path outils/essai-windows.cs -ReferencedAssemblies System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes, WindowsBase -OutputAssembly "$env:RUNNER_TEMP/essai.exe" -OutputType ConsoleApplication
+          Start-Job { while ($true) { Stop-Process -Name wsl, wslhost, wslsettings -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 400 } } | Out-Null
           node outils/essai-windows.mjs "$env:RUNNER_TEMP/serveur" "$env:RUNNER_TEMP/preuves"
           exit $LASTEXITCODE
       - if: always()

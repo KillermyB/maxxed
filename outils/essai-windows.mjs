@@ -183,15 +183,17 @@ try {
   await press(v, widget, 'Partager ma journée'); check('partager ma journée', await until(() => p.js("Boolean(document.querySelector('dialog[open]'))"), 6000) && !widget()); await wait(1500); shot('partager-ma-journee'); hand('touches', 'echap'); await wait(800);
 
   console.log('— Alerte de quota');
+  {
   console.log('  ', execFileSync(process.execPath, [join(import.meta.dirname, 'quota-haut.mjs'), USERPROFILE], { encoding: 'utf8' }).trim());
   await p.js("fetch('/api/rescan', { method: 'POST' }).then(() => 0)");
   const waiting = async () => (await p.js("fetch('/api/alertes').then((r) => r.json())"));
   const alert = await until(async () => (await waiting())[0], 40_000); check('alerte : le service la donne', alert, alert && `${alert.title} · ${alert.text}`);
   // La bulle ne reste que quelques secondes : une rafale de captures, et le centre de notifications de Windows pour preuve.
   const kept = () => { try { return ['wpndatabase.db', 'wpndatabase.db-wal'].map((f) => join(LOCALAPPDATA, 'Microsoft/Windows/Notifications', f)).some((f) => existsSync(f) && readFileSync(f).toString('latin1').includes('de ta semaine')); } catch (e) { console.log('  ', e.message); return false; } };
-  let there = '', gone = 0;
-  for (const end = Date.now() + 80_000; Date.now() < end && gone < 6;) { shot('alerte'); there ||= hand('cherche', '83.{1,3}de ta semaine').split('\n').find((l) => /83.{1,3}de ta semaine/.test(l)) ?? ''; if (!(await waiting()).length) gone++; await wait(300); }
+  let there = '', done = 0;
+  for (const end = Date.now() + 80_000; Date.now() < end && done < 6;) { shot('alerte'); there ||= hand('cherche', '83.{1,3}de ta semaine').split('\n').find((l) => /83.{1,3}de ta semaine/.test(l)) ?? ''; if (!(await waiting()).length) done++; await wait(300); }
   console.log('   vue à l’écran par son texte :', there || 'non'); check('alerte : Windows l’a reçue', await until(kept, 10_000)); check('alerte : dite une seule fois', !(await waiting()).length); await wait(1000);
+  }
 
   console.log('— Fermer, rouvrir');
   const c = main(); hand('clic', c.x + c.w - Math.round(24 * c.k), c.y + Math.round(16 * c.k)); check('la croix cache la fenêtre', await until(() => !main(), 4000)); await wait(900); shot('fermee'); check('l’app reste là', alive('Maxxed') && alive('node'));
