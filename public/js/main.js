@@ -1,10 +1,11 @@
 import { h, fill, link, $, hideTip, watched } from './dom.js';
 import * as f from './format.js';
 import * as api from './api.js';
-import { state, set, onChange, readUrl, range, filters, hasFilter, VIEWS, PERIODS } from './state.js';
+import { state, set, onChange, readUrl, range, filters, hasFilter, periodName, VIEWS, PERIODS } from './state.js';
 import { dotCalendar, restart } from './charts.js';
 import * as anon from './anon.js';
 import { renderAnalysis } from './analyse.js';
+import { forgetBands } from './bandes.js';
 import { openShare } from './partage.js';
 import { liveGain, takeGain, gainText, playGain } from './gain.js';
 import { attachPresses, roll, enter, forget, leave, changeTheme } from './gestes.js';
@@ -50,16 +51,16 @@ function firstScan(s) {
   });
   climb.value.textContent = pct; climb.bar.setAttribute('aria-valuenow', Math.round((s.progress ?? 0) * 100)); climb.update(s.progress ?? 0);
 }
-const message = (kind, title, text, ...actions) => full(kind + title + text, h('div', { class: 'bandeau' }, h('h1', null, title), h('p', null, text), h('div', { class: 'actions' }, actions)));
+const message = (kind, title, text, ...actions) => full(kind + title + text, h('div', { class: 'halte' }, h('h1', null, title), h('p', null, text), h('div', { class: 'actions' }, actions)));
 const button = (label, onclick, solid) => h('button', { type: 'button', class: 'pilule' + (solid ? ' pleine' : ''), onclick }, label);
 
 /* Cadre permanent */
 function renderStatus() {
   const s = ctx.status, host = $('etat');
   if (!s) return;
-  host.dataset.etat = s.error ? 'erreur' : s.scanning ? 'analyse' : 'ajour';
+  host.dataset.etat = offline || s.error ? 'erreur' : s.scanning ? 'analyse' : 'ajour';
   if (said && Date.now() > said.until) said = null;
-  const text = said && !s.scanning ? said.text : s.scanning ? `Analyse en cours, ${f.pct(s.progress ?? 0)}` : s.error ? 'Dernière analyse incomplète' : s.lastScan ? `À jour, ${f.iso(new Date(s.lastScan)) === f.iso(new Date()) ? f.clock(s.lastScan) : f.stamp(s.lastScan)}` : 'Pas encore analysé';
+  const text = offline ? 'Service injoignable' : said && !s.scanning ? said.text : s.scanning ? `Analyse en cours, ${f.pct(s.progress ?? 0)}` : s.error ? 'Dernière analyse incomplète' : s.lastScan ? `À jour, ${f.iso(new Date(s.lastScan)) === f.iso(new Date()) ? f.clock(s.lastScan) : f.stamp(s.lastScan)}` : 'Pas encore analysé';
   if (host.textContent !== text) host.textContent = text;
   $('relancer').disabled = !!s.scanning;
 }
@@ -106,8 +107,9 @@ function slide() {
   if (host.scrollWidth > host.clientWidth) host.scrollTo({ left: on.offsetLeft - (host.clientWidth - on.offsetWidth) / 2 });
 }
 $('onglets').addEventListener('keydown', (e) => {
-  const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return;
-  e.preventDefault(); const list = tabs(), i = list.findIndex(([k]) => k === state.vue), n = (i + d + list.length) % list.length;
+  const list = tabs(), i = list.findIndex(([k]) => k === state.vue), n = { ArrowLeft: (i - 1 + list.length) % list.length, ArrowRight: (i + 1) % list.length, Home: 0, End: list.length - 1 }[e.key];
+  if (n === undefined) return;
+  e.preventDefault();
   goto(list[n][0]); $('onglet-' + list[n][0]).focus();
 });
 new ResizeObserver(slide).observe($('onglets'));
@@ -150,21 +152,30 @@ async function load({ fresh = false } = {}) {
     alertError(ctx.status?.error ? (/^[\w-]+ : /.test(ctx.status.error) ? 'Dernière analyse incomplète. ' : '') + ctx.status.error : null, 'Relancer l’analyse', rescan);
     showApp(); renderFilters(); renderVerdict(data, ctx);
     dotCalendar($('points'), { daily: past.daily.map((d) => { const c = d.bySource['claude-cloud']; return c ? { ...d, cost: d.cost - c.cost, tokens: d.tokens - c.tokens } : d; }), range: main.range, onPick: (du, au) => set({ periode: 'dates', du, au }) });
-    renderView(fresh);
+    renderView(fresh); tellSelection();
     booted = true;
   } catch (e) {
     if (me !== run) return;
     delete $('vue').dataset.sortie;
     // Les chiffres encore visibles sont ceux de la sélection précédente : ils sont estompés.
-    if (booted) { $('cadre').dataset.perime = ''; alertError(`${e.message} Les chiffres affichés ne correspondent pas à la sélection.`.replace(/([^.!?]) Les/, '$1. Les')); }
+    if (booted) { if (e.offline && !offline) { offline = true; renderStatus(); clearTimeout(timer); timer = setTimeout(poll, 5000); } $('cadre').dataset.perime = ''; alertError(`${e.message} Les chiffres affichés ne correspondent pas à la sélection.`.replace(/([^.!?]) Les/, '$1. Les')); }
     else message('erreur', 'Impossible de lire les données', e.message, button('Réessayer', boot, true));
   } finally { clearTimeout(busy); if (me === run) delete $('cadre').dataset.charge; }
+}
+
+/** Pour un lecteur d'écran : le résultat d'un choix de période ou de filtre, une fois. Les montants qui montent en direct ne sont pas relus. */
+let toldFor = null;
+function tellSelection() {
+  const key = [state.periode, state.du, state.au, state.source, state.projet, state.modele].join('|'), first = toldFor === null;
+  if (key === toldFor) return;
+  toldFor = key;
+  if (!first) $('dit').textContent = `${f.cost(data.main.totals.cost)} au tarif API, ${periodName()}${hasFilter() ? ', avec ce filtre' : ''}.`;
 }
 
 function renderView(fresh) {
   const host = $('vue'), changed = shownView !== state.vue;
   hideTip();
-  if (changed) { forget(); restart(); restartFocus(); restartPromethee(); }
+  if (changed) { forget(); forgetBands(); restart(); restartFocus(); restartPromethee(); }
   shownView = state.vue;
   if (changed) renderFoot();
   if (state.vue !== 'sessions') sessionsView = null;
@@ -172,7 +183,7 @@ function renderView(fresh) {
   else if (state.vue === 'analyse') renderAnalysis(host, data);
   else if (state.vue === 'sessions') { if (sessionsView) fresh ? sessionsView.refresh() : sessionsView.sync(); else sessionsView = (state.liste && linked(ctx.promethee) ? renderFocusSessions : renderSessions)(host, ctx); }
   else if (state.vue === 'promethee') renderPromethee(host, data, ctx, changed);
-  else if (state.vue === 'couverture') renderCoverage(host, ctx.coverage, ctx);
+  else if (state.vue === 'couverture') renderCoverage(host, ctx.coverage, ctx, data.main);
   else if (changed) renderSettings(host, ctx);
   if (changed) { const tiles = [...host.querySelectorAll('.tuile')]; enter(host, tiles.length ? tiles : [...host.children]); }
   if (anchored) { reach(anchored); anchored = null; }
@@ -187,7 +198,7 @@ async function loadCoverage() {
   if (cov) ctx.coverage = cov;
   renderFoot();
   if (!cov) return;
-  if (booted && state.vue === 'couverture' && shownView === 'couverture') renderCoverage($('vue'), cov, ctx);
+  if (booted && state.vue === 'couverture' && shownView === 'couverture') renderCoverage($('vue'), cov, ctx, data?.main);
 }
 function drawQuotas() {
   if (!booted || shownView !== 'apercu') return;
@@ -252,12 +263,13 @@ async function poll() {
     if (s.scanning) next = 900;
     if (!booted) { if (await gate()) next = 900; }
     else {
+      const back = offline; offline = false;
       renderStatus();
-      if (offline) { offline = false; await refreshAfterScan(); }
+      if (back) await load({ fresh: true });
       else if ((was?.scanning && !s.scanning) || (s.lastScan && s.lastScan !== seenScan && !s.scanning)) { await refreshAfterScan(); if (counting) { const asked = counting === 'demande'; counting = false; await count(asked); } else await live(); }
     }
     if (!s.scanning) seenScan = s.lastScan;
-  } catch (e) { if (booted) { offline = true; alertError(e.message); next = 5000; } else { message('erreur', 'Le service ne répond pas', e.message, button('Réessayer', boot, true)); next = 5000; } }
+  } catch (e) { if (booted) { offline = true; renderStatus(); alertError(e.message); next = 5000; } else { message('erreur', 'Le service ne répond pas', e.message, button('Réessayer', boot, true)); next = 5000; } }
   timer = setTimeout(poll, next);
 }
 // Après une actualisation demandée, ou à l'ouverture : ce qui s'est ajouté depuis la fois d'avant.
@@ -395,6 +407,13 @@ const single = matchMedia('(max-width: 1080px)'), placeNews = () => (single.matc
 single.addEventListener('change', placeNews); placeNews();
 // La barre du haut passe sur deux lignes dans une petite fenêtre : un saut vers une tuile s'arrête toujours juste dessous.
 new ResizeObserver(([e]) => document.documentElement.style.setProperty('--barre', `${Math.round(e.target.offsetHeight)}px`)).observe(document.querySelector('.barre'));
+// La colonne de gauche : le calendrier prend la place libre, et le bas s'estompe tant qu'il reste à lire.
+const side = document.querySelector('.reponse'), more = () => side.toggleAttribute('data-suite', getComputedStyle(side).position === 'sticky' && side.scrollHeight - side.clientHeight - side.scrollTop > 12);
+const fit = new ResizeObserver(() => { document.querySelector('.points-plan')?.refit?.(); more(); });
+for (const el of [side, $('periode'), $('verdict'), $('abos'), $('points'), $('pied')]) fit.observe(el);
+side.addEventListener('scroll', more, { passive: true });
+// Échap ferme une bulle sans bouger la souris.
+addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
 readUrl();
 onChange((before) => {
   if (!booted || welcoming) return;

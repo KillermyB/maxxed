@@ -1,6 +1,6 @@
 import { h, fill, onWidth, showTip, hideTip } from './dom.js';
 import * as f from './format.js';
-import { climb, lens, whenSeen } from './gestes.js';
+import { calm, climb, lens, whenSeen } from './gestes.js';
 import { sides, sourceClass, sourceRank } from './sources.js';
 import { bins, chosen, columnsFor, page, spanLabel, steer, tickLabel } from './temps.js';
 
@@ -31,6 +31,21 @@ export function aside(value, max, rows, slots) {
   const most = Math.max(2, Math.round(slots * 0.8)), unit = Math.max(max / rows, value / (rows * most)), count = Math.round(value / unit);
   // Moins d'une demi-cellule : le montant est dit à côté du total, pas grossi ici.
   return { unit, count, columns: Math.ceil(count / rows) };
+}
+
+/** D'un pas à l'autre sur la même période : les jours s'empilent dans leur semaine, une semaine se défait en ses jours. L'aire de chaque jour reste la sienne.
+ *  thin, wide : { data, mid, bw, scale } ; columns : les colonnes fines à l'écran ; back : de la pile vers leur place. */
+const PASS = 460;
+function pile(columns, thin, wide, bottom, back) {
+  const base = wide.data.map(() => 0);
+  columns.forEach((el, i) => {
+    const day = thin.data[i], j = wide.data.findIndex((b) => day.from >= b.from && day.from <= b.to);
+    if (j < 0) return el.animate([{ opacity: back ? 0 : 1 }, { opacity: back ? 1 : 0 }], { duration: 200, fill: 'both' });
+    const sx = wide.bw / thin.bw, sy = wide.scale / thin.scale, from = base[j];
+    base[j] += day.total * wide.scale;
+    const piled = { transform: `translate(${wide.mid(j) - sx * thin.mid(i)}px, ${bottom - from - sy * bottom}px) scale(${sx}, ${sy})` }, own = { transform: 'translate(0px, 0px) scale(1, 1)' };
+    el.animate(back ? [piled, own] : [own, piled], { duration: PASS, delay: (j / wide.data.length) * 120, easing: 'cubic-bezier(.3, 0, .1, 1)', fill: 'both' });
+  });
 }
 
 let lastDrawn = '', rise = null;
@@ -68,11 +83,14 @@ export function wave(host, { daily, hours, undated, measure, labels, onPick, onS
     const stack = (i, from, to) => { let d = ''; for (let n = from; n < to; n++) d += cell(mid(i) - bw / 2, bottom - (n + 1) * pitch + 1.1, bw, ch, r); return d; };
     // Au-delà de sa hauteur finale, une colonne prolonge sa dernière couleur : c'est le rebond, ou l'ancienne valeur qui redescend.
     const paint = (i, level) => lit[i].forEach(([, from, to], k) => paths[i][k].setAttribute('d', stack(i, from, Math.min(rows, k === lit[i].length - 1 ? level : Math.min(to, level)))));
+    const place = { data, mid, bw, scale: (bottom - top) / max, step: all.step, ident: [field, W, daily[0].date, daily.at(-1).date].join() }, was = rise?.place;
+    const passing = !hours && !calm() && was && was.ident === place.ident && was.step !== place.step && rise.host !== host;
     const goal = lit.map((c) => c.at(-1)?.[2] ?? 0), prior = rise?.run.levels().map((v) => (v / rise.rows) * rows);
     rise?.run.stop();
     const from0 = prior ? goal.map((_, i) => prior[Math.floor(((i + 0.5) / goal.length) * prior.length)] ?? 0) : goal.map(() => 0);
-    const same = rise?.host === host;
-    rise = { host, rows, run: climb({ from: same ? goal : from0, to: goal, stagger: prior ? 140 : 300, paint }) };
+    const same = rise?.host === host || passing, ghosts = passing ? rise.columns.map((c) => c.cloneNode(true)) : null;
+    if (passing) host.dataset.passe = ''; else if (!same) delete host.dataset.passe;
+    rise = { host, rows, place, columns: columns.slice(), run: climb({ from: same ? goal : from0, to: goal, stagger: prior ? 140 : 300, paint }) };
 
     // Le bloc sans date : rempli de bas en haut, colonne après colonne.
     const block = side.columns && h('g', { class: 'colonne a-part' }, h('path', { class: sourceClass('claude-cloud'), d: Array.from({ length: side.count }, (_, n) =>
@@ -91,8 +109,15 @@ export function wave(host, { daily, hours, undated, measure, labels, onPick, onS
     const tick = (b) => b.tick ?? tickLabel(b, data, daily.length);
     const ticks = data.map((b, i) => (data.length - 1 - i) % every || (crowded && mid(i) > end - 40) ? null : h('text', { class: 'gradue', x: Math.min(end - 3.3 * tick(b).length, mid(i)), y: H - 6, 'text-anchor': 'middle' }, tick(b)));
     const wide = slot * side.columns, sideLabel = side.columns && h('text', { class: 'gradue', x: Math.min(right - 30, right - wide / 2), y: H - 6, 'text-anchor': 'middle' }, wide > 170 ? undated.label : 'sans date');
-    const svg = h('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' }, grid(data.map((_, i) => mid(i) - bw / 2), rows, bottom, pitch, 2.2, bw, r), columns, average, marks, ticks, sideLabel, peak);
+    const svg = h('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' }, grid(data.map((_, i) => mid(i) - bw / 2), rows, bottom, pitch, 2.2, bw, r), ghosts && h('g', { class: 'passage' }, ghosts), columns, average, marks, ticks, sideLabel, peak);
     fill(host, svg);
+    if (ghosts) {
+      const finer = data.length > was.data.length, gone = svg.querySelector('.passage'), bye = (delay, duration) => gone.animate([{ opacity: 1 }, { opacity: 0 }], { delay, duration, fill: 'both' }).finished.then(() => gone.remove(), () => {});
+      // Un aller-retour rapide : la copie part de l'état final, jamais d'une animation en cours.
+      for (const g of ghosts) g.removeAttribute('style');
+      if (finer) { pile(columns.slice(0, data.length), place, was, bottom, true); bye(0, 160); setTimeout(() => { for (const c of columns) for (const a of c.getAnimations()) a.cancel(); }, PASS + 160); }
+      else { pile(ghosts, was, place, bottom, false); for (const c of columns.slice(0, data.length)) c.animate([{ opacity: 0 }, { opacity: 1 }], { delay: PASS - 60, duration: 160, fill: 'backwards' }); bye(PASS + 60, 160); }
+    }
 
     let current = -1;
     // Les voisines restent un peu allumées, de moins en moins.
@@ -128,7 +153,7 @@ export function wave(host, { daily, hours, undated, measure, labels, onPick, onS
 export function dayTable(daily, sources) {
   const rows = bins(daily, Infinity, chosen(daily)), active = sources.filter((s) => rows.some((d) => d.by[s.key]?.tokens)), sum = (d, k) => Object.values(d.by).reduce((n, v) => n + v[k], 0);
   return Object.assign(h('div', { class: 'tableau-defile', tabindex: 0, role: 'region', 'aria-label': 'Usage dans le temps' }, h('table', { class: 'tableau' },
-    h('thead', null, h('tr', null, h('th', null, { jour: 'Jour', semaine: 'Semaine', mois: 'Mois' }[rows.step]), active.map((s) => h('th', null, s.label)), h('th', null, 'Total'), h('th', null, 'Tokens'))),
+    h('thead', null, h('tr', null, h('th', { scope: 'col' }, { jour: 'Jour', semaine: 'Semaine', mois: 'Mois' }[rows.step]), active.map((s) => h('th', { scope: 'col' }, s.label)), h('th', { scope: 'col' }, 'Total'), h('th', { scope: 'col' }, 'Tokens'))),
     h('tbody', null, rows.toReversed().map((d) => h('tr', null, h('th', { scope: 'row' }, d.from === d.to ? f.dayYear(d.from) : spanLabel(d)), active.map((s) => h('td', null, f.cost(d.by[s.key]?.cost ?? 0))), h('td', null, f.cost(sum(d, 'cost'))), h('td', null, f.tokens(sum(d, 'tokens')))))))), { rows });
 }
 
@@ -140,20 +165,29 @@ const level = (v, ref) => LEVELS[Math.min(3, Math.floor(Math.sqrt(v / ref) * 4))
 /** Le fournisseur qui a le plus compté ce jour-là donne sa couleur au carreau. */
 const lead = (by) => sides(Object.entries(by ?? {}).map(([key, v]) => ({ key, ...v }))).toSorted((x, z) => z.cost - x.cost)[0];
 
+/** La hauteur d'un jour : 13 px, et jusqu'à 30 quand la colonne de gauche a de la place. Mesurée sans le calendrier lui-même, pour ne pas tourner en rond. */
+function roomy(host) {
+  const side = host.parentElement, before = host.previousElementSibling, foot = host.nextElementSibling;
+  if (!side || !before || !foot || getComputedStyle(side).position !== 'sticky') return 13;
+  const s = getComputedStyle(side), free = side.clientHeight - parseFloat(s.paddingBottom) - foot.offsetHeight - 2 * parseFloat(s.rowGap) - before.offsetTop - before.offsetHeight - 26 - 17;
+  return Math.max(13, Math.min(30, Math.floor(free / 7)));
+}
 let picked = null, greeted = false;
 /** Une colonne par semaine, un carreau par jour, à la couleur de l'outil du jour. */
 export function dotCalendar(host, { daily, range, onPick }) {
   const head = h('div', { class: 'points-tete' }), plot = h('div', { class: 'points-plan', tabindex: 0, role: 'group', 'aria-label': 'Activité par jour. Flèches pour parcourir, Entrée pour choisir un jour.', 'data-fk': 'points' });
   fill(host, head, plot);
-  let weeks = Math.ceil(daily.length / 7);
+  let weeks = Math.ceil(daily.length / 7), drawnRow = 0;
+  // Appelé quand la colonne change de hauteur : le calendrier prend la place libre, ou la rend.
+  plot.refit = () => { if (drawnRow && roomy(host) !== drawnRow) plot.again(); };
   const rest = () => fill(head, h('span', null, 'Activité par jour'), h('span', null, f.plural(weeks, 'semaine')));
   const sorted = daily.map((d) => d.cost).filter((c) => c > 0).sort((a, b) => a - b);
   const ref = sorted[Math.floor(sorted.length * 0.95)] || 1;
   onWidth(plot, (W) => {
-    const row = 13, offset = (f.parseDay(daily[0].date).getDay() + 6) % 7, last = Math.floor((offset + daily.length - 1) / 7), first = Math.max(0, daily.findIndex((d) => d.cost > 0));
+    const row = roomy(host), offset = (f.parseDay(daily[0].date).getDay() + 6) % 7, last = Math.floor((offset + daily.length - 1) / 7), first = Math.max(0, daily.findIndex((d) => d.cost > 0));
     // Vingt semaines au moins ; au-delà, tout l'historique qui tient. Peu de semaines : des carreaux plus larges.
     const cols = Math.max(1, Math.min(Math.floor(W / 11.5), Math.max(20, last - Math.floor((offset + first) / 7) + 1))), dx = W / cols, w = dx - 2.4, hh = row - 2.4, H = 7 * row + 17;
-    weeks = Math.min(cols, last - Math.floor((offset + first) / 7) + 1); rest();
+    drawnRow = row; weeks = Math.min(cols, last - Math.floor((offset + first) / 7) + 1); rest();
     const dots = [], months = [];
     daily.forEach((d, i) => {
       const col = Math.floor((offset + i) / 7) - last + cols - 1, r = (offset + i) % 7;
