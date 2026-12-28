@@ -136,7 +136,8 @@ export function openStore(path = join(dataDir(), 'data.db'), { alone = false } =
     wipe: db.prepare('DELETE FROM events WHERE file=?'),
     file: db.prepare('INSERT OR REPLACE INTO files VALUES (?,?,?,?,?,?)'),
     files: db.prepare('SELECT path,size,mtimeMs,offset,carry FROM files WHERE reader=?'),
-    wsl: db.prepare(String.raw`SELECT path FROM files WHERE reader=? AND path LIKE '\\wsl%'`),
+    // Une plage et pas un LIKE : la clé y mène tout droit, au lieu de relire l'état de chaque journal.
+    wsl: db.prepare(String.raw`SELECT path FROM files WHERE reader=? AND path>='\\wsl' AND path<'\\wsm'`),
     dayOf: db.prepare('SELECT day FROM events WHERE id=?'),
     stale: db.prepare('INSERT OR IGNORE INTO stale_days VALUES (?)'),
     staleFile: db.prepare('INSERT OR IGNORE INTO stale_days SELECT DISTINCT day FROM events WHERE file=?'),

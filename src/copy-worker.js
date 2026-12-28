@@ -1,8 +1,8 @@
-// La copie de secours, à part : sur une grosse base elle prend plusieurs secondes, et l'app ne répondrait plus pendant ce temps.
+// Le contrôle d'une grosse base et la copie de secours, à part : ils prennent plusieurs secondes, et l'app ne répondrait plus pendant ce temps.
 import { parentPort, workerData } from 'node:worker_threads';
 import { openStore } from './store.js';
-import { keepCopy } from './rescue.js';
+import { keepCopy, verify } from './rescue.js';
 
 let store, broken = null;
-try { store = openStore(workerData.db); keepCopy(store, workerData.db); } catch (e) { broken = { kind: e.kind ?? null, message: e.message }; } finally { store?.close(); }
+try { store = openStore(workerData.db); if (workerData.check) verify(store, workerData.db); keepCopy(store, workerData.db); } catch (e) { broken = { kind: e.kind ?? null, message: e.message }; } finally { store?.close(); }
 parentPort.postMessage(broken);

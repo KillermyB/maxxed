@@ -9,7 +9,7 @@ import { extname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { entries, extract } from './archive.js';
 import { dataDir, explain, PHRASES } from './store.js';
-import { copyDue, openSafely } from './rescue.js';
+import { copyDue, doubt, openSafely } from './rescue.js';
 import { cloudReports, dearest, group, listGroups, measured, overview, sessions, span, spending, ungroup } from './queries.js';
 import { checkDates, checkStart, parseReports, saveReports } from './cloud.js';
 import { costOf, loadPricing, resolveModel } from './pricing.js';
@@ -77,12 +77,16 @@ function tell(seen) {
   if (noticed && Date.now() - noticed > 600_000) notice = null;
   return status.error ?? hurt ?? notice;
 }
+/** Une page abîmée, vue en marche. */
+function wound({ kind, message }) { if (kind === 'abimee' && hurt !== message) { hurt = message; doubt(); } }
 let copying = false;
 function saveCopy() {
-  if (copying || !copyDue()) return;
+  if (copying || !(store.unchecked || copyDue())) return;
   copying = true;
-  const w = new Worker(new URL('./copy-worker.js', import.meta.url), { workerData: { db: join(dataDir(), 'data.db') } });
-  w.on('message', (e) => { if (e?.kind === 'abimee') hurt = e.message; else if (e && !e.kind) console.error(e.message); });
+  const check = store.unchecked;
+  store.unchecked = false;
+  const w = new Worker(new URL('./copy-worker.js', import.meta.url), { workerData: { db: join(dataDir(), 'data.db'), check } });
+  w.on('message', (e) => { if (e?.kind === 'abimee') wound(e); else if (e && !e.kind) console.error(e.message); });
   w.on('error', (e) => console.error(e));
   w.on('exit', () => { copying = false; });
 }
@@ -115,6 +119,7 @@ function rescan(quiet = false, after = false) {
     // Une longue analyse laisse derrière elle beaucoup de mémoire : son fil se ferme, le suivant repart léger. Après une panne aussi.
     if (error || now - start > 5000 || now - watched > 15_000) closeScanner();
     Object.assign(status, { scanning: false, error: PHRASES.find((p) => error?.includes(p)) ?? error }); // une seule cause, répétée par chaque lecteur
+    if (error?.includes(PHRASES[2])) doubt();
     if (!error) { status.progress = 1; status.lastScan = now; if (!status.quiet || now - took > 55_000) { took = now; setTimeout(() => { takeInventory(); saveCopy(); }, 1500); } }
     if (again) { again = false; rescan(true); }
   };
@@ -223,7 +228,7 @@ async function keepReadings(now) {
   } finally { keeping = false; }
 }
 function takeInventory() {
-  lookForAgents();
+  lookForAgents().then((l) => { if (!status.scanning && JSON.stringify(l) !== JSON.stringify(store.get('agents'))) store.set('agents', l); }).catch((e) => console.error(e));
   ask('limits').then((l) => {
     store.set('limits', l);
     const was = store.get('alertes', {}), next = note(was, l);
@@ -234,12 +239,14 @@ function takeInventory() {
     .then((list) => (inventory = list)).finally(() => { pending = null; });
 }
 const sources = () => inventory ?? takeInventory();
-/** Les agents trouvés, relus avec l'inventaire et pas à chaque demande : la page les redemande après chaque lecture, toutes les 10 s, et WSL ne dormirait jamais. */
-let present = null;
-const lookForAgents = () => (present = Promise.all(readers.map(async (r) => {
+/** Les agents trouvés, relus avec l'inventaire et pas à chaque demande : la page les redemande après chaque lecture, toutes les 10 s, et WSL ne dormirait jamais.
+ *  Au lancement, ceux de la dernière fois : les chercher de nouveau retarderait les premiers chiffres. */
+let present = store.get('agents');
+const lookForAgents = () => (present = findAgents());
+const findAgents = () => Promise.all(readers.map(async (r) => {
   const { id, agent: { label, provider, url } } = r, d = await answer(r, 'detect').catch((e) => { console.error(e); return {}; });
   return { id, label, provider, url, found: Boolean(d.found), sessions: d.sessions ?? 0, lastUsed: d.lastUsed ?? null };
-})));
+}));
 
 const updates = () => updatesState(store, settings().updates, pricing);
 async function lookForUpdates() {
@@ -379,7 +386,9 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { ...headers, 'Content-Type': TYPES[extname(path)] || 'application/octet-stream' });
     res.end(body);
   } catch (err) {
-    const e = explain(err), code = e.status || (e instanceof RangeError || e instanceof URIError || e.code === 'ERR_INVALID_URL' ? 400 : 500);
+    const e = explain(err);
+    wound(e);
+    const code = e.status || (e instanceof RangeError || e instanceof URIError || e.code === 'ERR_INVALID_URL' ? 400 : 500);
     if (code === 500) console.error(e);
     if (!res.headersSent) json(code, { error: code === 500 ? 'Erreur interne, voir le journal du serveur.' : e.message });
     else res.destroy();
@@ -399,7 +408,7 @@ server.on('listening', () => {
   clearImports().catch((e) => console.error(e));
   if (process.env.TMT_NO_SCAN) return;
   // App coupée avant la fin d'un résumé : ces jours sont résumés avant que l'analyse mette la base en pause. À la première analyse, la page attend de toute façon la fin.
-  if (status.lastScan) try { store.refresh(); } catch (e) { hurt = explain(e).message; }
+  if (status.lastScan) try { store.refresh(); } catch (e) { const why = explain(e); wound(why); hurt = why.message; }
   rescan();
   // Fenêtre ou widget à l'écran : une lecture toutes les 10 s, pour que les dollars s'ajoutent en direct. Sinon une par minute.
   setInterval(() => { const now = Date.now(); if (now - watched < 15_000 || now - (status.lastScan ?? 0) > 58_000) rescan(true); }, 10_000);

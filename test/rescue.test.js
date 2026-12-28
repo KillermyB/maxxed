@@ -6,7 +6,7 @@ import { chmodSync, closeSync, existsSync, mkdtempSync, openSync, readdirSync, r
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { explain, openStore } from '../src/store.js';
-import { keepCopy, openSafely } from '../src/rescue.js';
+import { doubt, keepCopy, openSafely, verify } from '../src/rescue.js';
 import { span } from '../src/queries.js';
 import { freeze, thaw, WINDOWS } from './aide.js';
 
@@ -148,4 +148,37 @@ test('disque plein jusqu’au dernier octet : une base bien fermée se lit sans 
   writeFileSync(`${path}-wal`, 'x'); chmodSync(`${path}-wal`, 0);
   freeze(dir);
   assert.throws(() => openStore(path, { alone: true }));
+});
+
+test('grosse base copiée il y a peu : ouverte d’abord, contrôlée ensuite, et réparée à l’ouverture d’après', (t) => {
+  const { dir, path } = place(t), mark = `${path}.a-verifier`, s = fill(path, 6000);
+  s.close();
+  let now = openSafely(path, 1000);
+  assert.equal(now.unchecked, undefined); // sans copie, rien ne dit qu'elle a déjà été relue : contrôlée avant tout
+  assert.equal(keepCopy(now, path), true);
+  now.close();
+  now = openSafely(path);
+  assert.equal(now.unchecked, undefined); // petite : le contrôle ne coûte rien
+  now.close();
+  now = openSafely(path, 1000);
+  assert.equal(now.unchecked, true);
+  verify(now, path);
+  assert.equal(existsSync(mark), false);
+  now.close();
+  damage(path);
+  now = openSafely(path, 1000);
+  assert.throws(() => verify(now, path), { kind: 'abimee', message: /Quitte et rouvre Maxxed/ });
+  assert.equal(existsSync(mark), true);
+  now.close();
+  const back = openSafely(path, 1000);
+  assert.deepEqual([count(back), aside(dir).length, existsSync(mark)], [6000, 1, false]);
+  back.close();
+  // Un doute sur une base saine : contrôlée, rien de réparé, et le mot s'efface. Une vieille copie ne rassure pas non plus.
+  doubt(path);
+  openSafely(path, 1000).close();
+  assert.deepEqual([aside(dir).length, existsSync(mark)], [1, false]);
+  utimesSync(`${path}.secours`, new Date(Date.now() - 8 * 864e5), new Date(Date.now() - 8 * 864e5));
+  now = openSafely(path, 1000);
+  assert.equal(now.unchecked, undefined);
+  now.close();
 });

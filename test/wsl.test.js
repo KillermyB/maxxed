@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { openBase } from '../src/readers/commun.js';
+import { openStore } from '../src/store.js';
 import { missing, whileAsleep, wslCommand, wslHomes, wslPlace } from '../src/wsl.js';
 
 // Les lecteurs retiennent le dossier personnel à leur chargement : un dossier vide, pour ne pas lire les vrais journaux
@@ -92,4 +93,13 @@ test('une base ouverte de l’autre côté du réseau est lue figée : son -shm 
   assert.deepEqual([read(path), read(`/${path}`)], [2, 1]);
   assert.deepEqual([statSync(`${path}-shm`).size, statSync(`${path}-shm`).ino], [shm.size, shm.ino]);
   db.close();
+});
+
+test('les journaux de WSL se retrouvent dans la base, sans relire l’état des autres', () => {
+  const store = openStore(':memory:'), put = (reader, path) => store.commit(reader, { file: { path, size: 1, mtimeMs: 1, offset: 1, carry: { a: 1 } }, events: [] }, () => null);
+  const linux = '\\\\wsl$\\Ubuntu\\home\\lea\\.claude\\projects\\a\\b.jsonl';
+  put('claude-code', linux); put('claude-code', '\\\\wsm\\ailleurs.jsonl'); put('claude-code', '/Users/lea/.claude/a.jsonl'); put('claude-code', 'C:\\Users\\lea\\a.jsonl'); put('codex', linux + '2');
+  assert.deepEqual(store.wslFiles('claude-code'), [linux]);
+  assert.deepEqual(store.wslFiles('goose'), []);
+  store.close();
 });

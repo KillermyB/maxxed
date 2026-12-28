@@ -1,6 +1,6 @@
 // La base au démarrage : réparée si elle est abîmée, lue sans rien écrire si le disque est plein. Et une copie de secours par jour.
 import { DatabaseSync } from 'node:sqlite';
-import { constants, copyFileSync, linkSync, renameSync, rmSync, statfsSync, statSync } from 'node:fs';
+import { constants, copyFileSync, linkSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { COLS, dataDir, explain, localDay, openStore } from './store.js';
 
@@ -13,12 +13,23 @@ const sound = (db) => db.prepare('PRAGMA quick_check(1)').get().quick_check === 
 // Refaits à l'ouverture ou à l'analyse suivante. Promethee se relit chez lui : repris à moitié, son historique garderait un trou.
 const SKIP = new Set(['summary', 'pricingHash', 'lastScan', 'promethee', 'avis']);
 
-export function openSafely(path = FILE()) {
-  const seen = info(path)?.ino;
+// Contrôler une base la lit en entier : une demi-seconde pour 600 Mo, plusieurs si le disque vient de démarrer. Au-delà de cette taille, une base
+// copiée il y a peu, donc relue sans faute, s'ouvre d'abord ; copy-worker.js la contrôle juste après, et un défaut laisse un mot pour l'ouverture suivante.
+const BIG = 5e7, doubtOf = (path) => `${path}.a-verifier`;
+/** Une page abîmée a été vue en marche : l'ouverture suivante contrôle et répare avant tout. */
+export function doubt(path = FILE()) { try { writeFileSync(doubtOf(path), '', { mode: 0o600 }); } catch { /* disque plein : la page suivante qui ne se lit pas le redira */ } }
+/** Le contrôle remis à plus tard. */
+export function verify(store, path = FILE()) { if (!sound(store.db)) { doubt(path); throw explain({ code: 'ERR_SQLITE_ERROR', errcode: 11 }, dirname(path)); } }
+
+/** store.unchecked : la base reste à contrôler, par `verify`. */
+export function openSafely(path = FILE(), big = BIG) {
+  const file = info(path), seen = file?.ino, age = Date.now() - (info(copyOf(path))?.mtimeMs ?? 0);
+  const later = file?.size > big && Math.abs(age) < 7 * DAY && !info(doubtOf(path));
   let store;
   try {
     store = openStore(path);
-    if (sound(store.db)) return store;
+    if (later) return Object.assign(store, { unchecked: true });
+    if (sound(store.db)) { rmSync(doubtOf(path), { force: true }); return store; }
   } catch (e) {
     const { kind } = explain(e, dirname(path));
     if (kind === 'pleine') { store?.close(); return openStore(path, { alone: true }); }
@@ -26,6 +37,7 @@ export function openSafely(path = FILE()) {
   }
   store?.close();
   repair(path, seen);
+  rmSync(doubtOf(path), { force: true });
   return openStore(path);
 }
 
