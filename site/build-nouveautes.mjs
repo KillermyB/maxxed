@@ -38,7 +38,7 @@ const T = {
 };
 
 const need = (path) => { if (!existsSync(file(path))) throw new Error(`Image absente : ${path}`); return path; };
-const rich = (text) => text.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+const rich = (text) => text.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/« /g, "«\u00a0").replace(/ ([»:?!;])/g, "\u00a0$1");
 /* La date se lit à l'heure de Genève. nouveautes.js la remet à l'heure de la personne. */
 const day = (iso, lang) => new Intl.DateTimeFormat(lang === "fr" ? "fr-CH" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Zurich" }).format(new Date(iso));
 const shot = (src, alt, cls = "") => `<img${cls && ` class="${cls}"`} src="${need(src)}" width="1660" height="1115" loading="lazy" decoding="async" alt="${alt}">`;
