@@ -95,5 +95,6 @@ test('dossier ou journal fermé : les autres sont lus, et la couverture le dit',
   assert.deepEqual((await s.run(() => { skipped++; })).events.map((e) => e.input), [10, 40]);
   assert.equal(skipped, 1);
   assert.match((await coverage({ roots: s.roots, skipped }))[0].detail, / Il manque 1 journal illisible et 1 dossier illisible\.$/);
+  reopen(closed);
   reopen(locked);
 });

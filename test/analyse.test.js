@@ -35,7 +35,7 @@ test('l’analyse saute un journal impossible, et la couverture du service l’a
     const store = openStore(db);
     console.log(JSON.stringify([error, store.db.prepare('SELECT COUNT(*) n FROM events').get().n, (await coverage())[0].detail]));
     store.close();`;
-  const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8', timeout: 20_000, env: { PATH: process.env.PATH, HOME: home, TMT_DATA_DIR: home } });
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8', timeout: 20_000, env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home, TMT_DATA_DIR: home } });
   const [error, events, detail] = JSON.parse(r.stdout || JSON.stringify([r.stderr]));
   assert.deepEqual([error, events], [null, 2]);
   assert.match(detail, / Il manque 2 journaux illisibles\.$/);

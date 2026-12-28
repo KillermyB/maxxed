@@ -18,3 +18,25 @@ jobs:
         with:
           node-version: 26
       - run: node --test "test/*.test.js"
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: ./windows/build.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: maxxed-windows
+          path: |
+            dist/win/*.zip
+            dist/win/SHA256SUMS

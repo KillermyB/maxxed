@@ -195,7 +195,7 @@ test('mises à jour : bons tarifs, tarifs piégés, versions, coupure', async ()
   let u = await s.until('updates', (x) => x.pricing.lastCheck);
   const { lastCheck, ...rest } = u.pricing;
   assert.deepEqual({ ...u, pricing: rest }, { enabled: true, repo: 'essai/maxxed', version: '1.9.0', latest: null, newer: false, url: 'https://github.com/essai/maxxed/releases/latest',
-    command: 'curl -fsSL https://raw.githubusercontent.com/essai/maxxed/main/install.sh | bash', error: null, pricing: { checkedAt: '2026-01-01', bundled: true, error: null } });
+    command: WINDOWS ? 'irm https://raw.githubusercontent.com/essai/maxxed/main/install.ps1 | iex' : 'curl -fsSL https://raw.githubusercontent.com/essai/maxxed/main/install.sh | bash', error: null, pricing: { checkedAt: '2026-01-01', bundled: true, error: null } });
   assert.ok(Date.now() - lastCheck < 5000);
   assert.deepEqual([...new Set(web.hits.map((h) => h.url))].sort(), ['/essai/maxxed/main/data/pricing.json', '/repos/essai/maxxed/releases/latest']);
   assert.deepEqual(web.hits.map((h) => h.headers['user-agent']).filter((a) => a !== 'Maxxed'), []);

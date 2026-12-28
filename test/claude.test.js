@@ -8,7 +8,7 @@ import { coverage, detect, hiddenUsage, limits, planSignal, projectOf, scan } fr
 import { importFile } from '../src/readers/claude-export.js';
 import { resolveModel } from '../src/pricing.js';
 import { openStore } from '../src/store.js';
-import { reopen, shut } from './aide.js';
+import { reopen, shut, WINDOWS } from './aide.js';
 
 const HOME = '/tmp/tmt-faux-home';
 const T0 = Date.parse('2026-12-01T10:00:00Z');
@@ -173,7 +173,7 @@ test('quota : le dernier relevé compte, et seulement les fenêtres présentes',
   assert.deepEqual(await limits({ roots: s.roots }), [{ provider: 'anthropic', minutes: 10080, used: 40, resetsAt: null, at: T0 + 9e6 }]);
 });
 
-test('quota : la réponse gardée par l’app Claude donne le chiffre et la remise à zéro', async (t) => {
+test('quota : la réponse gardée par l’app Claude donne le chiffre et la remise à zéro', { skip: WINDOWS && 'le cache de l’app est rangé autrement' }, async (t) => {
   const s = sandbox(t), soon = Date.now() - 3e5, reset = new Date(soon + 36e5 * 24);
   const entry = (name, url, body, at) => {
     const key = Buffer.from(url), head = Buffer.alloc(24);
