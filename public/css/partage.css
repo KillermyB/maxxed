@@ -13,7 +13,7 @@
 .partage-lire[hidden] { display: none; }
 .partage-fichier { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--sourdine); font: 400 12px/18px var(--donnees); }
 
-.partage-dessins { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.partage-dessins { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 10px; }
 .partage .partage-dessins { margin-top: 12px; }
 .partage-dessins label { cursor: pointer; }
 .partage-dessins input { position: absolute; opacity: 0; pointer-events: none; }
@@ -34,6 +34,7 @@
 .partage-reglages .avis:empty { display: none; }
 .fiche .partage-fin .message { min-height: 20px; margin: 12px 0 0; }
 /* Les boutons restent sous la main pendant qu'on règle, même dans une petite fenêtre. */
+.fiche-partage { scroll-padding: 24px 0 148px; }
 .partage-fin { position: sticky; z-index: 1; bottom: 0; margin: 0 -4px -18px; padding: 0 4px 18px; background: var(--fond); }
 .partage-fin::before { content: ""; position: absolute; inset: -20px 0 100%; background: linear-gradient(to top, var(--fond), transparent); pointer-events: none; }
 .partage :disabled { cursor: default; }
@@ -47,6 +48,7 @@
 @media (hover: hover) and (pointer: fine) {
   .partage-dessins label:hover span { color: var(--encre); }
 }
+@media (min-width: 861px) and (max-height: 780px) { .partage-reglages { gap: 13px; } .partage-phrase { min-height: 68px; } }
 @media (max-width: 860px) {
   .partage-corps { display: flex; flex-direction: column; gap: 22px; }
   .partage-reglages { display: contents; }

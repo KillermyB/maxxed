@@ -1,6 +1,6 @@
 # Promethee dans Maxxed
 
-Facultatif. Chacun relie son propre compte : le bouton « Relier Promethee » est dans l'aperçu, dans les réglages et en bas de la colonne de gauche. Il ouvre une courte visite (ce que ça apporte, les trois étapes, ce qui est lu), puis la connexion dans le navigateur. Tant que ce n'est pas fait, Maxxed n'envoie rien à Promethee et marche comme avant.
+Facultatif. Chacun relie son propre compte dans l'onglet Promethee : ce que ça apporte, les trois étapes en images, ce qui est lu, puis la connexion dans le navigateur. L'aperçu, les réglages et le bas de la colonne de gauche y mènent. Tant que ce n'est pas fait, Maxxed n'envoie rien à Promethee et marche comme avant.
 
 Une fois relié, Maxxed croise tes sessions de focus avec les tokens mesurés sur ce Mac : ce que coûte une heure de focus, jour par jour et session par session.
 
@@ -30,7 +30,7 @@ Dans le dossier de données de Maxxed, sur ce Mac :
 ## Couper
 
 - **Le bilan** : coupe « Ajouter un bilan à ma note du jour » dans les réglages. Plus rien n'est écrit.
-- **Tout** : « Délier » dans les réglages. La connexion, les sessions et les titres sont effacés du disque tout de suite. Les lignes déjà ajoutées à tes notes restent chez Promethee. Cas rare : si Maxxed a dû réparer sa base, l'ancienne (`data.db.abimee-…`, dans son dossier de données) peut encore contenir des titres ; tu peux la jeter.
+- **Tout** : « Délier » dans l'onglet Promethee. La connexion, les sessions et les titres sont effacés du disque tout de suite. Les lignes déjà ajoutées à tes notes restent chez Promethee. Cas rare : si Maxxed a dû réparer sa base, l'ancienne (`data.db.abimee-…`, dans son dossier de données) peut encore contenir des titres ; tu peux la jeter.
 
 Promethee n'annonce pas d'adresse pour rendre une connexion : Maxxed oublie la sienne, mais ne peut pas la faire annuler là-bas.
 
@@ -47,7 +47,7 @@ Relier un autre compte efface les sessions du précédent.
 
 ## Pour qui touche au code
 
-`public/js/liaison.js` (bouton, visite, état), `public/js/focus.js` (graphique et sessions), `src/promethee/auth.js` (connexion et jeton), `src/promethee/mcp.js` (appels), `src/promethee/focus.js` (calcul), `src/promethee.js` (lectures, bilan, effacement).
+`public/js/promethee.js` (l'onglet), `public/js/liaison.js` (état, bilan, invitation), `public/js/focus.js` (aperçu et sessions), `public/js/partage/focus.js` (l'image à partager), `src/promethee/auth.js` (connexion et jeton), `src/promethee/mcp.js` (appels), `src/promethee/focus.js` (calcul), `src/promethee.js` (lectures, bilan, effacement).
 
 - **Adresses** : `https://mcp.promethee.io/mcp`, et pour la connexion `https://qnnqnfitlaffcadtunuk.supabase.co` ou `https://auth.promethee.io`. Elles sont dans le code. Si Promethee en annonce d'autres, ou répond par une redirection, Maxxed s'arrête sans rien envoyer.
 - **Connexion** : OAuth 2.1 avec PKCE et `state`, dans le navigateur. Seul droit de profil demandé : `offline_access`, ni e-mail ni profil.

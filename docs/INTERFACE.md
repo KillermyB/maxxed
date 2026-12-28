@@ -11,14 +11,17 @@ HTML, CSS et modules ES servis tels quels depuis `public/`, sans build ni dépen
 | `js/views.js` | synthèse, aperçu, sessions, couverture, réglages |
 | `js/analyse.js` | vue Analyse : à retenir, mois par mois, hausses et baisses, rendement des modèles |
 | `js/anon.js` | mode anonyme : remplace projets et titres dès la réponse du service, donc aussi dans l'adresse et les bulles |
-| `js/partage.js`, `js/partage/`, `css/partage.css` | fenêtre de partage : cinq dessins animés, en vidéo, GIF ou image ; chargée au premier clic |
+| `js/partage.js`, `js/partage/`, `css/partage.css` | fenêtre de partage : six dessins animés, en vidéo, GIF ou image ; chargée au premier clic |
 | `js/theme.js` | clair (par défaut), sombre ou comme le Mac ; pose `data-theme` avant l'affichage, et la fenêtre Mac suit |
 | `js/portrait.js` | l'avatar de l'en-tête : photo, jeton ou portrait animé ; il s'endort après 22 s sans geste, puis se réveille |
 | `js/jeton.js` | les huit avatars « jeton », dessinés en SVG |
 | `js/avatar.js` | le même avatar dessiné dans un canvas, pour le partage |
 | `js/profil.js` | choix de l'avatar, recadrage de la photo, prénom |
 | `js/charts.js` | égaliseur par jour, calendrier de points, heures |
-| `js/focus.js` | avec Promethee : coût d'une heure de focus, sessions de focus, liaison dans les réglages |
+| `js/promethee.js`, `css/focus.css` | onglet Promethee : focus jour par jour, une journée heure par heure, coût de chaque session, bilan, liaison ; sans compte relié, ce que ça donnera |
+| `js/focus.js` | ce que l'aperçu et l'onglet Sessions montrent du focus, et les briques partagées avec l'onglet |
+| `js/liaison.js`, `js/flamme.js` | état de la liaison, bilan, invitation ; le logo de Promethee |
+| `js/guide.js`, `js/guides.js`, `css/guide.css` | les guides animés : la mécanique, puis les étapes et leurs dessins (projets Claude du cloud, Promethee) |
 | `js/forms.js` | abonnements, devise, import, tarifs, mises à jour |
 | `js/topo.js` | carte de la première analyse |
 | `js/format.js` | montants, tokens, dates en français |
@@ -58,9 +61,9 @@ Le langage visuel vient de killermy.ch : tuiles à légende basse, mots surlign�
 
 ## Partage
 
-`openShare({ main, base, hours? })` est le seul point d'entrée. `partage/faits.js` prépare tout ce qu'un dessin a le droit de montrer : les projets y sont toujours anonymes, les montants deviennent des parts s'ils sont masqués. **Un dessin ne lit jamais la réponse du service directement.**
+`openShare({ main, base, hours?, focus?, design?, jour? })` est le seul point d'entrée : `design` choisit le dessin montré d'abord, `jour` annonce une seule journée, quelle que soit la période affichée. Un dessin avec `fits(F)` n'est proposé que si ces données le permettent : `focus` demande un compte Promethee relié et du temps de focus. `partage/phrases.js` écrit la phrase qui accompagne le fichier : courte, une seule idée, et une autre à chaque ouverture. `partage/faits.js` prépare tout ce qu'un dessin a le droit de montrer : les projets y sont toujours anonymes, les montants deviennent des parts s'ils sont masqués. **Un dessin ne lit jamais la réponse du service directement.**
 
-Un dessin (`multiple`, `ticket`, `egaliseur`, `jours`, `resume`) est `{ id, name, pitch, length, ready, draw(s, F, t) }`, où `draw` ne dépend que de l'instant `t` : aperçu, vidéo, GIF et image viennent du même code. Pour en ajouter un, l'écrire puis l'inscrire dans `partage/dessins.js`. Le chiffre principal est lisible à 1 s, l'instant que beaucoup de réseaux prennent comme vignette.
+Un dessin (`multiple`, `ticket`, `egaliseur`, `jours`, `resume`, `focus`) est `{ id, name, pitch, length, ready, draw(s, F, t) }`, où `draw` ne dépend que de l'instant `t` : aperçu, vidéo, GIF et image viennent du même code. Pour en ajouter un, l'écrire puis l'inscrire dans `partage/dessins.js`. Le chiffre principal est lisible à 1 s, l'instant que beaucoup de réseaux prennent comme vignette.
 
 | Fichier | Taille | Fabrication |
 | --- | --- | --- |
@@ -102,9 +105,17 @@ La tuile « Quotas » montre la part déjà utilisée de chaque abonnement, sans
 
 Fenêtre ou widget à l'écran, le service lit les journaux toutes les 10 s (`/api/status?vue=1`), sans l'annoncer. Ce qui s'ajoute s'affiche en pastille ; les pièces ne tombent qu'à partir d'un dollar. Une bulle du graphique ouverte retient le redessin.
 
+## Guides animés
+
+`guide(steps, { label, note })` pose les étapes à côté d'un schéma. Chaque étape a une `scene(r)` qui rend des dessins SVG dans leur état **final** ; `r` (un `reel()`) ajoute les mouvements qui y mènent. En animations réduites, il reste donc des dessins fixes et complets. Un guide joue une fois quand il arrive à l'écran, une étape après l'autre ; cliquer une étape ne rejoue qu'elle.
+
+Ce sont des schémas, pas des captures : aucun faux écran de Claude ou de Promethee, et une note le dit sous le dessin. Quand Claude ou Promethee déplacent un réglage, corriger le texte et la scène dans `guides.js`.
+
 ## Focus, avec Promethee
 
-Facultatif : sans liaison, il n'y a qu'une tuile dans les réglages, et la page ne redemande jamais l'état. Ce qui est lu, écrit et gardé : `docs/PROMETHEE.md`. L'écran est dans `public/js/focus.js` et `public/css/focus.css`.
+Facultatif : sans liaison, l'onglet montre ce que ça donnera, avec des chiffres d'exemple, et la page ne redemande jamais l'état. « Ne plus proposer » retire l'onglet ; la liaison reste possible depuis les réglages. Ce qui est lu, écrit et gardé : `docs/PROMETHEE.md`.
+
+- **Onglet.** Une colonne par jour, puis la journée choisie : les sessions à l'heure exacte, et les tokens de chaque heure dessous, sur la même ligne de temps. Le jour choisi est la seule touche de citron. La liaison et le bilan gardent leurs éléments d'un redessin à l'autre, pour ne pas effacer un message en cours de lecture.
 
 - **Aperçu.** Le grand chiffre est le coût total divisé par les heures de la période, pas la moyenne des jours ; la ligne pointillée le reprend. Deux étages sur les mêmes jours : le coût d'une heure en points, les heures de focus en cases. Un jour sans focus garde sa colonne éteinte, et sa bulle dit ce qu'il a coûté. Sous cinq minutes, pas de coût par heure.
 - **Sessions.** « Agents » et « Focus » sont deux listes du même onglet : une session de focus peut couvrir plusieurs fils. Un filtre porte sur le coût, jamais sur le temps de focus, que Promethee ne relie à aucun outil.

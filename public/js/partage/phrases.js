@@ -11,37 +11,57 @@ const spell = (s) => f.duration(s * 1000).replace(/\u00a000$/, ''), hours = (s) 
 
 /** « en 30 jours », « aujourd’hui », « depuis le 3 août 2026 » : se place après un nom ou en tête de phrase. */
 function span(F, days) {
-  if (F.oneDay) return F.from === f.iso(new Date()) ? 'aujourd’hui' : `le ${f.dayYear(F.from)}`;
+  const today = f.iso(new Date());
+  if (F.oneDay) return F.from === today ? 'aujourd’hui' : `le ${(F.from.slice(0, 4) === today.slice(0, 4) ? f.dayShort : f.dayYear)(F.from)}`;
   if (state.periode === 'mois') return 'ce mois-ci';
   if (state.periode === 'tout') return `depuis le ${f.dayYear(F.from)}`;
   return state.periode === 'dates' ? `du ${F.dates}` : `en ${days} jours`;
 }
 
-/** Chaque phrase dit pour quel dessin elle est faite. Une phrase sans matière rend null : elle n'est pas proposée. */
+/** Chaque phrase dit pour quel dessin elle est faite. Courte, une seule idée, sans accord qui suppose un genre. Une phrase sans matière rend null : elle n'est pas proposée. */
 const PHRASES = [
-  ['focus', ({ F, focus, when }) => focus && F.amounts && focus.perHour != null && focus.cost > 0
-    && `${upper(when)} : ${hours(focus.seconds)} de focus, ${f.cost(focus.cost)} de tokens pendant ce temps. Mon heure de concentration vaut ${f.axisCost(focus.perHour)}.`],
-  ['focus', ({ F, focus, when }) => focus && !F.amounts && focus.tokens > 0 && `${upper(when)} : ${hours(focus.seconds)} de focus, et ${tokens(focus.tokens)} brûlés par mes agents pendant ce temps.`],
-  ['multiple', ({ F, when, about }) => F.ratio >= 1 && (F.amounts
-    ? `Mes abonnements IA : ${f.cost(F.paid)}. Ce que j’en ai sorti ${when} : ${about}${f.cost(F.covered)} de tokens. Je crois qu’on est quittes.`
-    : `Mes abonnements IA, remboursés ${f.times(F.ratio).replace(/^×\s/, '')} fois ${when}. Je crois qu’on est quittes.`)],
-  ['multiple', ({ F, when }) => F.ratio > 0 && F.ratio < 1 && `Mes abonnements IA sont remboursés à ${f.pct(F.ratio)} ${when}. Il me reste du boulot.`],
-  ['ticket', ({ F, when, about }) => F.amounts && F.total > 0 && (F.paid > 0 && F.saved > 0
-    ? `L’addition ${when} au tarif API : ${about}${F.hero}. Heureusement, je suis au menu : ${f.cost(F.paid)}.`
-    : `L’addition ${when} au tarif API : ${about}${F.hero}. Et je n’ai même pas pris de dessert.`)],
-  ['ticket', ({ F, when }) => F.calls > 99 && `${f.int(F.calls)} appels à des IA ${when}. Un collègue m’aurait bloqué depuis longtemps.`],
-  ['egaliseur', ({ F, days, when }) => { const s = F.rawTokens / (days * 86400); return !F.oneDay && s >= 1 && `${upper(tokens(F.rawTokens))} ${when}, soit ${f.int(s)} par seconde. Même quand je dors.`; }],
-  ['egaliseur', ({ F, when, about }) => { const b = F.rhythm.best, d = b && F.rhythm.unit === 'jour' && F.rhythm.of > 2 && F.rhythm.days[b.from]; return d && F.amounts && b.cost > 0 && `Mon record ${when} : ${about}${f.cost(b.cost)} de tokens en une seule journée, le ${f.dayShort(d.date)}. Je ne m’excuse pas.`; }],
-  ['jours', ({ F }) => { const r = F.rhythm; return r.unit === 'jour' && r.streak > 2 && `${f.int(r.streak)} jours d’affilée avec mes agents. Eux ne fatiguent pas.`; }],
-  ['jours', ({ F }) => { const r = F.rhythm; return r.unit === 'jour' && r.of > 2 && r.active < r.of && r.active > 1 && `${f.int(r.active)} jours sur ${f.int(r.of)} avec mes agents. Les autres, je les ai laissés respirer.`; }],
-  ['resume', ({ F, when }) => F.names && `Mon équipe ${when} : ${F.names}. ${upper(tokens(F.rawTokens))}, zéro réunion.`],
-];
+  ['focus', ({ F, focus }) => focus?.cost > 0 && F.amounts && `${hours(focus.seconds)} de focus, ${f.cost(focus.cost)} de tokens. Ma concentration a un prix.`],
+  ['focus', ({ F, focus }) => focus?.cost > 0 && F.amounts && `Je me concentre, mes agents dépensent : ${f.cost(focus.cost)} en ${hours(focus.seconds)}.`],
+  ['focus', ({ F, focus }) => focus?.cost > 0 && F.amounts && focus.perHour >= 1 && `À ${f.axisCost(focus.perHour)} l’heure de focus, j’évite de regarder mon téléphone.`],
+  ['focus', ({ F, focus }) => focus?.cost > 0 && F.amounts && `${upper(hours(focus.seconds))} sans regarder mon téléphone. Mes agents en ont profité pour brûler ${f.cost(focus.cost)}.`],
+  ['focus', ({ focus }) => focus?.tokens > 0 && `${upper(hours(focus.seconds))} de focus, ${tokens(focus.tokens)}. On ne sait plus qui aide qui.`],
+  ['focus', ({ focus }) => focus?.tokens > 0 && `Moi : ${hours(focus.seconds)} de focus. Mes agents : ${tokens(focus.tokens)}. Travail d’équipe.`],
 
-/** Toutes les phrases possibles, celles du dessin choisi d'abord, le focus avant tout quand Promethee est relié. */
+  ['multiple', ({ F, when, about }) => F.ratio >= 1 && F.amounts && `Mes abonnements IA : ${f.cost(F.paid)}. Ce que j’en ai sorti ${when} : ${about}${f.cost(F.covered)}. On est quittes.`],
+  ['multiple', ({ F, about }) => F.ratio >= 1 && F.amounts && `J’ai payé ${f.cost(F.paid)}, j’ai consommé ${about}${f.cost(F.covered)}. Ne le dites à personne.`],
+  ['multiple', ({ F }) => F.ratio >= 2 && `Abonnement IA, formule buffet à volonté. J’en suis à ${whole(F.ratio)} assiettes.`],
+  ['multiple', ({ F, when }) => F.ratio >= 1.05 && `Mes abonnements IA, remboursés ${f.times(F.ratio).replace(/^×\s/, '')} fois ${when}. Mon banquier ne comprend pas, moi non plus.`],
+  ['multiple', ({ F, when }) => F.ratio > 0 && F.ratio < 1 && `Mes abonnements IA sont remboursés à ${f.pct(F.ratio)} ${when}. Il me reste du boulot.`],
+  ['multiple', ({ F }) => F.ratio > 0 && F.ratio < 1 && `${upper(f.pct(F.ratio))} de mes abonnements IA amortis. C’est déjà mieux que la salle de sport.`],
+
+  ['ticket', ({ F, when, about }) => F.amounts && F.total > 0 && `L’addition ${when} : ${about}${F.hero} de tokens. Et je n’ai même pas pris de dessert.`],
+  ['ticket', ({ F, when, about }) => F.amounts && F.total > 0 && F.paid > 0 && F.saved > 0 && `L’addition ${when} : ${about}${F.hero}. Heureusement, je suis au menu : ${f.cost(F.paid)}.`],
+  ['ticket', ({ F, when, about }) => F.amounts && F.total >= 20 && `${upper(about + F.hero)} de tokens ${when}. À ce prix-là, je dis s’il te plaît et merci.`],
+  ['ticket', ({ F, when }) => F.calls > 99 && `${f.int(F.calls)} appels à des IA ${when}. Et toujours pas rappelé ma mère.`],
+  ['ticket', ({ F, when }) => F.calls > 99 && `${f.int(F.calls)} appels à des IA ${when}. Un collègue aurait changé de numéro.`],
+
+  ['egaliseur', ({ F, days, when }) => { const s = F.rawTokens / (days * 86400); return !F.oneDay && s >= 1 && `${upper(tokens(F.rawTokens))} ${when}, soit ${f.int(s)} par seconde. Même quand je dors.`; }],
+  ['egaliseur', ({ F, when }) => F.rawTokens >= 1e6 && `${upper(tokens(F.rawTokens))} ${when}. Tout ça pour centrer un bouton.`],
+  ['egaliseur', ({ F, when }) => F.rawTokens >= 1e6 && `${upper(tokens(F.rawTokens))} ${when}. J’ai relu les trois premiers.`],
+  ['egaliseur', ({ F, when, about }) => { const b = F.rhythm.best, d = b && F.rhythm.unit === 'jour' && F.rhythm.of > 2 && F.rhythm.days[b.from]; return d && F.amounts && b.cost > 0 && `Mon record ${when} : ${about}${f.cost(b.cost)} de tokens en une journée, le ${f.dayShort(d.date)}. Je ne m’excuse pas.`; }],
+
+  ['jours', ({ F }) => { const r = F.rhythm; return r.unit === 'jour' && r.streak > 2 && `${f.int(r.streak)} jours d’affilée avec mes agents. Eux ne fatiguent pas.`; }],
+  ['jours', ({ F }) => { const r = F.rhythm; return r.unit === 'jour' && r.of > 2 && r.active < r.of && r.active > 1 && `${f.int(r.active)} jours sur ${f.int(r.of)} avec mes agents. ${r.of - r.active > 1 ? 'Les autres, ils ont eu' : 'L’autre, ils ont eu'} congé.`; }],
+  ['jours', ({ F }) => { const r = F.rhythm; return r.unit === 'jour' && r.streak > 6 && `${f.int(r.streak)} jours d’affilée à parler à des IA. Mes plantes attendent leur tour.`; }],
+
+  ['resume', ({ F, when }) => F.names && `Mon équipe ${when} : ${F.names}. ${upper(tokens(F.rawTokens))}, zéro réunion.`],
+  ['resume', ({ F, when }) => F.names && `${F.names} ${F.who.length > 1 ? 'bossent' : 'bosse'}, moi je dis «\u00a0continue\u00a0». ${upper(tokens(F.rawTokens))} ${when}.`],
+  ['resume', ({ F, when, about }) => F.amounts && F.total >= 20 && `On m’avait dit «\u00a0l’IA, c’est gratuit\u00a0». ${upper(about + F.hero)} ${when}.`],
+  ['resume', ({ F, when }) => F.names && `${upper(tokens(F.rawTokens))} ${when}. J’ai surtout appuyé sur Entrée.`],
+];
+const whole = (n) => f.int(Math.floor(n));
+
+/** Toutes les phrases possibles, celles du dessin choisi d'abord, puis le focus quand Promethee est relié. mine : combien sont faites pour ce dessin. */
 export function phrases(F, { design, focus = null, days }) {
   const t = focus?.totals, seen = { F, days, when: span(F, days), about: F.guessed ? 'environ ' : '', focus: !F.filtered && t?.seconds >= 300 ? t : null };
-  const rank = (k) => (k === 'focus' ? 0 : k === design ? 1 : 2);
-  return PHRASES.map(([k, write]) => [rank(k), write(seen)]).filter(([, text]) => text).sort((a, b) => a[0] - b[0]).map(([, text]) => `${text.replace('..', '.')}\n\n${SIGNE}`); // « le 2 déc. » finit déjà par un point
+  const rank = (k) => (k === design ? 0 : k === 'focus' ? 1 : 2);
+  const list = PHRASES.map(([k, write]) => [rank(k), write(seen)]).filter(([, text]) => text).sort((a, b) => a[0] - b[0]);
+  return Object.assign(list.map(([, text]) => `${text.replace('..', '.')}\n\n${SIGNE}`), { mine: list.filter(([r]) => !r).length }); // « le 2 déc. » finit déjà par un point
 }
 
 /** La phrase d'une seule session de focus. */
