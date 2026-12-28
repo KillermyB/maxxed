@@ -5,6 +5,7 @@ import { LIEN } from './toile.js';
 import { peak } from './cadran.js';
 import { duel } from './duel.js';
 import { ROMAN } from './romans.js';
+import { rank as weekRank } from './semaine.js';
 
 const SIGNE = `Compté sur mon Mac avec Maxxed : https://${LIEN}`;
 const upper = (s) => s[0].toUpperCase() + s.slice(1);
@@ -15,6 +16,7 @@ const spell = (s) => f.duration(s * 1000).replace(/\u00a000$/, ''), hours = (s) 
 /** « en 30 jours », « aujourd’hui », « depuis le 3 août 2026 » : se place après un nom ou en tête de phrase. */
 function span(F, days) {
   const today = f.iso(new Date());
+  if (F.week) return F.to >= f.addDays(today, -7) ? 'la semaine dernière' : `du ${F.dates}`;
   if (F.oneDay) return F.from === today ? 'aujourd’hui' : `le ${(F.from.slice(0, 4) === today.slice(0, 4) ? f.dayShort : f.dayYear)(F.from)}`;
   if (state.periode === 'mois') return 'ce mois-ci';
   if (state.periode === 'tout') return `depuis le ${f.dayYear(F.from)}`;
@@ -23,6 +25,12 @@ function span(F, days) {
 
 /** Chaque phrase dit pour quel dessin elle est faite. Courte, une seule idée, sans accord qui suppose un genre. Une phrase sans matière rend null : elle n'est pas proposée. */
 const PHRASES = [
+  ['semaine', ({ F }) => F.week && F.ratio >= 3 && `${weekRank(F).title}, rang ${weekRank(F).glyph}${weekRank(F).plus ? '+' : ''}. Mes agents ont farmé de l’aura à ma place.`],
+  ['semaine', ({ F, about }) => F.week && F.amounts && F.ratio >= 1.05 && `Ma semaine d’IA : ${about}${f.cost(F.total)} de tokens. Mes abonnements, remboursés ${f.fold(F.ratio)} fois.`],
+  ['semaine', ({ F }) => F.week?.best && F.amounts && `Mon meilleur jour de la semaine : ${weekday(F)}, ${F.week.about ? 'environ ' : ''}${f.cost(F.week.best.cost)} de tokens. Les autres jours, je faisais semblant.`],
+  ['semaine', ({ F }) => F.week?.best && `Le ${weekday(F)}, mes agents ont tout donné. Le reste de la semaine, ils ont fait des réunions.`],
+  ['semaine', ({ F, when }) => F.week && `${upper(tokens(F.rawTokens))} ${when}. On remet les compteurs à zéro, et on recommence.`],
+
   ['focus', ({ F, focus, about }) => focus?.cost > 0 && F.amounts && `${hours(focus.seconds)} de focus, ${about}${f.cost(F.total)} de tokens. Ma concentration a un prix.`],
   ['focus', ({ F, focus, near }) => focus?.cost > 0 && F.amounts && `Je me concentre, mes agents dépensent : ${near}${f.cost(focus.cost)} en ${hours(focus.seconds)}.`],
   ['focus', ({ F, focus, near }) => focus?.cost > 0 && F.amounts && focus.perHour >= 1 && `À ${near}${f.axisCost(focus.perHour)} l’heure de focus, j’évite de regarder mon téléphone.`],
@@ -69,6 +77,7 @@ const PHRASES = [
   ['resume', ({ F, when, about }) => F.amounts && F.total >= 20 && `On m’avait dit «\u00a0l’IA, c’est gratuit\u00a0». ${upper(about + F.hero)} ${when}.`],
   ['resume', ({ F, when }) => F.names && `${upper(tokens(F.rawTokens))} ${when}. J’ai surtout appuyé sur Entrée.`],
 ];
+const weekday = (F) => f.WEEKDAYS[(f.parseDay(F.week.best.date).getDay() + 6) % 7];
 const pair = (F) => (F.who.length > 1 ? duel(F, 1) : null);
 const whole = (n) => f.int(Math.floor(n));
 

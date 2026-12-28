@@ -21,6 +21,8 @@ const { facts, fileName, rhythm, streak } = await import('../public/js/partage/f
 const { phrases } = await import('../public/js/partage/phrases.js');
 const { grid, place } = await import('../public/js/partage/jours.js');
 const { TAILLES } = await import('../public/js/partage/toile.js');
+const { boxes: places, rank } = await import('../public/js/partage/semaine.js');
+const { due, lastWeek } = await import('../public/js/semaine.js');
 const { peak } = await import('../public/js/partage/cadran.js');
 const { duel } = await import('../public/js/partage/duel.js');
 const { perBook, shelve, ROMAN } = await import('../public/js/partage/romans.js');
@@ -46,7 +48,14 @@ function usage({ days = 30, k = 1, paid = [20, 100], only = false } = {}) {
   };
   return { main, base: main };
 }
-const CASES = { mois: usage(), jour: usage({ days: 1 }), semaine: usage({ days: 7 }), trimestre: usage({ days: 90 }), annee: usage({ days: 365 }), 'montants énormes': usage({ k: 90000 }), 'sous le prix payé': usage({ k: 0.2 }), 'sans abonnement': usage({ paid: [null, null] }), 'un seul fournisseur': usage({ only: true, paid: [null, 100] }), 'presque rien': usage({ days: 1, k: 0.0004 }) };
+/** Le bilan du lundi. weekly : du cloud daté à la semaine, étalé sur les sept jours ; timed : du cloud daté à l'heure, le mardi. */
+function weekly({ weekly = 0, timed = 0, ...o } = {}) {
+  const { main } = usage({ days: 7, ...o });
+  main.daily.forEach((d, i) => { const v = weekly / 7 + (i === 1 ? timed : 0); if (v) { d.bySource['claude-cloud'] = { cost: v, tokens: v * 1e6 }; d.cost += v; } });
+  if (weekly + timed) { main.totals.cost += weekly + timed; main.totals.estimatedCost = weekly + timed; main.cloud = { included: true, cost: weekly + timed, weekly, timed, loose: 0 }; main.bySource.push({ key: 'claude-cloud', label: 'Claude cloud', cost: weekly + timed, tokens: (weekly + timed) * 1e6 }); }
+  return { main, base: main, semaine: true };
+}
+const CASES = { bilan: weekly(), 'bilan et cloud': weekly({ weekly: 900, k: 0.2 }), 'bilan énorme': weekly({ k: 90000, weekly: 5 }), 'bilan sans abonnement': weekly({ paid: [null, null] }), mois: usage(), jour: usage({ days: 1 }), semaine: usage({ days: 7 }), trimestre: usage({ days: 90 }), annee: usage({ days: 365 }), 'montants énormes': usage({ k: 90000 }), 'sous le prix payé': usage({ k: 0.2 }), 'sans abonnement': usage({ paid: [null, null] }), 'un seul fournisseur': usage({ only: true, paid: [null, 100] }), 'presque rien': usage({ days: 1, k: 0.0004 }) };
 const spoken = (paint) => { said.length = 0; paint(); return said.join('').replace(/\s/g, ''); };
 const every = (fn, data = CASES.mois) => { for (const d of designs(data)) for (const format in TAILLES) for (const light of [true, false]) fn(d, { format, light }, `${d.id}, ${format}, ${light ? 'clair' : 'sombre'}`); };
 
@@ -60,8 +69,8 @@ test('dessins : chaque cas limite se dessine, à tout instant, sans nombre impos
 test('vie privée : aucun vrai nom de projet, aucun montant masqué, prénom seulement si voulu', () => {
   for (const anonymous of [false, true]) {
     setOn(anonymous);
-    every((d, o, label) => {
-      const shown = scene(d, CASES.mois, { ...o, name: 'Camille' }), hidden = scene(d, CASES.mois, { ...o, amounts: false, name: null });
+    for (const data of [CASES.mois, CASES.bilan, CASES['bilan et cloud']]) every((d, o, label) => {
+      const shown = scene(d, data, { ...o, name: 'Camille' }), hidden = scene(d, data, { ...o, amounts: false, name: null });
       for (const t of [1, 2.5, d.length]) {
         const a = spoken(() => shown.paint(context(), t)), b = spoken(() => hidden.paint(context(), t));
         for (const s of SECRETS) for (const x of [a, b]) assert.ok(!x.toLowerCase().includes(s.toLowerCase()), `${label} montre un projet`);
@@ -69,14 +78,14 @@ test('vie privée : aucun vrai nom de projet, aucun montant masqué, prénom seu
         assert.ok(a.includes('Camille') && !b.includes('Camille'), label);
         assert.ok(a.includes('maxxed-app.vercel.app'), label);
       }
-    });
+    }, data);
     assert.ok(!SECRETS.some((s) => JSON.stringify(facts(CASES.mois).projects).includes(s)));
   }
   setOn(false);
 });
 
 test('dessins : le même instant donne la même image', () => {
-  every((d, o, label) => { const s = scene(d, CASES.mois, o); const a = spoken(() => s.paint(context(), 1)); s.paint(context(), 5); assert.equal(spoken(() => s.paint(context(), 1)), a, label); });
+  for (const data of [CASES.mois, CASES.bilan]) every((d, o, label) => { const s = scene(d, data, o); const a = spoken(() => s.paint(context(), 1)); s.paint(context(), 5); assert.equal(spoken(() => s.paint(context(), 1)), a, label); }, data);
 });
 
 test('durées : la vidéo tient entre 6 et 10 s avec une fin posée, et la boucle du GIF se referme', () => {
@@ -251,9 +260,10 @@ test('GIF : la compression tient quand la table de codes déborde', () => {
 });
 
 test('la phrase à partager : des chiffres de la période, jamais un projet, aucun montant une fois masqués', () => {
-  const data = usage(), focus = { totals: { seconds: 11400, cost: 142, tokens: 9e7, perHour: 44.8, dayCost: 180 } }, days = data.main.range.days;
+  const month = usage(), focus = { totals: { seconds: 11400, cost: 142, tokens: 9e7, perHour: 44.8, dayCost: 180 } };
   state.periode = '30j';
   for (const design of DESSINS.map((x) => x.id)) for (const amounts of [true, false]) {
+    const data = design === 'semaine' ? weekly({ k: 9 }) : month, days = data.main.range.days;
     const alone = phrases(facts(data, { amounts }), { design, days }), linked = phrases(facts(data, { amounts }), { design, focus, days });
     assert.ok(alone.length >= 8 && linked.length === alone.length + (amounts ? 6 : 2), design);
     assert.equal(new Set(linked).size, linked.length);
@@ -266,7 +276,47 @@ test('la phrase à partager : des chiffres de la période, jamais un projet, auc
       if (!amounts) assert.ok(!text.includes('$'), text);
     }
   }
-  assert.match(phrases(facts(data), { design: 'ticket', days })[0], /^L’addition/);
+  assert.match(phrases(facts(month), { design: 'ticket', days: 30 })[0], /^L’addition/);
+});
+
+test('le bilan : la semaine finie, du lundi au dimanche, une seule fois', () => {
+  const at = (...d) => { const { from, to } = lastWeek(new Date(...d)); return `${from} ${to}`; };
+  assert.equal(at(2026, 11, 28, 0, 1), '2026-12-21 2026-12-27'); // lundi, à peine commencé
+  assert.equal(at(2026, 11, 27, 23, 59), '2026-12-14 2026-12-20'); // dimanche soir : celle-ci n'est pas finie
+  assert.equal(at(2027, 0, 1), '2026-12-21 2026-12-27');
+  assert.equal(at(2027, 0, 4), '2026-12-28 2027-01-03');
+  const week = lastWeek(new Date(2026, 11, 28, 9)), monday = +new Date(2026, 11, 28), status = { scanning: false, lastScan: monday + 1 };
+  assert.equal(week.end, monday);
+  assert.ok(due(week, { seen: null, status }) && due(week, { seen: '2026-12-14', status }));
+  assert.ok(!due(week, { seen: '2026-12-21', status }));
+  // Des journaux lus avant minuit, ou en cours de lecture : le montant ne serait pas le bon.
+  assert.ok(!due(week, { seen: null, status: { scanning: false, lastScan: monday - 1 } }) && !due(week, { seen: null, status: { ...status, scanning: true } }));
+});
+
+test('le bilan : le rang ne suit que le multiple, et les jours actifs sans abonnement', () => {
+  const W = facts(weekly()).week, at = (ratio) => { const r = rank({ ratio, week: W }); return r.glyph + (r.plus ? '+' : ''); };
+  assert.deepEqual([28, 10, 9.99, 5, 4.9, 3, 2.9, 1.5, 1.49, 1, 0.99, 0.01].map(at), ['S+', 'S+', 'S', 'S', 'A', 'A', 'B', 'B', 'C', 'C', 'D', 'D']);
+  const free = rank(facts(CASES['bilan sans abonnement']));
+  assert.deepEqual([free.days, free.glyph], [true, String(W.days.filter((d) => d.cost > 0).length)]);
+  assert.ok(rank({ ratio: 28, week: W }).reach > rank({ ratio: 2, week: W }).reach);
+  for (let n = 1; n <= 7; n++) assert.equal(rank({ ratio: null, week: { days: W.days.map((d, i) => ({ ...d, cost: i < n ? 1 : 0 })) } }).glyph, String(n));
+});
+
+test('le bilan : son meilleur jour, et le cloud sans jour précis à part', () => {
+  const plain = facts(weekly()).week, day3 = plain.days.reduce((a, d) => (d.cost > a.cost ? d : a));
+  assert.deepEqual([plain.days.length, plain.apart, plain.guess, plain.about, plain.best.date], [7, 0, null, false, day3.date]);
+  const loose = facts(weekly({ weekly: 700 })).week, total = (W) => W.days.reduce((n, d) => n + d.cost, 0) + W.apart;
+  assert.deepEqual([loose.best.date, Math.round(loose.apart), loose.guess, loose.about], [plain.best.date, 700, 'part', false]);
+  assert.ok(Math.abs(total(loose) - total(plain) - 700) < 1e-6);
+  const timed = facts(weekly({ timed: 50 })).week;
+  assert.deepEqual([timed.best.date, timed.apart, timed.guess, timed.about], [day(1), 0, 'part', true]);
+  assert.ok(spoken(() => scene(DESSINS[0], weekly({ timed: 50 })).paint(context(), 7)).includes('meilleurjour:≈'));
+  // Il ignore ce que la page affiche, et n'est proposé qu'avec une semaine.
+  Object.assign(state, { periode: 'tout', source: 'codex' });
+  const F = facts(weekly()); Object.assign(state, { periode: '30j', source: '' });
+  assert.ok(!F.filtered && F.ratio > 0 && F.period === F.dates);
+  assert.ok(designs(weekly()).some((d) => d.id === 'semaine') && !designs(usage({ days: 7 })).some((d) => d.id === 'semaine'));
+  for (const format in TAILLES) for (const n of [7, 8]) { const B = places(format, n), z = B.list.at(-1); assert.ok(B.list.length === n && z.x + z.w <= B.x + B.w + 1e-6); }
 });
 
 test('l’image focus : seulement avec Promethee, aux bonnes heures, sans titre de tâche', () => {
@@ -308,6 +358,11 @@ test('quotas : une ligne courte, le détail à part', async () => {
   const fast = quotaText({ ...week, used: 80 }, now);
   assert.match(flat(fast.short), /^plein dans .+, à ce rythme$/);
   assert.deepEqual(fast.rows.map(([k]) => k), ['Remise à zéro', 'À ce rythme', 'Temps passé, le trait', 'Relevé']);
+  // Le rythme récent, donné par le service, passe devant la moyenne de la semaine.
+  assert.equal(flat(quotaText({ ...week, used: 80, full: null }, now).short), 'encore 4 jours');
+  const slow = quotaText({ ...week, used: 60, full: now + 192 * H }, now);
+  assert.deepEqual([flat(slow.short), flat(slow.rows[1][1])], ['encore 4 jours', '80 % d’ici là']);
+  assert.match(flat(quotaText({ ...week, used: 50, full: now + 48 * H }, now).short), /^plein dans 2 jours/);
   assert.deepEqual([quotaText({ ...week, resetsAt: now - H }, now).short, quotaText({ at: now }, now).short], ['remis à zéro', 'cloud compris']);
 });
 

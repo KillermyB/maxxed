@@ -1,0 +1,97 @@
+/* Les versions de l'app, la plus récente en premier. Pour en ajouter une : un bloc en haut de la liste, puis `node site/build-nouveautes.mjs`.
+   titre : ce qui change pour la personne, en quelques mots. points : quatre lignes au plus, **gras** sur le premier mot si besoin.
+   visuel (facultatif) : { genre: "capture", nom } prend assets/versions/<nom>-clair.webp et <nom>-sombre.webp ;
+   { genre: "compare", nom, avant, apres } prend <nom>-avant.webp et <nom>-apres.webp ; { genre: "dessins", ids } reprend les vidéos de la galerie ;
+   « ia » et « maj » sont dessinés dans la page. date : celle de la publication sur GitHub, en temps universel. */
+export const versions = [
+  {
+    v: "1.17.1", date: "2026-12-28T05:06:34Z",
+    visuel: { genre: "compare", nom: "1.17.1", avant: "1.17.0", apres: "1.17.1" },
+    fr: { titre: "Un sombre vraiment noir", points: [
+      "Le mode sombre perd son brun, dans l’app, le widget et les images à partager.",
+      "L’icône garde son dessin, sur fond noir.",
+      "Les fenêtres et les bulles se détachent mieux de la page.",
+    ] },
+    en: { titre: "Dark mode, now truly black", points: [
+      "Dark mode loses its brown tint, in the app, the widget and the images you share.",
+      "The icon keeps its design, on a black background.",
+      "Windows and tooltips stand out better from the page.",
+    ] },
+  },
+  {
+    v: "1.17.0", date: "2026-12-28T04:36:52Z",
+    visuel: { genre: "dessins", ids: ["romans", "duel", "cadran", "modeles"] },
+    fr: { titre: "L’app parle anglais", points: [
+      "**Langue** : français ou anglais, au choix dans les réglages.",
+      "**Quotas** : ceux de Claude et de ChatGPT, toutes les 30 minutes si tu l’actives.",
+      "**Partage** : quatre dessins de plus, Romans, Duel, Cadran et Modèles.",
+      "**Signaler** : un bouton pour nous écrire depuis l’app.",
+    ] },
+    en: { titre: "The app speaks English", points: [
+      "**Language**: French or English, your pick in the settings.",
+      "**Quotas**: Claude’s and ChatGPT’s, every 30 minutes if you turn it on.",
+      "**Sharing**: four more designs, Novels, Duel, Clock and Models.",
+      "**Report**: a button to write to us from the app.",
+    ] },
+  },
+  {
+    v: "1.16.0", date: "2026-12-28T03:08:32Z",
+    visuel: { genre: "ia", avant: ["Claude Code", "Codex", "Gemini CLI", "OpenCode", "Qwen Code", "Pi"], plus: ["Antigravity", "Copilot CLI", "Cline", "Roo Code", "Kilo Code", "Kilo CLI", "Goose", "Kimi", "OpenClaw", "Oh My Pi", "Droid", "Mistral Vibe", "Zed", "Hermes"] },
+    fr: { titre: "Windows, et vingt IA lues", points: [
+      "**Windows** : la même app que sur Mac. Elle n’est pas signée, et pas encore essayée sur un PC personnel.",
+      "**Quatorze IA de plus**, essayées sur des journaux inventés, pas encore sur de vrais.",
+      "**Graphiques** par jour, par semaine ou par mois.",
+      "**Avatar** : ta photo, ou un dessin à peindre case par case.",
+    ] },
+    en: { titre: "Windows, and twenty AI tools", points: [
+      "**Windows**: the same app as on Mac. It isn’t signed, and hasn’t been tried on a personal PC yet.",
+      "**Fourteen more AI tools**, tried on made-up logs, not on real ones yet.",
+      "**Charts** by day, week or month.",
+      "**Avatar**: your photo, or a drawing you paint cell by cell.",
+    ] },
+  },
+  {
+    v: "1.15.0", date: "2026-12-28T02:08:00Z",
+    visuel: { genre: "capture", nom: "1.15.0" },
+    fr: { titre: "Un onglet Promethee", points: [
+      "Le prix de ton heure de focus, jour après jour, et le coût de chaque session.",
+      "Un dessin à partager, « Focus », sans nom de tâche ni de projet.",
+      "Des guides animés pour relier ton compte ou ajouter un projet Claude du cloud.",
+    ] },
+    en: { titre: "A Promethee tab", points: [
+      "The price of an hour of focus, day after day, and the cost of each session.",
+      "A design to share, “Focus”, with no task or project names.",
+      "Animated guides to link your account or add a Claude cloud project.",
+    ] },
+  },
+  {
+    v: "1.14.0", date: "2026-12-28T01:16:52Z",
+    visuel: { genre: "maj", de: "1.13.0", a: "1.14.0" },
+    fr: { titre: "Mise à jour en un clic", points: [
+      "Maxxed se télécharge, se remplace et se rouvre. Tes données restent.",
+      "**Barre des menus** : le coût du jour, les tokens, ton quota ou l’icône seule.",
+      "**Partage** : une phrase prête à copier, écrite avec tes chiffres.",
+      "**Cloud** : un guide pour ajouter tes projets Claude, en collant leur rapport.",
+    ] },
+    en: { titre: "One-click updates", points: [
+      "Maxxed downloads, replaces and reopens itself. Your data stays.",
+      "**Menu bar**: today’s cost, tokens, your quota or just the icon.",
+      "**Sharing**: a line ready to copy, written with your numbers.",
+      "**Cloud**: a guide to add your Claude projects by pasting their report.",
+    ] },
+  },
+  {
+    v: "1.13.0", date: "2026-12-27T23:18:57Z",
+    visuel: { genre: "capture", nom: "1.13.0" },
+    fr: { titre: "La première version publique", points: [
+      "Gratuite, code ouvert, sur Mac.",
+      "Six IA lues : Claude Code, Codex, Gemini CLI, OpenCode, Qwen Code et Pi.",
+      "Cinq dessins à partager, en vidéo, en GIF ou en image.",
+    ] },
+    en: { titre: "The first public version", points: [
+      "Free, open source, on Mac.",
+      "Six AI tools: Claude Code, Codex, Gemini CLI, OpenCode, Qwen Code and Pi.",
+      "Five designs to share, as a video, a GIF or an image.",
+    ] },
+  },
+];

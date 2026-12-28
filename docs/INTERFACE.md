@@ -12,7 +12,8 @@ HTML, CSS et modules ES servis tels quels depuis `public/`, sans build ni dépen
 | `js/analyse.js` | vue Analyse : à retenir, mois par mois, hausses et baisses, rendement des modèles |
 | `js/bandes.js` | rangées de cases des vues Analyse et Couverture : parts d'un tout, niveaux jour par jour, écarts de part et d'autre d'un axe |
 | `js/anon.js` | mode anonyme : remplace projets et titres dès la réponse du service, donc aussi dans l'adresse et les bulles |
-| `js/partage.js`, `js/partage/`, `css/partage.css` | fenêtre de partage : dix dessins animés, en vidéo, GIF ou image ; chargée au premier clic |
+| `js/partage.js`, `js/partage/`, `css/partage.css` | fenêtre de partage : onze dessins animés, en vidéo, GIF ou image ; chargée au premier clic |
+| `js/semaine.js`, `js/partage/bilan.js` | bilan de la semaine finie : quand il se présente, puis sa fenêtre, chargée quand elle s'ouvre |
 | `js/theme.js` | clair (par défaut), sombre ou comme le Mac ; pose `data-theme` avant l'affichage, et la fenêtre Mac suit |
 | `js/portrait.js` | l'avatar de l'en-tête : photo, jeton ou portrait animé ; il s'endort après 22 s sans geste, puis se réveille |
 | `js/jeton.js` | les huit avatars « jeton » et ceux qu'on compose, dessinés en SVG |
@@ -66,9 +67,9 @@ Le langage visuel vient de killermy.ch : tuiles à légende basse, mots surlign�
 
 ## Partage
 
-`openShare({ main, base, hours?, focus?, design?, jour? })` est le seul point d'entrée : `design` choisit le dessin montré d'abord, `jour` annonce une seule journée, quelle que soit la période affichée. Un dessin avec `fits(F)` n'est proposé que si ces données le permettent : `focus` demande un compte Promethee relié et du temps de focus, `duel` deux outils, `modeles` deux modèles, `cadran` trois heures d'usage, `romans` au moins dix romans de tokens. `partage/phrases.js` écrit la phrase qui accompagne le fichier : courte, une seule idée, et une autre à chaque ouverture. `partage/faits.js` prépare tout ce qu'un dessin a le droit de montrer : les projets y sont toujours anonymes, les montants deviennent des parts s'ils sont masqués. **Un dessin ne lit jamais la réponse du service directement.**
+`openShare({ main, base, hours?, focus?, design?, jour?, semaine?, light? })` est le seul point d'entrée : `design` choisit le dessin montré d'abord, `jour` annonce une seule journée, quelle que soit la période affichée, et `semaine` la semaine du bilan, sans les filtres de la page. Un dessin avec `fits(F)` n'est proposé que si ces données le permettent : `semaine` ne vient qu'avec le bilan, `focus` demande un compte Promethee relié et du temps de focus, `duel` deux outils, `modeles` deux modèles, `cadran` trois heures d'usage, `romans` au moins dix romans de tokens. `partage/phrases.js` écrit la phrase qui accompagne le fichier : courte, une seule idée, et une autre à chaque ouverture. `partage/faits.js` prépare tout ce qu'un dessin a le droit de montrer : les projets y sont toujours anonymes, les montants deviennent des parts s'ils sont masqués. **Un dessin ne lit jamais la réponse du service directement.**
 
-Un dessin (`multiple`, `romans`, `duel`, `cadran`, `modeles`, `ticket`, `egaliseur`, `jours`, `resume`, `focus`) est `{ id, theme, name, pitch, length, ready, draw(s, F, t) }`, où `draw` ne dépend que de l'instant `t` : aperçu, vidéo, GIF et image viennent du même code. Pour en ajouter un, l'écrire puis l'inscrire dans `partage/dessins.js`. La fenêtre les range en trois thèmes (`THEMES` : Total, Outils, Rythme) et n'en montre qu'un à la fois, quatre vignettes au plus, sans défilement ; changer de thème reprend le dernier dessin choisi dedans. Le chiffre principal est lisible à 1 s, l'instant que beaucoup de réseaux prennent comme vignette.
+Un dessin (`semaine`, `multiple`, `romans`, `duel`, `cadran`, `modeles`, `ticket`, `egaliseur`, `jours`, `resume`, `focus`) est `{ id, theme, name, pitch, length, ready, draw(s, F, t) }`, où `draw` ne dépend que de l'instant `t` : aperçu, vidéo, GIF et image viennent du même code. Pour en ajouter un, l'écrire puis l'inscrire dans `partage/dessins.js`. La fenêtre les range en quatre thèmes (`THEMES` : Semaine, pour le bilan seulement, puis Total, Outils, Rythme) et n'en montre qu'un à la fois, quatre vignettes au plus, sans défilement ; changer de thème reprend le dernier dessin choisi dedans. Le chiffre principal est lisible à 1 s, l'instant que beaucoup de réseaux prennent comme vignette.
 
 | Fichier | Taille | Fabrication |
 | --- | --- | --- |
@@ -81,6 +82,12 @@ Le poids compte : un fichier léger part vite et reste net une fois recompressé
 `romans` compte 120 000 tokens par roman, écrit sur l'image. `duel` ne compare que les deux outils les plus utilisés et dit les autres à part. `cadran` n'a pas le cloud, qui n'a pas d'heure ; la fenêtre demande l'usage de chaque outil au service, et le cadran se passe des couleurs s'il ne répond pas.
 
 `VideoEncoder` existe depuis Safari 16.4 (macOS 13.3, [données MDN](https://github.com/mdn/browser-compat-data)). Avant, `MediaRecorder` enregistre le dessin en vrai temps ; sans lui, la fenêtre propose le GIF et l'image. WebKit annonce une vidéo en plage complète alors qu'elle est en plage vidéo : `mp4.js` écrit la bonne valeur, sinon les noirs sont gris. Aucun fichier ne porte de date, de nom ni de logiciel.
+
+## Bilan de la semaine
+
+Du lundi au dimanche, toujours la dernière semaine finie. Il se présente seul, une fois, à la première ouverture ou au premier retour de la fenêtre après le dimanche, si la semaine a compté des tokens et si les journaux ont été relus depuis lundi minuit. Passé une minute devant la fenêtre, il attend la fois suivante : on n'interrompt pas quelqu'un qui travaille. Le lundi présenté est retenu par le service (`semaineVue`), pas par la page, pour que deux fenêtres ne le montrent pas deux fois. Il reste ensuite au bas de la colonne, « semaine ». L'accueil tient lieu de premier bilan.
+
+Son image est le dessin `semaine` du partage, et rien d'autre, toujours sur fond noir au départ. Une boîte par jour, remplie carreau par carreau ; ces carreaux s'envolent et bâtissent le rang de la semaine, à la part de chaque outil, puis l'aura s'ouvre. Le rang ne dit qu'une chose, combien de fois les abonnements sont remboursés : S+ dès 10, S dès 5, A dès 3, B dès 1,5, C dès 1, D en dessous (`RANKS`). L'aura suit le rang. Sans abonnement, il n'y a pas de rang : le chiffre est le nombre de jours actifs. Un fil cloud daté à la semaine n'a pas de jour : il a sa boîte à part et ne fait jamais un meilleur jour. Un montant estimé le dit, dans la légende et par « ≈ ».
 
 ## Mises à jour
 
@@ -137,7 +144,9 @@ Le citron (`--pic`) reste une touche, réservée à ce qui touche le plafond ou 
 
 ## Quotas
 
-La tuile « Quotas » montre la part déjà utilisée de chaque abonnement, sans lien avec la période choisie. ChatGPT : dernier `rate_limits` des journaux Codex, avec la remise à zéro, donc un rythme. Claude : la réponse d'usage que l'app Claude garde dans son cache web (`src/readers/claude-quota.js`), sur tout le compte, avec la remise à zéro ; son historique (`plan-usage-history.json`) prend le relais s'il est plus récent. Si la personne l'active, Maxxed demande aussi un relevé à la commande officielle, `codex` ou `claude`, quand le dernier connu a plus de 30 minutes (`src/readers/commande.js`) ; le plus récent l'emporte. Un relevé de plus de 15 minutes affiche son heure ; plus vieux que sa fenêtre, il n'est plus montré. Le trait vertical est le temps passé.
+La tuile « Quotas » montre la part déjà utilisée de chaque abonnement, sans lien avec la période choisie. ChatGPT : dernier `rate_limits` des journaux Codex, avec la remise à zéro, donc un rythme. Claude : la réponse d'usage que l'app Claude garde dans son cache web (`src/readers/claude-quota.js`), sur tout le compte, avec la remise à zéro ; son historique (`plan-usage-history.json`) prend le relais s'il est plus récent. Si la personne l'active, Maxxed demande aussi un relevé à la commande officielle, `codex` ou `claude`, quand le dernier connu a plus de 30 minutes (`src/readers/commande.js`) ; le plus récent l'emporte. Un relevé de plus de 15 minutes affiche son heure ; plus vieux que sa fenêtre, il n'est plus montré. Le trait vertical est le temps passé. « Plein dans… » suit le rythme des derniers jours quand le service le connaît (`full`), sinon la moyenne de la fenêtre : la tuile et l'alerte ne se contredisent pas.
+
+Les alertes se règlent au même endroit, dans l'app seulement : une page ouverte dans un navigateur n'affiche pas de notification. macOS demande son autorisation à la première alerte, ou au clic sur « Autoriser les notifications » ; l'app répond à la page `alertes: 'oui' | 'non' | 'demande'`. Règles : « Alertes de quota » dans `CONTRAT.md`.
 
 ## Dollars en direct
 
