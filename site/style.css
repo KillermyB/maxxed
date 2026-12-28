@@ -139,8 +139,11 @@ i.g,i.c{display:inline-block;width:7px;height:7px;border-radius:50%;background:v
 .sun{opacity:0;transform:rotate(-35deg) scale(.88)}[data-theme=dark] .sun{opacity:1;transform:none}[data-theme=dark] .moon{opacity:0;transform:rotate(35deg) scale(.88)}
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 html.swap *,html.swap *::before,html.swap *::after{transition:none!important}
-html.swap::view-transition-new(root){animation:reveal 600ms cubic-bezier(.25,.1,.25,1) both}
-@keyframes reveal{from{clip-path:circle(0 at var(--tx) var(--ty))}94%,100%{clip-path:circle(var(--tr) at var(--tx) var(--ty))}}
+/* Le même passage que dans l’app : le nouveau thème se lève en fondu, et la lune tourne en soleil. Opacité et rotation seulement, confiées à la carte graphique. */
+html.swap::view-transition{pointer-events:none}html.swap[data-theme=light] #theme .moon,html.swap[data-theme=dark] #theme .sun{view-transition-name:astre}
+html.swap::view-transition-new(root){animation:leve 380ms cubic-bezier(.45,0,.4,1) both}
+html.swap::view-transition-old(astre){mix-blend-mode:normal;animation:couche 200ms ease-in both}html.swap::view-transition-new(astre){mix-blend-mode:normal;animation:monte 420ms 80ms cubic-bezier(.2,.8,.2,1) both}
+@keyframes leve{from{opacity:0}}@keyframes couche{to{opacity:0;transform:rotate(70deg) scale(.6)}}@keyframes monte{from{opacity:0;transform:rotate(-70deg) scale(.6)}}
 
 .dots{margin-top:30px}.dots-head{display:flex;justify-content:space-between;margin-bottom:6px;min-height:16px}
 #points{display:block;width:calc(100% + 16px);height:100px;margin:0 -8px;touch-action:pan-y}

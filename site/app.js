@@ -569,17 +569,16 @@ canvas.addEventListener("pointerleave", dotsRest);
 /* ---------------------------------------------------------------- Thème */
 const themeBtn = $("#theme");
 const readTheme = () => { dark = root.dataset.theme === "dark"; ink = dark ? [242, 240, 233] : [23, 23, 20]; themeBtn.setAttribute("aria-label", t().theme[+dark]); if (still && W) paint(performance.now()); };
+let swap = null;
 themeBtn.addEventListener("click", () => {
+  swap?.skipTransition();
   const next = root.dataset.theme === "dark" ? "light" : "dark";
   play("theme", next === "dark");
   const commit = () => { root.dataset.theme = next; root.style.colorScheme = next; store.set("maxxed-theme", next); readTheme(); forms?.tint(); };
   if (!document.startViewTransition || still) return commit();
-  const b = themeBtn.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
-  root.style.setProperty("--tx", `${x}px`); root.style.setProperty("--ty", `${y}px`);
-  root.style.setProperty("--tr", `${Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))) + 8}px`);
-  const v = document.startViewTransition(() => { root.classList.add("swap"); commit(); });
-  const end = () => root.classList.remove("swap");
-  v.ready.catch(() => {}); v.finished.then(end, end);
+  root.classList.add("swap");
+  const mine = swap = document.startViewTransition(commit), end = () => { if (swap === mine) { swap = null; root.classList.remove("swap"); } };
+  mine.ready.catch(() => {}); mine.finished.then(end, end);
 });
 
 /* ---------------------------------------------------------------- Boutons */
