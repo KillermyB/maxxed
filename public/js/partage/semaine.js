@@ -55,7 +55,7 @@ export default {
     }
 
     s.head(F.period, t);
-    const L = { large: { base: 222, size: 134, cap: 26, chip: 96 }, carre: { base: 330, size: 190, cap: 34, chip: 120 }, haut: { base: 440, size: 260, cap: 44, chip: 170 } }[format];
+    const L = { large: { base: 227, size: 122, cap: 26, chip: 92 }, carre: { base: 330, size: 190, cap: 34, chip: 120 }, haut: { base: 454, size: 240, cap: 44, chip: 170 } }[format];
     const chip = F.ratio > 0, value = chip ? (F.ratio >= 1 ? f.times(F.ratio) : f.pct(F.ratio)) : '', beside = format !== 'haut', bw = chip ? s.width(value, { size: L.chip, weight: 600, tight: -0.04 }) + L.chip * 0.4 : 0;
     const o = { size: L.size, weight: 600, tight: -0.055 }, size1 = s.fit(F.hero, w - 2 * s.mx - (chip && beside ? bw + 60 : 0), o), y1 = L.base + L.cap * 1.75 + s.dip(F.hero, size1);
     s.count(F.hero, s.mx - size1 * 0.05, L.base, t - 0.03, { ...o, size: size1 });
