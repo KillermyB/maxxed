@@ -20,7 +20,8 @@ const PLANS = [
   { name: 'neuf', demo: ['--neuf'], width: 1100, height: 760 },
   { name: 'vide', demo: ['--vide'], width: 1100, height: 760, dark: true },
   { name: 'un-jour', demo: ['--jours', '1'], width: 1280, height: 860 },
-].filter((p) => !opt.seulement || opt.seulement.split(',').includes(p.name));
+  { name: 'memoire', demo: ['--promethee'], width: 1280, height: 860, memoire: true }, // dans Chrome, qui sait compter
+].filter((p) => !(opt.webkit && p.memoire)).filter((p) => !opt.seulement || opt.seulement.split(',').includes(p.name));
 const work = mkdtempSync(join(tmpdir(), 'maxxed-parcours-')), clics = readFileSync(new URL('clics.js', import.meta.url), 'utf8');
 const titles = [...['demo.mjs', 'faux-promethee.mjs'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n').matchAll(/['’](?=[A-ZÉÀ])([^'\n]{6,80})'/g)].map((m) => m[1]);
 
@@ -60,6 +61,16 @@ async function inChrome(plan, address) {
   await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
   return r;
 }
+/** Chaque onglet est revu dix fois, deux fois de suite : ce qui reste en mémoire ne doit plus grandir. */
+async function leftovers(address) {
+  await send('Performance.enable'); await send('Page.navigate', { url: address }); await wait(3000);
+  const tabs = await js("[...document.querySelectorAll('.onglets button')].map((b) => b.id)"), kept = [];
+  for (let turn = 0; turn < 3; turn++) {
+    for (let n = 0; n < 5; n++) for (const id of tabs) { await js(`document.getElementById('${id}').click()`); await wait(300); }
+    await wait(2000); await send('HeapProfiler.collectGarbage'); kept.push((await send('Performance.getMetrics')).metrics.find((m) => m.name === 'Nodes').value);
+  }
+  return { fini: true, vus: tabs.length * 15, soucis: kept[2] > kept[1] * 1.15 ? [`des écrans quittés restent en mémoire : ${kept.join(', puis ')} éléments`] : [] };
+}
 async function inWebKit(plan, address) {
   const file = join(work, `${plan.name}.js`);
   writeFileSync(file, inject(plan));
@@ -75,7 +86,7 @@ try {
   if (send) { for (const d of ['Page', 'Runtime', 'Network']) await send(`${d}.enable`); await send('Browser.setDownloadBehavior', { behavior: 'deny' }); }
   for (const [i, plan] of PLANS.entries()) {
     const { base, key, stop } = await demo(plan, Number(opt.port) + i), start = Date.now(); stopDemo = stop;
-    const r = await (opt.webkit ? inWebKit : inChrome)(plan, `${base}/?cle=${key}`);
+    const r = await (plan.memoire ? leftovers(`${base}/?cle=${key}`) : (opt.webkit ? inWebKit : inChrome)(plan, `${base}/?cle=${key}`));
     console.log(`${plan.name} : ${r?.vus ?? 0} gestes en ${Math.round((Date.now() - start) / 1000)} s, ${r?.soucis.length ?? '?'} souci(s)${r?.fini ? '' : `, PAS FINI, dernier geste : ${r?.ou}`}`);
     for (const s of r?.soucis ?? []) console.log(`  ${s}`);
     if (!r?.fini || r.soucis.length) bad++;

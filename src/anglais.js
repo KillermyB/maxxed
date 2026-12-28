@@ -35,6 +35,8 @@ export const EN = {
     'Ouvre un fil neuf à chaque sujet, ou lance /compact entre deux étapes.': 'Start a new thread for each topic, or run /compact between steps.',
     'Les mêmes appels, avec 150 k tokens de contexte au plus': 'The same calls, with at most 150K tokens of context',
     '{0} après une longue pause : à chaque fois, le fil entier est payé de nouveau.': '{0} after a long break: each time, the whole thread is paid for again.',
+    'h>du': 'from',
+    'h>au': 'to',
     'plural>reprise': 'return',
     'Après une pause, repars d’un fil neuf avec un court résumé.': 'After a break, start a new thread with a short summary.',
     'Les mêmes appels, si le cache avait tenu': 'The same calls, had the cache held',

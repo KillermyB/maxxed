@@ -64,3 +64,20 @@ test('étiquettes : l’annonce du bilan ne donne pas sa mise en page aux étiqu
   assert.match(css, /\.signal-place > \.signal \{ display: flex/);
   assert.doesNotMatch(css, /(^|[},]\s*)\.signal \{/m, 'une règle .signal seule étirerait le pourcentage du filtre sur toute la largeur');
 });
+
+test('colonnes : une fois arrivées, plus rien ne les retient', async () => {
+  const { climb } = await import('../public/js/gestes.js'), was = { ...document }, on = new Set(), frames = [];
+  Object.assign(document, { hidden: false, addEventListener: (type, fn) => on.add(fn), removeEventListener: (type, fn) => on.delete(fn) });
+  Object.assign(globalThis, { requestAnimationFrame: (fn) => frames.push(fn), cancelAnimationFrame() {} });
+  try {
+    const seen = [], run = climb({ from: [0, 0], to: [3, 5], paint: (i, v) => { seen[i] = v; } });
+    assert.equal(on.size, 1, 'pendant la montée, une fenêtre cachée doit pouvoir finir le dessin');
+    for (let t = 0; frames.length; t += 100) frames.shift()(t);
+    assert.deepEqual([seen, run.levels(), on.size], [[3, 5], [3, 5], 0]);
+  } finally { Object.assign(document, was); delete globalThis.requestAnimationFrame; delete globalThis.cancelAnimationFrame; }
+});
+
+test('écrans quittés : les événements de la fenêtre se suivent par follow, jamais par une écoute propre à un écran', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs'), dir = new URL('../public/js/', import.meta.url);
+  for (const file of readdirSync(dir).filter((x) => x.endsWith('.js') && !['main.js', 'accueil.js', 'portrait.js'].includes(x))) assert.doesNotMatch(readFileSync(new URL(file, dir), 'utf8'), /(^|[^.\w])addEventListener\('(theme|profil|promethee)'/m, file);
+});

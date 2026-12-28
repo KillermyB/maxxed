@@ -1,4 +1,4 @@
-import { h, fill, link } from './dom.js';
+import { h, fill, follow, link } from './dom.js';
 import { changeTheme } from './gestes.js';
 import * as f from './format.js';
 import * as api from './api.js';
@@ -145,9 +145,7 @@ export function themeForm() {
   const inputs = [['clair', 'Clair'], ['sombre', 'Sombre'], ['auto', 'Comme le Mac']].map(([v, l]) => [h('input', { type: 'radio', name: 'theme', value: v, onchange: () => changeTheme(v) }), l]);
   const box = h('div', { class: 'segment', role: 'radiogroup', 'aria-label': 'Apparence' }, inputs.map(([i, l]) => h('label', null, i, h('span', null, l))));
   const sync = () => { for (const [i] of inputs) i.checked = i.value === window.theme.choice; };
-  // Le bouton du haut change aussi le choix ; l'écoute s'arrête quand la vue a été remplacée.
-  const listen = () => { if (box.isConnected) sync(); else removeEventListener('theme', listen); };
-  addEventListener('theme', listen);
+  follow('theme', box, sync); // le bouton du haut change aussi le choix
   sync();
   return h('div', { class: 'actions' }, box);
 }

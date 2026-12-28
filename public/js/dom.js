@@ -17,6 +17,17 @@ export function h(tag, props, ...children) {
   return el;
 }
 
+const heard = new Map(); // événement de la fenêtre → élément → ce qu'il fait
+/** Suit un événement de la fenêtre tant que l'élément est à l'écran. Rien ne retient un écran quitté : sans cela, chaque passage dans les réglages restait en mémoire. */
+export function follow(type, el, fn) {
+  let told = heard.get(type);
+  if (!told) {
+    heard.set(type, told = new WeakMap());
+    addEventListener(type, () => { for (const e of document.querySelectorAll(`[data-suit="${type}"]`)) told.get(e)?.(); });
+  }
+  told.set(el, fn); el.dataset.suit = type;
+}
+
 export const $ = (id) => document.getElementById(id);
 
 // Remplace le contenu en gardant le focus clavier sur l'élément équivalent (data-fk).
