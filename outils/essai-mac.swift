@@ -169,6 +169,17 @@ if let w = (get(app, "AXWindows") as? [AXUIElement])?.first {
     check("« Ouvrir l'app » rouvre la fenêtre", main() != nil); shot("rouverte")
 }
 
+// Langue : la page et les menus du Mac suivent le réglage, dans les deux sens
+func menuNames() -> [String] { get(app, "AXMenuBar").map { $0 as! AXUIElement }.map { bar in kids(bar).flatMap { m in [name(m)] + kids(m).flatMap { kids($0).map(name) } } } ?? [] }
+let frMenu = menuNames(); check("menus en français au départ", frMenu.contains { $0.hasPrefix("Vérifier les mises à jour") }, frMenu.prefix(12).joined(separator: ", "))
+for (from, choice, share, item) in [("Réglages", "English", "Share", "Check for"), ("Settings", "Français", "Partager", "Vérifier les mises à jour")] {
+    press(from, nil, 1.5)
+    if let r = page(choice, "AXRadioButton") { AXUIElementPerformAction(r, "AXScrollToVisible" as CFString); wait(0.3); AXUIElementPerformAction(r, kAXPressAction as CFString) } else { check("choix de la langue " + choice, false) }
+    check("page en " + choice, page(share, "AXButton", 12) != nil)
+    check("menus en " + choice, until(8) { menuNames().contains { $0.hasPrefix(item) } }, menuNames().prefix(14).joined(separator: ", ")); shot("langue-" + choice)
+    key(T, [.maskControl, .maskAlternate], 1.5); shot("widget-" + choice); key(ESC, [], 0.7)
+}
+
 // Fin : le moteur s'arrête avec l'app
 func engines() -> Int { let p = Process(), out = Pipe(); p.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep"); p.arguments = ["-P", "\(pid)"]; p.standardOutput = out; try? p.run(); p.waitUntilExit(); return String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n").count }
 let child = engines()
