@@ -98,3 +98,8 @@ test('la phrase du haut : l’économie d’abord, puis garder, et rien sans abo
   assert.deepEqual(say(full, [{ provider: 'anthropic', label: 'Claude', monthlyUsd: 90, ratio: 2, days: 30 }]).plans[0].verdict, 'libre');
   assert.deepEqual(say([], [{ provider: 'google', label: 'Aucun', monthlyUsd: 0 }, { provider: 'autre', id: 'copilot', label: 'GitHub Copilot', monthlyUsd: 10 }]), { lead: { kind: 'aucun', provider: null }, plans: [] });
 });
+
+test('une remise à zéro anticipée finit la semaine là où la suivante commence : deux semaines ne se chevauchent pas', () => {
+  const at = (d) => now - 20 * DAY + d * DAY, list = weeks([[at(0), 5, at(7), 'x'], [at(4), 21, at(7), 'x'], [at(5), 1, at(11.5), 'x'], [at(9), 8, at(11.5), 'x']]);
+  assert.deepEqual(list.map((w) => [w.from, w.to]), [[at(0), at(4.5)], [at(4.5), at(11.5)]]);
+});

@@ -57,7 +57,8 @@ export function weeks(list = []) {
   }
   // Une remise à zéro anticipée coupe la semaine : elle finit quand la suivante commence.
   return out.map(({ first, to, last, used, plan }, i) => ({ from: to ? Math.min(first, to - 7 * DAY) : first, first, to: Math.min(to ?? Infinity, out[i + 1]?.first ?? Infinity), last, used, plan }))
-    .map((x, i, all) => ({ ...x, from: Math.max(x.from, all[i - 1]?.last ?? 0), to: x.to === Infinity ? null : x.to }));
+    .map((x, i, all) => ({ ...x, from: Math.max(x.from, all[i - 1]?.last ?? 0) }))
+    .map((x, i, all) => { const to = Math.min(x.to, all[i + 1]?.from ?? Infinity); return { ...x, to: to === Infinity ? null : to }; });
 }
 
 /**

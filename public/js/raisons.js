@@ -62,7 +62,7 @@ export function reasonsTile(ctx) {
       causes.length > 0 && h('ul', { class: 'constats', 'data-n': causes.length }, causes.map((c) => { const [name, tip] = TIPS[c.id](c); return h('li', { title: `${HOW[c.id]}. ${f.plural(c.sessions, 'session')}.` }, h('strong', null, f.cost(c.usd)), band(shares([{ value: c.usd, o: c.id === 'modele' ? 0.36 : 1 }], r.cost, 30), 'cause' + c.id), h('p', null, h('b', null, name), tip)); })),
       h('ul', { class: 'sessions' }, r.items.map((s) => { const { fact } = tell(s.why, ctx); return h('li', null, h('button', { type: 'button', class: 'session', 'data-fk': 'why' + s.id, onclick: () => openSession(s, ctx),
         ...telling(() => [h('strong', null, s.why.main ? NAMES[s.why.main] : 'Rien à redire'), h('span', { class: 'bulle-date' }, fact)]) },
-      h('span', { class: 'session-titre' }, h('span', { class: 'surligne' }, sessionTitle(s))), h('b', null, f.cost(s.cost)),
+      h('span', { class: 'session-titre' }, h('span', { class: 'surligne', title: sessionTitle(s) }, sessionTitle(s))), h('b', null, f.cost(s.cost)),
       band(shares([{ value: s.why.saved }, { value: s.cost - s.why.saved, o: 0.22 }], top, 60), 'cher' + s.id),
       h('small', null, h('i', { class: 'pastille ' + sourceClass(s.source) }), h('span', null, f.project(s.project) ?? 'Sans projet')),
       h('small', null, s.why.main ? `${NAMES[s.why.main]} · ${gain(s.why.saved)}` : 'Rien à redire'))); })));
