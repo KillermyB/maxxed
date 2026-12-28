@@ -1,6 +1,6 @@
 # Les autres agents : ce qui est mesuré, ce qui manque
 
-Formats établis en décembre 2026 d'après le code publié par chaque outil, et testés sur des journaux inventés. **Aucun n'a encore été comparé à de vrais journaux.** Si un total semble faux, compare-le à la commande d'usage de l'outil (`/stats` dans Gemini CLI et Qwen Code, `opencode stats` pour OpenCode 1).
+Formats établis d'après le code publié par chaque outil, relu en entier le 28 décembre 2026, et testés sur des journaux inventés. Droid et Antigravity ne publient pas le leur : ils ont été comparés à d'autres outils de suivi. **Aucun n'a encore été comparé à de vrais journaux.** Si un total semble faux, compare-le à la commande d'usage de l'outil (`/stats` dans Gemini CLI et Qwen Code, `opencode stats` pour OpenCode 1).
 
 | Outil | Source | Où il écrit | Pour changer ce dossier |
 |---|---|---|---|
@@ -8,7 +8,7 @@ Formats établis en décembre 2026 d'après le code publié par chaque outil, et
 | OpenCode | `opencode` | `~/.local/share/opencode/opencode.db`, avant 2026 `storage/message/<session>/*.json` | `XDG_DATA_HOME` |
 | Qwen Code | `qwen-code` | `~/.qwen/projects/<projet>/chats/` et `subagents/` | `QWEN_RUNTIME_DIR`, `QWEN_HOME` |
 | Pi | `pi` | `~/.pi/agent/sessions/` | `PI_CODING_AGENT_DIR` |
-| Oh My Pi | `oh-my-pi` | `~/.omp/agent/sessions/` | |
+| Oh My Pi | `oh-my-pi` | `~/.omp/agent/sessions/` et `~/.omp/profiles/*/agent/sessions/` | |
 | Antigravity | `antigravity` | `~/.gemini/antigravity*/`, une base par conversation | `GEMINI_CLI_HOME` |
 | Copilot CLI | `copilot-cli` | `~/.copilot/session-state/<session>/events.jsonl` | `COPILOT_HOME` |
 | Cline | `cline` | extension de VS Code, `tasks/<tâche>/ui_messages.json`, puis `~/.cline/data/sessions/` | `CLINE_DATA_DIR`, `CLINE_DIR` |
@@ -16,7 +16,7 @@ Formats établis en décembre 2026 d'après le code publié par chaque outil, et
 | Kilo CLI | `kilo` | `~/.local/share/kilo/kilo.db` | `XDG_DATA_HOME` |
 | Goose | `goose` | `sessions/sessions.db` dans `~/.local/share/goose` ou `~/Library/Application Support/Block/goose` | `GOOSE_PATH_ROOT` |
 | Kimi | `kimi` | `~/.kimi/sessions/` (Kimi CLI) et `~/.kimi-code/sessions/` (Kimi Code) | `KIMI_SHARE_DIR`, `KIMI_CODE_HOME` |
-| OpenClaw | `openclaw` | `~/.openclaw/agents/<agent>/agent/openclaw-agent.sqlite`, avant `sessions/*.jsonl` | `OPENCLAW_STATE_DIR` |
+| OpenClaw | `openclaw` | `~/.openclaw/agents/<agent>/agent/openclaw-agent.sqlite`, avant `sessions/*.jsonl` ; archives dans `sessions/cold/` | `OPENCLAW_STATE_DIR` |
 | Droid | `droid` | `~/.factory/sessions/**/*.settings.json` | |
 | Mistral Vibe | `mistral-vibe` | `~/.vibe/logs/session/` | `VIBE_HOME` |
 | Zed | `zed` | `~/Library/Application Support/Zed/threads/threads.db` | `XDG_DATA_HOME` (Linux) |
@@ -25,6 +25,8 @@ Formats établis en décembre 2026 d'après le code publié par chaque outil, et
 Les extensions sont cherchées dans VS Code, VS Code Insiders, VSCodium, Cursor, Windsurf, Trae, Kiro et Antigravity.
 
 Tout est lu sans rien modifier. Une session effacée ou réécrite par l'outil reste comptée : les appels ont eu lieu. Ce sont les identifiants stables qui évitent les doublons.
+
+Quand une correction change ce qu'un lecteur compte, son numéro de `version` augmente : ses journaux sont relus en entier et leurs anciens événements remplacés.
 
 Les variables de la dernière colonne, définies dans le shell, ne sont pas vues par l'app ouverte depuis le Finder. Un dossier ou un journal illisible est sauté, signalé dans la couverture et réessayé à chaque passage.
 
@@ -80,7 +82,6 @@ Ce qui manque :
 - Un journal par session, déplacé dans `chats/archive/` à l'archivage. Sous-agents dans `subagents/<session>/agent-*.jsonl`.
 - Une branche recopie les messages avec le même `uuid` et un champ `forkedFrom` : comptés dans la session d'origine.
 - Appels annexes (titres, résumés) : visibles seulement dans des lignes de télémétrie, non comptés.
-- Pas de tarif pour les modèles Qwen : les tokens sont comptés, le coût est marqué sans tarif.
 
 ## Pi
 
@@ -91,6 +92,7 @@ Ce qui manque :
 ## Antigravity
 
 - App et CLI gardent une base SQLite par conversation, où chaque réponse est un message protobuf. Le format n'est pas publié : les numéros de champs viennent de [tokscale](https://github.com/junhoyeo/tokscale) et de [CodexBar](https://github.com/steipete/CodexBar). Une réponse dont les compteurs ne se recoupent pas est ignorée.
+- `gemini-default` est une étiquette d'aiguillage, pas un modèle : le nom vient alors du libellé affiché, sinon il est inconnu.
 - Tout ce qui passe par Antigravity est payé par Google AI Pro ou Ultra, même quand le modèle est Claude ou GPT.
 - **Quota** : désactivé au départ. Si la personne l'active dans « Couverture », Maxxed lance `agy usage --json`, la commande de Google, toutes les dix minutes au plus. C'est elle qui se connecte ; Maxxed ne lit aucun jeton. Il faut `agy` 1.5.22 ou plus récent. Pas encore proposé sous Windows.
 
@@ -104,7 +106,9 @@ Ce qui manque :
 
 - Un dossier par tâche. Le modèle de chaque appel vient de la ligne elle-même, sinon de `task_metadata.json`, sinon de la conversation. À défaut il est inconnu, donc sans tarif.
 - Les appels effacés d'une tâche avant la première lecture (`deleted_api_reqs`) ne sont pas comptés.
-- Le fournisseur « Claude Code » est ignoré : Claude Code tient ses propres journaux.
+- Le fournisseur « Claude Code » est ignoré : Claude Code tient ses propres journaux. Roo Code et Kilo Code ne notent pas toujours le fournisseur : d'anciens appels passés par Claude Code peuvent alors compter deux fois.
+- Roo Code : une compression de contexte ne note que son coût, pas ses tokens. Avec la passerelle de Vercel et Claude, il surestime l'entrée.
+- Cline, nouveau moteur : une ancienne tâche reprise porte son cumul sur sa dernière réponse, et une session importée d'un autre outil garde les compteurs de celui-ci. Les deux sont ignorés. Une branche, une relance ou un retour en arrière recopie les messages avec leur identifiant : comptés une fois. Une compaction efface le décompte des messages qu'elle remplace : ce qui n'avait pas encore été lu est perdu.
 - Kilo Code, depuis son passage au moteur de Kilo CLI, écrit dans `kilo.db` : ses nouvelles tâches apparaissent sous Kilo CLI. Les anciennes y sont reprises sans tokens, donc comptées une fois.
 
 ## Kilo CLI
@@ -113,23 +117,29 @@ La base d'OpenCode, sous un autre nom : même lecteur, mêmes limites.
 
 ## Goose
 
-- Une ligne par appel dans `usage_ledger`. Les sessions d'avant cette table n'ont qu'un total, sans date ni part de cache : elles ne sont pas comptées.
+- Une ligne par appel dans `usage_ledger`. Les sessions d'avant cette table n'ont qu'un total, sans date : elles ne sont pas comptées.
 - Les fournisseurs qui pilotent un autre agent (`claude-code`, `codex`, `gemini-cli`, `cursor-agent`, `*-acp`) sont ignorés.
 
 ## Kimi
 
-- Kimi CLI : le relevé d'une réponse grossit sous le même `message_id`, seul le dernier compte. Sans identifiant, il est ignoré. Le modèle n'est pas noté : tokens comptés, sans tarif.
-- Kimi Code : seuls les relevés d'un tour comptent (`usageScope: "turn"`). Ceux de la session, dont les compactions, sont laissés de côté.
+- Kimi CLI : le relevé d'une réponse grossit sous le même `message_id`, seul le dernier compte. Sans identifiant, chez certains fournisseurs, l'heure et les compteurs en tiennent lieu. Le modèle n'est écrit que dans un fichier de réglages qui contient aussi des clés, que Maxxed ne lit pas : tokens comptés, sans tarif. Les compactions n'y sont pas notées.
+- Kimi Code : une ligne `usage.record` par appel. `usageScope` dit seulement d'où il vient : un tour, la session (compaction, titre) ou une suggestion. Toutes comptent.
 
 ## OpenClaw
 
-- Le passage des anciens journaux à la base, un fork et une remise à zéro recopient les appels : l'identifiant, l'heure et les compteurs les reconnaissent.
-- Quand OpenClaw pilote Codex, ses réponses ne sont comptées que si le fil n'est pas déjà dans `~/.codex/sessions`.
+- Le passage des anciens journaux à la base, un fork et une remise à zéro recopient les appels, et une conversation réécrite les ajoute de nouveau sous un autre identifiant : l'heure, le modèle et les compteurs les reconnaissent.
+- Quand OpenClaw pilote Codex, ses réponses ne sont comptées que si le fil n'est pas déjà dans `~/.codex/sessions` ou `archived_sessions`. Quand il pilote Claude Code, Gemini CLI ou une autre commande (`api: "cli"`), elles sont ignorées : la commande tient ses propres journaux.
+- Après 30 jours sans activité, une conversation quitte la base pour `sessions/cold/<empreinte>.jsonl.zst` : ces archives sont lues. Les conversations privées, dans une base à part, ne le sont pas.
 - Pas de projet : OpenClaw n'en note pas.
 
 ## Oh My Pi
 
-Le format de Pi. Les sous-agents sont dans un dossier au nom de leur session.
+Le format de Pi. Les sous-agents sont dans un dossier au nom de leur session. Les sessions compressées par `omp gc` (`.jsonl.gz`) sont lues.
+
+- Une session importée de Claude Code ou d'Antigravity recopie leurs compteurs : ce qui précède la marque d'import est ignoré.
+- Le fournisseur `antigravity-cli` est ignoré : il lance `agy`, dont les conversations sont lues avec Antigravity.
+- Ce qu'OpenAI facture pour ses agents internes (`orchestration`) est noté à part : ajouté.
+- Avec `PI_CODING_AGENT_DIR`, que Pi et Oh My Pi partagent, les sessions apparaissent sous Pi. Les dossiers `XDG_DATA_HOME` ne sont pas lus.
 
 ## Droid, Mistral Vibe, Zed et Hermes
 
@@ -141,10 +151,10 @@ Ces outils ne gardent qu'un total par session (par fil chez Zed, par session et 
 
 Particularités :
 
-- **Droid** : un seul modèle par session, celui choisi en dernier. En mode automatique, le dernier pris par le routeur.
-- **Mistral Vibe** : les versions récentes gardent un journal dont les vieux morceaux s'effacent. Le plus grand du journal et du cumul de la session compte.
+- **Droid** : un seul modèle par session, celui choisi en dernier. En mode automatique, le dernier pris par le routeur. La réflexion (`thinkingTokens`) est supposée comprise dans la sortie ; tokscale et ccusage l'ajoutent. Sans code public, rien ne tranche : si elle ne l'est pas, la sortie est sous-estimée.
+- **Mistral Vibe** : les versions récentes gardent un journal dont les vieux morceaux s'effacent. Le plus grand du journal et du cumul de la session compte. Une session dérivée d'une autre pourrait reprendre son cumul : non vérifié.
 - **Zed** : les fils importés sont ignorés. Les agents externes (Claude Code, Codex…) lancés dans Zed ont leurs propres journaux.
-- **Hermes** : pas de projet.
+- **Hermes** : pas de projet. Réglé pour passer par Codex (`openai_runtime: codex_app_server`, désactivé par défaut), il compte des tours que Codex note aussi dans `~/.codex/sessions` : ils peuvent compter deux fois. Rien de sûr dans sa base ne les distingue.
 
 ## Agents laissés de côté
 

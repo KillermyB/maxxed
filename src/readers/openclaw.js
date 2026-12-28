@@ -10,34 +10,43 @@ const OLD = ['sessions', 'session-sqlite-import-archive'];
 
 /** Fils Codex déjà lus par le lecteur de Codex : OpenClaw peut le piloter, et recopie alors ses réponses. */
 function alreadyRead(r, thread) {
-  if (!r.threads) try { r.threads = readdirSync(join(process.env.CODEX_HOME || join(r.home, '.codex'), 'sessions'), { recursive: true }).join(' '); } catch { r.threads = ' '; }
+  r.threads ??= ['sessions', 'archived_sessions'].map((d) => {
+    try { return readdirSync(join(process.env.CODEX_HOME || join(r.home, '.codex'), d), { recursive: true }).join(' '); } catch { return ''; }
+  }).join(' ');
   return r.threads.includes(thread);
 }
 
 function call(d, r, { sid, at, model, provider, title }, push) {
   const m = d.message, u = m?.usage;
   if (d.type !== 'message' || m?.role !== 'assistant' || !u || m.api === 'openclaw-transcript' || m.provider === 'openclaw') return;
+  if (m.api === 'cli' || m.provider === 'claude-cli') return; // une commande pilotée par OpenClaw (Claude Code, Gemini CLI…) tient ses propres journaux
   const thread = /^codex-app-server:([^:]+)/.exec(m.idempotencyKey ?? '')?.[1];
   if (thread && alreadyRead(r, thread)) return;
-  // Un fork, ou le passage à la base, recopie l'appel avec son id, son heure et ses compteurs
-  const own = Number(m.timestamp) || Date.parse(d.timestamp), key = [d.id, own || '', num(u.input), num(u.output)].join(':');
-  push({ key, ts: own || at, sid, title, model: m.model || model, provider: m.provider || provider, project: projectOf(null), input: u.input, read: u.cacheRead, write: u.cacheWrite, output: u.output, reasoning: u.reasoningTokens });
+  // Un fork, l'archivage ou le passage à la base recopie l'appel avec son heure et ses compteurs. Son id, lui, change quand OpenClaw réécrit une conversation.
+  const own = Number(m.timestamp) || Date.parse(d.timestamp), key = [own || d.id, m.model || model, [u.input, u.cacheRead, u.cacheWrite, u.output].map(num).join('.')].join(':');
+  push({ key, ts: own || at, sid, title, model: m.model || model, provider: m.provider || provider, project: projectOf(null), input: u.input, read: u.cacheRead, write: u.cacheWrite, write1h: u.cacheWrite1h, output: u.output, reasoning: u.reasoningTokens });
 }
 
 export const openclaw = lecteur({
-  id: 'openclaw', label: 'OpenClaw', url: 'https://openclaw.ai/', surface: 'OpenClaw', one: 'journal', many: 'journaux',
+  id: 'openclaw', label: 'OpenClaw', url: 'https://openclaw.ai/', surface: 'OpenClaw', one: 'journal', many: 'journaux', version: 2,
   where: (home) => join(process.env.OPENCLAW_STATE_DIR || join(home, '.openclaw'), 'agents'),
   async find({ dir }, closed) {
     const out = [];
     for (const agent of await folders(dir, closed)) {
       out.push(...await listFiles(join(dir, agent, 'agent'), /^openclaw-agent\.sqlite$/, { deep: false, closed }));
-      for (const old of OLD) out.push(...await listFiles(join(dir, agent, old), /\.jsonl(\.(deleted|reset)\.[^/]+)?$/, { closed }));
+      for (const old of OLD) out.push(...await listFiles(join(dir, agent, old), /\.jsonl(\.zst|\.(deleted|reset)\.[^/]+)?$/, { closed }));
     }
     return out;
   },
-  wanted: ['"usage"', '"model_change"', '"type":"session"', '"role":"user"'],
+  wanted: ['"usage"', '"model_change"', '"type":"session"', '"role":"user"', '"kind":"header"', '"kind":"event"'],
   start: (f) => ({ sid: f.rel.split('/').pop().split('.jsonl')[0], at: Math.round(f.mtimeMs) }),
   consume(d, c, push, r) {
+    // Une conversation inactive depuis 30 jours quitte la base pour sessions/cold/<empreinte>.jsonl.zst, une ligne de table par ligne
+    if (d.kind === 'header') c.sid = d.sessionId || c.sid;
+    if (d.kind === 'event') {
+      c.at = d.row?.created_at || c.at;
+      try { d = JSON.parse(d.row.event_json); } catch { return; }
+    }
     if (d.type === 'session') c.sid = d.id || c.sid;
     if (d.type === 'model_change') Object.assign(c, { model: d.modelId, provider: d.provider });
     if (d.message?.role === 'user') c.first ??= firstText(d.message.content, /^[/<[]/);

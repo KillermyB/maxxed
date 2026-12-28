@@ -1,7 +1,7 @@
 // De quoi faire un lecteur en disant seulement où sont ses journaux et ce qu'une ligne contient. Voir docs/COUVERTURE-AUTRES.md.
 import { stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { modelOf, gaps, lastUse, num, openBase, plural, providerOf, scanJournals, skippedBy } from './commun.js';
+import { modelOf, gaps, lastUse, num, openBase, outdated, plural, providerOf, scanJournals, skippedBy } from './commun.js';
 
 const BASE = /\.(db|sqlite)$/, COUNTERS = ['input', 'read', 'write', 'output', 'reasoning'];
 
@@ -15,10 +15,11 @@ async function whole(f) {
  * find(r, closed) : les fichiers à lire ; r contient home, dir (roots[id] ou where(home)) et known, les chemins trouvés.
  * wanted, start, consume : voir scanJournals ; consume reçoit aussi r. base(db, carry, r, push) lit une base SQLite et rend ce qu'il faut pour reprendre.
  * totals(f, r) : pour un outil qui ne note que le cumul de chaque session. Rend ces cumuls, avec une clé fixe ; seule la hausse depuis la dernière lecture compte.
+ * version : voir scanJournals ; sans effet avec totals, dont les hausses déjà comptées ne se retrouvent pas.
  * stamp(f) : taille et date d'un fichier lu avec d'autres.
  * count(files) : nombre de sessions, un fichier par défaut. push reçoit { key, ts, sid, model, provider, project, input, read, write, output… }.
  */
-export function lecteur({ id, label, url, surface = 'CLI', one = 'session', many = 'sessions', note = 'tous fournisseurs confondus.', count = (l) => l.length, where, find, wanted = [], start, consume, base, totals, stamp = whole }) {
+export function lecteur({ id, label, url, surface = 'CLI', one = 'session', many = 'sessions', note = 'tous fournisseurs confondus.', count = (l) => l.length, where, find, wanted = [], start, consume, base, totals, stamp = whole, version }) {
   const place = (roots) => {
     if (typeof roots === 'string') roots = { [id]: roots };
     const home = roots?.home ?? homedir();
@@ -32,7 +33,7 @@ export function lecteur({ id, label, url, surface = 'CLI', one = 'session', many
       output: out, reasoning: Math.min(num(reasoning), out), webSearches: 0, speed: 'standard', quality: 'measured',
     };
   };
-  const pushTo = (put) => (e) => { if ((num(e.input) || num(e.read) || num(e.write) || num(e.output)) && Number.isFinite(e.ts)) put(eventOf(e)); };
+  const pushTo = (put) => Object.assign((e) => { if ((num(e.input) || num(e.read) || num(e.write) || num(e.output)) && Number.isFinite(e.ts)) put(eventOf(e)); }, { forget: put.forget });
 
   return {
     id, agent: { label, provider: 'autre', url },
@@ -44,13 +45,14 @@ export function lecteur({ id, label, url, surface = 'CLI', one = 'session', many
       const r = place(roots), list = await find(r);
       r.known = new Set(list.map((f) => f.path));
       for (const found of list.filter((f) => base && BASE.test(f.path))) {
-        const f = await whole(found), old = files.get(f.path), events = [];
-        if (old?.size === f.size && old.mtimeMs === f.mtimeMs) continue;
+        const f = await whole(found), old = files.get(f.path), again = outdated(old, version), events = [];
+        if (old?.size === f.size && old.mtimeMs === f.mtimeMs && !again) continue;
         let db, carry;
-        try { db = openBase(f.path); carry = base(db, old?.carry, r, pushTo((e) => events.push(e))) ?? {}; } catch { onSkip(); continue; } finally { db?.close(); }
+        try { db = openBase(f.path); carry = base(db, again ? undefined : old?.carry, r, pushTo((e) => events.push(e))) ?? {}; } catch { onSkip(); continue; } finally { db?.close(); }
+        if (version) carry.v = version;
         // L'outil vient d'y écrire : rien n'est retenu, elle sera relue
         const now = await stat(f.path).then((s) => whole({ path: f.path, size: s.size, mtimeMs: s.mtimeMs }), () => null);
-        if (now?.size === f.size && now.mtimeMs === f.mtimeMs) yield { file: { path: f.path, size: f.size, mtimeMs: f.mtimeMs, offset: 0, carry }, reset: false, events };
+        if (now?.size === f.size && now.mtimeMs === f.mtimeMs) yield { file: { path: f.path, size: f.size, mtimeMs: f.mtimeMs, offset: 0, carry }, reset: again, events };
       }
       for (const found of totals ? list : []) {
         const old = files.get(found.path), events = [], seen = { ...old?.carry?.seen };
@@ -67,7 +69,7 @@ export function lecteur({ id, label, url, surface = 'CLI', one = 'session', many
         yield { file: { path: f.path, size: f.size, mtimeMs: f.mtimeMs, offset: 0, carry: { seen } }, reset: false, events };
       }
       if (!totals) yield* scanJournals({
-        files, list: list.filter((f) => !BASE.test(f.path)), onProgress, onSkip, wanted,
+        files, list: list.filter((f) => !BASE.test(f.path)), onProgress, onSkip, wanted, version,
         start: (f) => start(f, r), consume: (d, c, push) => consume(d, c, pushTo(push), r),
       });
     },
