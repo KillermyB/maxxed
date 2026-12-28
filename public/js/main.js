@@ -1,4 +1,4 @@
-import { h, fill, $, hideTip, watched } from './dom.js';
+import { h, fill, link, $, hideTip, watched } from './dom.js';
 import * as f from './format.js';
 import * as api from './api.js';
 import { state, set, onChange, readUrl, range, filters, hasFilter, VIEWS, PERIODS } from './state.js';
@@ -15,6 +15,8 @@ import { openCloud } from './nuage.js';
 import { learn, ofAgents } from './sources.js';
 import { logo } from './logo.js';
 import { renderFocusSessions, restartFocus } from './focus.js';
+import { ask, justUpdated, later, seenUpdate } from './maj.js';
+import { inApp } from './mac.js';
 import { followPromethee, footLine, linked } from './liaison.js';
 import { topo } from './topo.js';
 import { renderOverview, renderSessions, renderCoverage, renderSettings, renderVerdict, covered, coverageCounts, quotaTile } from './views.js';
@@ -23,7 +25,7 @@ if (navigator.userAgent.includes('MaxxedApp')) document.documentElement.dataset.
 
 const ctx = { settings: null, pricing: null, coverage: null, status: null, updates: null, agents: [], firstEvent: null, limits: [], modelLabels: {}, sourceLabels: {}, rescan, goto, welcome, onSettings, onImported, sources: () => Object.keys(ctx.sourceLabels), onUpdates: (u) => { ctx.updates = u; renderFoot(); }, projects: () => data?.main.filters.projects.map((p) => p.key) ?? [], onGroups: () => load({ fresh: true }) };
 const HISTORY_DAYS = 7 * 52;
-let run = 0, sessionsView = null, shownView = null, booted = false, welcoming = false, data = null, anchored = null, counting = true, said = null;
+let loading = null, run = 0, sessionsView = null, shownView = null, booted = false, welcoming = false, data = null, anchored = null, counting = true, said = null;
 
 /* Écran entier : chargement, premier scan, vide, erreur */
 let fullKind = null, climb = null;
@@ -46,7 +48,7 @@ function firstScan(s) {
   });
   climb.value.textContent = pct; climb.bar.setAttribute('aria-valuenow', Math.round((s.progress ?? 0) * 100)); climb.update(s.progress ?? 0);
 }
-const message = (kind, title, text, ...actions) => full(kind + title + text, h('div', { class: 'annonce' }, h('h1', null, title), h('p', null, text), h('div', { class: 'actions' }, actions)));
+const message = (kind, title, text, ...actions) => full(kind + title + text, h('div', { class: 'bandeau' }, h('h1', null, title), h('p', null, text), h('div', { class: 'actions' }, actions)));
 const button = (label, onclick, solid) => h('button', { type: 'button', class: 'pilule' + (solid ? ' pleine' : ''), onclick }, label);
 
 /* Cadre permanent */
@@ -150,6 +152,7 @@ function renderView(fresh) {
   hideTip();
   if (changed) { forget(); restart(); restartFocus(); }
   shownView = state.vue;
+  if (changed) renderFoot();
   if (state.vue !== 'sessions') sessionsView = null;
   if (state.vue === 'apercu') renderOverview(host, data, ctx);
   else if (state.vue === 'analyse') renderAnalysis(host, data);
@@ -164,7 +167,7 @@ function renderView(fresh) {
 async function loadCoverage() {
   const [cov, limits, updates, agents] = await Promise.all([api.coverage().catch(() => null), api.limits().catch(() => null), api.updates().catch(() => null), api.agents().catch(() => null)]);
   if (agents) learn(ctx.agents = agents);
-  if (updates) ctx.updates = updates;
+  if (updates) { ctx.updates = updates; fresh ||= justUpdated(updates.version); }
   if (limits && JSON.stringify(limits) !== JSON.stringify(ctx.limits)) { ctx.limits = limits; drawQuotas(); }
   if (cov) ctx.coverage = cov;
   renderFoot();
@@ -176,10 +179,25 @@ function drawQuotas() {
   const old = $('vue').querySelector('.tuile:has(.quotas)'), next = quotaTile(ctx.limits);
   if (old) next ? old.replaceWith(next) : old.remove(); else if (next) $('vue').querySelector('.tuile')?.after(next);
 }
-function renderFoot() {
-  const line = (label, value, onclick, cls = '') => h('button', { type: 'button', class: 'lien-pied' + cls, onclick }, h('span', null, label), h('span', null, value));
-  fill($('pied'), ctx.updates?.newer && line(`Maxxed ${ctx.updates.latest} est sorti`, 'Mettre à jour', () => goto('reglages', 'maj'), ' neuf'), ctx.coverage && line('Sources', coverageCounts(covered(ctx)), () => goto('couverture')), footLine(ctx));
+// La version installée, toujours là en bas de la colonne : un clic vérifie sur place.
+let fresh = false, looking = null;
+async function lookNow() {
+  if (looking === 'vérification') return;
+  const say = (text) => { looking = text; renderFoot(); };
+  say('vérification');
+  try { ctx.updates = await api.checkUpdates(); say(ctx.updates.newer ? null : ctx.updates.error ? 'GitHub ne répond pas' : 'à jour'); } catch { say('impossible de vérifier'); }
+  setTimeout(() => { if (looking !== 'vérification') say(null); }, 6000);
 }
+window.verifieMaj = () => { if (booted && !welcoming) { goto('reglages', 'maj'); ask('verifier'); } }; // menu Maxxed de l'app Mac
+function renderFoot() {
+  const u = ctx.updates, line = (label, value, onclick, cls = '') => h('button', { type: 'button', class: 'lien-pied' + cls, onclick }, h('span', null, label), h('span', null, value));
+  fill($('pied'), u?.newer ? line(`Maxxed ${u.latest} est sorti`, inApp ? 'Installer' : 'Mettre à jour', toInstall, ' neuf') : u?.repo && line(`Maxxed ${u.version}`, looking ?? 'vérifier', lookNow), ctx.coverage && line('Sources', coverageCounts(covered(ctx)), () => goto('couverture')), footLine(ctx));
+  // Une nouvelle version, ou celle qui vient d'arriver, se dit une fois en haut de la page.
+  const news = (text, ...actions) => h('div', { class: 'bandeau' }, h('p', null, text), actions), quiet = (label, onclick) => h('button', { type: 'button', class: 'pilule nue', onclick: () => { onclick(); renderFoot(); } }, label);
+  fill($('annonce'), u?.newer && state.vue !== 'reglages' && !later(u.latest) ? news(`Maxxed ${u.latest} est sorti.`, h('button', { type: 'button', class: 'pilule pleine', onclick: toInstall }, inApp ? 'Installer' : 'Mettre à jour'), quiet('Plus tard', () => later(u.latest, true)))
+    : fresh && news(`Maxxed ${u.version} est installé.`, link(`https://github.com/${u.repo}/releases/tag/v${u.version}`, 'Voir les nouveautés'), quiet('Fermer', () => { seenUpdate(u.version); fresh = false; })));
+}
+const toInstall = () => { goto('reglages', 'maj'); ask('installer'); };
 
 function reach(anchor) {
   const target = $(anchor);
@@ -296,7 +314,8 @@ async function boot() {
   clearTimeout(timer);
   const wait = setTimeout(() => full('attente', h('div', { class: 'attente' }, logo('anime'), h('p', null, 'Ouverture de la base'))), 200);
   try {
-    [ctx.settings, ctx.pricing, ctx.status, ctx.limits, ctx.promethee, ctx.agents] = await Promise.all([api.settings(), api.pricing(), api.status(), api.limits().catch(() => []), api.promethee().catch(() => null), api.agents().catch(() => [])]);
+    [ctx.settings, ctx.pricing, ctx.status, ctx.limits, ctx.promethee, ctx.agents, ctx.updates] = await Promise.all([api.settings(), api.pricing(), api.status(), api.limits().catch(() => []), api.promethee().catch(() => null), api.agents().catch(() => []), api.updates().catch(() => null)]);
+    if (ctx.updates) fresh ||= justUpdated(ctx.updates.version);
     learn(ctx.agents); drawProfile();
     followPromethee(ctx, () => booted && !welcoming && load({ fresh: true }), () => booted && renderFoot());
     f.setCurrency(ctx.settings);
@@ -305,6 +324,7 @@ async function boot() {
     if (!ctx.settings.welcomed || new URLSearchParams(location.search).has('accueil')) return void welcome(ctx.settings.welcomed);
     const waiting = await gate();
     timer = setTimeout(poll, waiting || ctx.status.scanning ? 900 : 15000);
+    if (location.hash === '#partager') { history.replaceState(null, '', location.pathname + location.search); shareDay(); }
   } catch (e) {
     clearTimeout(wait);
     message('erreur', 'Impossible d’ouvrir Maxxed', e.message, button('Réessayer', () => { fullKind = null; boot(); }, true));
@@ -336,6 +356,13 @@ addEventListener('profil', drawProfile);
 attachPresses();
 roll($('partager'));
 document.addEventListener('visibilitychange', () => { if (!document.hidden && booted) poll(); });
+/** « Partager ma journée », depuis le widget. */
+async function shareDay() {
+  if (!booted || welcoming) return;
+  set({ vue: 'apercu', periode: 'jour', source: '', projet: '', modele: '' });
+  await loading; $('partager').click();
+}
+window.partageJour = shareDay;
 window.revient = () => { if (booted) poll(); }; // appelé par l'app Mac quand la fenêtre redevient visible
 // Un fichier lâché hors de la zone d'import ne doit pas remplacer la page.
 for (const type of ['dragover', 'drop']) addEventListener(type, (e) => e.preventDefault());
@@ -345,6 +372,6 @@ onChange((before) => {
   if (before.liste !== state.liste) sessionsView = null;
   const silent = ['q', 'tri'].some((k) => before[k] !== state[k]) && Object.keys(state).every((k) => k === 'q' || k === 'tri' || before[k] === state[k]);
   if (silent) { if (state.vue === 'sessions' && document.activeElement?.type !== 'search' && document.activeElement?.name !== 'tri') sessionsView?.sync(); return; }
-  load();
+  loading = load();
 });
 boot();

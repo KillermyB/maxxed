@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import ServiceManagement
 import WebKit
 
 /// Panneau du widget : prend le clavier sans activer l'app, sur tous les bureaux et par-dessus le plein écran.
@@ -31,6 +32,15 @@ func menuAmount(_ value: Double, _ currency: String) -> String {
     return (n.string(from: NSNumber(value: v)) ?? "0") + unit + "\u{a0}" + (["USD": "$", "EUR": "€"][currency] ?? currency)
 }
 
+/// Des tokens écrits comme dans la page : 4,2 M, 840 k.
+func menuTokens(_ value: Double) -> String {
+    let n = NumberFormatter(), (div, unit) = [(1e9, "\u{a0}Md"), (1e6, "\u{a0}M"), (1e3, "\u{a0}k")].first { value >= $0.0 * 0.9995 } ?? (1, "")
+    n.locale = Locale(identifier: "fr_FR")
+    n.numberStyle = .decimal
+    n.maximumFractionDigits = value / div >= 100 ? 0 : 1
+    return (n.string(from: NSNumber(value: value / div)) ?? "0") + unit
+}
+
 /// Ce que la personne lit si le moteur ne tourne plus : une phrase, et quoi faire.
 func failureText(started: Bool) -> (String, String) {
     started ? ("Maxxed s'est arrêté", "Rouvre l'app. Si ça recommence, copie le détail et ouvre un ticket sur GitHub. Tes données restent en place.")
@@ -38,7 +48,7 @@ func failureText(started: Bool) -> (String, String) {
 }
 
 /// Fenêtre locale et élément de barre des menus autour du serveur Node embarqué.
-final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate, WKScriptMessageHandler, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply, NSWindowDelegate {
     private var window: NSWindow!
     private var web: WKWebView!
     private var item: NSStatusItem!
@@ -50,12 +60,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     private var widget: WKWebView!
     private let panel = WidgetPanel()
     private var outside: [Any] = []
+    private var installing: Process?
+    private var missed: String?
 
     func applicationDidFinishLaunching(_ n: Notification) {
         buildMenu()
         let config = WKWebViewConfiguration()
         config.applicationNameForUserAgent = "MaxxedApp/1.0"
         config.userContentController.add(self, name: "theme")
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "mac")
+        missed = readJournal().error
+        try? FileManager.default.removeItem(at: Self.journal)
         web = WKWebView(frame: .zero, configuration: config)
         web.uiDelegate = self
         web.navigationDelegate = self
@@ -71,9 +86,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         window.contentView = web
         window.center()
         window.setFrameAutosaveName("main")
-        window.makeKeyAndOrderFront(nil)
+        // Ouverte avec le Mac : l'app attend dans la barre des menus, sans poser sa fenêtre.
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let quiet = event?.eventID == kAEOpenApplication && event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+        if !quiet { window.makeKeyAndOrderFront(nil) }
         NotificationCenter.default.addObserver(self, selector: #selector(tellVisible), name: NSWindow.didChangeOcclusionStateNotification, object: window)
-        NSApp.activate(ignoringOtherApps: true)
+        if !quiet { NSApp.activate(ignoringOtherApps: true) }
 
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.title = "Maxxed"
@@ -182,6 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         switch body as? String {
         case "ouvrir": closeWidget(); show()
         case "analyse": closeWidget(); showAnalysis()
+        case "partager": closeWidget(); show(); web.evaluateJavaScript("window.partageJour?.()")
         case "quitter": NSApp.terminate(nil)
         case "chiffres": refreshStatus()
         default: break
@@ -196,6 +215,71 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         case "sombre": window.appearance = NSAppearance(named: .darkAqua)
         default: window.appearance = nil
         }
+    }
+
+    // MARK: Ce que la page demande au Mac
+
+    /// Seule la page de Maxxed est écoutée. La réponse est toujours l'état complet : la page ne devine rien.
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+        let from = m.frameInfo.securityOrigin
+        guard m.frameInfo.isMainFrame, from.host == base?.host, from.port == base?.port, let ask = m.body as? [String: Any] else { return replyHandler(nil, "Demande refusée.") }
+        do {
+            switch ask["action"] as? String {
+            case "installer": try install(again: ask["encore"] as? Bool ?? false)
+            case "ouverture": if ask["oui"] as? Bool == true { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            case "reglages": SMAppService.openSystemSettingsLoginItems()
+            case "barre": refreshStatus()
+            default: break
+            }
+        } catch { return replyHandler(nil, error.localizedDescription) }
+        let run = readJournal(), login = SMAppService.mainApp.status
+        replyHandler(["installe": Self.canInstall, "occupe": installing != nil, "part": run.part, "etape": run.step, "echec": missed ?? "",
+                      "ouverture": login == .enabled ? "oui" : login == .requiresApproval ? "attente" : "non"], nil)
+    }
+
+    /// Le journal de l'installation. Un fichier et pas un tuyau : l'app se ferme au milieu, et le script doit pouvoir continuer d'écrire.
+    private static let journal = FileManager.default.temporaryDirectory.appendingPathComponent("maxxed-maj.log")
+    /// Une copie ouverte depuis les téléchargements tourne dans un dossier provisoire en lecture seule : elle ne peut pas se remplacer.
+    private static let canInstall: Bool = {
+        let app = Bundle.main.bundleURL
+        return !app.path.contains("/AppTranslocation/") && app.lastPathComponent == "Maxxed.app" && Bundle.main.url(forResource: "install", withExtension: "sh") != nil
+            && FileManager.default.isWritableFile(atPath: app.deletingLastPathComponent().path)
+    }()
+
+    /// Lance install.sh, celui de la commande du Terminal : somme SHA-256 et signature vérifiées, ancienne app remise en cas d'échec.
+    private func install(again: Bool) throws {
+        guard installing == nil, Self.canInstall, let script = Bundle.main.url(forResource: "install", withExtension: "sh") else { return }
+        missed = nil
+        // Lu en entier avant de partir : le fichier disparaît avec l'ancienne app.
+        let text = try String(contentsOf: script, encoding: .utf8)
+        guard FileManager.default.createFile(atPath: Self.journal.path, contents: nil) else { throw CocoaError(.fileWriteUnknown) }
+        let out = try FileHandle(forWritingTo: Self.journal), p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/bash")
+        p.arguments = ["-c", text]
+        p.environment = ProcessInfo.processInfo.environment.merging(["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "MAXXED_APP": "oui", "MAXXED_FORCER": again ? "oui" : "non",
+                                                                    "MAXXED_DEST": Bundle.main.bundleURL.deletingLastPathComponent().path]) { $1 }
+        p.standardInput = FileHandle.nullDevice
+        p.standardOutput = out
+        p.standardError = out
+        p.terminationHandler = { [weak self] p in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.installing = nil
+                if p.terminationStatus != 0 { self.missed = self.readJournal().error ?? "L'installation s'est arrêtée. Rien n'a changé, réessaie." }
+                try? FileManager.default.removeItem(at: Self.journal)
+            }
+        }
+        try p.run()
+        installing = p
+    }
+    private func readJournal() -> (step: String, part: Double, error: String?) {
+        guard let data = try? Data(contentsOf: Self.journal) else { return ("", 0, nil) }
+        let lines = String(decoding: data, as: UTF8.self).components(separatedBy: CharacterSet(charactersIn: "\r\n"))
+        let error = lines.last { $0.hasPrefix("Maxxed : ") }.map { String($0.dropFirst(9)) }.map { $0.prefix(1).uppercased() + $0.dropFirst() }
+        let done = lines.contains { $0.contains("je lui demande de quitter") }
+        let percent = lines.last { $0.contains("%") }?.range(of: #"\d+([.,]\d+)?(?=%)"#, options: .regularExpression).flatMap { r in lines.last { $0.contains("%") }.map { String($0[r]) } }
+        let part = done ? 1 : (Double((percent ?? "0").replacingOccurrences(of: ",", with: ".")) ?? 0) / 100
+        return (done ? "pose" : lines.contains { $0.hasPrefix("Téléchargement") } ? "telechargement" : "recherche", part, error)
     }
 
     private func startServer() {
@@ -252,6 +336,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         }.resume()
     }
 
+    private func fetchList(_ path: String, _ done: @escaping ([[String: Any]]) -> Void) {
+        guard let url = URL(string: path, relativeTo: base) else { return }
+        URLSession.shared.dataTask(with: url) { data, _, _ in
+            let list = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] } ?? []
+            DispatchQueue.main.async { done(list) }
+        }.resume()
+    }
+
     private func refreshStatus() {
         guard base != nil else { return }
         let f = DateFormatter()
@@ -262,7 +354,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
             self.fetch("/api/overview?from=\(day)&to=\(day)") { o in
                 guard let cost = (o["totals"] as? [String: Any])?["cost"] as? Double else { return }
                 let cur = s["displayCurrency"] as? String ?? "USD"
-                self.item.button?.title = menuAmount(cost * (s["fxRate"] as? Double ?? 1), cur)
+                let money = menuAmount(cost * (s["fxRate"] as? Double ?? 1), cur), set = { (title: String, tip: String) in
+                    self.item.button?.title = title
+                    self.item.button?.toolTip = "Maxxed : \(tip) (⌃⌥T)"
+                }
+                switch s["menuBar"] as? String {
+                case "tokens": set(menuTokens((o["totals"] as? [String: Any])?["tokens"] as? Double ?? 0), "tokens d'aujourd'hui")
+                case "icone": set("", "\(money) aujourd'hui")
+                case "quota":
+                    self.fetchList("/api/limits") { list in
+                        // Le quota le plus entamé : c'est lui qui bloque en premier.
+                        let now = Date().timeIntervalSince1970 * 1000
+                        let top = list.filter { ($0["resetsAt"] as? Double ?? .infinity) > now }.max { ($0["used"] as? Double ?? 0) < ($1["used"] as? Double ?? 0) }
+                        guard let top, let used = top["used"] as? Double else { return set(money, "équivalent API d'aujourd'hui") }
+                        let name = ["anthropic": "Claude", "openai": "ChatGPT", "google": "Gemini"][top["provider"] as? String ?? ""] ?? "Quota"
+                        set("\(name) \(Int(used.rounded()))\u{a0}%", "ton quota le plus entamé")
+                    }
+                default: set(money, "équivalent API d'aujourd'hui")
+                }
             }
         }
     }
@@ -302,6 +411,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         show()
         web.evaluateJavaScript("document.getElementById('onglet-analyse')?.click()")
     }
+    @objc private func showSettings() { show(); web.evaluateJavaScript("document.getElementById('onglet-reglages')?.click()") }
+    @objc private func lookForUpdate() { show(); web.evaluateJavaScript("window.verifieMaj?.()") }
     @objc private func reload() { web.reload() }
     func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool { show(); return true }
     func applicationWillTerminate(_ n: Notification) {
@@ -363,7 +474,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
             i.submenu = m
             bar.addItem(i)
         }
-        add("Maxxed", [("À propos de Maxxed", #selector(about), ""), ("-", nil, ""), ("Masquer", #selector(NSApplication.hide(_:)), "h"), ("-", nil, ""),
+        add("Maxxed", [("À propos de Maxxed", #selector(about), ""), ("Vérifier les mises à jour…", #selector(lookForUpdate), ""), ("-", nil, ""),
+                             ("Réglages…", #selector(showSettings), ","), ("-", nil, ""), ("Masquer", #selector(NSApplication.hide(_:)), "h"), ("-", nil, ""),
                              ("Quitter", #selector(NSApplication.terminate(_:)), "q")])
         add("Édition", [("Annuler", Selector(("undo:")), "z"), ("Couper", #selector(NSText.cut(_:)), "x"),
                         ("Copier", #selector(NSText.copy(_:)), "c"), ("Coller", #selector(NSText.paste(_:)), "v"),

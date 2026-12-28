@@ -46,7 +46,7 @@ mv "$TMP/$NOM/LICENSE" "$C/Resources/licences/Node.txt"
 cp -X LICENSE "$C/Resources/licences/Maxxed.txt"
 cp -X LICENCES-TIERCES.md "$C/Resources/licences/Autres.md"
 cp -RX src public data package.json "$C/Resources/app/"
-cp -X macos/AppIcon.icns "$C/Resources/"
+cp -X macos/AppIcon.icns install.sh "$C/Resources/"
 find "$C" -name .DS_Store -delete
 cat > "$C/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>

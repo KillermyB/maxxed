@@ -2,12 +2,13 @@
 # Installe Maxxed, ou le met à jour :
 #   curl -fsSL https://raw.githubusercontent.com/KillermyB/maxxed/main/install.sh | bash
 # Pour l'essayer sans GitHub : MAXXED_BASE (adresse des versions), MAXXED_DEST (dossier d'installation), MAXXED_OUVRIR=non.
+# Le bouton « Installer » de l'app lance ce même fichier, avec MAXXED_APP=oui ; MAXXED_FORCER=oui remet la version déjà en place.
 set -euo pipefail
 
 REPO=KillermyB/maxxed
 MACOS=13.5
 
-TMP= APP=
+TMP= APP= FERMEE=
 stop() { echo "Maxxed : $1" >&2; exit 1; }
 
 # Quoi qu'il arrive pendant l'échange, l'ancienne app revient à sa place.
@@ -17,6 +18,8 @@ menage() {
     mv "$TMP/ancienne.app" "$APP" || { echo "Maxxed : l'ancienne app est gardée dans $TMP" >&2; return 0; }
   fi
   rm -rf "$TMP"
+  # L'app a été fermée pour rien : elle revient à l'écran.
+  if [ -n "$FERMEE" ] && [ -d "$APP" ]; then ouvrir; fi
 }
 
 # Numéro de l'app ouverte depuis CE dossier, et d'elle seule.
@@ -30,7 +33,7 @@ quitter() {
   # Même demande que ⌘Q, adressée à ce programme précis.
   osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSRunningApplication.runningApplicationWithProcessIdentifier($pid).terminate" >/dev/null 2>&1 </dev/null || true
   for _ in $(seq 60); do
-    [ -n "$(ouverte)" ] || return 0
+    if [ -z "$(ouverte)" ]; then FERMEE=oui; return 0; fi
     sleep 0.25
   done
   stop "l'app ne se ferme pas. Quitte-la (⌘Q), puis relance cette commande. Rien n'a changé."
@@ -74,7 +77,7 @@ installer() {
 
   if [ -d "$APP" ]; then
     ancienne=$(plutil -extract CFBundleShortVersionString raw -o - "$APP/Contents/Info.plist" 2>/dev/null) || ancienne=
-    if [ "$ancienne" = "$version" ] && codesign --verify --deep --strict "$APP" 2>/dev/null; then
+    if [ "${MAXXED_FORCER:-non}" != oui ] && [ "$ancienne" = "$version" ] && codesign --verify --deep --strict "$APP" 2>/dev/null; then
       echo "Maxxed $version est déjà à jour."
       ouvrir
       return
@@ -93,10 +96,10 @@ installer() {
 
   quitter
   if [ -e "$APP" ]; then
-    mv "$APP" "$TMP/ancienne.app" || stop "macOS refuse de remplacer l'app. Autorise ton terminal dans Réglages Système > Confidentialité et sécurité > Gestion des apps, puis réessaie."
+    mv "$APP" "$TMP/ancienne.app" || stop "macOS refuse de remplacer l'app. Autorise $([ -n "${MAXXED_APP:-}" ] && echo Maxxed || echo 'ton terminal') dans Réglages Système > Confidentialité et sécurité > Gestion des apps, puis réessaie."
   fi
   mv "$TMP/Maxxed.app" "$APP" || stop "impossible d'installer l'app dans $dest."
-  menage; TMP=
+  FERMEE=; menage; TMP=
 
   if [ -z "$ancienne" ] || [ "$ancienne" = "$version" ]; then echo "Maxxed $version est installé dans $dest."; else echo "Maxxed est passé de $ancienne à $version."; fi
   ouvrir

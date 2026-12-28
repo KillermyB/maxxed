@@ -45,11 +45,12 @@ export function compareVersions(a, b) {
 export const releaseVersion = (r) => (r && !r.draft && !r.prerelease && /^v?(\d{1,6}(?:\.\d{1,6}){1,3})$/.exec(r.tag_name)?.[1]) || null;
 
 export function updatesState(store, enabled, pricing) {
-  const { latest = null, lastCheck = null, error = null } = repo ? store.get('updates', {}) : {};
+  const { latest = null, lastCheck = null, error = null, versionError = null } = repo ? store.get('updates', {}) : {};
   return {
     enabled, repo, version, latest, newer: Boolean(latest) && compareVersions(latest, version) > 0,
     url: repo && `https://github.com/${repo}/releases/latest`,
     command: repo && `curl -fsSL ${RAW}/${repo}/main/install.sh | bash`,
+    error: versionError,
     pricing: { checkedAt: pricing.checkedAt, bundled: pricing.checkedAt === own, lastCheck, error },
   };
 }
@@ -68,8 +69,9 @@ async function check(store, current) {
     }
   } catch (e) { error = e.message; }
   // Échec autre que 404 : on garde la version qu'on connaissait.
-  const latest = release.reason && release.reason.status !== 404 ? store.get('updates', {}).latest ?? null : releaseVersion(release.value);
-  store.set('updates', { lastCheck: Date.now(), latest, error });
+  const missed = release.reason && release.reason.status !== 404 ? release.reason.message : null;
+  const latest = missed ? store.get('updates', {}).latest ?? null : releaseVersion(release.value);
+  store.set('updates', { lastCheck: Date.now(), latest, error, versionError: missed });
   return fresh;
 }
 

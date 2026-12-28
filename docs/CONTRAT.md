@@ -112,15 +112,16 @@ Chez GitHub, et chez Promethee si la personne y relie son compte. Nulle part ail
 
 ### GitHub
 
-Deux lectures (`GET`), faites par `src/updates.js` si `package.json` a un champ `repository` et si le réglage `updates` est activé (il l'est au départ) :
+Deux lectures (`GET`), faites par `src/updates.js` si `package.json` a un champ `repository` :
 
 1. `https://raw.githubusercontent.com/<compte>/<nom>/main/data/pricing.json` : les tarifs ;
-2. `https://api.github.com/repos/<compte>/<nom>/releases/latest` : le numéro de la dernière version. Rien n'est téléchargé ni installé.
+2. `https://api.github.com/repos/<compte>/<nom>/releases/latest` : le numéro de la dernière version. Rien n'est téléchargé ni installé tant que personne ne clique sur « Installer ».
 
-- **Quand** : au lancement, quand on active le réglage, quand on demande une vérification (`POST /api/updates`), puis une fois par jour. Après un échec, nouvel essai une heure plus tard.
+- **Quand** : toutes seules si le réglage `updates` est activé (il l'est au départ), au lancement puis une fois par jour, une heure après un échec. Et quand on clique sur « Vérifier » (`POST /api/updates`).
 - **Ce qui part** : l'adresse, un `User-Agent: Maxxed` identique pour tout le monde, et ce que toute requête montre à GitHub (l'adresse IP). Ni usage, ni nom, ni identifiant, ni version de l'app, ni cookie.
 - **Limites** : dix secondes et 1 Mo par réponse. Un tarif refusé, une panne ou l'absence de réseau laissent les tarifs en place. Un 404 (dépôt privé, aucune version publiée) n'est pas une erreur.
-- **Couper** : le réglage `updates: false`. Plus aucune requête ne part, même à la demande ; les tarifs déjà reçus restent.
+- **Couper** : le réglage `updates: false`. Plus aucune requête ne part sans un clic ; les tarifs déjà reçus restent.
+- **Installer** : dans l'app Mac, le bouton lance `install.sh`, livré dans l'app, le même que la commande du Terminal. Il lit `SHA256SUMS` et l'archive sur GitHub, vérifie la somme et la signature, ferme l'app, l'échange et la rouvre ; en cas d'échec, l'ancienne revient. Le journal est dans le dossier temporaire du Mac (`maxxed-maj.log`), effacé ensuite. L'app Mac répond à la page par `webkit.messageHandlers.mac` (`public/js/mac.js`), seulement à la page de son propre service.
 - **Tests et démos** : `TMT_UPDATE_BASE` remplace les deux hôtes, `TMT_UPDATE_TIMEOUT` le délai en ms. `TMT_UPDATE_BASE=http://127.0.0.1:9` lance l'app comme hors ligne.
 
 De nouveaux tarifs sont écrits d'un coup dans le dossier de données, puis l'analyse suivante recalcule les coûts qui changent, sans relancer l'app.
@@ -175,6 +176,7 @@ T = { cost, input, cacheRead, cacheWrite, output, reasoning, tokens, calls, sess
   displayCurrency: 'USD'|'CHF'|'EUR', fxRate: 1,    // unités affichées pour 1 USD, saisi à la main
   welcomed: false, // accueil terminé ; vrai d'office si un abonnement était réglé avant que l'accueil existe
   updates: true,   // voir « Requêtes vers Internet »
+  menuBar: 'cout'|'tokens'|'quota'|'icone', // ce que montre la barre des menus
   focusInvite: true, // proposer de relier Promethee dans l'aperçu ; false après « Ne plus proposer »
   profile: { name /* 40 caractères au plus, '' possible */, avatar /* 'photo' | 'jeton:0'…'jeton:7' | 'portrait' | null */,
     stamp /* change avec la photo, null sans photo */, portrait /* portrait animé présent sur ce Mac */ } }
@@ -186,9 +188,10 @@ T = { cost, input, cacheRead, cacheWrite, output, reasoning, tokens, calls, sess
 ```js
 { enabled, repo /* 'compte/nom' ou null */, version /* de package.json */, latest /* dernière version publiée ou null */, newer: false,
   url /* page des versions */, command /* curl … install.sh | bash */, // null sans dépôt
+  error /* pourquoi la dernière version n'a pas pu être lue, ou null */,
   pricing: { checkedAt, bundled /* tarifs livrés avec l'app */, lastCheck /* dernier essai, ms ou null */, error /* phrase courte ou null */ } }
 ```
-`latest` ignore les brouillons, les préversions et les étiquettes qui ne sont pas un numéro (`v1.10.0`). `error` ne parle que des tarifs et sert à informer dans les réglages, pas à alerter.
+`latest` ignore les brouillons, les préversions et les étiquettes qui ne sont pas un numéro (`v1.10.0`). `pricing.error` ne parle que des tarifs et sert à informer dans les réglages, pas à alerter.
 `GET /api/status` (`?vue=1` : une fenêtre est à l'écran, le service lit les journaux toutes les 10 s au lieu d'une fois par minute) → `{ scanning, quiet, progress: 0..1, lastScan: ms, error, version, firstEvent }` (`error` : phrase à afficher ou null, qui sert aussi à dire une fois qu'une base abîmée a été réparée, pendant dix minutes à partir du premier `?vue=1` ; `quiet` : lecture automatique, à ne pas signaler ; `version` ne change que si les données ont changé, et jamais pendant une analyse : la page ne se redessine pas sinon) ; `POST /api/rescan`
 `GET /api/cloud` → `{ reports: [{ project, ts, threads, onMac, partial, tokens, cost, costLow }] }`
 `POST /api/cloud` : `{ text }`, un ou plusieurs rapports d'usage de projets Claude collés tels quels → `{ imported: [...] }`. Le plus récent de chaque projet remplace l'ancien.

@@ -172,6 +172,8 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
 .legende p { color: var(--sourdine); font-variant-numeric: tabular-nums; }
 .vide { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 48px 0; }
 .vide p { flex-basis: 100%; font-size: 17px; font-weight: 500; text-wrap: balance; }
+.bandeau { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 20px; padding: 10px 10px 10px 18px; border-radius: 4px; background: var(--puce); }
+.bandeau p { flex: 1 1 auto; font-weight: 500; } .bandeau .pilule { min-height: 34px; padding: 0 16px; font-size: 13px; }
 .alerte { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; padding: 10px 10px 10px 18px; border: 1px solid var(--ambre); border-radius: 4px; }
 
 /* Onde */
@@ -384,7 +386,12 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 .faits { display: grid; gap: 7px; } .faits div { display: flex; justify-content: space-between; gap: 20px; max-width: 420px; }
 .faits dt { color: var(--sourdine); } .faits dd { text-align: right; font-variant-numeric: tabular-nums; }
 .formulaire > .note { max-width: 68ch; text-wrap: pretty; }
-.nouveaute { display: grid; justify-items: start; gap: 12px; padding-bottom: 20px; border-bottom: 1px solid var(--filet); } .nouveaute p { max-width: 60ch; }
+.nouveaute { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 12px; padding-bottom: 20px; border-bottom: 1px solid var(--filet); } .nouveaute p { max-width: 60ch; }
+.pose { display: grid; gap: 12px; } .pose-barre { display: flex; gap: 3px; height: 22px; max-width: 420px; }
+.pose-barre i { flex: 1; border-radius: 2px; background: var(--puce-forte); transition: background-color 180ms ease; } .pose-barre i[data-plein] { background: var(--encre); }
+.reglage-mac { display: grid; justify-items: start; gap: 10px; } .reglage-mac p { font-weight: 500; }
+.sommaire { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 26px; } .sommaire .pilule { min-height: 34px; padding: 0 14px; font-size: 13px; }
+.visee-ici > .plaque { animation: visee 1400ms ease-out; } @keyframes visee { 0%, 40% { border-color: var(--encre); } }
 .commande { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: 100%; }
 .commande code { flex: 1 1 260px; min-width: 0; padding: 11px 14px; border-radius: 6px; background: var(--puce); font: 400 12px/18px var(--donnees); white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
 

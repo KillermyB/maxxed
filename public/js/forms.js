@@ -166,26 +166,3 @@ export function priceTable(pricing) {
       ];
     }).flat().filter(Boolean))));
 }
-
-/** Mises à jour. Ce que l'app lit sur Internet est dit en toutes lettres. */
-export function updateBox({ ctx }) {
-  const host = h('div', { class: 'formulaire' }), msg = h('p', { class: 'message', role: 'status' });
-  const attempt = async (action, done) => { delete msg.dataset.erreur; msg.textContent = ''; try { draw(await action()); if (done) msg.textContent = done(ctx.updates); } catch (e) { msg.dataset.erreur = ''; msg.textContent = e.message; } };
-  const draw = (u) => {
-    ctx.onUpdates(u);
-    const code = h('code', { tabindex: 0 }, u.command), line = (k, v) => h('div', null, h('dt', null, k), h('dd', null, v));
-    const copy = async () => {
-      try { await navigator.clipboard.writeText(u.command); msg.textContent = 'Copiée. Colle-la dans le Terminal, puis Entrée.'; }
-      catch { getSelection().selectAllChildren(code); msg.textContent = 'La ligne est sélectionnée : copie-la avec ⌘C.'; }
-    };
-    fill(host,
-      u.newer && h('div', { class: 'nouveaute' }, h('p', null, h('b', null, `Maxxed ${u.latest} est sorti.`), ' Colle cette ligne dans le Terminal : l’app est remplacée, tes données restent.'), u.command && h('div', { class: 'commande' }, code, h('button', { type: 'button', class: 'pilule pleine', 'data-fk': 'copier', onclick: copy }, 'Copier la ligne')), u.url && link(u.url, 'Voir les nouveautés')),
-      h('label', { class: 'bascule' }, h('input', { type: 'checkbox', role: 'switch', checked: u.enabled, 'data-fk': 'maj', onchange: (e) => attempt(async () => { ctx.settings = await api.saveSettings({ updates: e.target.checked }); return api.updates(); }) }), h('span', null, 'Suivre les tarifs et les nouvelles versions')),
-      h('dl', { class: 'faits' }, line('Version de Maxxed', u.version), line('Tarifs relevés le', f.dayYear(u.pricing.checkedAt)), u.repo && line('Dernière vérification', u.pricing.lastCheck ? f.stamp(u.pricing.lastCheck) : 'jamais')),
-      h('p', { class: 'note' }, u.repo ? 'Pour ça, Maxxed lit sur GitHub un fichier public de tarifs et le numéro de la dernière version. Ces deux lectures n’envoient rien sur toi.' : 'Cette copie n’est liée à aucun dépôt : elle garde les tarifs livrés avec elle et ne vérifie rien en ligne.'),
-      u.repo && u.enabled && u.pricing.error && h('p', { class: 'note' }, `${u.pricing.error} Maxxed garde les tarifs qu’il a et réessaiera tout seul.`),
-      u.repo ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'pilule', 'data-fk': 'verifier', disabled: !u.enabled, onclick: (e) => { e.currentTarget.disabled = true; attempt(api.checkUpdates, (x) => (x.pricing.error || x.newer ? '' : 'Tout est à jour')); } }, 'Vérifier maintenant'), msg) : msg);
-  };
-  api.updates().then(draw, (e) => { msg.dataset.erreur = ''; msg.textContent = e.message; host.append(msg); });
-  return host;
-}

@@ -80,7 +80,7 @@ test('premier lancement : aucun agent, aucun journal, dossier de données absent
   for (const a of agents) assert.deepEqual([a.found, a.sessions, a.lastUsed, Object.keys(a).length, a.url.startsWith('https://')], [false, 0, null, 7, true], a.id);
   assert.deepEqual(await s.get('settings'), {
     subscriptions: [{ provider: 'anthropic', label: 'Claude', monthlyUsd: null }, { provider: 'openai', label: 'ChatGPT', monthlyUsd: null }, { provider: 'google', label: 'Gemini', monthlyUsd: null }],
-    displayCurrency: 'USD', fxRate: 1, welcomed: false, updates: true, focusInvite: true, profile: { name: '', avatar: null, stamp: null, portrait: false },
+    displayCurrency: 'USD', fxRate: 1, welcomed: false, updates: true, focusInvite: true, menuBar: 'cout', profile: { name: '', avatar: null, stamp: null, portrait: false },
   });
   assert.equal((await s.get('overview')).totals.cost, 0);
   assert.equal((await s.get('sessions')).total, 0);
@@ -103,7 +103,7 @@ test('réglages : une clé absente garde sa valeur, une valeur fausse est refus�
   assert.equal((await put({ profile: { name: '', avatar: null } })).profile.name, '');
   const before = await s.get('settings');
   for (const bad of [[], null, 'x', { subscriptions: {} }, { subscriptions: [{ provider: 'openai', monthlyUsd: -1 }] }, { subscriptions: [{ provider: 'openai', monthlyUsd: true }] },
-    { displayCurrency: 'BTC' }, { fxRate: 'abc' }, { welcomed: 'oui' }, { updates: 1 }, { focusInvite: 'non' }, { profile: 'x' }, { profile: { name: 4 } }, { profile: { avatar: 'jeton:8' } },
+    { displayCurrency: 'BTC' }, { fxRate: 'abc' }, { welcomed: 'oui' }, { updates: 1 }, { focusInvite: 'non' }, { menuBar: 'tout' }, { profile: 'x' }, { profile: { name: 4 } }, { profile: { avatar: 'jeton:8' } },
     { profile: { avatar: '../x' } }, { profile: { avatar: 'photo' } }, { profile: { avatar: 'portrait' } }]) assert.equal((await s.call('PUT', 'settings', bad)).status, 400, JSON.stringify(bad));
   assert.equal((await s.call('PUT', 'settings', { profile: { name: 'x'.repeat(2e5) } })).status, 413);
   assert.deepEqual(await s.get('settings'), before);
@@ -172,7 +172,7 @@ test('port pris, ancien dossier de données et réglages d’avant', async () =>
   const s = await start('ancien', { TMT_DATA_DIR: '' });
   assert.deepEqual(await s.get('settings'), {
     subscriptions: [{ provider: 'anthropic', label: 'Claude Max', monthlyUsd: 100 }, { provider: 'openai', label: 'ChatGPT', monthlyUsd: null }, { provider: 'google', label: 'Gemini', monthlyUsd: null }],
-    displayCurrency: 'CHF', fxRate: 0.8, welcomed: true, updates: true, focusInvite: true, profile: { name: '', avatar: 'portrait', stamp: null, portrait: true },
+    displayCurrency: 'CHF', fxRate: 0.8, welcomed: true, updates: true, focusInvite: true, menuBar: 'cout', profile: { name: '', avatar: 'portrait', stamp: null, portrait: true },
   });
   assert.ok(!existsSync(join(support, 'Maxxed')));
   for (let i = 0; existsSync(left) && i < 100; i++) await wait(10);
@@ -194,7 +194,7 @@ test('mises à jour : bons tarifs, tarifs piégés, versions, coupure', async ()
   let u = await s.until('updates', (x) => x.pricing.lastCheck);
   const { lastCheck, ...rest } = u.pricing;
   assert.deepEqual({ ...u, pricing: rest }, { enabled: true, repo: 'essai/maxxed', version: '1.9.0', latest: null, newer: false, url: 'https://github.com/essai/maxxed/releases/latest',
-    command: 'curl -fsSL https://raw.githubusercontent.com/essai/maxxed/main/install.sh | bash', pricing: { checkedAt: '2026-01-01', bundled: true, error: null } });
+    command: 'curl -fsSL https://raw.githubusercontent.com/essai/maxxed/main/install.sh | bash', error: null, pricing: { checkedAt: '2026-01-01', bundled: true, error: null } });
   assert.ok(Date.now() - lastCheck < 5000);
   assert.deepEqual([...new Set(web.hits.map((h) => h.url))].sort(), ['/essai/maxxed/main/data/pricing.json', '/repos/essai/maxxed/releases/latest']);
   assert.deepEqual(web.hits.map((h) => h.headers['user-agent']).filter((a) => a !== 'Maxxed'), []);
@@ -253,12 +253,16 @@ test('mises à jour : bons tarifs, tarifs piégés, versions, coupure', async ()
   assert.equal((await check()).newer, true);
   // Panne de GitHub : la version déjà connue reste.
   web.release = (res) => { res.statusCode = 503; res.end(); };
-  assert.equal((await check()).latest, '2.0');
+  u = await check();
+  assert.deepEqual([u.latest, u.error], ['2.0', 'GitHub a répondu par une erreur 503.']);
 
+  // Réglage coupé : rien ne part tout seul, un clic sur « Vérifier » marche encore.
   await s.call('PUT', 'settings', { updates: false });
-  const hits = web.hits.length;
-  assert.equal((await check()).enabled, false);
+  let hits = web.hits.length;
+  assert.equal((await s.get('updates')).enabled, false);
   assert.equal(web.hits.length, hits);
+  await check();
+  assert.equal(web.hits.length, hits += 2);
 
   // Relancé hors ligne, le service garde les tarifs reçus et ne dit rien.
   s.child.kill();

@@ -158,10 +158,11 @@ async function agents() {
 const updates = () => updatesState(store, settings().updates, pricing);
 async function lookForUpdates() {
   // Nouveaux tarifs : l'analyse suivante recalcule les coûts, voir scan-worker.js.
-  if (settings().updates && await checkUpdates(store, pricing)) { pricing = loadPricing(); if (!process.env.TMT_NO_SCAN) rescan(true); }
+  if (await checkUpdates(store, pricing)) { pricing = loadPricing(); if (!process.env.TMT_NO_SCAN) rescan(true); }
   return updates();
 }
-const lookQuietly = () => { lookForUpdates().catch((e) => console.error(e)); };
+/** Sans que personne ne l'ait demandé : seulement si le réglage le permet. */
+const lookQuietly = () => { if (settings().updates) lookForUpdates().catch((e) => console.error(e)); };
 // Pendant une analyse, la page garde ses chiffres : résumer ici des jours à moitié relus ferait attendre toutes les réponses.
 let known = null;
 const state = () => {

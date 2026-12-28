@@ -1,5 +1,5 @@
 import { h, fill, link, safeUrl, $ } from './dom.js';
-import { grow, letters } from './gestes.js';
+import { calm, grow, letters } from './gestes.js';
 import * as f from './format.js';
 import * as api from './api.js';
 import { state, set, range, filters, hasFilter, periodName } from './state.js';
@@ -8,7 +8,9 @@ import { balance, ofAgents, present, providerClass, providerName, sides, sourceC
 import { isOn } from './anon.js';
 import { focusLine, focusTile, listSwitch } from './focus.js';
 import { prometheeTile } from './liaison.js';
-import { themeForm, groupBox, subscriptionForm, currencyForm, importBox, priceTable, updateBox } from './forms.js';
+import { themeForm, groupBox, subscriptionForm, currencyForm, importBox, priceTable } from './forms.js';
+import { macForm, updateBox } from './maj.js';
+import { inApp } from './mac.js';
 import { cloudBox, openCloud } from './nuage.js';
 import { profileForm } from './profil.js';
 
@@ -217,21 +219,27 @@ export function renderCoverage(host, cov, ctx) {
 }
 
 /* Réglages */
+const SHORT = { cloud: 'Projets du cloud', regrouper: 'Regrouper' };
 export function renderSettings(host, ctx) {
   const { pricing } = ctx, claude = present({ agents: ctx.agents, sources: ctx.sources(), settings: ctx.settings }).includes('anthropic');
   const tileId = (id, el) => { el.id = id; return el; };
-  fill(host, h('div', { class: 'tuiles' },
+  const tiles = [
     tileId('profil', tile('large', 'Profil', 'Ton avatar et ton prénom', null, profileForm({ ctx, id: 'profil' }))),
     tileId('abonnements', tile('large', 'Abonnements', 'Ce que tu paies chaque mois', 'prix publiés en $', subscriptionForm({ ctx, id: 'reg', onSaved: ctx.onSettings }))),
-    tile('large', 'Apparence', 'Couleur de l’app', null, themeForm()),
-    tile('large', 'Devise', 'Taux saisi à la main', null, currencyForm({ ctx, onSaved: ctx.onSettings })),
+    tileId('apparence', tile('large', 'Apparence', 'Couleur de l’app', null, themeForm())),
+    inApp && tileId('mac', tile('large', 'Sur ce Mac', 'Barre des menus et ouverture', null, macForm({ ctx }))),
+    tileId('devise', tile('large', 'Devise', 'Taux saisi à la main', null, currencyForm({ ctx, onSaved: ctx.onSettings }))),
     claude && tileId('cloud', tile('large', 'Projets Claude dans le cloud', 'Rapport d’usage à coller', 'compté comme estimé', cloudBox({ onImported: ctx.onImported, onSee: seeAll }))),
-    tile('large', 'Regrouper des projets', 'Un dossier du Mac et son projet cloud', 'rien n’est effacé', groupBox({ projects: ctx.projects, suggest: !isOn(), onChanged: ctx.onGroups })),
+    tileId('regrouper', tile('large', 'Regrouper des projets', 'Un dossier du Mac et son projet cloud', 'rien n’est effacé', groupBox({ projects: ctx.projects, suggest: !isOn(), onChanged: ctx.onGroups }))),
     tileId('import', tile('large', 'Import', 'Export ChatGPT ou claude.ai', 'compté comme estimé', importBox({ onImported: ctx.onImported }))),
     prometheeTile(ctx),
-    tile('large', 'Tarifs', 'En $ par million de tokens', `vérifiés le ${f.dayYear(pricing.checkedAt)}`, priceTable(pricing)),
+    tileId('tarifs', tile('large', 'Tarifs', 'En $ par million de tokens', `vérifiés le ${f.dayYear(pricing.checkedAt)}`, priceTable(pricing))),
     tileId('maj', tile('large', 'Mises à jour', 'Tarifs et nouvelles versions', null, updateBox({ ctx }))),
-    tile('large', 'Analyse', 'Journaux de ce Mac', ctx.status?.lastScan ? `dernière : ${f.stamp(ctx.status.lastScan)}` : null, h('div', { class: 'analyse' }, h('p', null, `Relit les journaux ${ofAgents(ctx.agents)}. Seuls les fichiers modifiés sont repris.`), h('div', { class: 'actions' }, h('button', { type: 'button', class: 'pilule pleine', onclick: ctx.rescan }, 'Relancer l’analyse'), h('button', { type: 'button', class: 'pilule', onclick: () => ctx.welcome(true) }, 'Revoir l’accueil'))))));
+    tileId('analyse', tile('large', 'Analyse', 'Journaux de ce Mac', ctx.status?.lastScan ? `dernière : ${f.stamp(ctx.status.lastScan)}` : null, h('div', { class: 'analyse' }, h('p', null, `Relit les journaux ${ofAgents(ctx.agents)}. Seuls les fichiers modifiés sont repris.`), h('div', { class: 'actions' }, h('button', { type: 'button', class: 'pilule pleine', onclick: ctx.rescan }, 'Relancer l’analyse'), h('button', { type: 'button', class: 'pilule', onclick: () => ctx.welcome(true) }, 'Revoir l’accueil'))))),
+  ].filter(Boolean);
+  // Le sommaire : un bouton par bloc, avec le titre du bloc.
+  const jump = (el) => { el.scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' }); el.classList.remove('visee-ici'); void el.offsetWidth; el.classList.add('visee-ici'); };
+  fill(host, h('nav', { class: 'sommaire', 'aria-label': 'Réglages' }, tiles.map((el) => h('button', { type: 'button', class: 'pilule', onclick: () => jump(el) }, SHORT[el.id] ?? el.querySelector('h2').firstChild.data))), h('div', { class: 'tuiles' }, tiles));
 }
 
 /* Synthèse, colonne de gauche */

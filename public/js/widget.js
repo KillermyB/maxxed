@@ -8,7 +8,7 @@ import { liveGain, takeGain, gainText, playGain } from './gain.js';
 
 const native = window.webkit?.messageHandlers?.widget;
 if (native) { document.documentElement.dataset.natif = ''; window.regarde = false; }
-const say = (action) => { if (native) native.postMessage(action); else if (action === 'ouvrir') location.href = '/'; else if (action === 'analyse') location.href = '/?vue=analyse'; };
+const say = (action) => { if (native) native.postMessage(action); else if (action === 'ouvrir') location.href = '/'; else if (action === 'analyse') location.href = '/?vue=analyse'; else if (action === 'partager') location.href = '/#partager'; };
 const DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 let note = null, scanning = false, rise = null;
 
@@ -92,7 +92,7 @@ setInterval(async () => {
 // Appelé par l'app Mac à chaque ouverture.
 window.ouvre = () => { window.regarde = true; window.theme.reread(); rise?.stop(); rise = null; forget(); if (!scanning) refresh(false); enter($('widget'), [...$('widget').children]); };
 $('relancer').addEventListener('click', () => refresh(true));
-for (const id of ['ouvrir', 'analyse', 'quitter']) $(id).addEventListener('click', () => say(id));
+for (const id of ['ouvrir', 'analyse', 'partager', 'quitter']) $(id).addEventListener('click', () => say(id));
 if (!native) $('quitter').remove();
 attachPresses();
 refresh(false);

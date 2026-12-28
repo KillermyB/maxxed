@@ -3,10 +3,10 @@ html, body { overflow: hidden; }
 body { background: transparent; user-select: none; -webkit-user-select: none; cursor: default; }
 html:not([data-natif]) body { background: var(--fond); }
 .widget { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; width: 320px; padding: 18px 20px 16px; }
-.widget header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.widget header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 6px; align-items: center; }
 .widget h1 { font-size: 15px; font-weight: 500; letter-spacing: -.01em; }
 .widget #etat { grid-row: 2; font-size: 12px; }
-.widget #relancer { grid-row: 1 / span 2; grid-column: 2; width: 34px; height: 34px; }
+.widget header .rond { grid-row: 1 / span 2; grid-column: 2; width: 34px; height: 34px; } .widget header #relancer { grid-column: 3; }
 .widget #relancer:disabled { opacity: 1; } .widget #relancer:disabled svg { animation: tourne 900ms linear infinite; }
 @keyframes tourne { to { transform: rotate(360deg); } }
 .jour { font-size: 56px; font-weight: 600; line-height: 1; letter-spacing: -.055em; white-space: nowrap; }
