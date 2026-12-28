@@ -52,12 +52,12 @@ test('connexion complète par le vrai service, et ce qu’un site ouvert dans le
   const task = 'Titre <img src=x onerror=alert(1)>\u0007 à garder', fake = await fakePromethee({ sessions: [{ ...session('2026-01-01T10:00', '2026-01-01T11:00', { task }), started_at_ms: Date.now() - 2 * HOUR, ended_at_ms: Date.now() - HOUR }] });
   const data = join(dir, 'service');
   const child = spawn(process.execPath, [fileURLToPath(new URL('../src/server.js', import.meta.url))], { stdio: ['pipe', 'pipe', 'pipe'],
-    env: { PATH: process.env.PATH, HOME: dir, NODE_NO_WARNINGS: '1', TMT_DATA_DIR: data, TMT_PORT: '0', TMT_PARENT: '1', TMT_NO_SCAN: '1', TMT_UPDATE_BASE: 'http://127.0.0.1:9', TMT_PROMETHEE: fake.url } });
+    env: { PATH: process.env.PATH, HOME: dir, NODE_NO_WARNINGS: '1', TMT_DATA_DIR: data, TMT_PORT: '0', TMT_PARENT: '1', TMT_NO_SCAN: '1', TMT_CLE: 'essai', TMT_UPDATE_BASE: 'http://127.0.0.1:9', TMT_PROMETHEE: fake.url } });
   open.push(async () => { child.kill(); await fake.close(); });
   let noise = '';
   child.stderr.on('data', (c) => { noise += c; });
   const base = await new Promise((ok) => child.stdout.on('data', (c) => { const m = /http:\S+/.exec(c); if (m) ok(m[0]); }));
-  const api = async (method, path, body, headers) => { const r = await fetch(base + path, { method, headers, body: body && JSON.stringify(body) }), text = await r.text(); return { status: r.status, text, data: JSON.parse(text) }; };
+  const api = async (method, path, body, headers) => { const r = await fetch(base + path, { method, headers: { 'Maxxed-Cle': 'essai', ...headers }, body: body && JSON.stringify(body) }), text = await r.text(); return { status: r.status, text, data: JSON.parse(text) }; };
 
   assert.equal((await api('GET', '/api/promethee')).data.status, 'off');
   assert.equal((await api('PUT', '/api/promethee', { note: true })).status, 409);

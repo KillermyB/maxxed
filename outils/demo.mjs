@@ -256,10 +256,10 @@ if (!opt.fichiers) {
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => service.kill());
   if (focus) {
     // La connexion de bout en bout, comme la ferait la personne dans son navigateur.
-    const base = await new Promise((ok) => { let said = ''; service.stdout.on('data', (c) => { const m = /http:\/\/127\.0\.0\.1:\d+/.exec(said += c); if (m) ok(m[0]); }); });
-    while (!(await (await fetch(`${base}/api/status`)).json()).lastScan) await new Promise((r) => setTimeout(r, 200)); // Maxxed remonte au premier usage connu
+    const [, base, key] = await new Promise((ok) => { let said = ''; service.stdout.on('data', (c) => { const m = /(http:\/\/127\.0\.0\.1:\d+)\/\?cle=([\w-]+)\n/.exec(said += c); if (m) ok(m); }); }), headers = { 'Maxxed-Cle': key };
+    while (!(await (await fetch(`${base}/api/status`, { headers })).json()).lastScan) await new Promise((r) => setTimeout(r, 200)); // Maxxed remonte au premier usage connu
     const next = async (url, options) => (await fetch(url, { redirect: 'manual', ...options })).headers.get('location');
-    const { url } = await (await fetch(`${base}/api/promethee/connect`, { method: 'POST' })).json();
+    const { url } = await (await fetch(`${base}/api/promethee/connect`, { method: 'POST', headers })).json();
     const asked = new URL(await next(url)).searchParams.get('authorization_id');
     // Le retour n'accepte qu'un navigateur qui change de page : fetch s'annonce autrement.
     get(await next(`${focus.url}/accord`, { method: 'POST', body: new URLSearchParams({ authorization_id: asked, choix: 'oui' }) }), (res) => res.resume());

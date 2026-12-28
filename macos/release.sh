@@ -34,13 +34,13 @@ essai() {
   ditto -x -k "$2" "$TMP/$1"
   codesign --verify --deep --strict "$app"
   if [ "$1" = x64 ] && ! arch -x86_64 /usr/bin/true 2>/dev/null; then echo "x64 : signature contrôlée, moteur non lancé (pas de Rosetta)."; return; fi
-  env -i HOME="$data" TMT_DATA_DIR="$data" TMT_PORT=0 TMT_NO_SCAN=1 "$app/Contents/Helpers/node" "$app/Contents/Resources/app/src/server.js" > "$TMP/$1/journal" 2>&1 &
+  env -i HOME="$data" TMT_DATA_DIR="$data" TMT_PORT=0 TMT_NO_SCAN=1 TMT_CLE=essai "$app/Contents/Helpers/node" "$app/Contents/Resources/app/src/server.js" > "$TMP/$1/journal" 2>&1 &
   PID=$!
   for _ in $(seq 100); do
     url=$(grep -Eo 'http://127\.0\.0\.1:[0-9]+' "$TMP/$1/journal" | head -1) && break
     sleep 0.2
   done
-  if [ -z "$url" ] || ! curl -fsS "$url/api/status" >/dev/null || ! curl -fsS "$url/" >/dev/null; then
+  if [ -z "$url" ] || ! curl -fsS -H "Maxxed-Cle: essai" "$url/api/status" >/dev/null || curl -fsS "$url/api/status" >/dev/null 2>&1 || ! curl -fsS "$url/" >/dev/null; then
     cat "$TMP/$1/journal" >&2; stop "$1 : le moteur ne démarre pas."
   fi
   kill "$PID"; wait "$PID" 2>/dev/null || true; PID=

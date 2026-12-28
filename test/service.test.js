@@ -16,7 +16,7 @@ import { WINDOWS } from './aide.js';
 const root = fileURLToPath(new URL('..', import.meta.url));
 let dir, app, github, base, tariffs;
 const web = { pricing: null, release: null, report: null, hits: [] }; // réponses du faux GitHub : une fonction (res), ou null pour un 404
-const running = [];
+const running = [], KEY = 'cle-des-essais', WITH = { 'Maxxed-Cle': KEY };
 const PORTRAIT = ['avatar-clair.png', 'avatar-sombre.png', ...['endort', 'dort', 'reveille'].flatMap((m) => [`${m}-clair.webp`, `${m}-sombre.webp`])];
 
 before(async () => {
@@ -52,17 +52,18 @@ async function start(name, env = {}) {
   const home = join(dir, name);
   await mkdir(home, { recursive: true });
   const child = spawn(process.execPath, [join(app, 'src/server.js')], { stdio: ['pipe', 'pipe', 'pipe'],
-    env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home, LOCALAPPDATA: join(home, 'AppData/Local'), APPDATA: join(home, 'AppData/Roaming'), NODE_NO_WARNINGS: '1', TMT_PORT: '0', TMT_PARENT: '1', TMT_UPDATE_BASE: base, TMT_UPDATE_TIMEOUT: '250', TMT_DATA_DIR: join(home, 'donnees/pas/encore'), ...env } });
+    env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home, LOCALAPPDATA: join(home, 'AppData/Local'), APPDATA: join(home, 'AppData/Roaming'), NODE_NO_WARNINGS: '1', TMT_PORT: '0', TMT_PARENT: '1', TMT_UPDATE_BASE: base, TMT_UPDATE_TIMEOUT: '250', TMT_CLE: KEY, TMT_DATA_DIR: join(home, 'donnees/pas/encore'), ...env } });
   const s = { child, home, noise: '' };
   running.push(s);
   child.stderr.on('data', (c) => { s.noise += c; });
   s.url = await new Promise((ok, ko) => {
     let out = '';
+    s.said = async (what) => { for (let i = 0; i < 200; i++) { const m = what.exec(out); if (m) return m[1]; await wait(25); } assert.fail(`jamais dit : ${what}`); };
     child.stdout.on('data', (c) => { out += c; const m = /http:\/\/127\.0\.0\.1:\d+(?=\n)/.exec(out); if (m) ok(m[0]); });
     child.on('exit', () => ko(new Error(`service arrêté : ${s.noise}`)));
   });
   s.call = async (method, path, body, headers) => {
-    const res = await fetch(`${s.url}/api/${path}`, { method, headers, body: body === undefined || Buffer.isBuffer(body) ? body : JSON.stringify(body) });
+    const res = await fetch(`${s.url}/api/${path}`, { method, headers: { ...WITH, ...headers }, body: body === undefined || Buffer.isBuffer(body) ? body : JSON.stringify(body) });
     const type = res.headers.get('content-type'), data = type.includes('json') ? await res.json() : Buffer.from(await res.arrayBuffer());
     return { status: res.status, type, data };
   };
@@ -225,7 +226,7 @@ test('photo et portrait : octets vérifiés, noms en liste fermée', async () =>
 
 test('un site ouvert dans le navigateur ne lit ni ne change rien', async () => {
   const s = await start('securite'), port = new URL(s.url).port;
-  const raw = (method, path, headers) => new Promise((ok, ko) => { const r = request({ host: '127.0.0.1', port, method, path, headers }, (res) => { res.resume(); ok(res.statusCode); }); r.on('error', ko); r.end(); });
+  const raw = (method, path, headers) => new Promise((ok, ko) => { const r = request({ host: '127.0.0.1', port, method, path, headers: { ...WITH, ...headers } }, (res) => { res.resume(); ok(res.statusCode); }); r.on('error', ko); r.end(); });
   for (const path of ['/api/settings', '/api/agents', '/api/avatar', '/api/portrait/dort-clair.webp', '/api/updates', '/']) {
     assert.equal(await raw('GET', path, { Host: 'pirate.example' }), 403, path);
     assert.equal(await raw('GET', path, { 'Sec-Fetch-Site': 'cross-site' }), 403, path);
@@ -236,6 +237,31 @@ test('un site ouvert dans le navigateur ne lit ni ne change rien', async () => {
   assert.equal(await raw('GET', '/', { Origin: s.url, 'Sec-Fetch-Site': 'same-origin' }), 200);
   assert.equal(await raw('GET', '//[', {}), 400);
   for (const path of ['/../package.json', '/%2e%2e/package.json', '/..%2fsrc/server.js']) assert.equal(await raw('GET', path, {}), 404, path);
+});
+
+test('sans la clé de l’app, un autre compte ou une autre app du même ordinateur n’obtient rien', async () => {
+  const s = await start('cle'), port = new URL(s.url).port, get = (path, headers = {}) => fetch(s.url + path, { headers, redirect: 'manual' });
+  for (const headers of [{}, { 'Maxxed-Cle': '' }, { 'Maxxed-Cle': `${KEY}x` }, { Cookie: `maxxed-${port}=faux` }, { Cookie: `maxxed-1=${KEY}` }]) {
+    for (const path of ['settings', 'overview', 'sessions', 'inconnue']) assert.equal((await get(`/api/${path}`, headers)).status, 403, path);
+  }
+  for (const [method, path] of [['PUT', 'settings'], ['POST', 'import'], ['DELETE', 'promethee'], ['POST', 'promethee/connect']]) assert.equal((await fetch(`${s.url}/api/${path}`, { method })).status, 403, path);
+  assert.match((await (await get('/api/settings')).json()).error, /^Ouvre Maxxed depuis son app/);
+
+  // La page l'échange contre un cookie, et l'adresse affichée ne la contient plus.
+  const first = await get(`/?periode=30j&cle=${KEY}`), jar = first.headers.get('set-cookie');
+  assert.deepEqual([first.status, first.headers.get('location')], [302, '/?periode=30j']);
+  assert.match(jar, new RegExp(`^maxxed-${port}=${KEY}; Path=/; HttpOnly; SameSite=Strict`));
+  assert.equal((await get('/api/settings', { Cookie: `autre=1; ${jar.split(';')[0]}` })).status, 200);
+  assert.equal((await get('//pirate.example/?cle=' + KEY)).headers.get('location'), '/');
+  const wrong = await get('/?cle=faux');
+  assert.deepEqual([wrong.status, wrong.headers.get('set-cookie')], [403, null]);
+});
+
+test('lancé à la main, le service tire sa clé et donne l’adresse à ouvrir', async () => {
+  const s = await start('main', { TMT_CLE: '' });
+  assert.equal((await s.call('GET', 'settings')).status, 403);
+  const key = await s.said(/\?cle=([\w-]{43})\n/);
+  assert.equal((await s.call('GET', 'settings', undefined, { 'Maxxed-Cle': key })).status, 200);
 });
 
 test('port pris, ancien dossier de données et réglages d’avant', async () => {
@@ -473,9 +499,9 @@ test('signalement : rien ne part sans demande, et seulement ce qui est montré',
   const s = await start('signalement'), got = [];
   let reply = [200, { ok: true }];
   web.report = (res, req, body) => { got.push({ body: JSON.parse(body), headers: req.headers }); res.statusCode = reply[0]; res.end(JSON.stringify(reply[1])); };
-  const send = async (o) => { const r = await fetch(`${s.url}/api/retour`, { method: 'POST', body: JSON.stringify(o) }); return [r.status, await r.json()]; };
+  const send = async (o) => { const r = await fetch(`${s.url}/api/retour`, { method: 'POST', headers: WITH, body: JSON.stringify(o) }); return [r.status, await r.json()]; };
   try {
-    const shown = await (await fetch(`${s.url}/api/retour`)).json();
+    const shown = await (await fetch(`${s.url}/api/retour`, { headers: WITH })).json();
     assert.deepEqual(Object.keys(shown), ['version', 'system']);
     assert.equal(shown.version, '1.9.0');
     assert.match(shown.system, WINDOWS ? /^Windows/ : /^(macOS [\d.]+|linux)$/);

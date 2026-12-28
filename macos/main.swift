@@ -62,6 +62,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     private let server = Process()
     private let stdinPipe = Pipe()
     private var base: URL?
+    /// La clé du service, neuve à chaque ouverture : sans elle, une autre session ou une autre app du Mac n'obtient rien de lui.
+    private let key = (0..<32).map { _ in String(format: "%02x", UInt8.random(in: .min ... .max)) }.joined()
     private var buffer = ""
     private var trace = ""
     private var widget: WKWebView!
@@ -321,7 +323,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         server.arguments = [Bundle.main.resourceURL!.appendingPathComponent("app/src/server.js").path]
         // Pour une installation neuve seulement : la première langue du Mac, lue hors des réglages de l'app, qui imposent la sienne.
         let spoken = (UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["AppleLanguages"] as? [String])?.first
-        server.environment = env.merging(["TMT_PARENT": "1", "TMT_LANGUE": spoken?.hasPrefix("fr") ?? true ? "fr" : "en"]) { $1 }
+        server.environment = env.merging(["TMT_PARENT": "1", "TMT_CLE": key, "TMT_LANGUE": spoken?.hasPrefix("fr") ?? true ? "fr" : "en"]) { $1 }
         server.standardInput = stdinPipe
         let out = Pipe()
         server.standardOutput = out
@@ -360,22 +362,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         buffer += text
         guard let r = buffer.range(of: #"http://127\.0\.0\.1:\d+(?=\n)"#, options: .regularExpression) else { return }
         base = URL(string: String(buffer[r]))
-        web.load(URLRequest(url: base!))
-        widget.load(URLRequest(url: base!.appendingPathComponent("widget.html")))
+        // Le service échange la clé contre un cookie, puis renvoie vers la même page sans elle.
+        for (view, page) in [(web!, "/"), (widget!, "/widget.html")] { view.load(URLRequest(url: URL(string: "\(page)?cle=\(key)", relativeTo: base)!)) }
         for s in [0.0, 5] { DispatchQueue.main.asyncAfter(deadline: .now() + s) { self.refreshStatus() } }
     }
 
+    private func request(_ path: String) -> URLRequest? {
+        guard let url = URL(string: path, relativeTo: base) else { return nil }
+        var r = URLRequest(url: url)
+        r.setValue(key, forHTTPHeaderField: "Maxxed-Cle")
+        return r
+    }
     private func fetch(_ path: String, _ done: @escaping ([String: Any]) -> Void) {
-        guard let url = URL(string: path, relativeTo: base) else { return }
-        URLSession.shared.dataTask(with: url) { data, _, _ in
+        guard let r = request(path) else { return }
+        URLSession.shared.dataTask(with: r) { data, _, _ in
             guard let data, let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
             DispatchQueue.main.async { done(j) }
         }.resume()
     }
 
     private func fetchList(_ path: String, _ done: @escaping ([[String: Any]]) -> Void) {
-        guard let url = URL(string: path, relativeTo: base) else { return }
-        URLSession.shared.dataTask(with: url) { data, _, _ in
+        guard let r = request(path) else { return }
+        URLSession.shared.dataTask(with: r) { data, _, _ in
             let list = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] } ?? []
             DispatchQueue.main.async { done(list) }
         }.resume()
@@ -402,8 +410,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         }
     }
     private func confirm(_ id: String) {
-        guard let url = URL(string: "/api/alertes", relativeTo: base) else { return }
-        var r = URLRequest(url: url)
+        guard var r = request("/api/alertes") else { return }
         r.httpMethod = "POST"
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         r.httpBody = try? JSONSerialization.data(withJSONObject: ["id": id])
