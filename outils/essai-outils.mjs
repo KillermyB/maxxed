@@ -8,7 +8,7 @@ const tools = join(proofs, '..'), hands = join(tools, 'essai.exe'), screens = jo
 export const PORT = 4799, CDP = 9333, BASE = `http://127.0.0.1:${PORT}`;
 mkdirSync(proofs, { recursive: true });
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-export const until = async (f, ms = 15_000, step = 250) => { for (const end = Date.now() + ms; ;) { let v; try { v = await f(); } catch { v = null; } if (v || Date.now() > end) return v; await wait(step); } };
+export const until = async (f, ms = 15_000, step = 250) => { for (const end = performance.now() + ms; ;) { let v; try { v = await f(); } catch { v = null; } if (v || performance.now() > end) return v; await wait(step); } };
 export const score = { good: 0, bad: [] };
 export const check = (name, ok, more = '') => { if (ok) score.good++; else score.bad.push(name); console.log(`  ${ok ? 'ok ' : 'KO '} ${name} ${more}`); return ok; };
 const run = (exe, a) => { try { return execFileSync(exe, a.map(String), { encoding: 'utf8', timeout: 60_000 }).trim(); } catch (e) { return e.stdout?.trim() ?? ''; } };

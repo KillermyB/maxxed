@@ -15,7 +15,7 @@ const settled = () => wait(3000); // Windows et la page suivent un changement d'
 const quiet = (p) => p.js(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{"semaineVue":"${new Date().toLocaleDateString('sv')}"}' }).then((r) => r.status)`);
 const noWsl = () => ps("Stop-Process -Name wsl, wslhost, wslsettings -Force -ErrorAction SilentlyContinue; exit 0"); // la machine ARM ouvre d'elle-même une console par-dessus tout
 /** Ouvre l'app et rend sa page, tableau affiché. */
-async function start(it, ...a) { it.open(...a); const w = await until(main, 40_000); const p = await until(() => page('/'), 40_000); if (p) { await quiet(p); await ready(p); } await wait(800); return { w: main() ?? w, p }; }
+async function start(it, ...a) { it.open(...a); const w = await until(main, 40_000); const p = await until(() => page('/'), 40_000); if (p) { await ready(p); await until(async () => await quiet(p) === 200, 5000); } await wait(800); return { w: main() ?? w, p }; }
 const front = async () => { if (!main()?.front) { const w = main(); hand('clic', w.x + Math.round(200 * w.k), w.y + Math.round(12 * w.k)); await wait(500); } };
 const hide = async () => { const w = main(); hand('clic', w.x + w.w - Math.round(24 * w.k), w.y + Math.round(16 * w.k)); return until(() => !main(), 5000); };
 const show = async () => { app(EXE).open(); return until(main, 8000); };
