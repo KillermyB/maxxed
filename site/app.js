@@ -207,7 +207,7 @@ segment($("#periodes"), (b) => { unpoint(); preview(+b.dataset.n); });
 /* ---------------------------------------------------------------- La vidéo : muette au départ, chargée seulement à son approche */
 const film = $("#film-v"), filmGo = $("#film-go"), filmSon = $("#film-son"), filmRange = $("#film-range"), LAST = 29;
 /* Les textes de la vidéo sont en français : sur la page anglaise, la légende les traduit au fil des scènes. */
-const CUES = [[0, "How much do you get out of your AI plan?"], [3, "One line to copy from the site."], [5.4, "It’s installed."], [6.4, "Maxxed finds your agents on its own."], [9.9, "Pick what you pay."], [12.4, "And at API rates?"], [14.9, "Your plans give you 11 times their price back."], [17.3, "Five ways to show it."], [20.3, "As a video, a GIF or an image."], [22.4, "Connect Promethee over MCP."], [24.2, "What an hour of focus costs."], [27.8, "Free, Mac and Windows."]];
+const CUES = [[0, "How much do you get out of your AI plan?"], [2.6, "One line to copy from the site."], [4.5, "It’s installed."], [5.6, "Maxxed finds your agents on its own."], [8.1, "Pick what you pay."], [10.1, "And at API rates?"], [12.5, "Your plans give you 11 times their price back."], [14.1, "Your spending, day by day."], [16.6, "And where it comes from."], [18.6, "Ten ways to show it."], [20.8, "As a video, a GIF or an image."], [22.1, "Connect Promethee over MCP."], [24.1, "What an hour of focus costs."], [27.8, "Free, Mac and Windows."]];
 /* La vidéo part seule quand elle arrive à l'écran, sauf mouvement réduit, économie de données ou pause demandée. */
 let rolls = !still && !navigator.connection?.saveData, second = -1;
 $("#film-cells").append(...Array.from({ length: LAST + 1 }, () => document.createElement("i")));
@@ -229,7 +229,7 @@ function filmState() {
 const filmStart = () => film.play().catch(() => {});
 const filmToggle = () => { if (film.paused || film.ended) { rolls = true; filmStart(); } else { rolls = false; film.pause(); } play("press", 0); };
 film.muted = true;
-new IntersectionObserver(([e], io) => { if (e.isIntersecting) { io.disconnect(); film.poster = "assets/film-v6.webp"; } }, { rootMargin: "900px 0px" }).observe(film);
+new IntersectionObserver(([e], io) => { if (e.isIntersecting) { io.disconnect(); film.poster = "assets/film-v8.webp"; } }, { rootMargin: "900px 0px" }).observe(film);
 new IntersectionObserver(([e]) => { if (document.fullscreenElement) return; if (e.isIntersecting) { if (rolls) filmStart(); } else film.pause(); }, { threshold: 0.45 }).observe(film);
 for (const n of ["play", "pause", "ended", "volumechange"]) film.addEventListener(n, filmState);
 film.addEventListener("ended", () => { rolls = false; });
@@ -398,8 +398,8 @@ rows.forEach((li) => { li.addEventListener("pointerenter", () => heat(li)); li.a
 once($(".index"), () => heat(rows[0], true));
 
 /* ---------------------------------------------------------------- Promethee : ce que coûte une heure de focus */
-/* Exemple sur 28 jours, 26 h et 1 170 $ en tout : [minutes de focus, dollars]. Une case vaut 30 minutes. Le dernier jour est celui des trois sessions. */
-const FOCUS = [[60, 38], [0, 0], [90, 71], [30, 19], [120, 66], [0, 0], [0, 0], [60, 52], [120, 104], [30, 17], [0, 0], [90, 58], [0, 0], [0, 0], [50, 44], [60, 31], [150, 128], [60, 49], [90, 80], [0, 0], [0, 0], [120, 77], [90, 62], [0, 0], [150, 132], [0, 0], [0, 0], [190, 142]];
+/* Exemple sur 28 jours, 26 h et 780 $ en tout, comme dans la vidéo : [minutes de focus, dollars]. Une case vaut 30 minutes. Le dernier jour est celui des trois sessions. */
+const FOCUS = [[60, 25], [0, 0], [90, 47], [30, 13], [120, 44], [0, 0], [0, 0], [60, 35], [120, 69], [30, 11], [0, 0], [90, 39], [0, 0], [0, 0], [50, 29], [60, 21], [150, 85], [60, 33], [90, 53], [0, 0], [0, 0], [120, 51], [90, 41], [0, 0], [150, 89], [0, 0], [0, 0], [190, 95]];
 const focusDays = $("#focus-jours"), focusRange = $("#focus-range"), FOCUS_ROWS = 7;
 const FOCUS_ALL = FOCUS.reduce(([m, c], d) => [m + d[0], c + d[1]], [0, 0]);
 const drawFocus = runner((v) => { $("#focus-h").innerHTML = big(Math.round(v)); }, 420);
@@ -430,7 +430,7 @@ focusRange.addEventListener("input", () => focusOn(focusRange.value - 1, middle(
 focusRange.addEventListener("blur", () => focusOn(-1));
 /** Le bilan tel que l'app l'écrit, mot après mot ; éteint, rien ne part. */
 function recapSay(quiet) {
-  const box = $("#focus-bilan"), text = recap ? t().recap(span(190), usd(142), usd(45), usd(180)) : t().recapOff;
+  const box = $("#focus-bilan"), text = recap ? t().recap(span(190), usd(95), usd(30), usd(130)) : t().recapOff;
   box.classList.toggle("ecrit", recap);
   box.replaceChildren(...text.split(" ").flatMap((w, i) => { const s = document.createElement("span"); s.textContent = w; s.style.setProperty("--i", quiet || !recap ? 0 : i); return [s, " "]; }));
 }
