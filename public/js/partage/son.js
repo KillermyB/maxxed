@@ -93,9 +93,10 @@ export function atelier(seconds, start = 0) {
       const F = filter(0.9), G = filter(1.6); let grain = 0;
       voice(at, dur, (x) => { const now = force(at + x); if (hiss() < 0.011 * now) grain = 1; grain *= 0.965; const v = noise(); return now * F(v, 5200)[1] * 0.16 + G(v * grain, 3800 + 1500 * now)[1] * 1.5; }, { gain, pan, wet: 0.1 });
     },
-    /** Une ligne qui sort de l'imprimante : le moteur pas à pas, et le papier. */
-    ligne(at, dur, { gain = 0.05, f = 210, ...o } = {}) {
-      const F = filter(1.4), P = filter(0.8); voice(at, dur, (x) => { const step = (x * f) % 1, e = Math.min(1, x / 0.004, (dur - x) / 0.012); return e * (F(step < 0.22 ? 1 : -0.28, 1750)[1] * 0.9 + P(noise(), 4200)[1] * 0.4 * (step < 0.5 ? 1 : 0.5)); }, { gain, wet: 0.1, ...o });
+    /** Du papier qui glisse : une caresse un peu rêche, qui part et s'arrête en douceur. */
+    papier(at, dur, { gain = 0.05, f = 2300, ...o } = {}) {
+      const F = filter(0.75), G = filter(1.1), slow = filter(0.6);
+      voice(at, dur, (x) => { const u = x / dur, e = Math.sin(Math.PI * u ** 0.62) ** 1.3, rough = 0.7 + clamp(slow(noise(), 55)[0] * 5, -0.45, 0.6), v = noise(); return e * rough * (F(v, f * (0.8 + 0.5 * u))[1] + G(v, 620)[1] * 0.35); }, { gain: gain * 1.7, wet: 0.16, ...o });
     },
     /** Le compteur s'entend : un cran à chaque unité, jamais plus de seize par seconde, de plus en plus hauts. */
     compte(rise, goal, from, to, { gain = 0.018, pan = 0, f = [820, 1500] } = {}) {

@@ -43,9 +43,9 @@ export default {
     k.souffle(0.42, 1.6, { env: (x) => bell(x, 0, 1) ** 0.5, f: (x) => 3200 + 500 * Math.sin(x * 90), q: 1.8, gain: 0.05, pan: [-0.85, 0.85] });
     for (const [at, j] of spaced(lit.map((i) => 0.52 + (1.6 * i) / n), 0.05)) {
       const i = lit[j], big = cost[i] / most, pan = mix(-0.75, 0.75, (i + 0.5) / n);
-      k.souffle(at, 0.42, { env: (x) => Math.sin(Math.PI * x ** 0.4) ** 2, f: (x) => mix(420, 1500, x) * mix(1.3, 0.8, big), gain: mix(0.05, 0.14, big), pan }); k.lame(at + 0.02, { f: note(Math.round(mix(-5, 6, i / n))), gain: mix(0.025, 0.055, big), fall: 0.2, pan });
+      k.souffle(at, 0.42, { env: (x) => Math.sin(Math.PI * x ** 0.4) ** 2, f: (x) => mix(420, 1500, x) * mix(1.3, 0.8, big), gain: mix(0.022, 0.06, big), pan }); k.lame(at + 0.02, { f: note(Math.round(mix(-5, 6, i / n))), gain: mix(0.025, 0.055, big), fall: 0.2, pan });
     }
-    k.feu(0.6, 7.4, (t) => 0.75 * seg(t, 0.6, 2.4) * (1 + 0.6 * bell(t, 4.7, 6.6)), { gain: 0.06, rate: [9, 28] });
+    k.feu(0.6, 7.4, (t) => 0.75 * seg(t, 0.6, 2.4) * (1 + 0.6 * bell(t, 4.7, 6.6)), { gain: 0.018, rate: [6, 17] });
     k.nappe(0.5, 3.6, [-10, -5, -3].map((x) => note(x)), { gain: 0.05, env: (x) => (x < 0.6 ? (x / 0.6) ** 1.8 : (1 - (x - 0.6) / 0.4) ** 2) });
     k.elan(2.58, 1, { gain: 0.05 }); k.arrivee(2.58, [-5, -2, 0, 3, 5], { gain: 0.055 });
   },

@@ -58,8 +58,8 @@ export default {
     const burn = (t) => out(seg(t, 0.95, 2.9)) * (1 + 0.35 * Math.sin(Math.PI * seg(t, 4.8, 6.2)) ** 2);
     k.souffle(0.2, 0.74, { env: (x) => Math.sin(Math.PI * x ** 1.2) ** 1.5, f: (x) => mix(260, 900, bell(x, 0, 1)), gain: 0.16, pan: [-0.4, 0.3] });
     k.bloc(0.89, { f: 105, gain: 0.24 }); k.carreau(0.9, { f: 390, gain: 0.05, fall: 0.03 }); k.carreau(1.07, { f: 420, gain: 0.018, fall: 0.025 });
-    k.sable(0.8, 7.2, (t) => seg(t, 0.8, 1) * (0.62 + 0.38 * burn(t)), { gain: 0.075, pan: 0.12 });
-    if (F.focus.cost > 0) { k.souffle(1, 0.8, { env: (x) => Math.sin(Math.PI * x ** 0.5) ** 2, f: (x) => mix(260, 1100, x), gain: 0.1 }); k.feu(1, 7, burn, { gain: 0.055 }); }
+    k.sable(0.8, 7.2, (t) => seg(t, 0.8, 1) * (1 - 0.45 * seg(t, 2.6, 4)), { gain: 0.042, pan: 0.12 });
+    if (F.focus.cost > 0) { k.souffle(1, 0.8, { env: (x) => Math.sin(Math.PI * x ** 0.5) ** 2, f: (x) => mix(260, 1100, x), gain: 0.045 }); k.feu(1, 7, burn, { gain: 0.016 }); }
     k.nappe(0.9, 3.4, [-10, -5, -2].map((x) => note(x)), { gain: 0.05, env: (x) => (x < 0.56 ? (x / 0.56) ** 1.8 : (1 - (x - 0.56) / 0.44) ** 2) });
     const end = k.nombre(0.05, 2.7, { gain: 0.032, steps: 22, pan: -0.2 }); k.elan(end, 1, { gain: 0.05 }); k.arrivee(end, [-5, -2, 0, 3, 5], { gain: 0.055 });
   },

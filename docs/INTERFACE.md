@@ -91,7 +91,7 @@ Le poids compte : un fichier léger part vite et reste net une fois recompressé
 
 ### Le son
 
-Chaque vidéo a un son, calculé note par note dans `partage/son.js` : aucun fichier enregistré, donc rien à créditer ni à télécharger. Chaque dessin a sa partition, `sons(F, k, format)`, écrite à côté de son `draw` avec les mêmes instants : une pièce qui tombe, un livre qui se pose, une étoile qui naît ont leur bruit à l'image près. `k` est l'atelier : `piece`, `bloc`, `carreau`, `lame`, `verre`, `bulle`, `ligne` (l'imprimante), `feu`, `sable`, `souffle`, `nappe`, et `nombre`, qui fait entendre le compteur. Tout se joue en ré majeur pentatonique (`note`), où des notes tirées des données s'accordent toujours.
+Chaque vidéo a un son, calculé note par note dans `partage/son.js` : aucun fichier enregistré, donc rien à créditer ni à télécharger. Chaque dessin a sa partition, `sons(F, k, format)`, écrite à côté de son `draw` avec les mêmes instants : une pièce qui tombe, un livre qui se pose, une étoile qui naît ont leur bruit à l'image près. `k` est l'atelier : `piece`, `bloc`, `carreau`, `lame`, `verre`, `bulle`, `papier`, `feu`, `sable`, `souffle`, `nappe`, et `nombre`, qui fait entendre le compteur. Tout se joue en ré majeur pentatonique (`note`), où des notes tirées des données s'accordent toujours.
 
 Le déroulé est le même partout : ça monte, tout se retient un instant, puis `arrivee` pose le nombre. Le second mouvement s'entend, tout bas. `finish` ajoute la pièce, resserre les écarts, met toutes les cartes à -20 LUFS (mesuré comme les plateformes, `loudness`) et retient les pointes. Le hasard a une graine : le même film rend le même son.
 

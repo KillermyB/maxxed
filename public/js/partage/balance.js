@@ -62,10 +62,10 @@ export default {
   /** Le vent, les pièces une à une, le feu qui prend et l'emporte, et l'accord quand le nombre se pose. */
   sons(F, k) {
     const high = clamp(F.ratio / 3), win = F.ratio >= 1, force = (t) => seg(t, 1.05, 2.4) * mix(0.5, 1, high) * mix(0.5, 1, won(t)) * (1 + 0.5 * bell(t, 4.7, 6.4));
-    k.souffle(0.2, 7.8, { env: (x) => 0.3 + 0.7 * bell(x * 7.8 + 0.2, 4.5, 6.6), f: (x) => 320 + 260 * bell(x * 7.8 + 0.2, 4.5, 6.6), gain: 0.03, pan: [-0.3, 0.3] });
+    k.souffle(0.2, 7.8, { env: (x) => 0.3 + 0.7 * bell(x * 7.8 + 0.2, 4.5, 6.6), f: (x) => 320 + 260 * bell(x * 7.8 + 0.2, 4.5, 6.6), gain: 0.022, pan: [-0.3, 0.3] });
     chutes(F).forEach((at, i, all) => k.piece(at + 0.2, { pitch: 1 + 0.07 * i, gain: 0.08 + (i === all.length - 1 ? 0.02 : 0), pan: -0.35 }));
-    k.souffle(0.98, 0.9, { env: (x) => Math.sin(Math.PI * x ** 0.55) ** 2, f: (x) => mix(260, 1300, x), gain: 0.17, pan: 0.3 });
-    k.feu(1.05, 6.95, force, { gain: 0.1, pan: 0.35 });
+    k.souffle(0.98, 0.9, { env: (x) => Math.sin(Math.PI * x ** 0.55) ** 2, f: (x) => mix(260, 1300, x), gain: 0.07, pan: 0.3 });
+    k.feu(1.05, 6.95, force, { gain: 0.028, pan: 0.35 });
     k.nappe(1.1, 2.9, (win ? [-10, -5, -2] : [-10, -6]).map((n) => note(n)), { gain: 0.08, env: (x) => (x < 0.62 ? (x / 0.62) ** 1.5 : (1 - (x - 0.62) / 0.38) ** 2) });
     k.compte((t) => won(t - 0.05), win ? F.ratio : F.ratio * 100, 0.05, 2.9, { gain: 0.08, pan: -0.15 }); k.elan(2.86, 1.1, { gain: 0.1, pan: 0.2 });
     k.arrivee(2.86, win ? [-5, -2, 0, 3, 5] : [-5, -2, 0], { gain: 0.055, sol: win ? 1 : 0.5, eclat: win ? 1 : 0.4 });

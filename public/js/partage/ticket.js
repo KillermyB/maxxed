@@ -50,10 +50,11 @@ const printed = (T, i) => (i <= T.total ? 0.04 + (1.35 * i) / T.total : 1.8 + 0.
 
 export default {
   id: 'ticket', theme: 'total', name: 'Ticket', pitch: 'La note, ligne par ligne', length: 8, ready: 4.4, gifFps: 20,
-  /** L'imprimante, ligne après ligne, le papier qu'on déchire, et le tampon de ce qu'on a gagné. */
+  /** Le papier qui glisse, ligne après ligne, puis qu'on déchire, et le tampon de ce qu'on a gagné. */
   sons(F, k) {
     const T = lines(F), cut = printed(T, T.L.length) + 0.25, won = F.amounts && F.saved > 0;
-    T.L.forEach((l, i) => { const long = i < T.total ? Math.min(0.1, (1.35 / T.total) * 0.8) : 0.13; k.ligne(printed(T, i), long * mix(0.8, 1.2, clamp(l.h / 70)), { f: 190 + 14 * (i % 3), gain: 0.2, pan: 0.35 }); if (l.h > 40) k.cran(printed(T, i) + long, { f: 640, gain: 0.03, pan: 0.35 }); });
+    // Chaque ligne : le papier glisse d'un cran, une lame feutrée le suit et monte jusqu'au total.
+    T.L.forEach((l, i) => { const at = printed(T, i), big = clamp(l.h / 70); k.papier(at - 0.01, i < T.total ? Math.min(0.15, 1.2 / T.total) : 0.17, { f: 2100 + 90 * (i % 3), gain: mix(0.07, 0.12, big), pan: 0.35 }); k.lame(at + 0.045, { f: note(i < T.total ? Math.round(mix(-5, 5, i / T.total)) : i - T.total), fall: 0.13, gain: mix(0.035, 0.06, big), pan: 0.3 }); });
     k.nappe(0.2, cut + 0.5, [-10, -5].map((x) => note(x)), { gain: 0.05, env: (x) => x ** 1.5 * Math.min(1, (1 - x) * 9) });
     k.cran(1.42, { f: 1760, gain: 0.03, pan: 0.3 });
     const end = k.nombre(0.04, 1.8, { gain: 0.045, pan: -0.4 }); k.accord(end, [-5, 0, 3].map((x) => note(x)), { gain: 0.05, fall: 0.6 });
