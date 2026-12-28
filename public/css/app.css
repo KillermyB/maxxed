@@ -161,7 +161,7 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
 .pied { border-top: 1px solid var(--filet); }
 .lien-pied + .lien-pied { padding-top: 6px; } .lien-pied.neuf { color: var(--encre); font-weight: 500; } .lien-pied.neuf span:last-child { text-decoration: underline; text-underline-offset: 3px; }
 .lien-pied { display: flex; justify-content: space-between; gap: 16px; width: 100%; padding: 14px 0 4px; color: var(--sourdine); font: 400 12px var(--donnees); }
-.relie { display: inline-flex; align-items: center; gap: 6px; } .relie circle { fill: var(--vert); } .relie path { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pied-relie { display: inline-flex; align-items: center; gap: 6px; } .pied-relie circle { fill: var(--vert); } .pied-relie path { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Colonne de droite */
 .barre { position: sticky; z-index: 10; top: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: 0 calc(var(--marge) * -1); padding: calc(var(--marge) + var(--haut) - 4px) var(--marge) 14px; background: var(--fond); }
