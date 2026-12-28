@@ -1,8 +1,13 @@
 // Le bilan de la semaine tourne d'après la date du premier usage : ici, elle est choisie pour voir celui qu'on veut.   node outils/bilan-voulu.mjs <maison> <rang|ville|carte>
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-globalThis.document = { getElementById: () => null, documentElement: {} };
-const { ofWeek } = await import('../public/js/partage/semaine.js');
+// Repris de public/js/partage/semaine.js et toile.js, qui demandent un navigateur.
+const chance = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const BILANS = ['rang', 'ville', 'carte'];
+function ofWeek(monday, who) {
+  const n = Math.round(Date.UTC(...monday.split('-').map((x, i) => x - (i === 1))) / 6048e5), shift = Math.floor(chance((who || 0) % 99991) * BILANS.length);
+  return BILANS[(n + shift) % BILANS.length];
+}
 const [home, wanted] = process.argv.slice(2), d = new Date(), monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7 - 7);
 const from = [monday.getFullYear(), monday.getMonth() + 1, monday.getDate()].map((x) => String(x).padStart(2, '0')).join('-');
 let ts = Date.parse('2026-01-05T09:00:00Z');
