@@ -1,6 +1,6 @@
 // Windows plus solide : échelles, plusieurs écrans, veille, dossiers accentués, winget. Une partie par lancement, données inventées.
 //   node outils/essai-solide.mjs echelle|ecrans|veille|accents|winget <versions servies> <preuves>
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, VERSIONS, app, check, debugPort, displays, env, finish, hand, inside, install, main, offer, page, part, proofs, ps, says, score, screen, shot, text, until, wait, widget, windows } from './essai-outils.mjs';
@@ -158,13 +158,17 @@ const PARTS = {
   },
 
   async winget() {
-    const wg = (...a) => { console.log(`  $ winget ${a.join(' ')}`); try { return execFileSync('winget', [...a, '--disable-interactivity'], { encoding: 'utf8', timeout: 240_000 }).replaceAll(/[█▒▓░]+[^\n]*\r?|\r(?!\n)[-\\|/ ]*/g, ''); } catch (e) { return `ÉCHEC ${e.status}\n${e.stdout}${e.stderr}`; } };
+    let limit = 240_000; const wg = (...a) => { console.log(`  $ winget ${a.join(' ')}`); try { return execFileSync('winget', [...a, '--disable-interactivity'], { encoding: 'utf8', timeout: limit }).replaceAll(/[█▒▓░]+[^\n]*\r?|\r(?!\n)[-\\|/ ]*/g, ''); } catch (e) { return `ÉCHEC ${e.status}\n${e.stdout}${e.stderr}`; } };
     const make = (v, base) => execFileSync(process.execPath, ['windows/winget.mjs', v, join(proofs, base ? 'essai' : 'publics'), ...(base ? ['--base', base] : [])], { encoding: 'utf8' }).trim();
     console.log(wg('--version'), wg('settings', '--enable', 'LocalManifestFiles')); debugPort();
     const real = make('1.17.1'), said = wg('validate', '--manifest', real); check('les fichiers publics sont acceptés par winget validate', /succeeded|réussi/i.test(said), said.trim());
     const M0 = make(V0, BASE), M1 = make(V1, BASE), agree = ['--accept-package-agreements', '--accept-source-agreements'];
+    // Une fiche locale n'est pas une source sûre : Windows demande une confirmation avant d'ouvrir l'app non signée. La source publique, elle, marque le fichier comme sûr (DownloadFlow.cpp).
+    spawn('powershell.exe', ['-NoProfile', '-Command', `Start-Sleep 30; & '${join(proofs, '..', 'essai.exe')}' capture '${join(proofs, 'fiche-locale-non-sure.png')}'`], { stdio: 'ignore', detached: true }).unref();
+    limit = 45_000; console.log(wg('install', '--manifest', M0, '--silent', ...agree).trim().split('\n').at(-1)); limit = 240_000; console.log(ps("Get-Process winget, Maxxed, consent, powershell -ErrorAction SilentlyContinue | Format-Table Id, Name, MainWindowTitle, Path | Out-String")); ps("Stop-Process -Name winget, WindowsPackageManagerServer, Maxxed -Force -ErrorAction SilentlyContinue");
+    ps("$r = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings\\ZoneMap\\Ranges\\Range1'; New-Item $r -Force | Out-Null; Set-ItemProperty $r ':Range' '127.0.0.1'; Set-ItemProperty $r 'http' 2 -Type DWord; $a = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Associations'; New-Item $a -Force | Out-Null; Set-ItemProperty $a LowRiskFileTypes '.exe;.zip'");
     const it = app(EXE); let out = wg('install', '--manifest', M0, '--silent', ...agree); console.log(out);
-    check('winget installe', existsSync(EXE) && fiche('DisplayVersion') === V0, fiche('DisplayVersion')); check('au menu Démarrer', existsSync(LINK)); check('sans ouvrir l’app', !it.running());
+    check('winget installe', existsSync(EXE) && fiche('DisplayVersion') === V0, fiche('DisplayVersion')); check('au menu Démarrer', existsSync(LINK)); if (!check('sans ouvrir l’app', !it.running()) || !existsSync(EXE)) { shot('winget-bloque'); throw new Error('winget n’a rien installé'); }
     out = wg('list', '--id', 'Maxxed', ...agree.slice(1)); console.log(out); out = wg('list', 'Maxxed', ...agree.slice(1)); check('winget la retrouve', out.includes('Maxxed') && out.includes(V0), out.trim());
     await start(it); const pid = main()?.pid; out = wg('upgrade', '--manifest', M1, '--silent', ...agree); console.log(out);
     check('winget la met à jour, app ouverte', fiche('DisplayVersion') === V1, fiche('DisplayVersion')); check('et l’app se rouvre', await until(() => { const w = main(); return w && w.pid !== pid; }, 20_000)); await wait(4000); shot('winget-mise-a-jour');
