@@ -28,8 +28,8 @@ page = page
   .replace(/(<meta property="og:description" content=")[^"]*/, "$1Maxxed reads your Claude Code and Codex usage on your Mac or PC and tells you how many times over your plans have paid for themselves. Free.")
   .replace(/("description": ")[^"]*/, "$1Free app for Mac and Windows that prices your Claude Code and Codex usage at API rates and compares it with what you pay for your plans.");
 swap('<html lang="fr">', '<html lang="en">');
-swap('<link rel="canonical" href="https://maxxed-app.vercel.app/">', '<link rel="canonical" href="https://maxxed-app.vercel.app/en">');
-swap('og:url" content="https://maxxed-app.vercel.app/"', 'og:url" content="https://maxxed-app.vercel.app/en"');
+swap('<link rel="canonical" href="https://maxxed.ch/">', '<link rel="canonical" href="https://maxxed.ch/en">');
+swap('og:url" content="https://maxxed.ch/"', 'og:url" content="https://maxxed.ch/en"');
 swap("assets/og.png", "assets/og-en.png");
 swap('"name": "Maxxed en 30 secondes"', '"name": "Maxxed in 30 seconds"');
 swap("De la ligne à copier jusqu’à l’image à partager : l’app Mac et Windows qui chiffre ton usage de Claude Code et de Codex au tarif API.", "From the line you copy to the image you share: the Mac and Windows app that prices your Claude Code and Codex usage at API rates.");
