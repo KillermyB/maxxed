@@ -124,7 +124,7 @@ Deux lectures (`GET`), faites par `src/updates.js` si `package.json` a un champ 
 - **Ce qui part** : l'adresse, un `User-Agent: Maxxed` identique pour tout le monde, et ce que toute requête montre à GitHub (l'adresse IP). Ni usage, ni nom, ni identifiant, ni version de l'app, ni cookie.
 - **Limites** : dix secondes et 1 Mo par réponse. Un tarif refusé, une panne ou l'absence de réseau laissent les tarifs en place. Un 404 (dépôt privé, aucune version publiée) n'est pas une erreur.
 - **Couper** : le réglage `updates: false`. Plus aucune requête ne part sans un clic ; les tarifs déjà reçus restent.
-- **Installer** : dans l'app Mac, le bouton lance `install.sh`, livré dans l'app, le même que la commande du Terminal. Il lit `SHA256SUMS` et l'archive sur GitHub, vérifie la somme et la signature, ferme l'app, l'échange et la rouvre ; en cas d'échec, l'ancienne revient. Le journal est dans le dossier temporaire du Mac (`maxxed-maj.log`), effacé ensuite. L'app Mac répond à la page par `webkit.messageHandlers.mac` (`public/js/mac.js`), seulement à la page de son propre service.
+- **Installer** : dans l'app Mac, le bouton lance `install.sh`, livré dans l'app, le même que la commande du Terminal. Il lit `SHA256SUMS` et l'archive sur GitHub, vérifie la somme et la signature, ferme l'app, l'échange et la rouvre ; en cas d'échec, l'ancienne revient. Le journal est dans le dossier temporaire du Mac (`maxxed-maj.log`), effacé ensuite. L'app Mac répond à la page par `webkit.messageHandlers.mac` (`public/js/mac.js`), seulement à la page de son propre service. Sans `MAXXED_DEST`, il met à jour la copie ouverte, sinon la dernière ouverte (réglage `emplacement`, écrit par l'app), sinon celle de `/Applications`, et signale une deuxième copie restée là.
 - **Tests et démos** : `TMT_UPDATE_BASE` remplace les deux hôtes et celui du site, `TMT_UPDATE_TIMEOUT` le délai en ms. `TMT_UPDATE_BASE=http://127.0.0.1:9` lance l'app comme hors ligne.
 
 De nouveaux tarifs sont écrits d'un coup dans le dossier de données, puis l'analyse suivante recalcule les coûts qui changent, sans relancer l'app.
@@ -204,6 +204,7 @@ T = { cost, input, cacheRead, cacheWrite, output, reasoning, tokens, calls, sess
   quotaChatgpt: false,     // true : même accord pour « codex app-server », qui interroge OpenAI
   quotaClaude: false,      // true : même accord pour « claude --print /usage », qui interroge Anthropic
   quotaAlerts: true,       // prévenir à 80 % et 95 % de la semaine, et si l'on va tomber à court
+  semaineVue: null, // lundi de la dernière semaine dont le bilan s'est présenté, 'AAAA-MM-JJ'
   profile: { name /* 40 caractères au plus, '' possible */, avatar /* 'photo' | 'jeton:0'…'jeton:7' | 'carreaux:…' | 'portrait' | null */, own /* le dernier avatar composé, ou null */,
     stamp /* change avec la photo, null sans photo */, portrait /* portrait animé présent sur ce Mac */ } }
 ```

@@ -23,9 +23,9 @@ let url = null;
 function deliver(blob, name) { if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); h('a', { href: url, download: name }).click(); }
 
 /** Les heures de chaque outil : la page ne les charge que pour une journée. Sans elles, le cadran se dessine d'une seule encre. */
-async function hoursOf({ main }) {
+async function hoursOf({ main, semaine }) {
   if (main.bySource.length < 2) return null;
-  const { from, to } = main.range, asked = { from, to, ...(state.periode === 'tout' && { cloud: 1 }), ...filters() };
+  const { from, to } = main.range, asked = { from, to, ...(!semaine && { ...(state.periode === 'tout' && { cloud: 1 }), ...filters() }) };
   try { return await Promise.all(main.bySource.map(async (s) => [s.key, (await api.overview({ ...asked, source: s.key })).heatmap])); } catch { return null; }
 }
 

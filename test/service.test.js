@@ -82,7 +82,7 @@ test('premier lancement : aucun agent, aucun journal, dossier de données absent
   for (const a of agents) assert.deepEqual([a.found, a.sessions, a.lastUsed, Object.keys(a).length, a.url.startsWith('https://')], [false, 0, null, 7, true], a.id);
   assert.deepEqual(await s.get('settings'), {
     subscriptions: [{ provider: 'anthropic', label: 'Claude', monthlyUsd: null }, { provider: 'openai', label: 'ChatGPT', monthlyUsd: null }, { provider: 'google', label: 'Gemini', monthlyUsd: null }],
-    displayCurrency: 'USD', fxRate: 1, welcomed: false, others: [], updates: true, focusInvite: true, menuBar: 'cout', language: 'fr', quotaAntigravity: false, quotaChatgpt: false, quotaClaude: false, quotaAlerts: true, profile: { name: '', avatar: null, stamp: null, portrait: false, own: null },
+    displayCurrency: 'USD', fxRate: 1, welcomed: false, others: [], updates: true, focusInvite: true, menuBar: 'cout', language: 'fr', quotaAntigravity: false, quotaChatgpt: false, quotaClaude: false, quotaAlerts: true, semaineVue: null, profile: { name: '', avatar: null, stamp: null, portrait: false, own: null },
   });
   assert.equal((await s.get('overview')).totals.cost, 0);
   assert.equal((await s.get('sessions')).total, 0);
@@ -164,9 +164,10 @@ test('réglages : une clé absente garde sa valeur, une valeur fausse est refus�
   r = await put({ others: [{ id: 'cursor', label: ' Cursor\n', monthlyUsd: '20' }, { id: '../x', label: 'Raycast', monthlyUsd: 8.5, secret: 1 }] });
   assert.deepEqual(r.others, [{ id: 'cursor', label: 'Cursor', monthlyUsd: 20 }, { id: null, label: 'Raycast', monthlyUsd: 8.5 }]);
   assert.deepEqual([r.subscriptions[1].monthlyUsd, (await put({ updates: false })).others.length, (await put({ others: [] })).others], [20, 2, []]);
+  assert.equal((await put({ semaineVue: '2026-12-21' })).semaineVue, '2026-12-21');
   const before = await s.get('settings');
   for (const bad of [[], null, 'x', { subscriptions: {} }, { subscriptions: [{ provider: 'openai', monthlyUsd: -1 }] }, { subscriptions: [{ provider: 'openai', monthlyUsd: true }] },
-    { displayCurrency: 'BTC' }, { fxRate: 'abc' }, { welcomed: 'oui' }, { updates: 1 }, { focusInvite: 'non' }, { quotaAntigravity: 1 }, { quotaChatgpt: 'oui' }, { quotaClaude: 1 }, { quotaAlerts: 'oui' }, { menuBar: 'tout' }, { profile: 'x' }, { profile: { name: 4 } }, { profile: { avatar: 'jeton:8' } },
+    { displayCurrency: 'BTC' }, { fxRate: 'abc' }, { welcomed: 'oui' }, { updates: 1 }, { focusInvite: 'non' }, { quotaAntigravity: 1 }, { quotaChatgpt: 'oui' }, { quotaClaude: 1 }, { quotaAlerts: 'oui' }, { menuBar: 'tout' }, { semaineVue: 'lundi' }, { semaineVue: null }, { profile: 'x' }, { profile: { name: 4 } }, { profile: { avatar: 'jeton:8' } },
     { profile: { avatar: '../x' } }, { profile: { avatar: 'carreaux:12:0' } }, { others: 'x' }, { others: [{ label: ' ', monthlyUsd: 5 }] }, { others: [{ label: 'Cursor' }] }, { others: [{ label: 'Cursor', monthlyUsd: -1 }] }, { profile: { avatar: 'photo' } }, { profile: { avatar: 'portrait' } }]) assert.equal((await s.call('PUT', 'settings', bad)).status, 400, JSON.stringify(bad));
   assert.equal((await s.call('PUT', 'settings', { profile: { name: 'x'.repeat(2e5) } })).status, 413);
   assert.deepEqual(await s.get('settings'), before);
@@ -235,7 +236,7 @@ test('port pris, ancien dossier de données et réglages d’avant', async () =>
   const s = await start('ancien', { TMT_DATA_DIR: '' });
   assert.deepEqual(await s.get('settings'), {
     subscriptions: [{ provider: 'anthropic', label: 'Claude Max', monthlyUsd: 100 }, { provider: 'openai', label: 'ChatGPT', monthlyUsd: null }, { provider: 'google', label: 'Gemini', monthlyUsd: null }],
-    displayCurrency: 'CHF', fxRate: 0.8, welcomed: true, others: [], updates: true, focusInvite: true, menuBar: 'cout', language: 'fr', quotaAntigravity: false, quotaChatgpt: false, quotaClaude: false, quotaAlerts: true, profile: { name: '', avatar: 'portrait', stamp: null, portrait: true, own: null },
+    displayCurrency: 'CHF', fxRate: 0.8, welcomed: true, others: [], updates: true, focusInvite: true, menuBar: 'cout', language: 'fr', quotaAntigravity: false, quotaChatgpt: false, quotaClaude: false, quotaAlerts: true, semaineVue: null, profile: { name: '', avatar: 'portrait', stamp: null, portrait: true, own: null },
   });
   if (!WINDOWS) assert.ok(!existsSync(join(support, 'Maxxed')));
   for (let i = 0; existsSync(left) && i < 100; i++) await wait(10);
