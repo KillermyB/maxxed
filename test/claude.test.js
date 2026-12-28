@@ -4,7 +4,7 @@ import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, s
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { zstdCompressSync } from 'node:zlib';
-import { coverage, detect, hiddenUsage, limits, planSignal, projectOf, scan } from '../src/readers/claude-code.js';
+import { coverage, detect, hiddenUsage, history, limits, planSignal, projectOf, scan } from '../src/readers/claude-code.js';
 import { importFile } from '../src/readers/claude-export.js';
 import { resolveModel } from '../src/pricing.js';
 import { openStore } from '../src/store.js';
@@ -171,6 +171,15 @@ test('quota : le dernier relevé compte, et seulement les fenêtres présentes',
   const s = sandbox(t);
   s.appFile('plan-usage-history.json', { samples: [{ t: T0 + 9e6, org: 'a', u: { sd: 40, xu: 100 } }, { t: T0, org: 'b', u: { fh: 3, sd: 90 } }] });
   assert.deepEqual(await limits({ roots: s.roots }), [{ provider: 'anthropic', minutes: 10080, used: 40, resetsAt: null, at: T0 + 9e6 }]);
+});
+
+test('quota : l’historique rend les relevés du dernier compte, sans les anciens', async (t) => {
+  const s = sandbox(t);
+  assert.deepEqual(await history({ roots: s.roots }), []);
+  s.appFile('plan-usage-history.json', { samples: [{ t: T0, org: 'a', u: { sd: 10 } }, { t: T0 + 6e6, org: 'b', u: { sd: 90 } }, { t: T0 + 9e6, org: 'a', u: { fh: 12, sd: 40 } }] });
+  const row = (minutes, used, at) => ({ provider: 'anthropic', minutes, used, resetsAt: null, at });
+  assert.deepEqual(await history({ roots: s.roots }), [row(10080, 10, T0), row(300, 12, T0 + 9e6), row(10080, 40, T0 + 9e6)]);
+  assert.equal((await history({ roots: s.roots, since: T0 + 9e6 })).length, 2);
 });
 
 test('quota : la réponse gardée par l’app Claude donne le chiffre et la remise à zéro', { skip: WINDOWS && 'le cache de l’app est rangé autrement' }, async (t) => {

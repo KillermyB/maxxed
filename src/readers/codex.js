@@ -346,9 +346,35 @@ async function logged(roots) {
     if (hit && !(last?.at >= hit.at)) last = hit;
   }
   if (!last) return [];
-  return [last.limits.primary, last.limits.secondary].filter((w) => Number.isFinite(w?.used_percent) && w.window_minutes > 0)
-    .map((w) => ({ provider: 'openai', minutes: w.window_minutes, used: w.used_percent, resetsAt: w.resets_at ? w.resets_at * 1000 : null, at: last.at }));
+  return windows(last);
 }
+const windows = ({ at, limits }) => [limits.primary, limits.secondary].filter((w) => Number.isFinite(w?.used_percent) && w.window_minutes > 0)
+  .map((w) => ({ provider: 'openai', minutes: w.window_minutes, used: w.used_percent, resetsAt: w.resets_at ? w.resets_at * 1000 : null, at }));
+
+const MONTH = 35 * 864e5, TAIL = 1 << 20;
+/** La fin d'un journal, compressé ou non. */
+async function tailOf(f) {
+  if (!f.path.endsWith('.zst')) {
+    const size = Math.min(TAIL, f.size), fh = await open(f.path);
+    try { const { buffer, bytesRead } = await fh.read(Buffer.alloc(size), 0, size, f.size - size); return buffer.toString('utf8', 0, bytesRead); } finally { await fh.close(); }
+  }
+  let was = Buffer.alloc(0), now = was;
+  for await (const c of chunks(f.path, 0, () => {})) { was = now; now = c; }
+  return Buffer.concat([was, now]).toString('utf8');
+}
+/** Les relevés du dernier mois, pour le conseil d'abonnement : ceux de la fin de chaque journal touché depuis `since`, tant qu'ils parlent de la même formule. */
+export async function history({ roots, since = 0 } = {}) {
+  const from = Math.max(since - 6e4, Date.now() - MONTH), found = [];
+  for (const f of (await listRollouts(resolveRoots(roots).codex)).filter((x) => x.mtimeMs > from)) {
+    for (const l of (await tailOf(f).catch(() => '')).split('\n')) {
+      if (!l.includes('"rate_limits":{')) continue;
+      try { const d = JSON.parse(l), limits = d.payload?.rate_limits, at = Date.parse(d.timestamp); if (limits && (limits.limit_id ?? 'codex') === 'codex' && at > from) found.push({ at, limits }); } catch { /* ligne coupée */ }
+    }
+  }
+  const last = found.reduce((a, x) => (a && a.at >= x.at ? a : x), null);
+  return found.filter((x) => x.limits.plan_type === last.limits.plan_type).flatMap(windows);
+}
+
 // Le relevé suit chaque réponse : la fin du journal suffit, relue plus loin si un gros message la remplit.
 async function lastLimits(f) {
   for (const len of [1 << 19, 1 << 23]) {

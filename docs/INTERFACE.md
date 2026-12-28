@@ -9,6 +9,7 @@ HTML, CSS et modules ES servis tels quels depuis `public/`, sans build ni dépen
 | `js/sources.js` | nom, couleur et ordre des fournisseurs et de leurs agents ; ratio des abonnements |
 | `js/state.js` | période, filtres et vue, conservés dans l'URL |
 | `js/views.js` | synthèse, aperçu, sessions, couverture, réglages |
+| `js/conseil.js`, `css/conseil.css` | tuile « Conseil » de l'aperçu : la formule payée est-elle la bonne |
 | `js/analyse.js` | vue Analyse : à retenir, mois par mois, hausses et baisses, rendement des modèles |
 | `js/bandes.js` | rangées de cases des vues Analyse et Couverture : parts d'un tout, niveaux jour par jour, écarts de part et d'autre d'un axe |
 | `js/anon.js` | mode anonyme : remplace projets et titres dès la réponse du service, donc aussi dans l'adresse et les bulles |
@@ -155,6 +156,10 @@ Le citron (`--pic`) reste une touche, réservée à ce qui touche le plafond ou 
 La tuile « Quotas » montre la part déjà utilisée de chaque abonnement, sans lien avec la période choisie. ChatGPT : dernier `rate_limits` des journaux Codex, avec la remise à zéro, donc un rythme. Claude : la réponse d'usage que l'app Claude garde dans son cache web (`src/readers/claude-quota.js`), sur tout le compte, avec la remise à zéro ; son historique (`plan-usage-history.json`) prend le relais s'il est plus récent. Si la personne l'active, Maxxed demande aussi un relevé à la commande officielle, `codex` ou `claude`, quand le dernier connu a plus de 30 minutes (`src/readers/commande.js`) ; le plus récent l'emporte. Un relevé de plus de 15 minutes affiche son heure ; plus vieux que sa fenêtre, il n'est plus montré. Le trait vertical est le temps passé. « Plein dans… » suit le rythme des derniers jours quand le service le connaît (`full`), sinon la moyenne de la fenêtre : la tuile et l'alerte ne se contredisent pas.
 
 Les alertes se règlent au même endroit, dans l'app seulement : une page ouverte dans un navigateur n'affiche pas de notification. macOS demande son autorisation à la première alerte, ou au clic sur « Autoriser les notifications » ; l'app répond à la page `alertes: 'oui' | 'non' | 'demande'`. Règles : « Alertes de quota » dans `CONTRAT.md`.
+
+## Conseil
+
+Sous les quotas, une phrase, puis une colonne par abonnement : un mot, une ligne, et les semaines de quota des trente derniers jours à leur place dans le temps. Dix carreaux par semaine, un pour dix pour cent ; le citron marque un quota plein, une teinte pâle une semaine relevée trop tôt. Le trait pointillé est le quota de la formule d'en dessous, tracé seulement quand le fournisseur publie l'écart. Prix, dates et réserves sont dans la bulle et l'`aria-label`. La période choisie n'y change rien. Règles : « Conseil d'abonnement » dans `CONTRAT.md`.
 
 ## Dollars en direct
 

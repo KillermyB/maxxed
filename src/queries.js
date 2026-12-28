@@ -296,6 +296,15 @@ function compute(store, q, { settings, pricing, resolveModel }) {
 /** Total mesuré depuis le début, par fournisseur : sert à dire ce qui s'est ajouté entre deux actualisations. */
 export const measured = (store, pricing) => ({ ...rollup(store, pricing).measured });
 
+/** Pour le conseil d'abonnement : ce que l'abonnement d'un fournisseur a payé entre deux heures, et si Fable a servi depuis `since`. */
+export function spending(store, pricing, since) {
+  const { list } = rollup(store, pricing), from = localDay(new Date(since)), rows = list.filter(([r]) => r.day >= from).flat();
+  return {
+    fable: rows.some((r) => pays('anthropic', r) && /fable/i.test(r.model)),
+    of(provider) { const mine = rows.filter((r) => pays(provider, r)); return (a, b) => mine.reduce((n, r) => (r.start > a && r.start <= b ? n + r.cost : n), 0); },
+  };
+}
+
 const fold = (s) => (s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 export function sessions(store, q, { pricing }) {

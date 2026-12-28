@@ -9,12 +9,13 @@ import { fileURLToPath } from 'node:url';
 import { entries, extract } from './archive.js';
 import { dataDir, explain, PHRASES } from './store.js';
 import { copyDue, openSafely } from './rescue.js';
-import { cloudReports, group, listGroups, measured, overview, sessions, span, ungroup } from './queries.js';
+import { cloudReports, group, listGroups, measured, overview, sessions, span, spending, ungroup } from './queries.js';
 import { checkDates, checkStart, parseReports, saveReports } from './cloud.js';
 import { costOf, loadPricing, resolveModel } from './pricing.js';
 import { changeSettings, deletePhoto, imageType, MAX_PHOTO, readPhoto, readPortrait, readSettings, savePhoto } from './settings.js';
 import { checkDue, checkUpdates, updatesState } from './updates.js';
 import { alerts, note, paced, told } from './alertes.js';
+import { advise, note as keep, planOf } from './conseil.js';
 import { openPromethee } from './promethee.js';
 import { traduireHtml, traduireJs, traduireReponse } from './traduire.js';
 import { joined, sendReport } from './retour.js';
@@ -174,14 +175,28 @@ async function clearImports() {
 // L'inventaire des sources relit des journaux : il est refait en tâche de fond après chaque analyse, jamais pendant une requête.
 // Il attend que la page ait redemandé ses chiffres.
 let inventory = null, pending = null;
-const ask = (job, broken = () => []) => Promise.all(readers.map(async (r) => {
-  try { return await r[job]?.({ settings: readSettings(store) }) ?? []; } catch (e) { console.error(e); return broken(r); }
+const ask = (job, broken = () => [], more = {}) => Promise.all(readers.map(async (r) => {
+  try { return await r[job]?.({ settings: readSettings(store), ...more }) ?? []; } catch (e) { console.error(e); return broken(r); }
 })).then((l) => l.flat());
+const chosen = () => Object.fromEntries(settings().subscriptions.map((s) => [s.provider, planOf(pricing.plans, s)?.id ?? null]));
+/** Les relevés de quota gardés pour le conseil. La première fois, ceux du dernier mois encore sur l'ordinateur ; ensuite, ce qui est nouveau. */
+let keeping = false;
+async function keepReadings(now) {
+  if (keeping) return;
+  keeping = true;
+  try {
+    const at = Date.now(), old = await ask('history', undefined, { since: store.get('relevesLus', 0) });
+    const was = store.get('releves', {}), next = keep(was, [...old, ...now], chosen());
+    if (next !== was) store.set('releves', next);
+    store.set('relevesLus', at);
+  } finally { keeping = false; }
+}
 function takeInventory() {
   ask('limits').then((l) => {
     store.set('limits', l);
     const was = store.get('alertes', {}), next = note(was, l);
     if (next !== was) store.set('alertes', next);
+    return keepReadings(l);
   }).catch((e) => console.error(e));
   return pending ??= ask('coverage', ({ id, agent }) => [{ id: `${id}-erreur`, label: agent.label, provider: agent.provider, status: 'uncovered', detail: 'Contrôle de couverture impossible.', action: null }])
     .then((list) => (inventory = list)).finally(() => { pending = null; });
@@ -229,6 +244,10 @@ const api = {
   },
   // Un relevé plus vieux que sa propre fenêtre ne dit plus rien.
   'GET /api/limits': () => paced(store.get('alertes', {}), store.get('limits', []).filter((l) => Date.now() - l.at < l.minutes * 60000)),
+  'GET /api/conseil': () => {
+    const { subscriptions } = overview(store, new URLSearchParams(), { settings: settings(), pricing, resolveModel }), seen = spending(store, pricing, Date.now() - 40 * 864e5);
+    return advise({ log: keep(store.get('releves', {}), [], chosen()), pricing, subscriptions, spentOf: seen.of, fable: seen.fable });
+  },
   // Ce que l'app doit afficher maintenant ; elle confirme ensuite, et l'alerte ne revient plus.
   'GET /api/alertes': () => (settings().quotaAlerts ? alerts(store.get('alertes', {}), store.get('limits', [])) : []),
   'POST /api/alertes': async (req) => {

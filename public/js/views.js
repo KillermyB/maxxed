@@ -17,6 +17,7 @@ import { inApp } from './mac.js';
 import { cloudBox, openCloud } from './nuage.js';
 import { profileForm } from './profil.js';
 import { isQuota, late, quotaForm } from './quotas.js';
+import { adviceTile } from './conseil.js';
 
 export const caption = (title, sub, meta) => h('div', { class: 'legende' }, h('h2', null, title, sub && h('span', null, ' · ' + sub)), meta && h('p', null, meta));
 export const tile = (cls, title, sub, meta, ...body) => h('section', { class: 'tuile ' + cls }, h('div', { class: 'plaque' }, body), caption(title, sub, meta));
@@ -148,7 +149,7 @@ export function renderOverview(host, data, ctx) {
   if (dated.length || undated) drawBody();
   const focus = focusTile(data, ctx);
   if (focus) focus.id = 'focus';
-  fill(host, h('div', { class: 'tuiles' }, daily, focus, quotaTile(ctx),
+  fill(host, h('div', { class: 'tuiles' }, daily, focus, quotaTile(ctx), adviceTile(ctx, tile),
     tile('large', 'Projets', 'Où part l’usage', f.plural(projects.length, 'projet'), index('projet', projects, 'projet', { extra: (it) => sourceDots(it.sources ?? []) })),
     tile('large', 'Modèles', 'Au tarif de chacun', f.plural(models.length, 'modèle'), index('modele', models, 'modele', { limit: 6, extra: (it) => [h('i', { class: 'pastille ' + providerClass(it.provider) }), it.approx && chip('tarif approx.', 'Pas de tarif publié : tarif d’un modèle voisin')] })),
     partTile, kindTile,

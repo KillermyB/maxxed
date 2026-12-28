@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { zstdCompressSync } from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
-import { scan, coverage, detect, limits } from '../src/readers/codex.js';
+import { scan, coverage, detect, history, limits } from '../src/readers/codex.js';
 import { importFile } from '../src/readers/chatgpt-export.js';
 import { resolveModel } from '../src/pricing.js';
 import { reopen, shut } from './aide.js';
@@ -220,6 +220,14 @@ test('quota : dernier relevé de l’abonnement, sans les quotas propres à un m
   const line = (s, rate_limits) => JSON.stringify({ timestamp: new Date(T0 + s * 1000).toISOString(), type: 'event_msg', payload: { type: 'token_count', info: null, rate_limits } });
   h.put(A, [line(1, { limit_id: 'codex', primary: w(5), secondary: null }), line(2, { limit_id: 'codex', primary: w(7), secondary: null }), line(3, { limit_id: 'codex_autre', primary: w(99) }), '{"coupé'].join('\n'));
   assert.deepEqual(await limits({ roots: h.codex }), [{ provider: 'openai', minutes: 10080, used: 7, resetsAt: 18e11, at: T0 + 2000 }]);
+});
+
+test('quota : les relevés passés, compressés ou non, de la dernière formule seulement', async (t) => {
+  const h = home(t), now = Date.now(), line = (days, used, plan_type) => JSON.stringify({ timestamp: new Date(now - days * 864e5).toISOString(), type: 'event_msg', payload: { type: 'token_count', rate_limits: { limit_id: 'codex', plan_type, primary: { used_percent: used, window_minutes: 10080, resets_at: null } } } });
+  h.put(A, [line(50, 1, 'pro'), line(20, 90, 'plus'), line(9, 20, 'pro')].join('\n'));
+  h.put(B, zstdCompressSync(Buffer.from(`${line(2, 40, 'pro')}\n{"coupé`)), undefined, '.jsonl.zst');
+  const used = async (since) => (await history({ roots: h.codex, since })).map((l) => l.used).sort((a, b) => a - b);
+  assert.deepEqual([await used(0), await used(now - 5 * 864e5), await history({ roots: join(h.codex, 'absent') })], [[20, 40], [40], []]);
 });
 
 test('detect : rien sans journal, sous-agents écartés quand la base est là', async (t) => {

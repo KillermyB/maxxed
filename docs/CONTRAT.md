@@ -56,6 +56,8 @@ export async function coverage({ roots, skipped }) -> [CoverageItem]
 // facultatif : derniers relevés de quota, au format de GET /api/limits
 // settings : les réglages, pour une source qui ne se lit qu'avec l'accord de la personne (quotaAntigravity, quotaChatgpt, quotaClaude). coverage les reçoit aussi.
 export async function limits({ roots, settings }) -> [Limit]
+// facultatif : les relevés de quota passés encore sur l'ordinateur, du dernier compte ou de la dernière formule seulement, au même format. since : ms, rien de plus ancien n'est utile.
+export async function history({ roots, since }) -> [Limit]
 ```
 Lecture en flux et incrémentale (reprise à `offset`, dernière ligne incomplète laissée pour plus tard). Un fichier inchangé ne produit rien. Une ligne illisible est ignorée. Un gros fichier peut être rendu en plusieurs lots.
 
@@ -101,7 +103,9 @@ Le jour et l'heure d'un appel sont calculés quand il est lu, dans le fuseau du 
       longContext: null /* ou { above: 272000, input, cacheRead, cacheWrite5m, cacheWrite1h, output } : seuil sur l'entrée totale d'UN appel, cache compris */,
       fast: null /* ou { input, cacheRead, cacheWrite5m, cacheWrite1h, output }, avec son propre longContext s'il existe ; `ultrafast` de même */ }] }],
   webSearch: { anthropic: 0, openai: 0 }, // USD par recherche
-  plans: [{ id, provider, label, monthlyUsd, source }] // abonnements publiés, proposés dans les réglages
+  plans: [{ id, provider, label, monthlyUsd, source, // abonnements publiés, proposés dans les réglages
+    week, session, fable }], // facultatifs, publiés par le fournisseur : quota par semaine et par 5 heures en multiples de la plus petite formule (session: 0 = sans limite), part de la semaine ouverte à Fable (0 = non inclus)
+  promos: [{ provider, from, to, factor, source }] // facultatif : quotas élargis pour un temps ; factor 2 : l'usage y compte pour moitié
 }
 ```
 
@@ -187,6 +191,13 @@ T = { cost, input, cacheRead, cacheWrite, output, reasoning, tokens, calls, sess
 `GET /api/sessions?…mêmes filtres&limit=50&offset=0&sort=cost|recent&q=` → `{ total, items: [{ id, title, source, project, models: [], start, end, ...T }] }`
 `GET /api/coverage` → `{ items: [CoverageItem], imported, firstEvent, lastEvent }`. L'inventaire est refait en tâche de fond après chaque analyse, la requête rend le dernier connu.
 `GET /api/limits` → `[{ provider, minutes, used: 0..100, resetsAt: ms | null, at: ms, model?, label?, full? }]` (`model` : quota propre à un modèle ; `label` : nom à afficher à la place de celui du fournisseur), dernier relevé de quota de chaque abonnement. `full`, pour une semaine : l'heure où le quota sera plein au rythme des derniers jours, `null` s'il ne le sera pas, absent quand les relevés ne permettent pas de le dire.
+`GET /api/conseil` → ce que valent les formules payées, au vu des quotas relevés. Voir « Conseil d'abonnement ».
+```js
+{ lead: { kind: 'grand'|'petit'|'cher'|'garder'|'attente'|'aucun', provider /* l'abonnement dont on parle, ou null */ },
+  plans: [{ provider, plan: { label, monthlyUsd }, verdict: 'grand'|'petit'|'plein'|'bon'|'marge'|'cher'|'attente'|'vide'|'libre', why /* 'deborde'|'fable'|'juste'|'session', ou absent */,
+    weeks: [{ from, to, used, full, current, partial /* relevée trop tôt : elle vaut au moins ça */ }], top, full /* semaines pleines */, known, needed,
+    other /* la formule comparée */, line: { label, share } /* le quota de la formule d'en dessous, en % de celui-ci, ou null */ }] }
+```
 `GET /api/alertes` → `[{ id, title, text }]`, ce que l'app doit annoncer maintenant, dans la langue réglée ; vide si `quotaAlerts` est coupé. `POST /api/alertes` : `{ id }` → `{ ok }`, une fois la notification partie : elle ne revient plus. Voir « Alertes de quota ».
 `GET /api/pricing` → les tarifs en service, au format de `pricing.json`
 `GET /api/agents` → `[{ id, label, provider, url, found, sessions, lastUsed }]`, dans l'ordre de `readers`. Un lecteur en panne donne `found: false`.
@@ -258,6 +269,18 @@ Mesuré, plus la part des fils cloud datés qui tombe pendant le focus (`cloud=0
 - **Relevé périmé** : muet après une heure, après 15 minutes si la remise à zéro est inconnue, et dès que la remise à zéro est passée.
 - **Prévision** : la hausse des deux derniers jours, ou du dernier, donc des jours entiers, nuit comprise. Elle se tait s'il manque un relevé près du début de ces jours, sans remise à zéro connue, ou avant un jour de recul. Seule, elle n'est dite qu'à partir de 50 % et si le quota finit au moins six heures trop tôt ; sinon elle complète l'alerte des 80 %.
 - **App** : elle demande `GET /api/alertes` chaque minute, affiche, puis confirme. Sans autorisation de macOS, rien n'est confirmé : l'alerte attend, puis se périme. Sous Windows, une bulle envoyée en « Ne pas déranger » est perdue, centre de notifications compris, et rien ne le signale à l'app.
+
+## Conseil d'abonnement
+
+`src/conseil.js` juge, la page écrit les phrases. Un coût au tarif API ne dit pas si une formule plus petite aurait suffi : le conseil part des **quotas relevés**, et se tait quand ils manquent.
+
+- **Relevés** : ceux de `limits`, gardés 40 jours dans la base (clé `releves`), avec la formule du moment. La première fois, `history` rend ceux du dernier mois encore sur l'ordinateur. Rien de plus n'est demandé à personne. Changer de formule repart de zéro, sauf dans la journée : c'est alors une correction.
+- **Semaine connue** : son dernier relevé est à moins d'un jour de la fin. L'usage lu ensuite est ajouté, au rythme du reste de la semaine. Une semaine relevée trop tôt vaut « au moins ».
+- **« Trop grand »** : trois semaines connues au moins, sur vingt jours, sans trou. Rapportée aux multiples publiés, la plus grosse doit tenir dans 90 % de la formule plus petite. Une promotion est défaite, deux morceaux de semaine séparés par une remise à zéro offerte s'ajoutent, et l'usage de Fable doit tenir dans la part que la formule lui ouvre.
+- **Limite par 5 heures** : les relevés ne la montrent pas en entier. Un dépassement vu écarte la formule ; sinon la page dit que la semaine tient, et que cette limite reste à vérifier.
+- **« Trop petit », « Bien rempli »** : quota plein deux semaines sur les trente derniers jours, dont une récente.
+- **Sans multiple publié** (OpenAI, Google) : jamais « trop grand ». « De la marge » sous la moitié du quota, et « Peu rempli » si l'usage lu vaut en plus moins que le prix.
+- **La phrase du haut** : une économie d'abord, puis un quota trop petit, puis un abonnement peu rempli. « Tu gagnes à garder les deux » demande que chacun vaille plus que son prix au tarif API.
 
 ## Résumé par jour
 
