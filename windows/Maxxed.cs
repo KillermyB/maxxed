@@ -148,6 +148,7 @@ namespace Maxxed
             File.WriteAllText(Journal, "");
             var shell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
             var info = new ProcessStartInfo(shell, "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + script + "\"") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetTempPath() };
+            info.EnvironmentVariables.Remove("PSModulePath"); // Celui de PowerShell 7, s'il a ouvert l'app, cache ses propres commandes à Windows PowerShell.
             info.EnvironmentVariables["MAXXED_APP"] = "oui";
             info.EnvironmentVariables["MAXXED_FORCER"] = again ? "oui" : "non";
             info.EnvironmentVariables["MAXXED_LANGUE"] = Words.Say("fr", "en");
