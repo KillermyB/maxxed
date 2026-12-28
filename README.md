@@ -186,7 +186,7 @@ Maxxed n'est lié ni à Anthropic, ni à OpenAI, ni à Google.
 
 **How much do you get out of your AI plan?** There is an [English page](https://maxxed-app.vercel.app/en) with the details.
 
-Maxxed is a small app for Mac and Windows that counts the tokens your coding agents use (Claude Code and Codex, plus eighteen newer ones tested only on made-up logs) and compares what they would cost at public API prices with what you pay for your Claude and ChatGPT subscriptions. The interface starts in French: for English, open Réglages, then Langue.
+Maxxed is a small app for Mac and Windows that counts the tokens your coding agents use (Claude Code and Codex, plus eighteen newer ones tested only on made-up logs) and compares what they would cost at public API prices with what you pay for your Claude and ChatGPT subscriptions. A new install follows your system language, French or English. To change it, open Settings, then Language (Réglages, then Langue).
 
 It reads local logs, never changes them, and keeps your data on your computer, unless you choose to link a Promethee account and turn on its daily note. At launch and then once a day, it fetches two public files from GitHub, the price list and the latest version number. The bug icon at the bottom of the side column sends us a problem or an idea: only when you click Send, with your email if you leave it, the app version and your system version. Amounts are an API equivalent, not a bill, and Claude cloud usage has to be pasted in by hand.
 

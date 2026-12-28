@@ -302,7 +302,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         }
         server.executableURL = URL(fileURLWithPath: node)
         server.arguments = [Bundle.main.resourceURL!.appendingPathComponent("app/src/server.js").path]
-        server.environment = env.merging(["TMT_PARENT": "1"]) { $1 }
+        // Pour une installation neuve seulement : la première langue du Mac, lue hors des réglages de l'app, qui imposent la sienne.
+        let spoken = (UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["AppleLanguages"] as? [String])?.first
+        server.environment = env.merging(["TMT_PARENT": "1", "TMT_LANGUE": spoken?.hasPrefix("fr") ?? true ? "fr" : "en"]) { $1 }
         server.standardInput = stdinPipe
         let out = Pipe()
         server.standardOutput = out

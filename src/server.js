@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { createReadStream, createWriteStream } from 'node:fs';
+import { createReadStream, createWriteStream, existsSync } from 'node:fs';
 import { mkdtemp, open, readdir, readFile, realpath, rm, stat } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
@@ -27,7 +27,10 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=
   '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf', '.ico': 'image/x-icon' };
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
+// Une installation neuve prend la langue de l'ordinateur, que l'app donne dans TMT_LANGUE. Une base déjà là garde la sienne.
+const isNew = !['data.db', 'data.db.secours'].some((f) => existsSync(join(dataDir(), f)));
 const store = openSafely();
+if (isNew && process.env.TMT_LANGUE === 'en') try { store.set('settings', { language: 'en' }); } catch (e) { console.error(e); }
 let pricing = loadPricing();
 const settings = () => readSettings(store);
 const english = () => { try { return settings().language === 'en'; } catch { return false; } };

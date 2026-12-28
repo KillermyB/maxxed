@@ -75,6 +75,8 @@ namespace Maxxed
                 StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
             };
             node.StartInfo.EnvironmentVariables["TMT_PARENT"] = "1";
+            // Pour une installation neuve seulement : la langue de Windows.
+            node.StartInfo.EnvironmentVariables["TMT_LANGUE"] = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fr" ? "fr" : "en";
             node.EnableRaisingEvents = true;
             node.OutputDataReceived += (_, e) => { var m = Regex.Match(e.Data ?? "", @"http://127\.0\.0\.1:\d+$"); if (m.Success) Ready?.Invoke(new Uri(m.Value)); };
             node.ErrorDataReceived += (_, e) => { lock (trace) { trace.AppendLine(e.Data); if (trace.Length > 4000) trace.Remove(0, trace.Length - 4000); } };
