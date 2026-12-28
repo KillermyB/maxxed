@@ -235,6 +235,7 @@ namespace Maxxed
             (FormBorderStyle, ShowInTaskbar, TopMost, StartPosition, AutoScaleMode, Text) = (FormBorderStyle.None, false, true, FormStartPosition.Manual, AutoScaleMode.None, "Maxxed, widget");
             Padding = new Padding(1); // le contour : la couleur du fond de la fenêtre, autour de la page
             Controls.Add(Web);
+            ActiveControl = Web; // sinon Windows cherche un premier bouton à cercler
             Deactivate += (_, __) => Dismiss();
         }
         protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x80; p.ClassStyle |= 0x20000; return p; } } // hors d'Alt+Tab, avec une ombre
@@ -264,7 +265,7 @@ namespace Maxxed
             if (!Visible) return;
             closed = DateTime.UtcNow;
             Hide();
-            Web.CoreWebView2?.ExecuteScriptAsync("window.regarde = false");
+            Web.CoreWebView2?.ExecuteScriptAsync("window.regarde = false; document.activeElement?.blur()");
         }
     }
 

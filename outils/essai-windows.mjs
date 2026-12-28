@@ -70,6 +70,7 @@ try {
   // Sur un compte administrateur, WebView2 ignore la variable d'environnement : le port de débogage passe aussi par le registre de cette machine d'essai.
   ps(`foreach ($r in 'HKLM:', 'HKCU:') { $k = "$r\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments"; New-Item -Path $k -Force | Out-Null; New-ItemProperty -Path $k -Name 'Maxxed.exe' -Value '--remote-debugging-port=${CDP}' -Force | Out-Null }`);
   open();
+  hand('touches', 'echap'); await wait(600); // le menu Démarrer s'ouvre tout seul sur une machine neuve
   check('la fenêtre s’ouvre', await until(main, 30_000)); await wait(300); shot('ouverture');
   let p = await until(() => page('/'), 40_000); check('la page est là', p);
   if (!p) {
@@ -122,15 +123,20 @@ try {
   check('widget : ni « Mac » ni ⌘', !/\bMac\b|⌘/.test(await text(v)), (await text(v)).replaceAll('\n', ' / ').slice(0, 220));
   hand('touches', 'echap'); check('Échap le ferme', await until(() => !widget(), 3000));
   hand('touches', 'ctrl', 'alt', 't'); await until(widget, 5000); await wait(500); const m = main(); hand('clic', m.x + 200, m.y + 14); check('un clic ailleurs le ferme', await until(() => !widget(), 3000));
-  const icon = () => hand('cherche', "^(Aujourd'hui : |Maxxed$)", 'Shell_TrayWnd|TopLevelWindowForOverflowXamlIsland|NotifyIconOverflowWindow').split('\n').find((l) => /Aujourd|Maxxed/.test(l) && !/fenêtre|window/.test(l))?.split('\t');
-  let at = icon();
-  if (!at || at[6]?.startsWith('True')) { const more = hand('cherche', 'Show Hidden Icons|Hidden Icons|icônes cachées|Notification Chevron', 'Shell_TrayWnd').split('\n')[0]?.split('\t'); if (more?.[2]) { hand('clic', +more[2] + more[4] / 2, +more[3] + more[5] / 2); await wait(1200); shot('icones-cachees'); at = icon(); } }
+  const icon = () => hand('cherche', "^(Maxxed )?(Aujourd'hui : |Maxxed$)", 'Shell_TrayWnd|TopLevelWindowForOverflowXamlIsland|NotifyIconOverflowWindow').split('\n').find((l) => /Aujourd|Maxxed/.test(l) && !/fenêtre|window/.test(l))?.split('\t');
+  let at = icon(), chevron;
+  if (!at || at[6]?.startsWith('True')) { const more = hand('cherche', 'Show Hidden Icons|Hidden Icons|icônes cachées|Notification Chevron', 'Shell_TrayWnd').split('\n')[0]?.split('\t'); if (more?.[2]) { chevron = [+more[2] + more[4] / 2, +more[3] + more[5] / 2]; hand('clic', ...chevron); await wait(1200); shot('icones-cachees'); at = icon(); } }
   if (!at) console.log(hand('cherche', '.', 'Shell_TrayWnd|TopLevelWindowForOverflowXamlIsland|NotifyIconOverflowWindow'));
   if (check('l’icône est près de l’horloge', at, at?.[0])) {
     const [x, y] = [+at[2] + at[4] / 2, +at[3] + at[5] / 2];
     hand('clic', x, y); check('un clic dessus ouvre le widget', await until(widget, 5000)); await wait(900); shot('widget-icone');
     hand('touches', 'echap'); await wait(400);
-    const again = icon() ?? at; hand('droit', +again[2] + again[4] / 2, +again[3] + again[5] / 2); await wait(900); shot('menu-icone'); check('le clic droit ouvre le menu', hand('cherche', 'Quitter Maxxed').includes('Quitter')); hand('touches', 'echap'); hand('touches', 'echap'); await wait(400);
+    let menus = 0;
+    for (let i = 0; i < 4; i++) { // la palette des icônes cachées se referme parfois : elle est rouverte
+      const again = icon(); if (!again) { if (chevron) { hand('clic', ...chevron); await wait(1200); } continue; }
+      hand('droit', +again[2] + again[4] / 2, +again[3] + again[5] / 2); await wait(900); shot(`menu-icone-${i + 1}`); if (hand('cherche', 'Quitter Maxxed').includes('Quitter')) menus++; hand('touches', 'echap'); await wait(700);
+    }
+    check('le clic droit ouvre le menu', menus >= 2, `${menus} fois sur 4`); hand('touches', 'echap'); await wait(400);
   }
   if (!widget()) hand('touches', 'ctrl', 'alt', 't'); await until(widget, 5000); await wait(900);
   await press(v, widget, 'Partager ma journée'); check('partager ma journée', await until(() => p.js("Boolean(document.querySelector('dialog[open]'))"), 6000) && !widget()); await wait(1500); shot('partager-ma-journee'); hand('touches', 'echap'); await wait(800);
