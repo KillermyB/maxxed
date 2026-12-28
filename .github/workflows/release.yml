@@ -25,8 +25,9 @@ jobs:
       - name: Attendre l'app Windows de ce commit
         run: |
           for _ in $(seq 40); do
-            etat=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow windows.yml --commit "$(git rev-parse HEAD)" --limit 1 --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"')
-            case $etat in 'completed success') exit 0 ;; completed*) echo "L'app Windows a échoué." >&2; exit 1 ;; esac
+            etats=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow windows.yml --commit "$(git rev-parse HEAD)" --json status,conclusion --jq '.[] | if .status == "completed" then .conclusion else "en cours" end')
+            # Une seule réussite suffit : un autre essai du même commit a pu être annulé.
+            case $etats in *success*) exit 0 ;; *'en cours'* | '') ;; *) echo "L'app Windows a échoué." >&2; exit 1 ;; esac
             sleep 30
           done
           echo "L'app Windows n'est pas prête après 20 minutes." >&2; exit 1
