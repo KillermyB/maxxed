@@ -12,9 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-2025 }
           - { os: windows-11-arm }
-          - { os: windows-2022 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     steps:
@@ -70,6 +68,8 @@ jobs:
           Get-Process | Where-Object MainWindowTitle | Format-Table Name, MainWindowTitle
       - name: Essai
         shell: powershell
+        env:
+          BOUCLE: 1
         run: |
           Add-Type -Path outils/essai-windows.cs -ReferencedAssemblies System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes, WindowsBase -OutputAssembly "$env:RUNNER_TEMP/essai.exe" -OutputType ConsoleApplication
           Start-Job { while ($true) { Stop-Process -Name wsl, wslhost, wslsettings -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 400 } } | Out-Null

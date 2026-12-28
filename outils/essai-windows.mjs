@@ -109,6 +109,25 @@ try {
   const ready = async () => until(async () => (await text(p)).includes('au tarif API'), 60_000);
   if (await p.js("document.body.innerText.includes('Passer') || document.body.innerText.includes('Commencer')")) { shot('accueil'); console.log('  accueil :', (await text(p)).slice(0, 200).replaceAll('\n', ' / ')); for (const l of ['Passer', 'Commencer', 'Voir mon tableau', 'Entrer']) if (await press(p, main, l, 500)) await wait(1500); }
   check('le tableau s’affiche', await ready());
+  if (process.env.BOUCLE) { // le geste qui a manqué une fois : ouverte avec Windows, puis « Ouvrir » dans le widget
+    for (const v of [V0, '1.21.0']) {
+      if (version() !== v) { ps('Stop-Process -Name Maxxed -Force -ErrorAction SilentlyContinue'); await until(() => !alive('node'), 10_000); await offer(v); console.log('  ', install().trim().split('\n').at(-1)); }
+      let ok = 0; const tours = 14;
+      for (let i = 1; i <= tours; i++) {
+        ps('Stop-Process -Name Maxxed -Force -ErrorAction SilentlyContinue'); await until(() => !alive('node'), 10_000); await wait(1500); clean();
+        open('--discret'); await until(() => alive('node'), 15_000); await wait(3000);
+        hand('touches', 'ctrl', 'alt', 't'); const seen = await until(widget, 8000); await wait(900);
+        const q = await until(() => page('/widget.html')), spot = () => q.js(FIND('Ouvrir')).then((x) => x?.map(Math.round).join()), one = await spot(), w1 = widget();
+        await q.js("void addEventListener('click', (e) => { globalThis.touche = (e.target.closest('button, a')?.textContent ?? e.target.tagName).trim(); }, true)");
+        await press(q, widget, 'Ouvrir'); const done = await until(main, 8000); if (done) ok++;
+        const w2 = widget(), front = windows(null).find((w) => w.front);
+        console.log(`   ${v} tour ${i} : ${done ? 'ouverte' : 'PAS OUVERTE'} · widget vu ${!!seen} ${w1?.w}×${w1?.h}, après ${w2 ? `${w2.w}×${w2.h}` : 'fermé'} · bouton ${one} puis ${await spot().catch(() => '?')} · clic reçu ${await q.js('globalThis.touche').catch(() => '?')} · devant ${front?.proc} ${front?.title.slice(0, 40)}`);
+        if (!done) { shot(`boucle-${v}-${i}`); hand('touches', 'echap'); }
+      }
+      check(`${v} : « Ouvrir » du widget, ${ok} sur ${tours}`, ok === tours);
+    }
+    site.kill(); process.exit(bad.length ? 1 : 0);
+  }
   const week = () => p.js("Boolean(document.querySelector('dialog[open] .hebdo'))"), sharing = () => p.js("Boolean(document.querySelector('dialog[open] .partage'))"), closed = () => p.js("!document.querySelector('dialog[open]')");
   clean(); await wait(800); if (!main().front) { hand('clic', main().x + 200, main().y + 12); await wait(800); }
   await press(p, main, 'Aperçu'); await wait(2500); shot('tableau');
