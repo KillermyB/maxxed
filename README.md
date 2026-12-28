@@ -9,7 +9,7 @@
 
 <p align="center">Une app Mac gratuite qui lit l'usage de tes agents de code, le chiffre au tarif API<br>et te dit combien de fois tu as rentabilisé tes abonnements Claude et ChatGPT.</p>
 
-<p align="center"><a href="https://maxxed-app.vercel.app"><b>Voir le site</b></a> · <a href="#installer">Installer</a> · <a href="#ce-que-lapp-montre">Ce qu'elle montre</a> · <a href="#vie-privée">Vie privée</a> · <a href="#in-english">In English</a></p>
+<p align="center"><a href="https://maxxed-app.vercel.app"><b>Voir le site</b></a> · <a href="https://maxxed-app.vercel.app/#film">Voir la vidéo</a> · <a href="#installer">Installer</a> · <a href="#ce-que-lapp-montre">Ce qu'elle montre</a> · <a href="#vie-privée">Vie privée</a> · <a href="#in-english">In English</a></p>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/apercu-sombre.webp">
@@ -47,6 +47,10 @@ C'est la [marche à suivre d'Apple](https://support.apple.com/fr-fr/guide/mac-he
 </details>
 
 ## Ce que l'app montre
+
+<a href="https://maxxed-app.vercel.app/#film"><img src="docs/images/film.webp" alt="Voir la vidéo : Maxxed en 29 secondes, de la ligne à copier jusqu'à l'image à partager." width="640"></a>
+
+<sub>La vidéo de 29 secondes, sur le site.</sub>
 
 <img src="docs/images/widget.webp" alt="Le widget de la barre des menus : le coût du jour, les sept derniers jours et les quotas de la semaine." width="300" align="right">
 

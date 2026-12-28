@@ -61,6 +61,19 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
  }
 }
 </script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "VideoObject",
+ "name": "Maxxed en 29 secondes",
+ "description": "De la ligne à copier jusqu’à l’image à partager : l’app Mac qui chiffre ton usage de Claude Code et de Codex au tarif API.",
+ "thumbnailUrl": "https://maxxed-app.vercel.app/assets/film.webp",
+ "contentUrl": "https://maxxed-app.vercel.app/assets/film-v5.mp4",
+ "uploadDate": "2026-12-28T01:30:00+01:00",
+ "duration": "PT29S",
+ "inLanguage": "fr"
+}
+</script>
 </head>
 <body>
 <header class="hero">
@@ -127,6 +140,20 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
     <div class="graph" id="graph"><div class="cols" id="cols"></div><div class="axe mono" id="axe"></div><div class="tip" id="tip" role="status"></div></div>
   </div>
   <div class="caption"><div><h2 data-t="c0">Tout ton usage, en un coup d’œil</h2><p id="c1">Par semaine · ChatGPT en bas, Claude au-dessus</p></div><span data-t="ex">Chiffres d’exemple</span></div>
+</section>
+
+<section class="vitrine" id="film">
+  <div class="tile film">
+    <video id="film-v" src="assets/film-v5.mp4" width="1600" height="900" muted playsinline preload="none" aria-describedby="film-mot"></video>
+    <div class="film-barre">
+      <button class="theme" id="film-go" type="button" aria-label="Lire la vidéo"><span class="theme-face" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="lire" d="M8.5 5.8v12.4L18.6 12Z"/><path class="pause" d="M7.5 6h3v12h-3zM13.5 6h3v12h-3z"/></svg></span></button>
+      <div class="film-temps"><div class="film-cells" id="film-cells" aria-hidden="true"></div><input type="range" id="film-range" min="0" max="28" step="1" value="0" aria-label="Position dans la vidéo"></div>
+      <span class="mono" id="film-sec">0:00</span>
+      <button class="son film-son" id="film-son" type="button" aria-pressed="false"><span class="son-face" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="film-son-mot" data-t="vs">Activer le son</span></button>
+      <button class="theme" id="film-plein" type="button" aria-label="Plein écran"><span class="theme-face" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 5H5v4M15 5h4v4M9 19H5v-4M15 19h4v-4"/></svg></span></button>
+    </div>
+  </div>
+  <div class="caption"><div><h2 data-t="c11">Maxxed en 29 secondes</h2><p id="film-mot" data-t="c11b">De la ligne à copier jusqu’à l’image à partager.</p></div><span data-t="ex">Chiffres d’exemple</span></div>
 </section>
 
 <div class="split">

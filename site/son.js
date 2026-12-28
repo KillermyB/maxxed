@@ -29,6 +29,7 @@ export function kit(ctx) {
   /* Garde-fous : un même geste ne se répète pas plus vite que l'oreille, et jamais plus de 48 voix à la fois. */
   let voices = 0;
   const seen = {};
+  const calm = (on) => bus.gain.setTargetAtTime(on ? 0.3 : 1, ctx.currentTime, 0.12);
   const free = (name, gap) => { if (ctx.currentTime - (seen[name] ?? -1) < gap) return false; seen[name] = ctx.currentTime; return true; };
   const out = (pan = 0) => { const p = node("StereoPanner", { pan: clamp(pan, -0.7, 0.7) }); p.connect(bus); return p; };
   const play = (src, at, end, into) => { voices++; src.start(at); src.stop(end); src.onended = () => { voices--; src.disconnect(); into?.disconnect(); }; };
@@ -80,6 +81,8 @@ export function kit(ctx) {
     on() { master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setTargetAtTime(LEVEL, ctx.currentTime, 0.01); [5, 7, 9, 12].forEach((n, i) => cell(n, { wait: i * 0.07, v: 0.8, pan: 0.45 })); coin(15, { wait: 0.28, v: 0.7, pan: 0.45 }); },
     off() { cell(7, { pan: 0.45, v: 0.8 }); cell(2, { pan: 0.45, wait: 0.08, v: 0.8 }); master.gain.setTargetAtTime(0, ctx.currentTime + 0.22, 0.07); },
     wake() { master.gain.value = LEVEL; },
+    /* La vidéo a sa musique : les gestes passent derrière elle. */
+    calm,
 
     /* Choisir dans un groupe : plus à droite, plus haut. */
     pick(i, pan) { if (!free("pick", 0.03)) return; thud(0.4, pan); cell(5 + i * 2, { pan, v: 0.75 }); },

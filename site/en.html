@@ -61,6 +61,19 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
  }
 }
 </script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "VideoObject",
+ "name": "Maxxed in 29 seconds",
+ "description": "From the line you copy to the image you share: the Mac app that prices your Claude Code and Codex usage at API rates.",
+ "thumbnailUrl": "https://maxxed-app.vercel.app/assets/film.webp",
+ "contentUrl": "https://maxxed-app.vercel.app/assets/film-v5.mp4",
+ "uploadDate": "2026-12-28T01:30:00+01:00",
+ "duration": "PT29S",
+ "inLanguage": "fr"
+}
+</script>
 </head>
 <body>
 <header class="hero">
@@ -127,6 +140,20 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
     <div class="graph" id="graph"><div class="cols" id="cols"></div><div class="axe mono" id="axe"></div><div class="tip" id="tip" role="status"></div></div>
   </div>
   <div class="caption"><div><h2 data-t="c0">All your usage, at a glance</h2><p id="c1">By week · ChatGPT below, Claude on top</p></div><span data-t="ex">Sample figures</span></div>
+</section>
+
+<section class="vitrine" id="film">
+  <div class="tile film">
+    <video id="film-v" src="assets/film-v5.mp4" width="1600" height="900" muted playsinline preload="none" aria-describedby="film-mot"></video>
+    <div class="film-barre">
+      <button class="theme" id="film-go" type="button" aria-label="Play the video"><span class="theme-face" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="lire" d="M8.5 5.8v12.4L18.6 12Z"/><path class="pause" d="M7.5 6h3v12h-3zM13.5 6h3v12h-3z"/></svg></span></button>
+      <div class="film-temps"><div class="film-cells" id="film-cells" aria-hidden="true"></div><input type="range" id="film-range" min="0" max="28" step="1" value="0" aria-label="Position in the video"></div>
+      <span class="mono" id="film-sec">0:00</span>
+      <button class="son film-son" id="film-son" type="button" aria-pressed="false"><span class="son-face" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="film-son-mot" data-t="vs">Turn sound on</span></button>
+      <button class="theme" id="film-plein" type="button" aria-label="Full screen"><span class="theme-face" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 5H5v4M15 5h4v4M9 19H5v-4M15 19h4v-4"/></svg></span></button>
+    </div>
+  </div>
+  <div class="caption"><div><h2 data-t="c11">Maxxed in 29 seconds</h2><p id="film-mot" data-t="c11b">From the line you copy to the image you share. The video is in French, this line translates it.</p></div><span data-t="ex">Sample figures</span></div>
 </section>
 
 <div class="split">

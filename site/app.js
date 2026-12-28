@@ -42,6 +42,7 @@ const EN = {
   f3: "What about Windows, Linux or English?", f3a: "Maxxed only exists on Mac, and its interface is in French.",
   g1: "Maxxed is an independent project. It isn’t affiliated with or endorsed by Anthropic, OpenAI or the other companies mentioned. Names and trademarks belong to their owners.",
   g2: "Amounts are estimates at public API rates, not bills. The figures on this page are examples.", g3: " · Free, MIT license",
+  c11: "Maxxed in 29 seconds", c11b: "From the line you copy to the image you share. The video is in French, this line translates it.", vs: "Turn sound on",
   c0: "All your usage, at a glance",
   c5b: "Today’s cost climbs while your agents work.",
   c8b: "The day, the hour and the project that weigh the most, and your month end at this pace.",
@@ -54,8 +55,8 @@ const FR = { cta: "Installer" };
 const readFR = (page) => page.querySelectorAll("[data-t]").forEach((el) => { FR[el.dataset.t] ??= el.innerHTML; });
 if (root.lang !== "en") readFR(document);
 const UI = {
-  fr: { day: "Activité par jour", ok: "À jour", now: "à l’instant", copied: "Copié", at: "au tarif API", plan: "d’abonnement", theme: ["Passer au thème sombre", "Passer au thème clair"], days: ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"], ini: "LMMJVSD", w: "semaine", s: "S", d: "Jour", ds: "J", by: ["Par semaine · ChatGPT en bas, Claude au-dessus", "Par jour · ChatGPT en bas, Claude au-dessus"], sub: "Abonnements", anon: "Projet", son: ["Activer le son", "Couper le son"], mul: (n) => `${n} fois le prix de l’abonnement` },
-  en: { day: "Activity by day", ok: "Up to date", now: "just now", copied: "Copied", at: "at API rates", plan: "plan", theme: ["Switch to dark theme", "Switch to light theme"], days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], ini: "MTWTFSS", w: "week", s: "W", d: "Day", ds: "D", by: ["By week · ChatGPT below, Claude on top", "By day · ChatGPT below, Claude on top"], sub: "Plans", anon: "Project", son: ["Turn sound on", "Turn sound off"], mul: (n) => `${n} times the price of the plan` },
+  fr: { day: "Activité par jour", ok: "À jour", now: "à l’instant", copied: "Copié", at: "au tarif API", plan: "d’abonnement", theme: ["Passer au thème sombre", "Passer au thème clair"], days: ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"], ini: "LMMJVSD", w: "semaine", s: "S", d: "Jour", ds: "J", by: ["Par semaine · ChatGPT en bas, Claude au-dessus", "Par jour · ChatGPT en bas, Claude au-dessus"], sub: "Abonnements", anon: "Projet", son: ["Activer le son", "Couper le son"], film: ["Lire la vidéo", "Mettre la vidéo en pause", "Revoir la vidéo"], mul: (n) => `${n} fois le prix de l’abonnement` },
+  en: { day: "Activity by day", ok: "Up to date", now: "just now", copied: "Copied", at: "at API rates", plan: "plan", theme: ["Switch to dark theme", "Switch to light theme"], days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], ini: "MTWTFSS", w: "week", s: "W", d: "Day", ds: "D", by: ["By week · ChatGPT below, Claude on top", "By day · ChatGPT below, Claude on top"], sub: "Plans", anon: "Project", son: ["Turn sound on", "Turn sound off"], film: ["Play the video", "Pause the video", "Watch again"], mul: (n) => `${n} times the price of the plan` },
 };
 let lang = root.lang === "en" ? "en" : "fr";
 const t = () => UI[lang];
@@ -81,6 +82,7 @@ async function tune(first) {
   try { band ||= (await import("./son.js")).kit(audio); } catch { loud = false; hear(); return; }
   if (!loud) return;
   if (first) band.on(); else band.wake();
+  filmState();
 }
 sound.addEventListener("click", () => {
   loud = !loud; store.set("maxxed-son", loud ? "1" : "0"); hear();
@@ -193,6 +195,44 @@ cols.addEventListener("pointermove", point);
 cols.addEventListener("pointerdown", point);
 cols.addEventListener("pointerleave", unpoint);
 segment($("#periodes"), (b) => { unpoint(); preview(+b.dataset.n); });
+
+/* ---------------------------------------------------------------- La vidéo : muette au départ, chargée seulement à son approche */
+const film = $("#film-v"), filmGo = $("#film-go"), filmSon = $("#film-son"), filmRange = $("#film-range"), LAST = 28;
+/* Les textes de la vidéo sont en français : sur la page anglaise, la légende les traduit au fil des scènes. */
+const CUES = [[0, "How much do you get out of your AI plan?"], [3, "One line to copy from the site."], [5.4, "It’s installed."], [6.4, "Maxxed finds your agents on its own."], [10.4, "Pick what you pay."], [13.4, "And at API rates?"], [15.9, "Your plans give you 11 times their price back."], [18.4, "Five ways to show it."], [21.4, "As a video, a GIF or an image."], [23.9, "Your projects stay anonymous."], [26.6, "Free, on Mac."]];
+/* La vidéo part seule quand elle arrive à l'écran, sauf mouvement réduit, économie de données ou pause demandée. */
+let rolls = !still && !navigator.connection?.saveData, second = -1;
+$("#film-cells").append(...Array.from({ length: LAST + 1 }, () => document.createElement("i")));
+function filmFrame() {
+  const now = film.ended ? LAST : Math.min(LAST, Math.floor(film.currentTime));
+  if (lang === "en" && (film.currentTime > 0.2 || !film.paused)) $("#film-mot").textContent = CUES.findLast(([at]) => film.currentTime >= at)[1];
+  if (now === second) return;
+  second = now; filmRange.value = now; filmRange.setAttribute("aria-valuetext", `${now} s`);
+  $("#film-sec").textContent = `0:${String(now).padStart(2, "0")}`;
+  [...$("#film-cells").children].forEach((c, k) => { c.className = k < now ? "vu" : k === now ? "tete" : ""; });
+}
+function filmState() {
+  const on = !film.paused && !film.ended;
+  filmGo.classList.toggle("joue", on);
+  filmGo.setAttribute("aria-label", t().film[on ? 1 : film.ended ? 2 : 0]);
+  filmSon.setAttribute("aria-pressed", !film.muted); $(".film-son-mot").textContent = t().son[+!film.muted];
+  play("calm", on && !film.muted);
+}
+const filmStart = () => film.play().catch(() => {});
+const filmToggle = () => { if (film.paused || film.ended) { rolls = true; filmStart(); } else { rolls = false; film.pause(); } play("press", 0); };
+film.muted = true;
+new IntersectionObserver(([e], io) => { if (e.isIntersecting) { io.disconnect(); film.poster = "assets/film.webp"; } }, { rootMargin: "900px 0px" }).observe(film);
+new IntersectionObserver(([e]) => { if (document.fullscreenElement) return; if (e.isIntersecting) { if (rolls) filmStart(); } else film.pause(); }, { threshold: 0.45 }).observe(film);
+for (const n of ["play", "pause", "ended", "volumechange"]) film.addEventListener(n, filmState);
+film.addEventListener("ended", () => { rolls = false; });
+for (const n of ["timeupdate", "seeked", "ended"]) film.addEventListener(n, filmFrame);
+film.addEventListener("click", filmToggle); filmGo.addEventListener("click", filmToggle);
+/* Activer le son relance aussi la vidéo si elle est arrêtée ou finie. */
+filmSon.addEventListener("click", () => { film.muted = !film.muted; if (!film.muted && (film.paused || film.ended)) { rolls = true; filmStart(); } });
+filmRange.addEventListener("input", () => { film.currentTime = +filmRange.value; play("value", filmRange.value / LAST, side(filmRange.getBoundingClientRect().left + filmRange.offsetWidth * filmRange.value / LAST)); filmFrame(); });
+$("#film-plein").addEventListener("click", () => { if (film.requestFullscreen) film.requestFullscreen().catch(() => {}); else film.webkitEnterFullscreen?.(); });
+document.addEventListener("fullscreenchange", () => { film.controls = document.fullscreenElement === film; });
+filmFrame();
 
 /* ---------------------------------------------------------------- 2. Méthode */
 const words = $$(".words button"), notes = $$(".note p"), mark = $(".mark");
@@ -764,7 +804,7 @@ function speak(next, first) {
   $("#a5v").textContent = usd(1180);
   $$(".nom").forEach((el, i) => { el.textContent = project(el, i); });
   $("#w-live").textContent = last ? `+${usd(last, 2)} ${t().now}` : t().ok;
-  multiple(mult, true); paintDay(true); log(); axis(); plans(); unpoint(); dotsRest(); roll(); hug(); clock(); readTheme(); say(step); hear(); tally();
+  multiple(mult, true); paintDay(true); log(); axis(); plans(); unpoint(); dotsRest(); roll(); hug(); clock(); readTheme(); say(step); hear(); filmState(); filmFrame(); tally();
 }
 /* Une page par langue, pour les liens et les moteurs de recherche. Ici, le changement se fait sur place et l'adresse suit. */
 const TITLE = { fr: "Maxxed · Ton abonnement IA, tu en tires combien\u00a0?", en: "Maxxed · How much do you get out of your AI plan?" };
