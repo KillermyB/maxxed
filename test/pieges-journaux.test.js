@@ -123,11 +123,11 @@ test('les fichiers annexes d’un outil peuvent contenir n’importe quoi', asyn
 
 test('un chemin sur un serveur, écrit dans un journal, n’est jamais cherché sur le réseau', (t) => {
   // Le dossier existe et porte un .git : le trouver prouverait que le disque a été interrogé. Deux barres, c'est un serveur pour Windows.
-  const dir = folder(t);
+  const dir = folder(t).replaceAll('\\', '/');
   mkdirSync(join(dir, '.git'));
   mkdirSync(join(dir, 'a/b'), { recursive: true });
-  assert.equal(projectOf(join(dir, 'a/b'), HOME).path, dir);
-  assert.notEqual(projectOf(`/${join(dir, 'a/b')}`, HOME).path, `/${dir}`);
+  assert.equal(projectOf(`${dir}/a/b`, HOME).path, dir);
+  assert.notEqual(projectOf(`/${dir}/a/b`, HOME).path, `/${dir}`);
   assert.deepEqual(projectOf('//serveur/partage/Projet/sous', HOME), { name: 'Projet', path: '//serveur/partage/Projet', weak: false });
   for (const odd of ['//serveur', '//serveur/', '//serveur/partage', '//serveur/partage/', '//', '///', '//?/UNC/serveur/partage/x']) assert.equal(typeof projectOf(odd, HOME).name, 'string', odd);
   // WSL et la forme longue d'un disque restent d'ici

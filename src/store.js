@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ownDirs } from './poste.js';
 import { MOST } from './readers/commun.js';
+import { setTimeout as wait } from 'node:timers/promises';
 
 /** L'app s'appelait TrackMyToken : ce dossier, s'il existe, garde l'historique de ceux qui l'avaient déjà. */
 export function dataDir() {
@@ -13,10 +14,16 @@ export function dataDir() {
   return existsSync(dirs[0]) ? dirs[0] : dirs.at(-1);
 }
 
+/** Sous Windows, un antivirus ou une sauvegarde tient parfois un fichier un instant, et le renommer échoue : deux secondes de patience. Ailleurs, un refus est définitif. */
+const held = (e, tries) => process.platform === 'win32' && ['EPERM', 'EACCES', 'EBUSY'].includes(e.code) && tries < 20;
+export async function swap(from, to) {
+  for (let i = 0; ; i++) try { return await rename(from, to); } catch (e) { if (!held(e, i)) throw e; await wait(100); }
+}
+
 /** Remplace un fichier d'un coup : une coupure laisse l'ancien ou le nouveau, jamais une moitié. */
 export async function replaceFile(path, data) {
   const draft = `${path}.${process.pid}-${Date.now()}`;
-  try { await writeFile(draft, data, { mode: 0o600 }); await rename(draft, path); } catch (e) { await rm(draft, { force: true }); throw e; }
+  try { await writeFile(draft, data, { mode: 0o600 }); await swap(draft, path); } catch (e) { await rm(draft, { force: true }); throw e; }
 }
 
 const SAID = {
