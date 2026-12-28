@@ -204,8 +204,7 @@ namespace Maxxed
         {
             // Mesurée pour l'écran où elle s'ouvre : DeviceDpi et les polices de Windows restent à l'échelle du démarrage de l'app.
             var k = (float)Native.Scale(screen);
-            var usual = SystemFonts.MessageBoxFont;
-            Font = new Font(usual.FontFamily, usual.SizeInPoints * 96 / 72 * k, GraphicsUnit.Pixel);
+            Font = Native.Scaled(SystemFonts.MessageBoxFont, k);
             (Text, FormBorderStyle, MaximizeBox, MinimizeBox, ShowInTaskbar, StartPosition) = ("Maxxed", FormBorderStyle.FixedDialog, false, false, false, FormStartPosition.Manual);
             Location = new Point(screen.WorkingArea.Left + screen.WorkingArea.Width / 2, screen.WorkingArea.Top + screen.WorkingArea.Height / 2);
             (BackColor, ForeColor) = (Theme.Paper(dark), Theme.Ink(dark));
@@ -524,9 +523,12 @@ namespace Maxxed
             widget.Web.CoreWebView2.ExecuteScriptAsync("window.ouvre?.()");
             Refresh(null);
         }
+        double menuScale;
         void BuildMenu()
         {
-            var menu = new ContextMenuStrip { ShowImageMargin = false };
+            // Windows garde au menu la taille de son premier affichage : sa police suit l'écran principal, celui de l'horloge.
+            menuScale = Native.Scale(Screen.PrimaryScreen);
+            var menu = new ContextMenuStrip { ShowImageMargin = false, Font = Native.Scaled(SystemFonts.MenuFont, menuScale) };
             void Add(string label, Action what, string keys = null) => menu.Items.Add(new ToolStripMenuItem(label, null, (_, __) => what()) { ShortcutKeyDisplayString = keys });
             Add(Words.Say("Ouvrir Maxxed", "Open Maxxed"), Reveal);
             menu.Items[0].Font = new Font(menu.Font, FontStyle.Bold);
@@ -547,6 +549,7 @@ namespace Maxxed
             tray.Text = "Maxxed";
             tray.Icon = Glyph();
             tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) Toggle(); };
+            tray.MouseDown += (_, e) => { if (e.Button == MouseButtons.Right && menuScale != Native.Scale(Screen.PrimaryScreen)) BuildMenu(); };
             tray.BalloonTipClicked += (_, __) => Reveal();
             tray.Visible = true;
         }
@@ -789,6 +792,8 @@ namespace Maxxed
         /// <summary>Échelle d'un écran en ce moment : 1,5 pour 150 %.</summary>
         public static double Scale(Screen screen) =>
             GetDpiForMonitor(MonitorFromPoint(new Point(screen.Bounds.Left + 1, screen.Bounds.Top + 1), 2), 0, out var x, out _) == 0 ? x / 96.0 : 1;
+        /// <summary>Une police de Windows, à l'échelle d'un écran.</summary>
+        public static Font Scaled(Font font, double scale) => new Font(font.FontFamily, (float)(font.SizeInPoints * 96 / 72 * scale), GraphicsUnit.Pixel);
         /// <summary>Côté d'une icône près de l'horloge, à l'échelle de l'écran principal.</summary>
         public static int SmallIcon() => GetSystemMetricsForDpi(49, (uint)Math.Round(Scale(Screen.PrimaryScreen) * 96));
 
