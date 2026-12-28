@@ -44,7 +44,7 @@ $env:TMT_DATA_DIR = $essai; $env:TMT_NO_SCAN = '1'; $env:TMT_PORT = '0'
 $p = Start-Process "$app/node.exe" "`"$app/app/src/server.js`"" -PassThru -NoNewWindow -RedirectStandardOutput "$Sortie/moteur.txt"
 try {
   $url = $null
-  for ($i = 0; $i -lt 60 -and -not $url; $i++) { Start-Sleep -Milliseconds 250; $url = [regex]::Match([string](Get-Content "$Sortie/moteur.txt" -Raw), 'http://127\.0\.0\.1:\d+').Value }
+  for ($i = 0; $i -lt 60 -and -not $url; $i++) { Start-Sleep -Milliseconds 250; $url = [regex]::Match("$(Get-Content "$Sortie/moteur.txt" -Raw)", 'http://127\.0\.0\.1:\d+').Value }
   if (-not $url -or (Invoke-WebRequest $url -UseBasicParsing).StatusCode -ne 200) { throw 'Le moteur livré ne répond pas.' }
 } finally { Stop-Process $p -Force; $p.WaitForExit(); Remove-Item Env:TMT_DATA_DIR, Env:TMT_NO_SCAN, Env:TMT_PORT; Remove-Item $essai -Recurse -Force -ErrorAction SilentlyContinue }
 
