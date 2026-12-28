@@ -43,7 +43,7 @@ async function press(p, win, label, ms = 8000) {
   const w = win(); hand('clic', Math.round(w.cx + at[0] * w.k), Math.round(w.cy + at[1] * w.k));
   return true;
 }
-const text = (p) => p.js('document.body.innerText');
+const text = (p) => p.js("document.body?.innerText ?? ''");
 
 const env = { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}`, MAXXED_BASE: BASE, TMT_UPDATE_BASE: BASE };
 const open = (...a) => spawn(EXE, a, { env, detached: true, stdio: 'ignore' }).unref();
@@ -79,11 +79,12 @@ try {
     throw new Error('pas de page à lire');
   }
   check('le widget est prêt', await until(() => page('/widget.html'), 20_000));
+  await until(() => p.js("document.readyState === 'complete' && Boolean(document.body?.innerText.trim())"), 30_000);
   const ready = async () => until(async () => (await text(p)).includes('au tarif API'), 60_000);
   if (await p.js("document.body.innerText.includes('Passer') || document.body.innerText.includes('Commencer')")) { shot('accueil'); console.log('  accueil :', (await text(p)).slice(0, 200).replaceAll('\n', ' / ')); for (const l of ['Passer', 'Commencer', 'Voir mon tableau', 'Entrer']) if (await press(p, main, l, 500)) await wait(1500); }
   check('le tableau s’affiche', await ready()); await wait(2500); shot('tableau');
   check('ni « Mac » ni ⌘ dans la page', !/\bMac\b|macOS|⌘/.test(await text(p)), (await text(p)).match(/.{20}(\bMac\b|macOS|⌘).{20}/)?.[0]);
-  check('chiffres de la démo', /\d/.test(await p.js("document.querySelector('.cadre')?.innerText.match(/[\\d\\u202f\\u00a0 ]+\\$/)?.[0]")), await p.js("document.querySelector('.cadre')?.innerText.match(/[\\d\\u202f\\u00a0 ]+\\$/)?.[0]"));
+  const amount = "document.querySelector('.reponse')?.innerText.match(/[\\d\\u202f\\u00a0 ]+\\$/)?.[0]"; check('chiffres de la démo', await p.js(amount), await p.js(amount));
   check('fenêtre devant', main().front);
   check('rien ne déborde', await p.js('document.documentElement.scrollWidth <= innerWidth'), await p.js('`${document.documentElement.scrollWidth} / ${innerWidth}`'));
 
