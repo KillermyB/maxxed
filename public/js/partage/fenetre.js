@@ -96,6 +96,7 @@ export async function openShare(data) {
     }
     describe(); deliver(made.blob, `${fileName(design().id, made.F)}.${made.ext}`);
     msg.textContent = `${READY[kind]}, ${weight(made.blob.size)}. Il ne reste qu’à copier la phrase.`;
+    words.closest('fieldset').scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }); // sur un petit écran, elle est sous le bouton
   }
   async function copyImage() {
     // Safari veut la promesse dans le geste, pas l'image après coup.

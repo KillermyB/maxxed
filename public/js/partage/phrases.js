@@ -11,7 +11,8 @@ const spell = (s) => f.duration(s * 1000).replace(/\u00a000$/, ''), hours = (s) 
 
 /** « en 30 jours », « aujourd’hui », « depuis le 3 août 2026 » : se place après un nom ou en tête de phrase. */
 function span(F, days) {
-  if (F.oneDay) return F.from === f.iso(new Date()) ? 'aujourd’hui' : `le ${f.dayYear(F.from)}`;
+  const today = f.iso(new Date());
+  if (F.oneDay) return F.from === today ? 'aujourd’hui' : `le ${(F.from.slice(0, 4) === today.slice(0, 4) ? f.dayShort : f.dayYear)(F.from)}`;
   if (state.periode === 'mois') return 'ce mois-ci';
   if (state.periode === 'tout') return `depuis le ${f.dayYear(F.from)}`;
   return state.periode === 'dates' ? `du ${F.dates}` : `en ${days} jours`;
