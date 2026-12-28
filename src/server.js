@@ -14,6 +14,7 @@ import { checkDates, checkStart, parseReports, saveReports } from './cloud.js';
 import { costOf, loadPricing, resolveModel } from './pricing.js';
 import { changeSettings, deletePhoto, imageType, MAX_PHOTO, readPhoto, readPortrait, readSettings, savePhoto } from './settings.js';
 import { checkDue, checkUpdates, updatesState } from './updates.js';
+import { alerts, note, paced, told } from './alertes.js';
 import { openPromethee } from './promethee.js';
 import { traduireHtml, traduireJs, traduireReponse } from './traduire.js';
 import { joined, sendReport } from './retour.js';
@@ -177,7 +178,11 @@ const ask = (job, broken = () => []) => Promise.all(readers.map(async (r) => {
   try { return await r[job]?.({ settings: readSettings(store) }) ?? []; } catch (e) { console.error(e); return broken(r); }
 })).then((l) => l.flat());
 function takeInventory() {
-  ask('limits').then((l) => store.set('limits', l)).catch((e) => console.error(e));
+  ask('limits').then((l) => {
+    store.set('limits', l);
+    const was = store.get('alertes', {}), next = note(was, l);
+    if (next !== was) store.set('alertes', next);
+  }).catch((e) => console.error(e));
   return pending ??= ask('coverage', ({ id, agent }) => [{ id: `${id}-erreur`, label: agent.label, provider: agent.provider, status: 'uncovered', detail: 'Contrôle de couverture impossible.', action: null }])
     .then((list) => (inventory = list)).finally(() => { pending = null; });
 }
@@ -223,7 +228,14 @@ const api = {
     return { items, imported, firstEvent, lastEvent };
   },
   // Un relevé plus vieux que sa propre fenêtre ne dit plus rien.
-  'GET /api/limits': () => store.get('limits', []).filter((l) => Date.now() - l.at < l.minutes * 60000),
+  'GET /api/limits': () => paced(store.get('alertes', {}), store.get('limits', []).filter((l) => Date.now() - l.at < l.minutes * 60000)),
+  // Ce que l'app doit afficher maintenant ; elle confirme ensuite, et l'alerte ne revient plus.
+  'GET /api/alertes': () => (settings().quotaAlerts ? alerts(store.get('alertes', {}), store.get('limits', [])) : []),
+  'POST /api/alertes': async (req) => {
+    const next = told(store.get('alertes', {}), String((await readJson(req))?.id));
+    if (next) store.set('alertes', next);
+    return { ok: Boolean(next) };
+  },
   'GET /api/pricing': () => pricing,
   'GET /api/agents': agents,
   'GET /api/settings': settings,
