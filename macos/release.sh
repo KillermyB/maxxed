@@ -1,6 +1,7 @@
 #!/bin/bash
-# Fabrique et contrôle les deux archives à télécharger, dans dist/ : bash macos/release.sh [--publier]
-# --publier crée la version GitHub v<version de package.json>. Le workflow release.yml le fait sur un tag v*.
+# Fabrique et contrôle les archives Mac à télécharger, dans dist/ : bash macos/release.sh [--publier]
+# --publier y joint l'archive Windows que GitHub a fabriquée et essayée pour ce même commit (windows.yml),
+# puis crée la version GitHub v<version de package.json>. Le workflow release.yml le fait sur un tag v*.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 stop() { echo "$1" >&2; exit 1; }
@@ -18,6 +19,8 @@ if [ "${1:-}" = --publier ]; then
   if gh release view "v$VERSION" --repo "$REPO" >/dev/null 2>&1; then
     echo "La version $VERSION est déjà publiée."; exit 0
   fi
+  FABRIQUE=$(gh run list --repo "$REPO" --workflow windows.yml --commit "$(git rev-parse HEAD)" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+  [ -n "$FABRIQUE" ] || stop "L'app Windows de ce commit n'est pas prête : https://github.com/$REPO/actions/workflows/windows.yml"
 fi
 
 TMP=$(mktemp -d)
@@ -52,9 +55,18 @@ for arch in arm64 x64; do
   ditto -c -k --keepParent --norsrc --noextattr --noacl "$TMP/paquet-$arch/Maxxed.app" "dist/$zip"
   essai "$arch" "dist/$zip"
 done
-(cd dist && shasum -a 256 "Maxxed-$VERSION-arm64.zip" "Maxxed-$VERSION-x64.zip" > SHA256SUMS && cat SHA256SUMS)
+archives=("Maxxed-$VERSION-arm64.zip" "Maxxed-$VERSION-x64.zip")
+if [ "${1:-}" = --publier ]; then
+  win=Maxxed-$VERSION-win-x64.zip
+  gh run download "$FABRIQUE" --repo "$REPO" --name maxxed-windows --dir "$TMP/windows"
+  (cd "$TMP/windows" && shasum -a 256 -c SHA256SUMS >/dev/null) && unzip -tq "$TMP/windows/$win" >/dev/null || stop "L'archive Windows est abîmée."
+  [ "$(unzip -p "$TMP/windows/$win" Maxxed/app/package.json | plutil -extract version raw -o - -)" = "$VERSION" ] || stop "L'archive Windows n'est pas à la version $VERSION."
+  cp "$TMP/windows/$win" dist/ && archives+=("$win")
+  echo "win-x64 : somme et version contrôlées."
+fi
+(cd dist && shasum -a 256 "${archives[@]}" > SHA256SUMS && cat SHA256SUMS)
 
 if [ "${1:-}" = --publier ]; then
   gh release create "v$VERSION" --repo "$REPO" --title "Maxxed $VERSION" --generate-notes --target "$(git rev-parse HEAD)" \
-    "dist/Maxxed-$VERSION-arm64.zip" "dist/Maxxed-$VERSION-x64.zip" dist/SHA256SUMS
+    "${archives[@]/#/dist/}" dist/SHA256SUMS
 fi

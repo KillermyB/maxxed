@@ -7,7 +7,7 @@
   --fond: #fff; --encre: #171714; --sourdine: #6e6d66; --pale: #c9c7bf; --puce: #f2f2f0; --puce-forte: #e6e5e1; --filet: #e8e8e6;
   --signal: #171714; --sur-signal: #fff; --survol: #e6e5e1; --vert: #10a37f; --ambre: #8a6d1b; --rouge: #b3261e;
   --codex: #10a37f; --chatgpt: #8fd3bf; --claude: #d97757; --claudeai: #f2cdbf; --claudecloud: #e8a38c; --eteinte: #dedcd4;
-  --google: #4a4941; --autre: #94928a; --tiers: #6e6d65;
+  --google: #4a4941; --antigravity: #b4b1a5; --autre: #94928a; --tiers: #6e6d65;
   --lisere: #171714; --pic: #d0ff41; --sur-pic: #171714;
   --ombre: 0 0 0 1px var(--filet), 0 12px 28px -14px rgb(23 23 20 / .28);
   --texte: Geist, Arial, sans-serif; --donnees: "Geist Mono", ui-monospace, monospace;
@@ -20,7 +20,7 @@
   --signal: #f2f0e9; --sur-signal: #131311; --survol: #35342e;
   --ambre: #d9bd6a; --rouge: #ff8f80;
   --codex: #10a37f; --chatgpt: #0b6b54; --claude: #d97757; --claudeai: #7d4736; --claudecloud: #a85f48; --eteinte: #35342e;
-  --google: #c4c1b6; --autre: #77746a; --tiers: #9d9a8f;
+  --google: #c4c1b6; --antigravity: #57544a; --autre: #77746a; --tiers: #9d9a8f;
   --lisere: transparent;
   --ombre: 0 0 0 1px var(--filet), 0 12px 28px -14px rgb(0 0 0 / .7);
 }
@@ -144,7 +144,7 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
 .s-codex { color: var(--codex); fill: var(--codex); } .s-chatgpt { color: var(--chatgpt); fill: var(--chatgpt); }
 .s-claude { color: var(--claude); fill: var(--claude); } .s-claudeai { color: var(--claudeai); fill: var(--claudeai); }
 .s-claudecloud { color: var(--claudecloud); fill: var(--claudecloud); }
-.s-google { color: var(--google); fill: var(--google); } .s-autre { color: var(--autre); fill: var(--autre); } .s-tiers { color: var(--tiers); fill: var(--tiers); } .s-quart { color: var(--encre); fill: var(--encre); }
+.s-google { color: var(--google); fill: var(--google); } .s-antigravity { color: var(--antigravity); fill: var(--antigravity); } .s-autre { color: var(--autre); fill: var(--autre); } .s-tiers { color: var(--tiers); fill: var(--tiers); } .s-quart { color: var(--encre); fill: var(--encre); }
 
 .points { margin-top: auto; }
 .points-tete { display: flex; justify-content: space-between; gap: 12px; height: 20px; margin-bottom: 6px; color: var(--sourdine); font: 400 12px/20px var(--donnees); white-space: nowrap; }

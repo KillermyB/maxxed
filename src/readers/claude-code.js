@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
+import { claudeApp, slashed } from '../poste.js';
 import { cachedUsage } from './claude-quota.js';
 import { completeLines, gaps, lastUse, listFiles, modelOf, plural, skippedBy, tailHash } from './commun.js';
 
@@ -10,7 +11,6 @@ export const id = 'claude-code';
 export const agent = { label: 'Claude Code', provider: 'anthropic', url: 'https://claude.com/product/claude-code' };
 
 const HOME = homedir();
-const SUPPORT = join(HOME, 'Library/Application Support/Claude');
 const RECENT = 64; // réponses gardées en mémoire entre deux lectures, pour ne pas recompter leurs répétitions
 const FORMAT = 2; // change quand un journal déjà lu doit l'être à nouveau : identifiants, fournisseur
 
@@ -20,7 +20,7 @@ function resolveRoots(roots) {
   if (Array.isArray(roots)) return { projects: roots, app: null, home: HOME };
   if (roots) return { projects: [roots.projects ?? []].flat(), app: roots.app ?? null, home: roots.home ?? HOME };
   const dirs = [process.env.CLAUDE_CONFIG_DIR, join(HOME, '.claude'), join(HOME, '.config/claude')];
-  return { projects: [...new Set(dirs.filter(Boolean).map((d) => join(d, 'projects')))], app: SUPPORT, home: HOME };
+  return { projects: [...new Set(dirs.filter(Boolean).map((d) => join(d, 'projects')))], app: claudeApp(), home: HOME };
 }
 
 // ~/.config/claude est parfois un lien vers ~/.claude : seen évite de lire deux fois les mêmes journaux.
@@ -59,19 +59,20 @@ function gitRoot(dir, home) {
 // weak : dossier fourre-tout (~/Documents…), à remplacer par le vrai projet dès que la session s'y déplace
 export function projectOf(cwd, home = HOME) {
   if (!cwd || typeof cwd !== 'string') return { name: 'Sans projet', path: null, weak: true };
-  const dir = cwd.replace(/\/\.claude\/worktrees\/.*$/, '');
+  home = slashed(home);
+  const dir = slashed(cwd).replace(/\/\.claude\/worktrees\/.*$/, '');
   const scratch = dir.match(/^(.*\/scratch-workspaces\/.*?\/scratch-(\d{4}-\d\d-\d\d)-[^/]+)(?:\/([^/]+))?/);
   if (scratch) {
     return scratch[3]
       ? { name: scratch[3], path: `${scratch[1]}/${scratch[3]}`, weak: false }
       : { name: `Brouillon du ${scratch[2]}`, path: scratch[1], weak: true };
   }
-  const containers = CONTAINERS.map((c) => (c ? join(home, c) : home));
+  const containers = CONTAINERS.map((c) => (c ? `${home}/${c}` : home));
   if (containers.includes(dir)) return { name: dir === home ? 'Dossier personnel' : basename(dir), path: dir, weak: true };
   const git = gitRoot(dir, home);
   if (git) return { name: basename(git), path: git, weak: false };
-  const base = containers.filter((c) => dir.startsWith(c + sep)).sort((a, b) => b.length - a.length)[0];
-  const path = base ? join(base, dir.slice(base.length + 1).split(sep)[0]) : dir;
+  const base = containers.filter((c) => dir.startsWith(`${c}/`)).sort((a, b) => b.length - a.length)[0];
+  const path = base ? `${base}/${dir.slice(base.length + 1).split('/')[0]}` : dir;
   return { name: basename(path) || dir, path, weak: false };
 }
 

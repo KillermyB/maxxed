@@ -8,7 +8,11 @@ Polices de l'interface, réduites aux caractères latins. Copyright 2024 The Gei
 
 ## Node.js
 
-Le programme Node.js est inclus dans l'app à télécharger, pas dans ce dépôt. Copyright Node.js contributors, https://nodejs.org, licence MIT. Son texte complet, avec les licences des bibliothèques qu'il contient, est dans l'app : `Maxxed.app/Contents/Resources/licences/Node.txt`.
+Le programme Node.js est inclus dans l'app à télécharger, pas dans ce dépôt. Copyright Node.js contributors, https://nodejs.org, licence MIT. Son texte complet, avec les licences des bibliothèques qu'il contient, est dans l'app : `Maxxed.app/Contents/Resources/licences/Node.txt` sur Mac, `licences/Node.txt` dans le dossier de l'app sous Windows.
+
+## Microsoft WebView2
+
+L'app Windows affiche sa page avec les bibliothèques `Microsoft.Web.WebView2`, incluses dans l'app à télécharger, pas dans ce dépôt. Copyright Microsoft Corporation, https://www.nuget.org/packages/Microsoft.Web.WebView2, licence de type BSD à trois clauses. Son texte est dans l'app : `licences/WebView2.txt`.
 
 ## Codenotch
 

@@ -1,27 +1,17 @@
-// Lecteur d'OpenCode : base SQLite (opencode.db), fichiers JSON des versions d'avant 2026. Voir docs/COUVERTURE-AUTRES.md.
+// Lecteur d'OpenCode et de Kilo CLI, qui en vient : base SQLite, fichiers JSON des versions d'avant 2026. Voir docs/COUVERTURE-AUTRES.md.
 import { readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { projectOf } from './claude-code.js';
 import { folders, gaps, listFiles, modelOf, num, oneLine, openBase, plural, providerOf, skippedBy } from './commun.js';
 
-export const id = 'opencode';
-export const agent = { label: 'OpenCode', provider: 'autre', url: 'https://opencode.ai/' };
-
 const MARGIN = 60_000; // une réponse est créée vide, puis complétée : les dernières lignes touchées sont relues
-
-// roots : { opencode: '~/.local/share/opencode', home }, ou directement le dossier de données
-function resolveRoots(roots) {
-  if (typeof roots === 'string') roots = { opencode: roots };
-  const home = roots?.home ?? homedir();
-  return { home, dir: roots?.opencode ?? join(process.env.XDG_DATA_HOME || join(home, '.local/share'), 'opencode') };
-}
 
 // --- Base SQLite --------------------------------------------------------------
 
-async function listBases(dir, closed) {
+async function listBases(dir, id, closed) {
   const out = [];
-  for (const f of await listFiles(dir, /^opencode(-[\w.-]+)?\.db$/, { deep: false, closed })) {
+  for (const f of await listFiles(dir, new RegExp(`^${id}(-[\\w.-]+)?\\.db$`), { deep: false, closed })) {
     const wal = await stat(`${f.path}-wal`).catch(() => null);
     out.push({ path: f.path, size: f.size + (wal?.size ?? 0), mtimeMs: Math.max(f.mtimeMs, wal?.mtimeMs ?? 0), wal: Boolean(wal?.size) });
   }
@@ -111,7 +101,7 @@ export function usageOf(t, { version, provider = '', model = '', v2 = false }) {
   return { input, cacheRead: read, cacheWrite5m: write, cacheWrite1h: 0, output, reasoning: Math.min(reasoning, output) };
 }
 
-function eventOf(m, sessions, home) {
+function eventOf(m, sessions, home, id, surface) {
   const provider = m.model?.providerID ?? m.providerID, name = m.model?.id ?? m.modelID ?? 'inconnu'; // une compaction ratée ne nomme pas son modèle
   const ts = num(m.time?.created) || num(m.created);
   // claude-agent fait tourner Claude Code, qui tient déjà ses propres journaux
@@ -125,70 +115,85 @@ function eventOf(m, sessions, home) {
   for (let i = 0; i < 20 && root.parent; i++) { sid = root.parent; root = sessions.get(sid) ?? {}; }
   const project = projectOf(s.directory, home);
   return {
-    id: `opencode:${m.id}`, ts, source: id, provider: providerOf(provider), surface: 'OpenCode', model: modelOf(name),
+    id: `${id}:${m.id}`, ts, source: id, provider: providerOf(provider), surface, model: modelOf(name),
     project: project.name, projectPath: project.path, sessionId: sid,
     sessionTitle: /^(New|Child) session - \d/.test(root.title ?? '') ? null : oneLine(root.title),
     kind: s.parent ? 'subagent' : 'main', ...usage, webSearches: 0, speed: 'standard', quality: 'measured',
   };
 }
 
-export async function* scan({ files = new Map(), roots, onProgress = () => {}, onSkip = () => {} } = {}) {
-  const { dir, home } = resolveRoots(roots);
-  const bases = await listBases(dir);
-  const changed = (f) => { const p = files.get(f.path); return !p || p.size !== f.size || p.mtimeMs !== f.mtimeMs; };
-  const todo = bases.filter(changed);
-  const legacy = (await listLegacy(dir, files, bases.length > 0)).filter(changed);
-  const total = [...todo, ...legacy].reduce((s, f) => s + f.size, 0);
-  let done = 0;
-  onProgress({ done, total });
-  const batch = (f, rows, sessions, carry) => {
-    onProgress({ done: done += f.size, total });
-    const { path, size, mtimeMs } = f;
-    // Jamais de reset : supprimer une session dans OpenCode n'annule pas les appels qu'elle a faits
-    return { file: { path, size, mtimeMs, offset: 0, carry }, reset: false, events: rows.map((m) => { try { return eventOf(m, sessions, home); } catch { return null; } }).filter(Boolean) };
-  };
-  for (const f of todo) {
-    let read;
-    try { read = readBase(f, files.get(f.path)); } catch { onSkip(); continue; } // en cours de migration, abîmée ou fermée : au prochain passage
-    // Lue comme figée alors qu'OpenCode vient d'y écrire : rien n'est retenu, elle sera relue
-    if (!f.wal && (await listBases(dir)).some((b) => b.path === f.path && (b.wal || b.mtimeMs !== f.mtimeMs))) continue;
-    yield batch(f, read.rows, read.sessions, read.cursor);
+// id : aussi le nom de son dossier dans ~/.local/share, et celui de sa base
+function reader({ id, label, url }) {
+  // roots : { [id]: dossier de données, home }, ou directement ce dossier
+  function resolveRoots(roots) {
+    if (typeof roots === 'string') roots = { [id]: roots };
+    const home = roots?.home ?? homedir();
+    return { home, dir: roots?.[id] ?? join(process.env.XDG_DATA_HOME || join(home, '.local/share'), id) };
   }
-  if (!legacy.length) return;
-  const sessions = await legacySessions(dir);
-  for (const f of legacy) {
-    const rows = (await Promise.all(f.list.map((x) => readJson(x.path)))).filter((m) => m?.role === 'assistant' && m.id);
-    yield batch(f, rows.map((m) => ({ ...m, sid: f.sid })), sessions, {});
-  }
-}
 
-export async function detect({ roots } = {}) {
-  const { dir } = resolveRoots(roots);
-  let sessions = 0, lastUsed = null;
-  for (const f of await listBases(dir)) {
-    let db;
-    try {
-      db = openBase(f.path);
-      const tables = tablesOf(db);
-      const rows = SESSIONS.filter((t) => tables.has(t)).map((t) => db.prepare(`SELECT count(*) n, max(time_updated) at FROM ${t} WHERE parent_id IS NULL`).get());
-      sessions += Math.max(0, ...rows.map((r) => r.n)); // la version 2 garde une copie des sessions de la version 1
-      for (const r of rows) if (r.at) lastUsed = Math.max(lastUsed ?? 0, r.at);
-    } catch { /* illisible pour l'instant */ } finally { db?.close(); }
-  }
-  if (!sessions) {
-    for (const sid of await folders(join(dir, 'storage/message'))) {
-      const s = await stat(join(dir, 'storage/message', sid)).catch(() => null);
-      if (s) { sessions++; lastUsed = Math.max(lastUsed ?? 0, Math.round(s.mtimeMs)); }
+  async function* scan({ files = new Map(), roots, onProgress = () => {}, onSkip = () => {} } = {}) {
+    const { dir, home } = resolveRoots(roots);
+    const bases = await listBases(dir, id);
+    const changed = (f) => { const p = files.get(f.path); return !p || p.size !== f.size || p.mtimeMs !== f.mtimeMs; };
+    const todo = bases.filter(changed);
+    const legacy = (await listLegacy(dir, files, bases.length > 0)).filter(changed);
+    const total = [...todo, ...legacy].reduce((s, f) => s + f.size, 0);
+    let done = 0;
+    onProgress({ done, total });
+    const batch = (f, rows, sessions, carry) => {
+      onProgress({ done: done += f.size, total });
+      const { path, size, mtimeMs } = f;
+      // Jamais de reset : supprimer une session dans OpenCode n'annule pas les appels qu'elle a faits
+      return { file: { path, size, mtimeMs, offset: 0, carry }, reset: false, events: rows.map((m) => { try { return eventOf(m, sessions, home, id, label); } catch { return null; } }).filter(Boolean) };
+    };
+    for (const f of todo) {
+      let read;
+      try { read = readBase(f, files.get(f.path)); } catch { onSkip(); continue; } // en cours de migration, abîmée ou fermée : au prochain passage
+      // Lue comme figée alors qu'OpenCode vient d'y écrire : rien n'est retenu, elle sera relue
+      if (!f.wal && (await listBases(dir, id)).some((b) => b.path === f.path && (b.wal || b.mtimeMs !== f.mtimeMs))) continue;
+      yield batch(f, read.rows, read.sessions, read.cursor);
+    }
+    if (!legacy.length) return;
+    const sessions = await legacySessions(dir);
+    for (const f of legacy) {
+      const rows = (await Promise.all(f.list.map((x) => readJson(x.path)))).filter((m) => m?.role === 'assistant' && m.id);
+      yield batch(f, rows.map((m) => ({ ...m, sid: f.sid })), sessions, {});
     }
   }
-  return { found: sessions > 0, sessions, lastUsed };
+
+  async function detect({ roots } = {}) {
+    const { dir } = resolveRoots(roots);
+    let sessions = 0, lastUsed = null;
+    for (const f of await listBases(dir, id)) {
+      let db;
+      try {
+        db = openBase(f.path);
+        const tables = tablesOf(db);
+        const rows = SESSIONS.filter((t) => tables.has(t)).map((t) => db.prepare(`SELECT count(*) n, max(time_updated) at FROM ${t} WHERE parent_id IS NULL`).get());
+        sessions += Math.max(0, ...rows.map((r) => r.n)); // la version 2 garde une copie des sessions de la version 1
+        for (const r of rows) if (r.at) lastUsed = Math.max(lastUsed ?? 0, r.at);
+      } catch { /* illisible pour l'instant */ } finally { db?.close(); }
+    }
+    if (!sessions) {
+      for (const sid of await folders(join(dir, 'storage/message'))) {
+        const s = await stat(join(dir, 'storage/message', sid)).catch(() => null);
+        if (s) { sessions++; lastUsed = Math.max(lastUsed ?? 0, Math.round(s.mtimeMs)); }
+      }
+    }
+    return { found: sessions > 0, sessions, lastUsed };
+  }
+
+  async function coverage({ roots, skipped = skippedBy(id) } = {}) {
+    const { sessions } = await detect({ roots }), { dir } = resolveRoots(roots), closed = new Set();
+    await listBases(dir, id, closed);
+    await listLegacy(dir, new Map(), false, closed);
+    const missing = gaps(skipped, closed);
+    return sessions || missing ? [{ id, label: `${label} sur ce Mac`, provider: 'autre', status: sessions ? 'measured' : 'uncovered', action: null,
+      detail: `${plural(sessions, 'session', 'sessions')}, tous fournisseurs confondus. Les titres écrits par un modèle ne sont pas comptés.${missing}` }] : [];
+  }
+
+  return { id, agent: { label, provider: 'autre', url }, detect, scan, coverage };
 }
 
-export async function coverage({ roots, skipped = skippedBy(id) } = {}) {
-  const { sessions } = await detect({ roots }), { dir } = resolveRoots(roots), closed = new Set();
-  await listBases(dir, closed);
-  await listLegacy(dir, new Map(), false, closed);
-  const missing = gaps(skipped, closed);
-  return sessions || missing ? [{ id: 'opencode', label: 'OpenCode sur ce Mac', provider: 'autre', status: sessions ? 'measured' : 'uncovered', action: null,
-    detail: `${plural(sessions, 'session', 'sessions')}, tous fournisseurs confondus. Les titres écrits par un modèle ne sont pas comptés.${missing}` }] : [];
-}
+export const opencode = reader({ id: 'opencode', label: 'OpenCode', url: 'https://opencode.ai/' });
+export const kilo = reader({ id: 'kilo', label: 'Kilo CLI', url: 'https://kilo.ai/' });

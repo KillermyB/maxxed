@@ -19,6 +19,7 @@ const { values: opt, positionals } = parseArgs({ allowPositionals: true, options
   fin: { type: 'string' }, neuf: { type: 'boolean' }, vide: { type: 'boolean' }, promethee: { type: 'boolean' }, fichiers: { type: 'boolean' },
 } });
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
+const WINDOWS = process.platform === 'win32';
 const root = resolve(positionals[0] ?? join(tmpdir(), 'maxxed-demo')), mark = join(root, '.maxxed-demo');
 const home = join(root, 'maison'), end = opt.fin ? Date.parse(opt.fin) : Math.floor(Date.now() / MIN) * MIN;
 if (!Number.isFinite(end)) throw new Error('--fin attend une date comme 2026-12-27T17:40.');
@@ -145,7 +146,7 @@ function claude() {
 
 // L'app Claude garde l'historique de son quota et, dans son cache web, la dernière réponse complète.
 function claudeQuota() {
-  const app = join(home, 'Library/Application Support/Claude'), org = '00000000-0000-4000-8000-000000000000', at = end - 2 * MIN;
+  const app = join(home, WINDOWS ? 'AppData/Roaming' : 'Library/Application Support', 'Claude'), org = '00000000-0000-4000-8000-000000000000', at = end - 2 * MIN;
   const [short, week] = [meter(quota.anthropic, 300, 2.4 * HOUR), meter(quota.anthropic, 10080, 2.6 * DAY)];
   const samples = [];
   for (let t = end - 9 * DAY; t <= at; t += 30 * MIN) samples.push({ t, org, u: { fh: short(t).used, sd: week(t).used } });
@@ -233,7 +234,7 @@ if (!opt.vide) { claude(); codex(); gemini(); opencode(); }
 console.log(`Journaux inventés dans ${home}`);
 
 if (!opt.fichiers) {
-  const app = fileURLToPath(new URL('..', import.meta.url)), data = join(home, 'Library/Application Support/Maxxed');
+  const app = fileURLToPath(new URL('..', import.meta.url)), data = join(home, WINDOWS ? 'AppData/Local' : 'Library/Application Support', 'Maxxed');
   const { openStore } = await import('../src/store.js');
   const store = openStore(join(data, 'data.db'));
   store.set('settings', opt.neuf || opt.vide ? { updates: false } : { updates: false, welcomed: true, displayCurrency: 'USD', fxRate: 1,
@@ -244,7 +245,7 @@ if (!opt.fichiers) {
   // GitHub et Promethee sont remplacés par une adresse où personne ne répond : la démo n'envoie rien dehors, même si on l'y invite.
   const nobody = 'http://127.0.0.1:9';
   const focus = opt.promethee && await (await import('./faux-promethee.mjs')).fakePromethee({ seed: opt.graine, days: Number(opt.jours), end });
-  const env = { HOME: home, PATH: '/usr/bin:/bin', TMPDIR: tmpdir(), LANG: process.env.LANG ?? 'fr_FR.UTF-8', TMT_DATA_DIR: data, TMT_PORT: opt.port, TMT_PARENT: '1', TMT_UPDATE_BASE: nobody, TMT_PROMETHEE: focus ? focus.url : nobody, ...(process.env.TZ && { TZ: process.env.TZ }) };
+  const env = { HOME: home, ...(WINDOWS ? { USERPROFILE: home, APPDATA: join(home, 'AppData/Roaming'), LOCALAPPDATA: join(home, 'AppData/Local'), SystemRoot: process.env.SystemRoot } : {}), PATH: '/usr/bin:/bin', TMPDIR: tmpdir(), LANG: process.env.LANG ?? 'fr_FR.UTF-8', TMT_DATA_DIR: data, TMT_PORT: opt.port, TMT_PARENT: '1', TMT_UPDATE_BASE: nobody, TMT_PROMETHEE: focus ? focus.url : nobody, ...(process.env.TZ && { TZ: process.env.TZ }) };
   const service = spawn(process.execPath, [join(app, 'src/server.js')], { cwd: root, env, stdio: ['pipe', 'pipe', 'inherit'] });
   service.stdout.pipe(process.stdout);
   service.on('exit', (code) => process.exit(code ?? 0));

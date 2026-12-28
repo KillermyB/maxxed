@@ -2,7 +2,7 @@
 import { h, fill, link } from './dom.js';
 import * as f from './format.js';
 import * as api from './api.js';
-import { mac, needsConsent, openConsent } from './mac.js';
+import { inWindows, mac, needsConsent, openConsent } from './mac.js';
 
 const CASES = 32, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const DOING = { recherche: 'Recherche de la dernière version', pose: 'Fichier vérifié. Maxxed se ferme et se rouvre tout seul.' };
@@ -110,6 +110,6 @@ export function macForm({ ctx }) {
     try { ctx.settings = await api.saveSettings({ menuBar: v }); await mac('barre'); say(v === 'quota' && !ctx.limits.length ? 'Aucun quota relevé pour l’instant : le coût du jour reste affiché.' : ''); } catch (e) { say(e.message ?? String(e), true); }
   } }), h('span', null, l))));
   mac().then(draw, () => {});
-  return h('div', { class: 'formulaire' }, h('div', { class: 'reglage-mac' }, h('p', null, 'Dans la barre des menus'), pick),
+  return h('div', { class: 'formulaire' }, !inWindows && h('div', { class: 'reglage-mac' }, h('p', null, 'Dans la barre des menus'), pick),
     h('label', { class: 'bascule' }, start, h('span', null, 'Ouvrir Maxxed avec le Mac')), h('p', { class: 'note' }, 'Il attend alors dans la barre des menus, sans ouvrir sa fenêtre. ⌃⌥T affiche le widget depuis n’importe quelle app.'), more, msg);
 }

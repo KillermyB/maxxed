@@ -4,7 +4,9 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { coverage, detect, scan, usageOf } from '../src/readers/opencode.js';
+import { kilo, opencode, usageOf } from '../src/readers/opencode.js';
+
+const { coverage, detect, scan } = opencode;
 
 const HOME = '/tmp/tmt-faux-home';
 const T0 = Date.parse('2026-05-04T08:00:00Z');
