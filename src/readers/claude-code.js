@@ -287,10 +287,10 @@ export async function* scan({ files = new Map(), roots, onProgress = () => {}, o
     yield { file: out.state, reset: wipe, events: out.events };
   }
 
-  const subsOf = Map.groupBy([...states.values()].filter((s) => s.carry.sub), (s) => s.carry.sid);
+  const subsOf = Map.groupBy([...states.values()].filter((s) => s.carry.sub && Array.isArray(s.carry.calls)), (s) => s.carry.sid);
   for (const s of states.values()) {
     const c = s.carry;
-    if (c.sub || !c.cs.length || c.v !== FORMAT) continue;
+    if (c.v !== FORMAT || c.sub || !c.cs.length) continue; // un journal effacé avant un changement de format n'a pas forcément ces champs
     const subs = [...new Set(c.cs.map((x) => x.sid ?? c.sid))].flatMap((sid) => subsOf.get(sid) ?? []).map((x) => x.carry);
     // Ce relevé vit dans carry : une analyse interrompue avant cette étape la refera au prochain passage.
     const last = c.hidden, calls = subs.reduce((k, x) => k + x.calls.length, 0);

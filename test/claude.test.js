@@ -281,6 +281,7 @@ test('journal copié sous un autre nom : les appels annexes comptent une fois, m
   assert.equal(m.rows().length, 5);
   for (const f of s.files.values()) delete f.carry.v;
   rmSync(gone);
+  for (const [path, carry] of [['p/vieux.jsonl', { sid: 'vieux' }], ['p/s1/subagents/agent-vieux.jsonl', { sid: 's1', sub: true }]]) s.files.set(join(s.projects, path), { path: join(s.projects, path), size: 1, mtimeMs: 1, offset: 1, carry }); // d'un format plus ancien encore
   assert.deepEqual(await m.pass(s), right);
   assert.equal((await s.run()).batches.length, 0);
 });
