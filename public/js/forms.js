@@ -2,6 +2,7 @@ import { h, fill, link } from './dom.js';
 import { changeTheme } from './gestes.js';
 import * as f from './format.js';
 import * as api from './api.js';
+import { mac } from './mac.js';
 import { SELLERS, present, providerFull, providerName } from './sources.js';
 
 const number = (s) => { const n = Number(String(s).replace(/[\s\u00a0\u202f'’]/g, '').replace(/,(?=\d{3}\b)/g, f.english ? '' : ',').replace(',', '.')); return String(s).trim() && Number.isFinite(n) && n >= 0 ? n : null; };
@@ -156,7 +157,7 @@ export function languageForm({ ctx }) {
   const msg = h('p', { class: 'message', role: 'status' }), now = ctx.settings.language ?? 'fr';
   const pick = async (language, input) => {
     delete msg.dataset.erreur; msg.textContent = '';
-    try { await api.saveSettings({ language }); location.reload(); }
+    try { await api.saveSettings({ language }); mac('barre').catch(() => {}); location.reload(); }
     catch (e) { box.querySelector(`[value=${now}]`).checked = true; msg.dataset.erreur = ''; msg.textContent = e.message; input.blur(); }
   };
   const box = h('div', { class: 'segment', role: 'radiogroup', 'aria-label': 'Langue de l’app' }, [['fr', 'Français'], ['en', 'English']].map(([v, l]) => h('label', { lang: v }, h('input', { type: 'radio', name: 'langue', value: v, checked: v === now, onchange: (e) => pick(v, e.target) }), h('span', null, l))));

@@ -432,6 +432,7 @@ namespace Maxxed
                 case "ouverture": Startup.Set(Yes("oui")); break;
                 case "reglages": Process.Start(new ProcessStartInfo("ms-settings:startupapps") { UseShellExecute = true }); break;
                 case "vu": updater.Missed = ""; break;
+                case "barre": Refresh(null); break;
             }
         }
         void Ask(string script)
