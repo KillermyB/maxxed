@@ -21,6 +21,8 @@ export default {
       haut: { cx: 540, cy: 1196, R: 372, rows: 11, size: 380, base: 530, cap: 62, small: 38, tag: 32, room: 936 },
     }[format];
     const P = (F.peak ??= peak(F.clock)), inner = L.R * 0.3, pitch = (L.R - inner) / L.rows, slot = TURN / 24, angle = (hr) => hr * slot - TURN / 4, unit = P.best.cost / L.rows;
+    // Sans le détail par outil, le cadran est d'une seule encre : une légende y nommerait des couleurs absentes.
+    const who = F.clock.some((c) => Object.keys(c.by).some(Boolean)) ? F.who : [];
     s.head(F.period, t);
 
     // Une case est un morceau d'anneau. L'écart entre deux rayons reste le même du centre au bord.
@@ -54,10 +56,10 @@ export default {
     if (format === 'carre') {
       // Dans le carré, le cadran prend le coin bas droit : le détail descend le long de la marge.
       const y = h - s.my - 100; lines.forEach((x, i) => x.split(', ').forEach((p, k) => s.text(p, s.mx, y1 + L.small * (2 + 1.5 * (i + (i && lines[0].includes(', ') ? 1 : 0) + k)), { size: L.small, color: C.sourd, part: seg(t, 0.7 + 0.15 * (i + k), 1.2 + 0.15 * (i + k)), max: 300 })));
-      F.who.slice(0, 5).forEach((x, i, all) => s.legend([{ name: x.name, color: s.ink[x.cls] }], s.mx, y - (all.length - 1 - i) * L.small * 1.5, t - 1 - i * 0.09, { size: L.small }));
+      who.slice(0, 5).forEach((x, i, all) => s.legend([{ name: x.name, color: s.ink[x.cls] }], s.mx, y - (all.length - 1 - i) * L.small * 1.5, t - 1 - i * 0.09, { size: L.small }));
     } else {
       lines.forEach((x, i) => s.text(x, s.mx, y1 + L.small * (1.8 + 1.45 * i), { size: L.small, color: C.sourd, part: seg(t, 0.7 + 0.15 * i, 1.2 + 0.15 * i), max: L.room }));
-      if (F.who.length > 1) s.legend(F.who.map((x) => ({ name: x.name, color: s.ink[x.cls] })), wide ? s.mx : w / 2, wide ? h - s.my - 72 : L.cy + L.R + L.tag * 3.2, t - 1, { size: wide ? 20 : 32, max: L.room, align: wide ? 'left' : 'center' });
+      if (who.length > 1) s.legend(who.map((x) => ({ name: x.name, color: s.ink[x.cls] })), wide ? s.mx : w / 2, wide ? h - s.my - 72 : L.cy + L.R + L.tag * 3.2, t - 1, { size: wide ? 20 : 32, max: L.room, align: wide ? 'left' : 'center' });
     }
     s.foot(t, Math.sin(Math.PI * clamp((t - born[P.best.hour] - 0.35) / 0.6)));
   },
