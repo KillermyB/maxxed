@@ -90,6 +90,7 @@ func barTitle() -> String { get(app, "AXExtrasMenuBar").map { $0 as! AXUIElement
 let before = version()
 launch(); check("ouverte par le Finder", attach(20) && until(20) { main() != nil }, before)
 check("page affichée", page("Partager", "AXButton", 30) != nil); wait(2); shot("maj-ouverture")
+if page("Le bilan de ta semaine", nil, 4) != nil { key(ESC, [], 1) }
 
 // Réglages du Mac
 key(43, .maskCommand, 1.5); check("⌘, ouvre les réglages", page("Sur ce Mac", "AXButton") != nil)

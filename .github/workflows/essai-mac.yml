@@ -44,7 +44,7 @@ jobs:
         if: always()
         run: |
           pkill -x Maxxed || true
-          (cd "$RUNNER_TEMP/serveur" && exec python3 -m http.server 4799 --bind 127.0.0.1 > /dev/null 2>&1) &
+          node outils/servir.mjs "$RUNNER_TEMP/serveur" 4799 &
           for d in .claude .codex .gemini .local; do [ -d "$RUNNER_TEMP/demo/maison/$d" ] && ditto "$RUNNER_TEMP/demo/maison/$d" "$HOME/$d"; done
           mkdir -p "$HOME/Library/Application Support/Maxxed"; ditto "$RUNNER_TEMP/demo/maison/Library/Application Support/Maxxed" "$HOME/Library/Application Support/Maxxed"
           mkdir -p "$RUNNER_TEMP/apps"; ditto build/Maxxed.app "$RUNNER_TEMP/apps/Maxxed.app"
