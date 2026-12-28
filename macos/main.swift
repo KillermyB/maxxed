@@ -314,7 +314,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
                  completionHandler: @escaping ([URL]?) -> Void) {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = p.allowsMultipleSelection
-        panel.begin { completionHandler($0 == .OK ? panel.urls : nil) }
+        panel.beginSheetModal(for: window) { completionHandler($0 == .OK ? panel.urls : nil) }
     }
     func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo,
                  completionHandler: @escaping (Bool) -> Void) {
@@ -322,7 +322,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         a.messageText = m
         a.addButton(withTitle: "OK")
         a.addButton(withTitle: "Annuler")
-        completionHandler(a.runModal() == .alertFirstButtonReturn)
+        a.beginSheetModal(for: window) { completionHandler($0 == .alertFirstButtonReturn) }
     }
     func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction,
                  windowFeatures: WKWindowFeatures) -> WKWebView? { openExternal(a.request.url); return nil }
@@ -342,7 +342,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
                   completionHandler: @escaping (URL?) -> Void) {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = name
-        panel.begin { answer in
+        // Accroché à la fenêtre : un clic à côté ne peut pas le faire passer derrière.
+        panel.beginSheetModal(for: window) { answer in
             guard answer == .OK, let url = panel.url else { return completionHandler(nil) }
             // WebKit refuse d'écrire sur un fichier existant ; le remplacement vient d'être confirmé dans le panneau.
             try? FileManager.default.removeItem(at: url)

@@ -68,7 +68,8 @@ export function openCloud({ onImported, onSee, seeLabel }) {
     h('button', { type: 'button', class: 'rond', 'aria-label': 'Fermer', onclick: () => d.close() }, h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: 'M6 6l12 12M18 6L6 18' }))),
     h('h2', { id: 'fiche-titre' }, 'Ajouter tes projets Claude du cloud'),
     h('p', { class: 'note' }, 'Un projet Claude tourne sur les serveurs d’Anthropic : rien n’en reste sur ton Mac, Maxxed ne peut donc pas le lire seul. Mais Claude affiche un rapport de ses tokens, à copier puis à coller ici.'), box);
-  // ⌘V marche partout dans la fenêtre, même sans avoir cliqué dans le cadre.
+  // ⌘V marche partout dans la fenêtre, même sans avoir cliqué dans le cadre. Safari ne l'annonce que si « beforepaste » est retenu.
+  body.addEventListener('beforepaste', (e) => { if (e.target !== $('rapport-fiche')) e.preventDefault(); });
   body.addEventListener('paste', (e) => {
     const area = $('rapport-fiche'), text = e.clipboardData?.getData('text/plain');
     if (e.target === area || !text) return;

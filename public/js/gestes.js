@@ -14,6 +14,8 @@ export function attachPresses() {
     addEventListener('pointerdown', () => { chosen = !!String(getSelection()).trim(); }, { capture: true, passive: true });
     addEventListener('contextmenu', (e) => { if (!chosen && !e.target.closest('input, textarea, code, pre')) e.preventDefault(); });
   }
+  const trial = h('div', { vars: { position: 'absolute', width: '50px', height: '50px', overflow: 'scroll', visibility: 'hidden' } });
+  document.body.append(trial); document.documentElement.toggleAttribute('data-barres', trial.offsetWidth > trial.clientWidth); trial.remove();
   const place = (e) => {
     const b = e.target.closest?.('.pilule');
     if (!b || b.contains(e.relatedTarget)) return;

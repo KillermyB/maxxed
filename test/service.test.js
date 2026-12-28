@@ -80,7 +80,7 @@ test('premier lancement : aucun agent, aucun journal, dossier de données absent
   for (const a of agents) assert.deepEqual([a.found, a.sessions, a.lastUsed, Object.keys(a).length, a.url.startsWith('https://')], [false, 0, null, 7, true], a.id);
   assert.deepEqual(await s.get('settings'), {
     subscriptions: [{ provider: 'anthropic', label: 'Claude', monthlyUsd: null }, { provider: 'openai', label: 'ChatGPT', monthlyUsd: null }, { provider: 'google', label: 'Gemini', monthlyUsd: null }],
-    displayCurrency: 'USD', fxRate: 1, welcomed: false, updates: true, profile: { name: '', avatar: null, stamp: null, portrait: false },
+    displayCurrency: 'USD', fxRate: 1, welcomed: false, updates: true, focusInvite: true, profile: { name: '', avatar: null, stamp: null, portrait: false },
   });
   assert.equal((await s.get('overview')).totals.cost, 0);
   assert.equal((await s.get('sessions')).total, 0);
@@ -103,7 +103,7 @@ test('réglages : une clé absente garde sa valeur, une valeur fausse est refus�
   assert.equal((await put({ profile: { name: '', avatar: null } })).profile.name, '');
   const before = await s.get('settings');
   for (const bad of [[], null, 'x', { subscriptions: {} }, { subscriptions: [{ provider: 'openai', monthlyUsd: -1 }] }, { subscriptions: [{ provider: 'openai', monthlyUsd: true }] },
-    { displayCurrency: 'BTC' }, { fxRate: 'abc' }, { welcomed: 'oui' }, { updates: 1 }, { profile: 'x' }, { profile: { name: 4 } }, { profile: { avatar: 'jeton:8' } },
+    { displayCurrency: 'BTC' }, { fxRate: 'abc' }, { welcomed: 'oui' }, { updates: 1 }, { focusInvite: 'non' }, { profile: 'x' }, { profile: { name: 4 } }, { profile: { avatar: 'jeton:8' } },
     { profile: { avatar: '../x' } }, { profile: { avatar: 'photo' } }, { profile: { avatar: 'portrait' } }]) assert.equal((await s.call('PUT', 'settings', bad)).status, 400, JSON.stringify(bad));
   assert.equal((await s.call('PUT', 'settings', { profile: { name: 'x'.repeat(2e5) } })).status, 413);
   assert.deepEqual(await s.get('settings'), before);
@@ -172,7 +172,7 @@ test('port pris, ancien dossier de données et réglages d’avant', async () =>
   const s = await start('ancien', { TMT_DATA_DIR: '' });
   assert.deepEqual(await s.get('settings'), {
     subscriptions: [{ provider: 'anthropic', label: 'Claude Max', monthlyUsd: 100 }, { provider: 'openai', label: 'ChatGPT', monthlyUsd: null }, { provider: 'google', label: 'Gemini', monthlyUsd: null }],
-    displayCurrency: 'CHF', fxRate: 0.8, welcomed: true, updates: true, profile: { name: '', avatar: 'portrait', stamp: null, portrait: true },
+    displayCurrency: 'CHF', fxRate: 0.8, welcomed: true, updates: true, focusInvite: true, profile: { name: '', avatar: 'portrait', stamp: null, portrait: true },
   });
   assert.ok(!existsSync(join(support, 'Maxxed')));
   for (let i = 0; existsSync(left) && i < 100; i++) await wait(10);
@@ -325,14 +325,16 @@ test('disque plein : l’app reste ouverte, démarre quand même et le dit', asy
     const full = /^Disque plein, .*\.$/;
     assert.match((await s.until('status', (x) => !x.scanning && x.error)).error, full);
     const put = await s.call('PUT', 'settings', { displayCurrency: 'CHF' });
-    assert.deepEqual([put.status, full.test(put.data.error), await calls(s)], [507, true, 1]);
+    // Un réglage pèse quelques octets : il trouve parfois sa place dans le journal déjà réservé par SQLite. Sinon, l'app dit pourquoi.
+    assert.ok(put.status === 200 || (put.status === 507 && full.test(put.data.error)), `${put.status} ${put.data.error}`);
+    assert.equal(await calls(s), 1);
     // La place revient : le suivi reprend sans relancer l'app.
     await vide();
     await s.call('POST', 'rescan');
     assert.equal((await s.until('status', (x) => !x.scanning)).error, null);
     assert.equal(await calls(s), 3001);
     await stop(s);
-    await journal(join(dir, 'plein'), 'S3', ['m3']);
+    await journal(join(dir, 'plein'), 'S3', Array.from({ length: 3000 }, (_, i) => `p${i}`));
     plein();
     s = await open();
     assert.match((await s.get('status')).error, full);
@@ -340,7 +342,7 @@ test('disque plein : l’app reste ouverte, démarre quand même et le dit', asy
     await stop(s);
     await vide();
     s = await open();
-    assert.deepEqual([(await s.until('status', (x) => !x.scanning)).error, await calls(s)], [null, 3002]);
+    assert.deepEqual([(await s.until('status', (x) => !x.scanning)).error, await calls(s)], [null, 6001]);
     assert.deepEqual((await readdir(env.TMT_DATA_DIR)).filter((n) => n.includes('abimee')), []);
   } finally {
     clearInterval(again);

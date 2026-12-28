@@ -72,6 +72,8 @@ Anthropic ne publie pas le format de `conversations.json`. Les champs viennent d
 
 ## Rapports d'usage collés
 
+Où le trouver : le projet, sa roue dentée, puis Usage ([aide officielle](https://code.claude.com/docs/en/claude-projects#project-settings-reference)). L'app guide pas à pas (`public/js/nuage.js`).
+
 Le rapport d'un projet donne, par fil, les tokens d'entrée, de sortie, de cache lu et de cache écrit, arrondis, avec la seule famille du modèle. C'est un cumul à une date.
 
 - **Prix** : version actuelle de chaque famille. Cache écrit au tarif 1 h, celui des conversations principales de Claude Code ; au tarif 5 min, on obtient la borne basse affichée.

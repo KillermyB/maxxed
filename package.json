@@ -1,6 +1,6 @@
 {
   "name": "maxxed",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "private": true,
   "type": "module",
   "description": "Compte les tokens de tes agents de code et les compare, au tarif API, au prix de tes abonnements",

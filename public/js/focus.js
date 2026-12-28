@@ -1,22 +1,19 @@
-// Prométhée, facultatif : ce que coûte une heure de focus, le coût de chaque session, et la liaison dans les réglages.
-import { h, fill, link, safeUrl, onWidth, showTip, hideTip, watched, $ } from './dom.js';
+// Prométhée, facultatif : ce que coûte une heure de focus et le coût de chaque session. La liaison elle-même est dans liaison.js.
+import { h, fill, onWidth, showTip, hideTip, $ } from './dom.js';
 import { climb, letters } from './gestes.js';
 import * as f from './format.js';
 import * as api from './api.js';
 import { state, set, range, filters, hasFilter, periodName } from './state.js';
 import { bins, cell, niceStep } from './charts.js';
+import { inviteTile, linked, reading } from './liaison.js';
 import { sourceClass } from './sources.js';
-import { caption, tile, empty } from './views.js';
+import { tile, empty } from './views.js';
 
 const FEW = 300; // sous cinq minutes de focus, un coût par heure ne veut rien dire
 const hours = (s) => (s < 172800 ? f.duration(s * 1000).replace(/\u00a000$/, '') : `${f.int(s / 3600)}\u00a0h`);
 const hourly = (usd) => (usd > 0 && f.fromUsd(usd) < 0.01 ? f.cost(usd) : f.axisCost(usd));
 const perHour = (usd) => hourly(usd) + '/h';
 const button = (label, onclick, cls = '', props) => h('button', { type: 'button', class: 'pilule' + cls, onclick, ...props }, label);
-
-/** Reliée, ou expirée avec des sessions déjà lues : elles restent affichées. */
-export const linked = (p) => !!p && (p.status === 'on' || p.sessions > 0);
-const reading = (p) => p.status === 'on' && !p.lastSync && !p.error;
 
 /* Aperçu */
 
@@ -102,9 +99,9 @@ export const focusLine = (focus) => focus && ((b) => {
 });
 
 let arriving = false;
-export function focusTile({ focus, main }, ctx) {
+export function focusTile({ focus }, ctx) {
   const p = ctx.promethee;
-  if (!linked(p)) return null;
+  if (!linked(p)) return inviteTile(ctx);
   const big = (value, unit, ...text) => h('div', { class: `mot focus-prix${value.includes(',') ? ' decimale' : ''}` }, h('span', { class: 'mot-valeur' }, h('span', null, letters('focus', value), unit && h('small', null, '\u00a0' + unit))), h('span', { class: 'mot-texte' }, text));
   const late = p.status !== 'on' && h('p', { class: 'note' }, `Connexion à Prométhée expirée${p.lastSync ? ` : rien de neuf depuis le ${f.stamp(p.lastSync)}` : ''}. `, h('button', { type: 'button', class: 'lien', onclick: () => ctx.goto('reglages', 'promethee') }, 'Relier de nouveau'));
   if (!focus) return tile('large focus', 'Focus', 'Avec Prométhée', null, h('p', { class: 'phrase' }, 'Tes sessions de focus n’ont pas pu être lues.'));
@@ -182,80 +179,4 @@ export function renderFocusSessions(host, ctx) {
   arriving = false;
   load();
   return { refresh: load, sync: () => { sort.querySelector(`[value=${state.tri}]`).checked = true; load(); } };
-}
-
-/* Liaison */
-
-let page = null, timer, box = null, known = null, follower = null;
-const signature = (p) => p && (reading(p) ? 'lecture' : [linked(p), p.status === 'expire', p.sessions].join());
-const waiting = (p) => p && (p.status === 'attente' || reading(p));
-
-/** Suit la liaison tant qu'elle existe ; rien n'est demandé si Prométhée n'est pas relié. onChange : des sessions sont arrivées ou parties. */
-export function followPromethee(ctx, onChange) {
-  const first = !follower, wake = () => { if (!document.hidden && waiting(ctx.promethee)) look(); };
-  follower = { ctx, onChange }; known = signature(ctx.promethee);
-  if (first) { document.addEventListener('visibilitychange', wake); addEventListener('focus', wake); }
-  plan();
-}
-function plan() {
-  clearTimeout(timer);
-  const p = follower?.ctx.promethee;
-  if (p && p.status !== 'off') timer = setTimeout(() => (watched() || waiting(p) ? look() : plan()), waiting(p) ? 2000 : 30000);
-}
-async function look() {
-  clearTimeout(timer);
-  const { ctx, onChange } = follower;
-  try { ctx.promethee = await api.promethee(); } catch { return plan(); }
-  if (ctx.promethee.status !== 'attente') page = null;
-  if (box?.isConnected) drawLink(ctx);
-  // Une bulle ouverte est en train d'être lue : le redessin attend le tour suivant.
-  if (signature(ctx.promethee) !== known && !document.querySelector('.bulle:not([hidden])')) { known = signature(ctx.promethee); onChange(); }
-  plan();
-}
-
-export function prometheeTile(ctx) {
-  box = h('section', { class: 'tuile large', id: 'promethee' });
-  drawLink(ctx);
-  return box;
-}
-
-const reads = 'Maxxed lit tes sessions de focus (tâche, horaires, durée) et les garde sur ce Mac. Il n’écrit rien dans Prométhée, sauf un bilan dans ta note du jour si tu l’actives.';
-const when = (ms) => (f.iso(new Date(ms)) === f.iso(new Date()) ? `à ${f.clock(ms)}` : `le ${f.stamp(ms)}`);
-function drawLink(ctx, trouble = null) {
-  const p = ctx.promethee ?? { status: 'off', sessions: 0 }, msg = h('p', { class: 'message', role: 'status' });
-  const wrong = trouble ?? (p.status === 'expire' ? null : p.error);
-  if (wrong) { msg.dataset.erreur = ''; msg.textContent = wrong; }
-  // Chaque action se termine par une relecture de l'état : l'écran ne montre que ce que le service confirme.
-  // Le bouton n'est pas désactivé pendant l'attente : il perdrait le focus du clavier.
-  let busy = false;
-  const act = (fn) => async () => {
-    if (busy) return;
-    busy = true; box.setAttribute('aria-busy', 'true');
-    try { await fn(); await look(); } catch (err) { drawLink(ctx, err.message); }
-    busy = false; box.removeAttribute('aria-busy');
-    if (box.isConnected && document.activeElement === document.body) box.querySelector('button')?.focus({ preventScroll: true });
-  };
-  const connect = act(async () => { page = safeUrl((await api.connectPromethee()).url); if (page) window.open(page, '_blank', 'noopener'); });
-  const sync = act(() => api.syncPromethee());
-  const cut = act(async () => { if (confirm(`Délier Prométhée ? ${p.sessions > 0 ? `Les ${f.int(p.sessions)} sessions gardées sur ce Mac sont effacées. ` : ''}Rien ne change dans Prométhée.`)) await api.unlinkPromethee(); });
-  const line = (mark, title, text, ...actions) => h('div', { class: 'liaison' }, h('i', { class: 'temoin ' + mark }), h('div', null, h('b', null, title), h('p', null, text)), h('div', { class: 'actions' }, actions));
-  const bye = () => button('Délier', cut, ' discrete', { 'data-fk': 'delier' });
-
-  const body = p.status === 'attente' ? [
-    line('attend', 'En attente de ta connexion', 'Connecte-toi à Prométhée dans ton navigateur, puis reviens ici : la suite se fait toute seule. La demande tient 10 minutes.',
-      page && link(page, 'Ouvrir la page', 'pilule discrete'), button('Recommencer', connect, ' discrete', { 'data-fk': 'relier' })), msg,
-  ] : p.status === 'on' ? [
-    line('measured', reading(p) ? 'Relié, première lecture en cours' : `Relié${p.since ? ` depuis le ${f.dayYear(f.iso(new Date(p.since)))}` : ''}`, reading(p) ? 'Tes anciennes sessions arrivent, ça peut prendre une minute.' : `${f.plural(p.sessions, 'session gardée', 'sessions gardées')} sur ce Mac${p.lastSync ? `, dernière lecture ${when(p.lastSync)}` : ''}.`,
-      !reading(p) && button('Relire', sync, ' discrete', { 'data-fk': 'relire' }), bye()), msg,
-    h('div', { class: 'bilan-choix' }, h('label', { class: 'bascule' }, h('input', { type: 'checkbox', role: 'switch', checked: !!p.note, 'data-fk': 'bilan', 'aria-describedby': 'bilan-aide', onchange: act(() => api.saveNote(!p.note)) }), h('span', null, 'Ajouter un bilan à ma note du jour')),
-      h('p', { class: 'note', id: 'bilan-aide' }, 'Une ligne par jour, pour la veille, dans Prométhée. Rien les jours sans focus.')),
-    h('figure', { class: 'bilan' }, h('figcaption', null, p.apercu ? 'Texte exact, si la journée s’arrêtait maintenant :' : 'Pas encore de focus aujourd’hui. Par exemple :'),
-      h('blockquote', null, p.apercu ?? `Maxxed : 3 h 10 de focus, ${f.cost(142)} de tokens pendant ce temps (${perHour(142 / (190 / 60))}), ${f.cost(180)} sur la journée.`)),
-    p.lastNote && h('p', { class: 'note' }, `Dernier bilan ajouté à la note du ${f.dayYear(p.lastNote.slice(0, 10))}.`), h('p', { class: 'note' }, reads),
-  ] : p.status === 'expire' ? [
-    line('estimated', 'Connexion expirée', p.sessions > 0 ? `Tes ${f.int(p.sessions)} sessions déjà lues restent affichées, mais plus rien n’arrive.` : 'Relie Prométhée de nouveau pour lire tes sessions.', button('Relier de nouveau', connect, ' pleine', { 'data-fk': 'relier' }), bye()), msg,
-  ] : [
-    h('div', { class: 'analyse' }, h('p', null, 'Relie Prométhée pour voir ce que te coûte une heure de focus. ', reads), button('Relier', connect, '', { 'data-fk': 'relier' })), msg,
-  ];
-  fill(box, h('div', { class: 'plaque promethee' }, body), caption('Prométhée', p.status === 'off' ? 'Facultatif' : 'Ton temps de focus'));
 }

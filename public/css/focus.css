@@ -26,8 +26,8 @@
 /* Liaison */
 .promethee { display: grid; gap: 18px; }
 .promethee .message:empty { display: none; }
-#promethee[aria-busy] .actions { opacity: .5; }
-.promethee .analyse { flex-wrap: nowrap; } .promethee .analyse p { max-width: 64ch; text-wrap: pretty; } .promethee .pilule { flex: none; }
+.promethee[aria-busy] .actions { opacity: .5; }
+.promethee .pilule { flex: none; }
 .liaison { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; }
 .liaison b { font-size: 15px; } .liaison p { max-width: 52ch; color: var(--sourdine); text-wrap: pretty; }
 .liaison .actions { gap: 6px; }
@@ -38,9 +38,49 @@
 .bilan figcaption { color: var(--sourdine); font-size: 13px; }
 .bilan blockquote { margin: 8px 0 0; padding: 12px 16px; border-radius: 4px; background: var(--puce); overflow-wrap: anywhere; }
 
+/* Le bouton avec le logo de Prométhée, et la proposition dans l'aperçu */
+.flamme { width: 18px; height: 18px; flex: none; fill: currentColor; stroke: none; }
+.pilule:has(> .flamme) { gap: 9px; padding-left: 14px; }
+.avec-logo { display: inline-flex; align-items: center; gap: 7px; } .avec-logo .flamme { width: 14px; height: 14px; }
+.visite-logo { display: grid; place-items: center; width: 52px; height: 52px; flex: none; border-radius: 14px; background: #171714; color: #f2f0e9; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .09); }
+.visite-logo .flamme { width: 32px; height: 32px; }
+.invite-corps { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px 18px; }
+.invite-corps b { font-size: 15px; font-weight: 500; } .invite-corps p { max-width: 58ch; color: var(--sourdine); text-wrap: pretty; }
+.invite-corps .actions { gap: 6px; }
+
+/* La visite */
+.fiche .visite-tete .note { margin-top: 2px; }
+.visite-tete { display: flex; align-items: center; gap: 16px; padding-right: 48px; }
+.fiche .visite-tete h2 { margin: 0; font-size: 20px; }
+.visite-scenes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 16px; margin: 24px 0 0; padding: 0; list-style: none; }
+.visite-scenes > li { display: grid; grid-template-rows: auto auto 1fr; gap: 3px; min-width: 0; }
+.visite-scenes > li > b { font-size: 15px; font-weight: 500; } .visite-scenes > li > p { color: var(--sourdine); font-size: 13px; text-wrap: pretty; }
+.visite-scene { display: grid; align-content: space-between; gap: 12px; height: 188px; margin-bottom: 11px; padding: 18px; overflow: hidden; border-radius: 12px; background: var(--puce); }
+.visite-prix { font-size: 40px; font-weight: 600; letter-spacing: -.05em; line-height: 1; } .visite-prix small { color: var(--sourdine); font-size: 20px; letter-spacing: -.02em; }
+.visite-cases { display: block; width: 100%; height: auto; } .visite-cases .eteinte { fill: var(--puce-forte); }
+.visite-sessions { display: grid; align-content: center; height: 100%; margin: 0; padding: 0; list-style: none; }
+.visite-sessions li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; padding: 8px 0; } .visite-sessions li + li { border-top: 1px solid var(--puce-forte); }
+.visite-sessions b { overflow: hidden; font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; } .visite-sessions small { color: var(--sourdine); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; } .visite-sessions small:last-child { text-align: right; }
+.visite-scene:has(.visite-note) { align-content: center; }
+.visite-note { padding: 14px 16px; border-radius: 10px; background: var(--fond); } .visite-note small { color: var(--sourdine); font-size: 12px; } .visite-note p { margin-top: 5px; font-size: 13px; line-height: 1.5; }
+.visite-exemple { margin-top: 12px; color: var(--sourdine); font-size: 12px; }
+.visite-suite { margin-top: 20px; padding-top: 22px; border-top: 1px solid var(--filet); }
+.visite-guide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 40px; } .visite-guide .pas { gap: 14px; } .visite-guide .ensuite { margin: 0; padding: 0; border: 0; align-content: start; }
+.fiche .visite-suite .actions { margin-top: 0; } .fiche .visite-suite > .actions { display: flex; gap: 8px; }
+.joue .visite-cases .temps { animation: case 260ms var(--sortie) var(--d) backwards; }
+.joue .visite-prix, .joue .visite-sessions li { animation: pose 420ms var(--sortie) var(--d, 420ms) backwards; }
+.joue .visite-note span { animation: mot 160ms linear var(--d) backwards; }
+@keyframes case { from { opacity: 0; transform: translateY(5px); } }
+@keyframes mot { from { opacity: 0; } }
+
 @media (max-width: 720px) {
   .focus-prix .mot-valeur { font-size: 48px; }
   .liaison { grid-template-columns: auto minmax(0, 1fr); }
   .liaison .actions { grid-column: 2; margin-top: 6px; }
-  .promethee .analyse { flex-wrap: wrap; }
+  .visite-scenes { grid-template-columns: minmax(0, 1fr); }
+  .visite-scenes > li { grid-template-columns: minmax(0, 220px) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 3px 18px; }
+  .visite-scenes .visite-scene { grid-row: 1 / 3; height: 178px; margin: 0; padding: 12px 14px; } .visite-scenes > li > b { align-self: end; }
+  .visite-guide { grid-template-columns: minmax(0, 1fr); }
+  .invite-corps { grid-template-columns: auto minmax(0, 1fr); }
+  .invite-corps .actions { grid-column: 1 / -1; }
 }
