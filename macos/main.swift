@@ -549,14 +549,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     /// D'abord dans un dossier provisoire, où WebKit peut toujours écrire : le panneau vient ensuite, et s'il manque le fichier est déjà là.
     func download(_ d: WKDownload, decideDestinationUsing r: URLResponse, suggestedFilename name: String,
                   completionHandler: @escaping (URL?) -> Void) {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("maxxed-\(UUID().uuidString)"), file = folder.appendingPathComponent((name as NSString).lastPathComponent)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString)/Maxxed"), file = folder.appendingPathComponent((name as NSString).lastPathComponent)
         guard (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)) != nil else { completionHandler(nil); return unsaved() }
         written[ObjectIdentifier(d)] = file
         completionHandler(file)
     }
     func downloadDidFinish(_ d: WKDownload) { if let file = written.removeValue(forKey: ObjectIdentifier(d)) { place(file) } }
     func download(_ d: WKDownload, didFailWithError e: Error, resumeData: Data?) {
-        if let file = written.removeValue(forKey: ObjectIdentifier(d)) { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()); unsaved() }
+        if let file = written.removeValue(forKey: ObjectIdentifier(d)) { try? FileManager.default.removeItem(at: file.deletingLastPathComponent().deletingLastPathComponent()); unsaved() }
     }
     private func unsaved() {
         let a = NSAlert()
@@ -566,7 +566,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     }
     /// L'emplacement est choisi par la personne, accroché à la fenêtre : un clic à côté ne peut pas le faire passer derrière.
     private func place(_ file: URL) {
-        let files = FileManager.default, folder = file.deletingLastPathComponent()
+        let files = FileManager.default, folder = file.deletingLastPathComponent().deletingLastPathComponent()
         var at = file, answered = false
         func move(to url: URL) -> Bool {
             if url.standardizedFileURL == at.standardizedFileURL { return true }
