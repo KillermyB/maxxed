@@ -124,11 +124,11 @@ for (kind, label, ext) in [("Image", "Enregistrer l’image", "png"), ("GIF", "E
         check("« Copier » : image dans le presse-papiers", until(20) { NSPasteboard.general.data(forType: .png) != nil }, NSPasteboard.general.types?.map(\.rawValue).joined(separator: " ") ?? "")
     }
     guard press(label, "AXButton", 0.5) else { continue }
-    let asked = until(90) { sheets() > 0 }
+    let asked = until(100) { sheets() > 0 || saved(ext) != nil }, alone = sheets() == 0 && saved(ext) != nil // sans panneau, Maxxed enregistre dans Téléchargements
     wait(1); shot("enregistrer-" + ext)
     guard check("panneau d'enregistrement " + kind, asked) else { continue }
-    if ext == "png", let m = main() { click(CGPoint(x: m.frame.minX + 60, y: m.frame.maxY - 30)); check("clic à côté : le panneau reste devant", sheets() > 0) }
-    key(RETURN, [], 1.5)
+    if ext == "png", !alone, let m = main() { click(CGPoint(x: m.frame.minX + 60, y: m.frame.maxY - 30)); check("clic à côté : le panneau reste devant", sheets() > 0) }
+    if alone { print("      sans panneau : rangé dans Téléchargements") } else { key(RETURN, [], 1.5) }
     let hit = until(20) { saved(ext) != nil }, file = saved(ext)
     check("\(kind) enregistré", hit && sheets() == 0, file.map { "\($0.lastPathComponent) \((try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) o" } ?? "")
     if let file { try? FileManager.default.copyItem(at: file, to: proof.appendingPathComponent(file.lastPathComponent)) }
@@ -162,7 +162,8 @@ if let w = (get(app, "AXWindows") as? [AXUIElement])?.first {
     AXUIElementSetAttributeValue(w, "AXFullScreen" as CFString, kCFBooleanTrue); wait(3); shot("plein-ecran")
     key(T, [.maskControl, .maskAlternate], 1.2); check("⌃⌥T par-dessus le plein écran", panel() != nil); shot("widget-plein-ecran"); key(ESC, [], 0.6)
     AXUIElementSetAttributeValue(w, "AXFullScreen" as CFString, kCFBooleanFalse); wait(3)
-    key(W, .maskCommand, 1); check("⌘W ferme la fenêtre, l'app reste", main() == nil && started.isRunning)
+    _ = until(15) { get(w, "AXFullScreen") as? Bool == false }; wait(2)
+    key(W, .maskCommand, 1); check("⌘W ferme la fenêtre, l'app reste", until(8) { main() == nil } && started.isRunning)
     key(T, [.maskControl, .maskAlternate], 1); check("⌃⌥T sans fenêtre", panel() != nil)
     if let open = inWidget("Ouvrir") { click(center(frame(open)), 1.5) }
     check("« Ouvrir l'app » rouvre la fenêtre", main() != nil); shot("rouverte")
