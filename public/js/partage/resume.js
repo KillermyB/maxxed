@@ -23,7 +23,7 @@ export default {
     const k = columns(s, F, { x: s.mx, y: L.y, w: w - 2 * s.mx, h: L.high, rows: L.rows, max: L.max, t, bw: 60, level: (i, n, goal) => goal * spring(t - 0.08 - (0.3 * i) / n) + (goal && goal < L.rows - 2 ? 2 * Math.sin(Math.PI * seg(t, 1.7 + (0.6 * i) / n, 2.2 + (0.6 * i) / n)) : 0) });
     const small = L.font * 0.86, under = L.y + L.high + small * 1.5;
     ruler(s, F, k, under, small, out(seg(t, 0.4, 0.8)), [0]);
-    s.legend(F.who.map((x) => ({ name: x.name, color: s.ink[x.cls] })), k.at(0) + (k.dated - s.mx) / 2, under, t - 0.6, { size: small, align: 'center' });
+    s.legend(F.who.map((x) => ({ name: x.name, color: s.ink[x.cls] })), k.at(0) + (k.dated - s.mx) / 2, under, t - 0.6, { size: small, align: 'center', max: k.dated - s.mx - small * 12 });
 
     const gap = wide ? 64 : 56, two = format !== 'haut', cw = two ? (w - 2 * s.mx - gap) / 2 : w - 2 * s.mx;
     const list = (title, items, x, y, from) => {

@@ -30,7 +30,7 @@ export default {
   id: 'constellation', theme: 'promethee', palette: DA, name: 'Constellation', pitch: 'Mes journées, reliées comme des étoiles', length: 8, ready: 3.8,
   says: (F) => `${f.int(F.rhythm.active)} ${many[F.rhythm.unit]}`,
   draw(s, F, t) {
-    const { w, h, wide, format, g } = s, L = LAYOUT[format], e = wide ? 1 : 1.45, beat = F.rhythm, k = seg(t, -0.15, 1.6);
+    const { w, h, wide, format, g } = s, L = s.place && wide ? { ...LAYOUT.large, y: 632, size: 80 } : LAYOUT[format], e = wide ? 1 : 1.45, beat = F.rhythm, k = seg(t, -0.15, 1.6);
     sky(s, 'constellation', CIEL.map(([p, ...c]) => [p * (L.land / h), ...c]).concat([[1, 4, 5, 10]]));
     trace(g, country(s, 'constellation', { land: L.land, far: wide ? 90 : 150, clouds: wide ? 5 : 4, stars: 130, seed: 90, ridge: '#12121f', free: [[0, L.a - L.tag * 2, w, L.z - L.a + L.tag * 4]] }), k);
     trace(g, soil(s, 'constellation', { top: L.land + 14, bottom: h, n: wide ? 60 : 72, seed: 61, free: [[w / 2 - 330 * e, L.y - L.size * 1.5, 660 * e, h]] }), k);

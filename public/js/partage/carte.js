@@ -50,7 +50,7 @@ const swell = (t, a, z) => (1 - Math.cos(2 * Math.PI * seg(t, a, z))) / 2;
 
 /** Ce que la semaine met sur sa carte. Plus le rang est haut, plus elle est rare : son bord, sa trame et ses reflets. */
 function print(s, F) {
-  const W = F.week, all = [...W.days, ...(W.apart > 0 ? [{ by: { [CLOUD]: { cost: W.apart } }, cost: W.apart }] : [])], L = LAYOUT[s.format].card, R = rank(F), Z = rose(s.format, all.length), w = L.w / L.u, h = L.h / L.u;
+  const W = F.week, all = [...W.days, ...(W.apart > 0 ? [{ by: { [CLOUD]: { cost: W.apart } }, cost: W.apart }] : [])], L = s.place && s.wide ? { ...LAYOUT.large.card, y: 58 } : LAYOUT[s.format].card, R = rank(F), Z = rose(s.format, all.length), w = L.w / L.u, h = L.h / L.u;
   const rare = [2, 2.7, 3.6, 4.6, 5.6].filter((x) => R.reach >= x).length, ink = s.light ? inks(false, Object.keys(s.ink)) : s.ink, at = W.best ? W.days.indexOf(W.best) : -1;
   const unit = Math.max(...all.map((d) => d.cost), 1e-9) / Z.most, lit = {};
   all.forEach((d, i) => { for (const [key, a, z] of cells(d.by, 'cost', unit)) Z.petals[i].slice(a, z).forEach((c) => (lit[sourceClass(key)] ??= []).push({ ...c, from: HIT - 0.38 + i * 0.06 + c.ring * 0.035 + c.mid * 0.012 })); });

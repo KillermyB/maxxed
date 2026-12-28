@@ -2,6 +2,7 @@
 import { h } from '../dom.js';
 import { dessineAvatar } from '../avatar.js';
 import { CARREAUX, PEAK } from '../logo.js';
+import { zones } from './habillage.js';
 
 export const TAILLES = { large: [1280, 720], carre: [1080, 1080], haut: [1080, 1920] };
 export const PIC = '#d0ff41', SUR_PIC = '#171714', LIEN = 'maxxed-app.vercel.app';
@@ -54,13 +55,15 @@ function measure(g, s, font, tight) {
 /** La police des cartes Promethee, à côté de celles de l'app. */
 const POLICES = { titre: '"DM Sans"' };
 
-export function toile({ format, light, ink, avatar, name, palette }) {
+/** place : l'image sera postée sur Promethee, on lui laisse ses trois zones (habillage.js). */
+export function toile({ format, light, ink, avatar, name, palette, place = false }) {
   const [w, hh] = TAILLES[format], C = palette ?? (light ? JOUR : NUIT), wide = format === 'large', mx = wide ? 56 : 72, my = { large: 44, carre: 64, haut: 132 }[format];
+  const Z = zones(w, hh), lead = Math.round(Z.bandeau.x + Z.bandeau.w + (wide ? 22 : 30)), line = Z.rapport.y + Z.rapport.h / 2;
   const layers = new Map();
   let g;
   const face = (size, weight, mono, font) => `${weight} ${size}px ${font ? `${POLICES[font]}, Arial, sans-serif` : mono ? '"Geist Mono", ui-monospace, monospace' : 'Geist, Arial, sans-serif'}`;
   const s = {
-    w, h: hh, C, ink, format, wide, light, mx, my, named: !!(avatar || name), avatar, name, use(ctx, k) { g = s.g = ctx; s.k = k; },
+    w, h: hh, C, ink, format, wide, light, mx, my, place, Z, lead, line, named: !!(avatar || name), avatar, name, use(ctx, k) { g = s.g = ctx; s.k = k; },
     box(x, y, bw, bh, r, color) { if (!(bw > 0 && bh > 0)) return; g.fillStyle = color; g.beginPath(); g.roundRect(x, y, bw, bh, Math.min(r, bw / 2, bh / 2)); g.fill(); },
     /** Beaucoup de cellules d'une même couleur, en un seul remplissage. */
     cells(color, list, r) { if (!list.length) return; g.fillStyle = color; g.beginPath(); for (const [x, y, bw, bh] of list) if (r > 1.2) g.roundRect(x, y, bw, bh, Math.min(r, bw / 2, bh / 2)); else g.rect(x, y, bw, bh); g.fill(); },
@@ -149,25 +152,26 @@ export function toile({ format, light, ink, avatar, name, palette }) {
       }
       return ww;
     },
-    /** Haut : qui, et quelle période. */
-    head(period, t, { side: place = 'right', from = 0, edge = w - mx } = {}) {
-      const y = my, side = wide ? 64 : 88, size = wide ? 24 : 32, k = out(seg(t, 0, 0.4));
+    /** Haut : qui, et quelle période. Pour Promethee, tout se lit à droite du bandeau. */
+    head(period, t, { side: where = 'right', from = 0, edge = w - mx } = {}) {
+      const side = wide ? 64 : 88, y = place ? { large: 54, carre: 86, haut: 142 }[format] - side / 2 : my, x0 = place ? lead : mx, size = wide ? 24 : 32, k = out(seg(t, 0, 0.4));
       if (avatar) {
         const blink = [1.35, 1.6, 4.4].reduce((n, at) => Math.min(n, Math.abs(t - at) < 0.09 ? Math.abs(t - at) / 0.09 : 1), 1);
-        g.save(); g.translate(mx + side / 2, y + side / 2); g.scale(mix(0.7, 1, spring(t + 0.1)), mix(0.7, 1, spring(t + 0.1)));
+        g.save(); g.translate(x0 + side / 2, y + side / 2); g.scale(mix(0.7, 1, spring(t + 0.1)), mix(0.7, 1, spring(t + 0.1)));
         dessineAvatar(g, -side / 2, -side / 2, side, { theme: light ? 'clair' : 'sombre', part: clamp(spring(t), 0, 1.08), yeux: blink }); g.restore();
       }
       const base = y + side / 2 + size * 0.35;
-      let x = mx + (avatar ? side + size * 0.7 : 0);
-      const left = place === 'left' || (!avatar && !name);
+      let x = x0 + (avatar ? side + size * 0.7 : 0);
+      const left = place || where === 'left' || (!avatar && !name);
       if (name) x += s.text(name, x, base, { size: size * 1.08, weight: 600, tight: -0.02, max: Math.min(w * 0.4, left ? edge - x - size * 0.6 - s.width(period, { size }) : w), alpha: k }) + size * 0.6;
       s.text(period, left ? x : w - mx, base, { size, color: C.sourd, align: left ? 'left' : 'right', max: left ? edge - x : w * 0.42, alpha: out(seg(t, from, from + 0.4)) });
     },
     /** Bas : la signature. */
     foot(t, pull = 0) {
-      const base = hh - my, high = wide ? 30 : 42, size = wide ? 18 : 25;
+      // Pour Promethee, elle se range de part et d'autre du rapport, sur sa ligne ; en vertical il prend toute la largeur, elle passe au-dessus.
+      const beside = place && format !== 'haut', high = wide ? 30 : beside ? 36 : 42, size = wide ? 18 : beside ? 15 : 25, base = beside ? line + high * 0.42 : hh - my - (place ? 12 : 0);
       s.token(mx, base - high * 0.84, high * 0.84, t); s.word(mx + high * 1.12, base, high, t, { pull });
-      s.text(LIEN, w - mx, base - 1, { size, mono: true, color: C.sourd, align: 'right', alpha: out(seg(t, 0.1, 0.5)) });
+      s.text(LIEN, w - mx, beside ? line + size * 0.35 : base - 1, { size, mono: true, color: C.sourd, align: 'right', alpha: out(seg(t, 0.1, 0.5)) });
     },
     legend(items, x, y, t, { size = 22, align = 'left', gap = 1.3, max = w, font } = {}) {
       const full = items.reduce((n, i) => n + size * 1.09 + s.width(i.name, { size, font }), (items.length - 1) * size * gap); if (full > max) size *= max / full;
