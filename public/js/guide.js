@@ -4,7 +4,9 @@ import { h } from './dom.js';
 import { calm } from './gestes.js';
 
 const OUT = 'cubic-bezier(.23, 1, .32, 1)', GLIDE = 'cubic-bezier(.5, 0, .15, 1)', TRAVEL = 640;
-const icon = (d) => h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d }));
+const icon = (d, solid) => h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d, ...(solid && { fill: 'currentColor', stroke: 'none' }) }));
+// Deux traits qui se suivent en rond, comme sur le bouton d'actualisation (index.html, widget.html).
+const AGAIN = 'M3.34 11.7A9.27 9.27 0 0 1 18.62 4.64A1.9 1.9 0 0 1 16.08 7.47A6.7 6.7 0 0 0 4.67 11.74zM20.66 12.3A9.27 9.27 0 0 1 5.38 19.36A1.9 1.9 0 0 1 7.92 16.53A6.7 6.7 0 0 0 19.33 12.26z';
 
 /* De quoi dessiner, dans un cadre de 400 × 264. */
 export const WIDTH = 400, HEIGHT = 264;
@@ -55,7 +57,7 @@ export function guide(steps, { label = 'Schéma animé', note = 'Schéma simplif
   const tell = (now) => {
     state = now; if (still) return;
     control.setAttribute('aria-label', now === 'joue' ? 'Mettre le guide en pause' : now === 'pause' ? 'Reprendre le guide' : 'Revoir le guide');
-    control.replaceChildren(icon(now === 'joue' ? 'M9 6v12M15 6v12' : now === 'pause' ? 'M8 5.5l10 6.5-10 6.5z' : 'M20 12a8 8 0 1 1-3.5-6.6M19.06 8.24v.01'));
+    control.replaceChildren(now === 'joue' ? icon('M9 6v12M15 6v12') : now === 'pause' ? icon('M8 5.5l10 6.5-10 6.5z') : icon(AGAIN, true));
   };
   const hold = () => { for (const a of live) if (a.playState === 'running') a.pause(); tell('pause'); };
   const resume = () => { for (const a of live) if (a.playState === 'paused') a.play(); tell('joue'); };
