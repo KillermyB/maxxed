@@ -39,7 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     private var trace = ""
     private var widget: WKWebView!
     private let panel = WidgetPanel()
-    private var outside: Any?
+    private var outside: [Any] = []
 
     func applicationDidFinishLaunching(_ n: Notification) {
         buildMenu()
@@ -117,8 +117,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     private func closeWidget() {
         panel.orderOut(nil)
         widget.evaluateJavaScript("window.regarde = false")
-        if let outside { NSEvent.removeMonitor(outside) }
-        outside = nil
+        outside.forEach(NSEvent.removeMonitor)
+        outside = []
+    }
+    /// Un clic ailleurs ferme le widget, dans une autre app comme dans la fenêtre de Maxxed. Celui sur l'icône revient à toggleWidget.
+    private func pressed(_ e: NSEvent) {
+        let icon = item.button?.window?.frame ?? .zero
+        if e.window !== panel, !icon.contains(NSEvent.mouseLocation) { closeWidget() }
     }
 
     /// Fenêtre cachée, réduite ou sur un autre bureau : la page cesse de demander des lectures rapprochées.
@@ -152,7 +157,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         panel.setFrameOrigin(NSPoint(x: x, y: area.maxY - size.height - 6))
         panel.makeKeyAndOrderFront(nil)
         panel.orderFrontRegardless()
-        outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.closeWidget() }
+        let presses: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
+        outside = [NSEvent.addGlobalMonitorForEvents(matching: presses) { [weak self] in self?.pressed($0) },
+                   NSEvent.addLocalMonitorForEvents(matching: presses) { [weak self] in self?.pressed($0); return $0 }].compactMap { $0 }
         widget.evaluateJavaScript("window.ouvre?.()")
         refreshStatus()
     }
@@ -249,9 +256,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
                 n.numberStyle = .currency
                 n.currencyCode = cur
                 n.currencySymbol = cur == "USD" ? "$" : cur == "EUR" ? "€" : "CHF"
-                n.maximumFractionDigits = cost < 100 ? 2 : 0
-                let rate = s["fxRate"] as? Double ?? 1
-                self.item.button?.title = n.string(from: NSNumber(value: cost * rate)) ?? "Tokens"
+                let value = cost * (s["fxRate"] as? Double ?? 1)
+                n.maximumFractionDigits = value < 100 ? 2 : 0
+                self.item.button?.title = n.string(from: NSNumber(value: value)) ?? "Tokens"
             }
         }
     }

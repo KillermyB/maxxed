@@ -105,7 +105,11 @@ export async function openShare(data) {
         h('fieldset', null, h('legend', null, 'Afficher'), h('div', { class: 'choix-liste' }, check('Montants', choice.amounts, (amounts) => ({ amounts })), check('Mon avatar', choice.avatar, (avatar) => ({ avatar })), profile?.name && check('Mon prénom', true, (on) => ({ name: on ? profile.name : null })))),
         note, h('div', { class: 'partage-fin' }, actions, msg)))));
   d.classList.add('large-fiche', 'fiche-partage');
-  d.addEventListener('close', () => { work?.abort(); d.classList.remove('large-fiche', 'fiche-partage'); run(); }, { once: true });
+  d.addEventListener('close', () => {
+    work?.abort(); run();
+    // La fiche garde sa largeur pendant qu'elle s'efface, sauf si une autre s'ouvre entre-temps.
+    Promise.allSettled(d.getAnimations().map((a) => a.finished)).then(() => { if (!d.open || !d.querySelector('.partage')) d.classList.remove('large-fiche', 'fiche-partage'); });
+  }, { once: true });
   d.showModal();
   refresh({ all: true }); onWidth(stage, fit);
 }
