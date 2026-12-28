@@ -31,7 +31,7 @@ swap('<link rel="canonical" href="https://maxxed-app.vercel.app/">', '<link rel=
 swap('og:url" content="https://maxxed-app.vercel.app/"', 'og:url" content="https://maxxed-app.vercel.app/en"');
 swap("assets/og.png", "assets/og-en.png");
 swap('"name": "Maxxed en 30 secondes"', '"name": "Maxxed in 30 seconds"');
-swap("De la ligne à copier jusqu’à l’image à partager : l’app Mac qui chiffre ton usage de Claude Code et de Codex au tarif API.", "From the line you copy to the image you share: the Mac app that prices your Claude Code and Codex usage at API rates.");
+swap("De la ligne à copier jusqu’à l’image à partager : l’app Mac et Windows qui chiffre ton usage de Claude Code et de Codex au tarif API.", "From the line you copy to the image you share: the Mac and Windows app that prices your Claude Code and Codex usage at API rates.");
 swap('og:locale" content="fr_CH"', 'og:locale" content="en_US"');
 swap('og:locale:alternate" content="en_US"', 'og:locale:alternate" content="fr_CH"');
 swap('data-lang-set="fr" aria-pressed="true"', 'data-lang-set="fr" aria-pressed="false"');

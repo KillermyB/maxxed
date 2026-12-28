@@ -15,7 +15,7 @@ const EN = {
   fil1: "At $100 a month, already", fil2: "since you got here", q: "How much do you get<br>out of your AI plan?",
   p1: "Every month, you pay the same price. Behind it, each request to Claude Code or Codex burns tokens, and those tokens have a public rate.",
   p2: "Maxxed reads that usage on your computer, prices it at API rates and gives you one number: how many times over your plans have paid for themselves.",
-  s1: "How it works", s2: "The multiple", s3: "Menu bar", s4: "Quotas and sharing", s5: "Analysis", s6: "Install", s7: "Questions", s8: "First launch",
+  s1: "How it works", s2: "The multiple", s3: "Today’s cost", s4: "Quotas and sharing", s5: "Analysis", s6: "Install", s7: "Questions", s8: "First launch",
   l1: "Find", l2: "Choose", l3: "Know", found: "found", l1n: "And eighteen more, including Gemini CLI, Antigravity, Copilot CLI and Cline. New: not yet checked against real logs.", photo: "With your photo<br>or your avatar", c10: "First launch",
   f6: "Which agents does it read?", f6a: "Twenty. Claude Code and Codex have been checked against real logs. The others are new and have only been tried on made-up logs: Gemini CLI, OpenCode, Qwen Code, Pi, Antigravity, Copilot CLI, Cline, Roo Code, Kilo Code, Kilo CLI, Goose, Kimi, OpenClaw and Oh My Pi. Droid, Mistral Vibe, Zed and Hermes only log a total per session, so its date is approximate.",
   m1: "1 month", m3: "3 months", m6: "6 months", api: "at API rates", abo: "in plans", renta: "paid back",
@@ -25,7 +25,7 @@ const EN = {
   n2: "Every token is counted at the public API rate of the model you used.",
   n3: "The total is set against the price of your plans, prorated to the days tracked.",
   c2: "How it works", c2b: "Three steps, all on your computer. Tap a word to read its step.", c4: "The multiple", c4b: "Each column is worth your plan’s price once. Drag to try.",
-  today: "Today", send: "Read the logs again", c5: "In your menu bar",
+  today: "Today", send: "Read the logs again", c5: "Today’s cost, always in view",
   c6: "Weekly quotas", c6b: "The line marks time elapsed. Go past it and you’re burning faster than the week.", c7: "Share without telling all", c7b: "One switch, and your project names disappear.", anon: "Anonymous mode",
   pr1: "Online store", pr2: "Recipe app", pr3: "Club website",
   a1: "Most expensive day", a1v: "Wednesday 14", a2: "Busiest slot", a2v: "Sunday, 9 pm", a3: "Cache reads", a3v: "44% of cost", a4: "Heaviest project", a4v: "Online store", a5: "Month end, at this pace",
@@ -50,7 +50,7 @@ const EN = {
   s9: "Got an idea?", r1: "Idea", r2: "Problem", r3: "Other", r4: "Your message", r5: "Your email, if you’d like a reply", r6: "Send", r7: "Sent. Thank you!", r8: "Write something else",
   r9: "An idea, a problem?", r9b: "Say it here, it goes straight to Myrak. Only your text and your email, if you leave one, are sent.",
   c0: "All your usage, at a glance",
-  c5b: "Today’s cost climbs while your agents work. You can show tokens, your quota or just the icon instead. On Windows, the icon sits near the clock and opens the same summary.",
+  c5b: "On Mac, it sits in the menu bar and climbs while your agents work. You can show tokens, your quota or just the icon instead. On Windows, the icon sits near the clock and opens the same summary.",
   c8b: "The day, the hour and the project that weigh the most, and your month end at this pace.",
   c10b: "Maxxed finds your agents, you pick your plans, and your multiple shows up.",
   c9b: "macOS 13.5 or later. Tried on macOS 15 and 26.",
@@ -207,7 +207,7 @@ segment($("#periodes"), (b) => { unpoint(); preview(+b.dataset.n); });
 /* ---------------------------------------------------------------- La vidéo : muette au départ, chargée seulement à son approche */
 const film = $("#film-v"), filmGo = $("#film-go"), filmSon = $("#film-son"), filmRange = $("#film-range"), LAST = 29;
 /* Les textes de la vidéo sont en français : sur la page anglaise, la légende les traduit au fil des scènes. */
-const CUES = [[0, "How much do you get out of your AI plan?"], [3, "One line to copy from the site."], [5.4, "It’s installed."], [6.4, "Maxxed finds your agents on its own."], [9.9, "Pick what you pay."], [12.4, "And at API rates?"], [14.9, "Your plans give you 11 times their price back."], [17.3, "Five ways to show it."], [20.3, "As a video, a GIF or an image."], [22.4, "Connect Promethee over MCP."], [24.2, "What an hour of focus costs."], [27.8, "Free, on Mac."]];
+const CUES = [[0, "How much do you get out of your AI plan?"], [3, "One line to copy from the site."], [5.4, "It’s installed."], [6.4, "Maxxed finds your agents on its own."], [9.9, "Pick what you pay."], [12.4, "And at API rates?"], [14.9, "Your plans give you 11 times their price back."], [17.3, "Five ways to show it."], [20.3, "As a video, a GIF or an image."], [22.4, "Connect Promethee over MCP."], [24.2, "What an hour of focus costs."], [27.8, "Free, Mac and Windows."]];
 /* La vidéo part seule quand elle arrive à l'écran, sauf mouvement réduit, économie de données ou pause demandée. */
 let rolls = !still && !navigator.connection?.saveData, second = -1;
 $("#film-cells").append(...Array.from({ length: LAST + 1 }, () => document.createElement("i")));
