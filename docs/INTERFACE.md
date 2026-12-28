@@ -10,9 +10,11 @@ HTML, CSS et modules ES servis tels quels depuis `public/`, sans build ni dépen
 | `js/state.js` | période, filtres et vue, conservés dans l'URL |
 | `js/views.js` | synthèse, aperçu, sessions, couverture, réglages |
 | `js/analyse.js` | vue Analyse : à retenir, mois par mois, hausses et baisses, rendement des modèles |
+| `js/records.js`, `css/records.css` | vue Records : plus longue série, meilleur jour, mur des paliers |
+| `js/rythme.js`, `js/paliers.js`, `js/aura.js` | la régularité (partagée avec le dessin « Jours »), les paliers et leur date, le dessin d'une aura ; aucun ne touche à la page |
 | `js/bandes.js` | rangées de cases des vues Analyse et Couverture : parts d'un tout, niveaux jour par jour, écarts de part et d'autre d'un axe |
 | `js/anon.js` | mode anonyme : remplace projets et titres dès la réponse du service, donc aussi dans l'adresse et les bulles |
-| `js/partage.js`, `js/partage/`, `css/partage.css` | fenêtre de partage : treize dessins animés, en vidéo, GIF ou image ; chargée au premier clic |
+| `js/partage.js`, `js/partage/`, `css/partage.css` | fenêtre de partage : seize dessins animés, en vidéo, GIF ou image ; chargée au premier clic |
 | `js/semaine.js`, `js/partage/bilan.js` | bilan de la semaine finie : quand il se présente, puis sa fenêtre, chargée quand elle s'ouvre |
 | `js/theme.js` | clair (par défaut), sombre ou comme le Mac ; pose `data-theme` avant l'affichage, et la fenêtre Mac suit |
 | `js/portrait.js` | l'avatar de l'en-tête : photo, jeton ou portrait animé ; il s'endort après 22 s sans geste, puis se réveille |
@@ -67,9 +69,9 @@ Le langage visuel vient de killermy.ch : tuiles à légende basse, mots surlign�
 
 ## Partage
 
-`openShare({ main, base, hours?, focus?, design?, jour?, semaine?, light? })` est le seul point d'entrée : `design` choisit le dessin montré d'abord, `jour` annonce une seule journée, quelle que soit la période affichée, et `semaine` la semaine du bilan, sans les filtres de la page. Un dessin avec `fits(F)` n'est proposé que si ces données le permettent : `rang`, `ville` et `carte` ne viennent qu'avec le bilan, `focus` demande un compte Promethee relié et du temps de focus, `duel` deux outils, `modeles` deux modèles, `cadran` trois heures d'usage, `romans` au moins dix romans de tokens. `partage/phrases.js` écrit la phrase qui accompagne le fichier : courte, une seule idée, et une autre à chaque ouverture. `partage/faits.js` prépare tout ce qu'un dessin a le droit de montrer : les projets y sont toujours anonymes, les montants deviennent des parts s'ils sont masqués. **Un dessin ne lit jamais la réponse du service directement.**
+`openShare({ main, base, hours?, focus?, design?, jour?, semaine?, palier?, light? })` est le seul point d'entrée : `design` choisit le dessin montré d'abord, `jour` annonce une seule journée, quelle que soit la période affichée, `semaine` la semaine du bilan et `palier` (`{ famille, niveau }`) un record sur tout l'historique, sans les filtres de la page. Un dessin avec `fits(F)` n'est proposé que si ces données le permettent : `rang`, `ville` et `carte` ne viennent qu'avec le bilan, les trois `palier-…` qu'avec l'onglet Records, `focus` demande un compte Promethee relié et du temps de focus, `duel` deux outils, `modeles` deux modèles, `cadran` trois heures d'usage, `romans` au moins dix romans de tokens. `partage/phrases.js` écrit la phrase qui accompagne le fichier : courte, une seule idée, et une autre à chaque ouverture. `partage/faits.js` prépare tout ce qu'un dessin a le droit de montrer : les projets y sont toujours anonymes, les montants deviennent des parts s'ils sont masqués. **Un dessin ne lit jamais la réponse du service directement.**
 
-Un dessin (`rang`, `ville`, `carte`, `multiple`, `romans`, `duel`, `cadran`, `modeles`, `ticket`, `egaliseur`, `jours`, `resume`, `focus`) est `{ id, theme, name, pitch, length, ready, draw(s, F, t) }`, où `draw` ne dépend que de l'instant `t` : aperçu, vidéo, GIF et image viennent du même code. Pour en ajouter un, l'écrire puis l'inscrire dans `partage/dessins.js`. La fenêtre les range en quatre thèmes (`THEMES` : Semaine, pour le bilan seulement, puis Total, Outils, Rythme) et n'en montre qu'un à la fois, quatre vignettes au plus, sans défilement ; changer de thème reprend le dernier dessin choisi dedans. La première image d'une vidéo est l'image finie, et le chiffre principal est lisible à 1 s : ce sont les deux instants que les messageries et les réseaux prennent comme vignette.
+Un dessin (`rang`, `ville`, `carte`, `multiple`, `romans`, `duel`, `cadran`, `modeles`, `ticket`, `egaliseur`, `jours`, `resume`, `focus`, `palier-serie`, `palier-jour`, `palier-total`) est `{ id, theme, name, pitch, length, ready, draw(s, F, t) }`, où `draw` ne dépend que de l'instant `t` : aperçu, vidéo, GIF et image viennent du même code. Pour en ajouter un, l'écrire puis l'inscrire dans `partage/dessins.js`. La fenêtre les range en cinq thèmes (`THEMES` : Records, pour l'onglet du même nom, Semaine, pour le bilan seulement, puis Total, Outils, Rythme) et n'en montre qu'un à la fois, quatre vignettes au plus, sans défilement ; changer de thème reprend le dernier dessin choisi dedans. La première image d'une vidéo est l'image finie, et le chiffre principal est lisible à 1 s : ce sont les deux instants que les messageries et les réseaux prennent comme vignette.
 
 | Fichier | Taille | Fabrication |
 | --- | --- | --- |
@@ -129,6 +131,14 @@ Ni dans un bouton, ni après un lien, ni dans un guide : un lien se souligne et 
 Changer de pas (jour, semaine, mois) empile les colonnes de départ dans celle qui les contient, ou les en fait ressortir (`pile()` dans `charts.js`). Les anciennes colonnes sont des copies `.passage`, retirées à la fin du mouvement.
 
 `band()` (`js/bandes.js`) allume une rangée case par case à sa première apparition, puis se souvient de ce qui était allumé : un redessin ne rejoue rien, il ne bouge que ce qui change.
+
+## Records
+
+L'onglet montre tout l'historique, quels que soient la période et les filtres : c'est la même demande que « Tout ». `rythme.js` compte les jours, les suites et le meilleur jour, pour l'onglet comme pour le dessin « Jours » : **les deux ne peuvent pas se contredire**. Claude cloud, daté à la semaine près, ne fait donc jamais un jour actif ; s'il est presque tout l'usage, on compte en semaines. Une série vit encore tant que la journée n'est pas finie.
+
+`paliers.js` range trois familles (`serie`, `jour`, `total`) en sept paliers (`STEPS`), aux mêmes noms partout (`AURAS`). Rien n'est enregistré : chaque date se recalcule depuis les jours. Le montant d'un jour se compare dans la devise affichée. Seul `aurasVues`, le plus haut palier déjà vu dans chaque famille, est gardé dans les réglages : un palier plus haut pose un point citron sur l'onglet, et éclate une fois à la visite suivante.
+
+`aura.js` donne les carreaux d'une aura, une couronne par niveau, aux couleurs des outils qui l'ont fait tomber. L'onglet (SVG) et l'image à partager (canvas) dessinent les mêmes. Le citron ne marque que le dernier palier atteint. Avec les montants masqués, l'image du meilleur jour dit le niveau, jamais le seuil.
 
 ## Analyse et couverture
 

@@ -57,7 +57,9 @@ function weekly({ weekly = 0, timed = 0, ...o } = {}) {
   if (weekly + timed) { main.totals.cost += weekly + timed; main.totals.estimatedCost = weekly + timed; main.cloud = { included: true, cost: weekly + timed, weekly, timed, loose: 0 }; main.bySource.push({ key: 'claude-cloud', label: 'Claude cloud', cost: weekly + timed, tokens: (weekly + timed) * 1e6 }); }
   return { main, base: main, semaine: true };
 }
-const CASES = { bilan: weekly(), 'bilan et cloud': weekly({ weekly: 900, k: 0.2 }), 'bilan énorme': weekly({ k: 90000, weekly: 5 }), 'bilan sans abonnement': weekly({ paid: [null, null] }), mois: usage(), jour: usage({ days: 1 }), semaine: usage({ days: 7 }), trimestre: usage({ days: 90 }), annee: usage({ days: 365 }), 'montants énormes': usage({ k: 90000 }), 'sous le prix payé': usage({ k: 0.2 }), 'sans abonnement': usage({ paid: [null, null] }), 'un seul fournisseur': usage({ only: true, paid: [null, 100] }), 'presque rien': usage({ days: 1, k: 0.0004 }) };
+/** Un record demandé depuis l'onglet Records : tout l'historique, et un palier choisi. */
+const badge = (o, palier = {}) => ({ ...usage(o), palier });
+const CASES = { records: badge({ days: 90, k: 9 }), 'premier palier': badge({ days: 9, k: 3 }, { famille: 'jour', niveau: 1 }), 'tous les paliers': badge({ days: 420, k: 90000 }), bilan: weekly(), 'bilan et cloud': weekly({ weekly: 900, k: 0.2 }), 'bilan énorme': weekly({ k: 90000, weekly: 5 }), 'bilan sans abonnement': weekly({ paid: [null, null] }), mois: usage(), jour: usage({ days: 1 }), semaine: usage({ days: 7 }), trimestre: usage({ days: 90 }), annee: usage({ days: 365 }), 'montants énormes': usage({ k: 90000 }), 'sous le prix payé': usage({ k: 0.2 }), 'sans abonnement': usage({ paid: [null, null] }), 'un seul fournisseur': usage({ only: true, paid: [null, 100] }), 'presque rien': usage({ days: 1, k: 0.0004 }) };
 const spoken = (paint) => { said.length = 0; paint(); return said.join('').replace(/\s/g, ''); };
 const every = (fn, data = CASES.mois) => { for (const d of designs(data)) for (const format in TAILLES) for (const light of [true, false]) fn(d, { format, light }, `${d.id}, ${format}, ${light ? 'clair' : 'sombre'}`); };
 
@@ -71,7 +73,7 @@ test('dessins : chaque cas limite se dessine, à tout instant, sans nombre impos
 test('vie privée : aucun vrai nom de projet, aucun montant masqué, prénom seulement si voulu', () => {
   for (const anonymous of [false, true]) {
     setOn(anonymous);
-    for (const data of [CASES.mois, CASES.bilan, CASES['bilan et cloud']]) every((d, o, label) => {
+    for (const data of [CASES.mois, CASES.records, CASES.bilan, CASES['bilan et cloud']]) every((d, o, label) => {
       const shown = scene(d, data, { ...o, name: 'Camille' }), hidden = scene(d, data, { ...o, amounts: false, name: null });
       for (const t of [1, 2.5, d.length]) {
         const a = spoken(() => shown.paint(context(), t)), b = spoken(() => hidden.paint(context(), t));
@@ -87,7 +89,7 @@ test('vie privée : aucun vrai nom de projet, aucun montant masqué, prénom seu
 });
 
 test('dessins : le même instant donne la même image', () => {
-  for (const data of [CASES.mois, CASES.bilan]) every((d, o, label) => { const s = scene(d, data, o); s.paint(context(), 1); /* ce qui ne bouge pas n'est écrit qu'une fois */ const a = spoken(() => s.paint(context(), 1)); s.paint(context(), 5); assert.equal(spoken(() => s.paint(context(), 1)), a, label); }, data);
+  for (const data of [CASES.mois, CASES.records, CASES.bilan]) every((d, o, label) => { const s = scene(d, data, o); s.paint(context(), 1); /* ce qui ne bouge pas n'est écrit qu'une fois */ const a = spoken(() => s.paint(context(), 1)); s.paint(context(), 5); assert.equal(spoken(() => s.paint(context(), 1)), a, label); }, data);
 });
 
 test('durées : la vidéo tient entre 6 et 10 s avec une fin posée, et la boucle du GIF se referme', () => {
@@ -266,7 +268,7 @@ test('la phrase à partager : des chiffres de la période, jamais un projet, auc
   const month = usage(), focus = { totals: { seconds: 11400, cost: 142, tokens: 9e7, perHour: 44.8, dayCost: 180 } };
   state.periode = '30j';
   for (const design of DESSINS.map((x) => x.id)) for (const amounts of [true, false]) {
-    const data = BILANS.includes(design) ? weekly({ k: 9 }) : month, days = data.main.range.days;
+    const data = BILANS.includes(design) ? weekly({ k: 9 }) : design.startsWith('palier') ? CASES.records : month, days = data.main.range.days;
     const alone = phrases(facts(data, { amounts }), { design, days }), linked = phrases(facts(data, { amounts }), { design, focus, days });
     assert.ok(alone.length >= 8 && linked.length === alone.length + (amounts ? 6 : 2), design);
     assert.equal(new Set(linked).size, linked.length);

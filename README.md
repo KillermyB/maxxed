@@ -71,6 +71,7 @@ Télécharge l'archive `win-x64` de la [dernière version](https://github.com/Ki
 - **Où partent tes tokens.** Par jour, par semaine ou par mois, puis par projet, par modèle et par session.
 - **Le coût du jour, dans la barre des menus du Mac.** Un clic, ou ⌃⌥T, ouvre le résumé. Tu peux y afficher les tokens, ton quota ou l'icône seule à la place, et ouvrir Maxxed avec le Mac. Sur Windows, le même résumé s'ouvre depuis l'icône près de l'horloge, ou avec Ctrl+Alt+T.
 - **Tes quotas de la semaine.** D'après le dernier relevé gardé par l'app Claude et par Codex. Si tu l'actives, Maxxed demande aussi un relevé à Codex ou à Claude Code toutes les 30 minutes ; c'est l'outil qui se connecte, Maxxed ne voit aucun jeton. Celui d'Antigravity se lit sur Mac, si tu l'actives : Maxxed lance alors la commande officielle de Google, sans lire de jeton.
+- **Tes records.** Ta plus longue série, ton meilleur jour, et vingt et un paliers à débloquer, d'Étincelle à Mythe. Chacun a son aura, aux couleurs de tes outils, et se partage d'un clic.
 - **Des alertes avant la fin de tes quotas.** Une notification à 80 % et à 95 % de ta semaine, et une autre, plus tôt, si à ton rythme tu tombes à court avant la remise à zéro. Chacune n'arrive qu'une fois par semaine. Pour les couper : Réglages > Abonnements, tuile « Quotas ».
 - **Un mode anonyme.** Il masque les noms de tes projets.
 - **En français ou en anglais.** À l'installation, l'app prend la langue de ton ordinateur. Tu peux en changer dans Réglages > Général, tuile « Langue ».

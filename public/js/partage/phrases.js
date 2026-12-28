@@ -6,6 +6,7 @@ import { peak } from './cadran.js';
 import { duel } from './duel.js';
 import { ROMAN } from './romans.js';
 import { BILANS, rank as weekRank } from './semaine.js';
+import { AURAS, deed } from '../paliers.js';
 
 const SIGNE = `Compté sur mon Mac avec Maxxed : https://${LIEN}`;
 const upper = (s) => s[0].toUpperCase() + s.slice(1);
@@ -16,6 +17,7 @@ const spell = (s) => f.duration(s * 1000).replace(/\u00a000$/, ''), hours = (s) 
 /** « en 30 jours », « aujourd’hui », « depuis le 3 août 2026 » : se place après un nom ou en tête de phrase. */
 function span(F, days) {
   const today = f.iso(new Date());
+  if (F.records) return `depuis le ${f.dayYear(F.from)}`;
   if (F.week) return F.to >= f.addDays(today, -7) ? 'la semaine dernière' : `du ${F.dates}`;
   if (F.oneDay) return F.from === today ? 'aujourd’hui' : `le ${(F.from.slice(0, 4) === today.slice(0, 4) ? f.dayShort : f.dayYear)(F.from)}`;
   if (state.periode === 'mois') return 'ce mois-ci';
@@ -30,6 +32,15 @@ const PHRASES = [
   ['semaine', ({ F }) => F.week?.best && F.amounts && `Mon meilleur jour de la semaine : ${weekday(F)}, ${F.week.about ? 'environ ' : ''}${f.cost(F.week.best.cost)} de tokens. Les autres jours, je faisais semblant.`],
   ['semaine', ({ F }) => F.week?.best && `Le ${weekday(F)}, mes agents ont tout donné. Le reste de la semaine, ils ont fait des réunions.`],
   ['semaine', ({ F, when }) => F.week && `${upper(tokens(F.rawTokens))} ${when}. On remet les compteurs à zéro, et on recommence.`],
+
+  ['palier-serie', ({ F }) => F.records?.serie && `${did(F, 'serie')} avec mes agents. Je n’ai rien fait de spécial, l’aura monte toute seule.`],
+  ['palier-serie', ({ F }) => F.records?.serie && `Palier ${aura(F, 'serie')} débloqué : ${did(F, 'serie')}. Personne n’a demandé, je précise quand même.`],
+  ['palier-serie', ({ F }) => F.records?.serie && `${did(F, 'serie')} sans lâcher mes agents. À ce stade, c’est de l’aura farming.`],
+  ['palier-jour', ({ F }) => F.records?.jour && F.amounts && `${did(F, 'jour')}. Mes agents farmaient, moi je buvais un café.`],
+  ['palier-jour', ({ F }) => F.records?.jour && F.amounts && `Palier ${aura(F, 'jour')} débloqué : ${did(F, 'jour')}. Très calme, très cher.`],
+  ['palier-jour', ({ F }) => F.records?.jour && `Palier ${aura(F, 'jour')} débloqué. Mes agents ont farmé, j’ai gardé l’aura.`],
+  ['palier-total', ({ F }) => F.records?.total && `${did(F, 'total')}. Palier ${aura(F, 'total')} débloqué, sans forcer.`],
+  ['palier-total', ({ F }) => F.records?.total && `${did(F, 'total')} au compteur. Je ne regarde même plus, c’est ça l’aura.`],
 
   ['focus', ({ F, focus, about }) => focus?.cost > 0 && F.amounts && `${hours(focus.seconds)} de focus, ${about}${f.cost(F.total)} de tokens. Ma concentration a un prix.`],
   ['focus', ({ F, focus, near }) => focus?.cost > 0 && F.amounts && `Je me concentre, mes agents dépensent : ${near}${f.cost(focus.cost)} en ${hours(focus.seconds)}.`],
@@ -77,6 +88,7 @@ const PHRASES = [
   ['resume', ({ F, when, about }) => F.amounts && F.total >= 20 && `On m’avait dit «\u00a0l’IA, c’est gratuit\u00a0». ${upper(about + F.hero)} ${when}.`],
   ['resume', ({ F, when }) => F.names && `${upper(tokens(F.rawTokens))} ${when}. J’ai surtout appuyé sur Entrée.`],
 ];
+const did = (F, id) => deed(F.records[id], F.records.unit), aura = (F, id) => AURAS[F.records[id].level - 1];
 const weekday = (F) => f.WEEKDAYS[(f.parseDay(F.week.best.date).getDay() + 6) % 7];
 const pair = (F) => (F.who.length > 1 ? duel(F, 1) : null);
 const whole = (n) => f.int(Math.floor(n));

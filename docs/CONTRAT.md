@@ -205,6 +205,7 @@ T = { cost, input, cacheRead, cacheWrite, output, reasoning, tokens, calls, sess
   quotaClaude: false,      // true : même accord pour « claude --print /usage », qui interroge Anthropic
   quotaAlerts: true,       // prévenir à 80 % et 95 % de la semaine, et si l'on va tomber à court
   semaineVue: null, // lundi de la dernière semaine dont le bilan s'est présenté, 'AAAA-MM-JJ'
+  aurasVues: null, // { serie, jour, total } : le plus haut palier déjà vu dans chaque famille, de 0 à 7 ; une valeur plus basse ne le fait pas redescendre
   profile: { name /* 40 caractères au plus, '' possible */, avatar /* 'photo' | 'jeton:0'…'jeton:7' | 'carreaux:…' | 'portrait' | null */, own /* le dernier avatar composé, ou null */,
     stamp /* change avec la photo, null sans photo */, portrait /* portrait animé présent sur ce Mac */ } }
 ```
