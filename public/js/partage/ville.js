@@ -3,7 +3,7 @@ import * as f from '../format.js';
 import { cells } from '../charts.js';
 import { sourceClass } from '../sources.js';
 import { bestDay, CLOUD, dayCost, GLYPHS, priced, rank } from './semaine.js';
-import { chance, clamp, inout, mix, out, PIC, seg, spring, toile } from './toile.js';
+import { chance, clamp, mix, out, PIC, seg, spring, toile } from './toile.js';
 
 /** sol : la ligne de terre. across : fenêtres par étage, du lundi au dimanche, les mêmes chaque semaine : la largeur ne dit rien de la dépense. top, tall : jusqu'où peut monter la plus haute. */
 const SITE = {
@@ -76,6 +76,7 @@ function plan(s, F) {
   // Quelques étoiles, là où le ciel est vide.
   const sky = [], full = [...best.boxes, [mx, 0, w - mx, L.top], [mid - tagW - 40, 0, mid + tagW + 40, 1e4]];
   for (let i = 0; i < 40 && sky.length < 14; i++) { const x = mix(mx, w - mx, chance(i + 401)), y = mix(L.top, L.sol - best.tall * 0.72, chance(i + 477)); if (![...full, ...sky.map((o) => [o.x - 60, o.y - 40, o.x + 60, o.y + 40])].some(([a, b, c, d]) => x > a - 46 && x < c + 46 && y > b - 40 && y < d + 40)) sky.push({ x, y, luck: chance(i + 533) }); }
+  if (sky.length < 5) sky.length = 0; // une étoile seule a l'air d'une poussière
   // Le nuage flotte haut, sous les textes.
   if (cloud) cloud.y = Math.min(L.sol - cloud.w * 1.15, Math.max(L.sol - best.tall * 0.72, ...best.boxes.filter((b) => b[2] > cloud.x - 20).map((b) => b[3] + 34)));
   return { L, W, R, p, lots, cloud, sky, at, mid, tagH, has, value, words, big, sideW, what, ...best };
@@ -83,7 +84,7 @@ function plan(s, F) {
 
 const HIT = 2.2, DONE = HIT + 1.3, PAD = 0.35;
 /** La part d'une tour déjà sortie de terre. Celle du meilleur jour s'arrête à mi-hauteur, puis repart et dépasse les autres. */
-const grown = (i, best, t) => { const q = out(seg(t, 0.02 + i * 0.07, 0.95 + i * 0.07)); return best ? 0.42 * q + 0.58 * inout(seg(t, 0.95, HIT)) : q; };
+const grown = (i, best, t) => { const q = out(seg(t, 0.02 + i * 0.07, 0.95 + i * 0.07)); return best ? 0.42 * q + 0.58 * ((x) => x * x * (3 - 2 * x))(seg(t, 0.8, HIT)) : q; };
 
 /** Les tours, prêtes à dessiner : murs, fenêtres, et l'instant où chacune s'allume. */
 function build(s, F, P) {

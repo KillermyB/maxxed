@@ -125,7 +125,7 @@ export function toile({ format, light, ink, avatar, name }) {
       const bw = s.width(text, { size, weight: 600, tight: -0.02 }) + size * 0.9, bh = size * 1.55, cx = align === 'center' ? x : align === 'right' ? x - bw / 2 : x + bw / 2;
       g.save(); g.translate(cx, y); g.rotate(turn * (2 - k)); g.scale(mix(0.4, 1, k), mix(0.4, 1, k)); g.globalAlpha = clamp(t / 0.08);
       s.box(-bw / 2, -bh / 2, bw, bh, bh * 0.3, PIC); g.restore();
-      if (t > 0.06) { g.save(); g.translate(cx, y); g.rotate(turn * (2 - k)); g.scale(mix(0.4, 1, k), mix(0.4, 1, k)); s.text(text, 0, size * 0.35, { size, weight: 600, tight: -0.02, color: SUR_PIC, align: 'center' }); g.restore(); }
+      { g.save(); g.translate(cx, y); g.rotate(turn * (2 - k)); g.scale(mix(0.4, 1, k), mix(0.4, 1, k)); s.text(text, 0, size * 0.35, { size, weight: 600, tight: -0.02, color: SUR_PIC, align: 'center', alpha: clamp(t / 0.08) }); g.restore(); }
       return bw;
     },
     /** Jeton du logo : une encre, et la colonne du sommet en lime. */

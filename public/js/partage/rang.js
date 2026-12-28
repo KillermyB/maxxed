@@ -15,7 +15,7 @@ export function boxes(format, count) {
 const LAYOUT = {
   large: { rank: { cx: 1000, base: 456, p: 30, room: 384 }, title: { y: 514, size: 48 }, hero: { base: 276, size: 184, room: 660 }, cap: 26, chip: { x: 776, base: 606, size: 72, cap: 28, beside: true, room: 448 }, clear: [[0, 112, 750, 720], [0, 0, 800, 112], [0, 462, 1280, 720]] },
   carre: { rank: { cx: 806, base: 584, p: 30, room: 380 }, title: { y: 656, size: 60 }, hero: { base: 330, size: 190, room: 480 }, cap: 34, chip: { x: 72, base: 530, size: 124, cap: 34 }, clear: [[0, 0, 574, 1080], [0, 0, 1080, 136], [0, 592, 1080, 1080]] },
-  haut: { rank: { cx: 540, base: 976, p: 53, room: 735 }, title: { y: 1072, size: 92 }, hero: { base: 1306, size: 200, room: 936 }, cap: 42, chip: { x: 1008, base: 1306, size: 140, cap: 42, right: true }, clear: [[0, 0, 1080, 222], [0, 984, 1080, 1920]] },
+  haut: { rank: { cx: 540, base: 1220, p: 53, room: 735 }, title: { y: 1316, size: 92 }, hero: { base: 408, size: 200, room: 936 }, cap: 42, chip: { x: 1008, base: 408, size: 140, cap: 42, right: true }, clear: [[0, 0, 1080, 510], [0, 1228, 1080, 1920]] },
 };
 /** La place de la lettre : p, son carreau. */
 const stand = (format, plus) => { const { cx, base, p: most, room } = LAYOUT[format].rank, wide = plus ? 15 : 8, p = Math.min(most, room / wide); return { wide, p, cx, x: cx - (wide * p) / 2, y: base - 10 * p }; };
@@ -97,7 +97,7 @@ export default {
         const glow = embers.reduce((n, [a, b, k]) => (a === c.c ? Math.max(n, k * (1 - Math.abs(b - c.r) / 0.55)) : n), 0) * c.free, z = fine * Math.max(Math.sqrt(clamp(heat)), glow * 0.95);
         if (z > fine * 0.22) (glow > 0.35 || heat <= 0 ? hot : lit).push([c.x - z / 2, c.y - z / 2, z, z]);
       }
-      grow(() => { g.save(); g.globalAlpha *= 0.62; s.cells(s.ink[plan.lead], lit, fine * 0.2); g.restore(); s.cells(PIC, hot, fine * 0.2); });
+      g.save(); g.globalAlpha *= 0.62; s.cells(s.ink[plan.lead], lit, fine * 0.2); g.restore(); s.cells(PIC, hot, fine * 0.2);
     }
 
     // Chaque jour se remplit à son tour ; un carreau parti laisse sa place, puis revient. Le choc passe dans les boîtes, et le meilleur jour finit par un petit saut.
@@ -139,7 +139,8 @@ export default {
     s.head(F.period, t, { side: s.wide ? 'left' : 'right' });
     // La dépense, puis l'encre : le multiple, ou les jours actifs sans abonnement.
     const H = L.hero, P = L.chip, paid = F.ratio > 0, value = paid ? (F.ratio >= 1 ? f.times(F.ratio) : f.pct(F.ratio)) : R.glyph === '1' ? '1 jour' : `${R.glyph} jours`, words = !paid ? 'avec mes agents' : F.ratio >= 1 ? 'le prix de mes abonnements' : 'de mes abonnements';
-    const ink = P.size * (paid ? 1 : 0.8), bw = s.width(value, { size: ink, weight: 600, tight: -0.04 }) + ink * 0.4, what = priced(F), q = t - 0.5, part = seg(q, 0.2, 0.7);
+    // Un montant énorme rapetisse : le multiple reste en dessous.
+    let ink = P.size * (paid ? 1 : 0.8); const wideOf = (z) => s.width(value, { size: z, weight: 600, tight: -0.04 }) + z * 0.4, heroOf = (z) => s.fit(F.hero, H.room - (P.right ? wideOf(z) + 60 : 0), { size: H.size, weight: 600, tight: -0.055 }); while (!P.beside && ink > 40 && heroOf(ink) < ink * 1.45) ink -= 4; const bw = wideOf(ink), what = priced(F), q = t - 0.5, part = seg(q, 0.2, 0.7);
     const o = { size: H.size, weight: 600, tight: -0.055 }, size1 = s.fit(F.hero, H.room - (P.right ? bw + 60 : 0), o), dip = s.dip(F.hero, size1), y1 = H.base + L.cap * 1.75 + dip;
     // En vertical, les deux légendes partagent la ligne : elles rapetissent ensemble plutôt que de se toucher.
     const both = s.width(what, { size: L.cap }) + (P.right ? s.width(words, { size: L.cap }) + 36 : 0), cap = L.cap * Math.min(1, H.room / both);
@@ -151,7 +152,7 @@ export default {
       const parts = words.split(' '), wide = (two) => Math.max(...two.map((x) => s.width(x, { size: P.cap }))), two = parts.slice(1).map((_, i) => [parts.slice(0, i + 1).join(' '), parts.slice(i + 1).join(' ')]).reduce((a, b) => (wide(b) < wide(a) ? b : a));
       const small = P.cap * Math.min(1, (P.room - bw - 20) / wide(two)), x = L.rank.cx - (bw + 20 + (wide(two) * small) / P.cap) / 2, mid = P.base - ink * 0.36;
       s.mark(value, x, P.base, q, { size: ink }); two.forEach((line, i) => s.text(line, x + bw + 20, mid + small * (i ? 0.95 : -0.25), { size: small, color: C.sourd, part: seg(part, i * 0.2, 0.8 + i * 0.2) }));
-    } else { const y = P.base + dip; s.mark(value, P.x, y, q, { size: ink }); s.text(words, P.x, y + P.cap * 1.75, { size: s.fit(words, H.room, { size: P.cap }), color: C.sourd, part }); }
+    } else { const y = P.base + dip; s.mark(value, P.x, y, q, { size: ink }); s.text(words, P.x, y + P.cap * 2.05, { size: s.fit(words, H.room, { size: P.cap }), color: C.sourd, part }); }
     s.foot(t, Math.sin(Math.PI * seg(t, HIT, HIT + 0.6)));
   },
 };

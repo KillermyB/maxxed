@@ -6,9 +6,9 @@ import { CLOUD, dayCost, GLYPHS, priced, rank } from './semaine.js';
 import { chance, clamp, inks, mix, NUIT, out, PIC, seg, spring, SUR_PIC } from './toile.js';
 
 /** La carte est le même objet de jour comme de nuit. */
-const FACE = '#171717', ETEINT = '#282828', BORD = '#333333', ENCRE = NUIT.encre, SOURD = '#a3a3a0';
+const FACE = '#1b1b1b', ETEINT = '#2c2c2c', BORD = '#3a3a3a', ENCRE = NUIT.encre, SOURD = '#a3a3a0';
 /** Où va chaque chose. Dans la carte, les mesures partent de son coin, à l'échelle u. */
-const DEBOUT = { rank: [36, 38, 7.6], title: 35, rose: [212, 314, 152], best: [36, 388, 556, 31, 20], clear: [[0, 0, 424, 132], [0, 500, 424, 592]] };
+const DEBOUT = { rank: [36, 38, 9.2], title: 37, rose: [212, 314, 152], best: [36, 388, 556, 31, 20], clear: [[0, 0, 424, 132], [0, 500, 424, 592]] };
 const LAYOUT = {
   large: { card: { x: 800, y: 44, w: 424, h: 592, u: 1, ...DEBOUT }, hero: { base: 372, size: 270, room: 690 }, cap: 32, chip: { x: 56, base: 574, size: 88, cap: 28, beside: true, room: 690 } },
   carre: { card: { x: 72, y: 430, w: 936, h: 506, u: 1, rank: [520, 48, 11], title: 50, rose: [253, 253, 196], best: [520, 888, 458, 46, 30], clear: [[500, 0, 936, 186], [500, 356, 936, 506]] }, hero: { base: 324, size: 194, room: 936 }, cap: 34, chip: { size: 118 } },
@@ -132,6 +132,8 @@ function pose(s, { c, fx, fy }, { angle, dy, spin, zoom }) {
   g.save();
   if (!angle && !dy && !spin && zoom === 1) { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, Math.floor(L.x * k), Math.floor(L.y * k)); g.restore(); return; }
   g.translate(cx, cy); g.rotate(spin); g.scale(zoom, zoom);
+  // De profil, il en reste la tranche.
+  if (Math.abs(Math.cos(angle)) < 0.03) { s.box(-L.w * 0.015, -L.h * 0.54, L.w * 0.03, L.h * 1.08, 6, BORD); g.restore(); return; }
   const cos = Math.cos(angle), sin = Math.sin(angle), D = L.w * 3.4, at = (x) => { const q = D / (D + x * sin); return [x * cos * q, q]; }, n = clamp(Math.ceil((L.w * Math.abs(cos) * k) / 3), 6, 160), step = L.w / n;
   if (Math.abs(sin) < 1e-3) g.drawImage(c, -L.w / 2 - fx / k, -L.h / 2 - fy / k, c.width / k, c.height / k);
   else {
@@ -142,14 +144,14 @@ function pose(s, { c, fx, fy }, { angle, dy, spin, zoom }) {
     g.closePath(); g.fillStyle = FACE; g.fill(); g.clip();
     for (let i = 0; i < n; i++) {
       const x = -L.w / 2 + i * step, [a] = at(x), [b] = at(x + step), [, q] = at(x + step / 2);
-      g.drawImage(c, fx + i * step * k, fy, step * k, L.h * k, Math.min(a, b), (-L.h / 2) * q, Math.abs(b - a) + (i < n - 1 ? 0.7 / k : 0), L.h * q);
+      const more = i < n - 1 ? 1 : 0; g.drawImage(c, fx + i * step * k, fy, step * k + more, L.h * k, Math.min(a, b), (-L.h / 2) * q, Math.abs(b - a) * (1 + more / (step * k)), L.h * q);
     }
   }
   g.restore();
 }
 
 export default {
-  id: 'carte', theme: 'semaine', name: 'Carte', pitch: 'Le rang de ma semaine, et mon meilleur jour', length: 7.8, ready: 4.2, fits: (F) => !!F.week,
+  id: 'carte', theme: 'semaine', name: 'Carte', pitch: 'Le rang de ma semaine, et mon meilleur jour', length: 7.8, ready: 4.4, fits: (F) => !!F.week,
   /** Où poser le survol dans la fenêtre du bilan : 'rang', un jour (son numéro) ou 'cloud'. */
   zones(format, F) {
     const { card: L } = LAYOUT[format], n = F.week.apart > 0 ? 8 : 7, Z = rose(format, n), z = Z.R * (n === 8 ? 0.46 : 0.52), [gx, gy, gp] = L.rank, box = (x, y, w, h) => ({ x: L.x + x * L.u, y: L.y + y * L.u, w: w * L.u, h: h * L.u });
@@ -166,7 +168,7 @@ export default {
     const bw = wideOf(chip), size = heroOf(chip), y1 = H.base + CAP * (wide ? 1.7 : 1.95) + s.dip(F.hero, size);
     s.count(F.hero, s.mx - size * 0.05, H.base, t - 0.03, { ...o, size });
     const what = priced(F), words = has ? (F.ratio >= 1 ? 'le prix de mes abonnements' : 'de mes abonnements') : R.glyph === '1' ? '1 jour avec mes agents' : `${R.glyph} jours avec mes agents`;
-    const both = s.width(what, { size: CAP }) + (wide ? 0 : s.width(words, { size: CAP }) + 36), cap = CAP * Math.min(1, H.room / both), q = t - HIT - 0.05, part = seg(q, 0.2, 0.7);
+    const both = s.width(what, { size: CAP }) + (wide ? 0 : s.width(words, { size: CAP }) + 36), cap = CAP * Math.min(1, H.room / both), q = t - 0.6, part = seg(q, 0.2, 0.7);
     s.text(what, s.mx, y1, { size: cap, color: C.sourd, part: seg(t, 0.3, 0.85) });
     if (!wide) { if (has) s.mark(value, w - s.mx, H.base, q, { size: chip, align: 'right' }); s.text(words, w - s.mx, y1, { size: cap, color: C.sourd, align: 'right', part }); }
     else if (has) { s.mark(value, P.x, P.base, q, { size: chip }); s.text(words, P.x + bw + 20, P.base - P.size * 0.24, { size: s.fit(words, P.room - bw - 20, { size: P.cap }), color: C.sourd, part }); }
@@ -175,7 +177,7 @@ export default {
     s.foot(t, Math.sin(Math.PI * seg(t, HIT, HIT + 0.6)));
 
     // La carte : le dos arrive et flotte, puis elle se retourne.
-    const angle = Math.PI * turned(t) - 0.2 * swell(t, 0.6, GO + 0.16), shown = Math.cos(angle) < 0, come = out(seg(t, 0, 0.95)), calm = swell(t, this.ready - 0.4, this.length), lift = Math.sin(Math.PI * clamp(turned(t)));
+    const angle = Math.PI * turned(t) - 0.2 * swell(t, 0.6, GO + 0.16), shown = Math.cos(angle) < 0, come = out(seg(t, 0, 0.95)), calm = swell(t, this.ready, this.length), lift = Math.sin(Math.PI * clamp(turned(t)));
     // La face est prête dès la première image : la préparer en plein retournement ferait un accroc.
     const flat = sheet(s, 'face', (g) => face(s, F, g));
     let paper;
