@@ -16,6 +16,10 @@ const bare = (s) => s.replace(/\{\d[^}]*\}/g, '');
 const FRENCH = /[à-öø-ÿÀ-ÖØ-Þ’«»…]|(^|[\s'])(de|le|la|les|un|une|des|du|ne|pas|est|et|en|sur|pour|dans|par|ton|tes|mon|mes|aucun|sans|avec|ce|cette|tout|depuis)([\s,.]|$)|[ \u00a0\u202f][:;?!%]/i;
 // Écrits en français exprès : le nom d'une langue, une réparation de grammaire, un seul mot anglais.
 const LEFT = new Set(['Français', 'Français, English', 'à les', 'de ', 'd’', 'de {0} autres agents', 'de tes agents', 'tout', 'en', 'du', '…', 'max(3px, {0}%)', 'Project usage report (…)']);
+// Un mot seul qui commence par une majuscule est un bouton ou un titre : traduit, ou inscrit ici parce qu'il s'écrit pareil.
+const SAME = new Set(('Maxxed MaxxedApp Promethee Claude Gemini Google ChatGPT Codex OpenCode English Focus Zoom Total Tokens Agents Source Sources Code Quota Quotas Duel Image Vertical Format Multiple Avatar Session Sessions Dates Import Usage Widget '
+  + 'Escape Enter Home Content-Type ArrowLeft Geist Projects Threads More Draft').split(' '));
+const alone = (s) => /^[A-ZÀ-Þ][\p{L}-]{2,}/u.exec(s)?.[0];
 
 // Des morceaux que le service assemble (l'essai des messages les lit entiers), et une erreur réservée aux essais.
 const PIECES = ['TMT_PROMETHEE attend', 'Demandé à la commande', '{0}, comptés comme', '{0} par Codex', '{0} L’export officiel'];
@@ -23,7 +27,7 @@ const PIECES = ['TMT_PROMETHEE attend', 'Demandé à la commande', '{0}, compté
 test('chaque texte français de la page a sa version anglaise', () => {
   const missing = [];
   for (const file of pages) for (const l of literals(read(file))) {
-    if (FRENCH.test(bare(l.text)) && !LEFT.has(l.text) && englishFor(l, file) === undefined && !/^(class|data-fk|id|vars)$/.test(l.prop)) missing.push(`${file} : ${l.text}`);
+    if ((FRENCH.test(bare(l.text)) || alone(l.text) && !SAME.has(alone(l.text))) && !LEFT.has(l.text) && englishFor(l, file) === undefined && !/^(class|data-fk|id|vars)$/.test(l.prop)) missing.push(`${file} : ${l.text}`);
   }
   assert.deepEqual(missing, []);
 });
