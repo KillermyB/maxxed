@@ -201,7 +201,7 @@ const toInstall = () => { goto('reglages', 'maj'); ask('installer'); };
 
 function reach(anchor) {
   const target = $(anchor);
-  target?.scrollIntoView({ block: 'center' });
+  target?.scrollIntoView({ block: 'start' });
   target?.querySelector('textarea, input, button')?.focus({ preventScroll: true });
 }
 function goto(vue, anchor) {
@@ -366,6 +366,8 @@ window.partageJour = shareDay;
 window.revient = () => { if (booted) poll(); }; // appelé par l'app Mac quand la fenêtre redevient visible
 // Un fichier lâché hors de la zone d'import ne doit pas remplacer la page.
 for (const type of ['dragover', 'drop']) addEventListener(type, (e) => e.preventDefault());
+// La barre du haut passe sur deux lignes dans une petite fenêtre : un saut vers une tuile s'arrête toujours juste dessous.
+new ResizeObserver(([e]) => document.documentElement.style.setProperty('--barre', `${Math.round(e.target.offsetHeight)}px`)).observe(document.querySelector('.barre'));
 readUrl();
 onChange((before) => {
   if (!booted || welcoming) return;
