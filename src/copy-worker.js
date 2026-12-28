@@ -3,6 +3,11 @@ import { parentPort, workerData } from 'node:worker_threads';
 import { openStore } from './store.js';
 import { keepCopy, verify } from './rescue.js';
 
-let store, broken = null;
-try { store = openStore(workerData.db); if (workerData.check) verify(store, workerData.db); keepCopy(store, workerData.db); } catch (e) { broken = { kind: e.kind ?? null, message: e.message }; } finally { store?.close(); }
+let store, broken = null, unchecked = workerData.check;
+try {
+  store = openStore(workerData.db);
+  if (unchecked) verify(store, workerData.db);
+  unchecked = false;
+  keepCopy(store, workerData.db);
+} catch (e) { broken = { kind: e.kind ?? null, message: e.message, unchecked }; } finally { store?.close(); }
 parentPort.postMessage(broken);

@@ -86,7 +86,7 @@ function saveCopy() {
   const check = store.unchecked;
   store.unchecked = false;
   const w = new Worker(new URL('./copy-worker.js', import.meta.url), { workerData: { db: join(dataDir(), 'data.db'), check } });
-  w.on('message', (e) => { if (e?.kind === 'abimee') wound(e); else if (e && !e.kind) console.error(e.message); });
+  w.on('message', (e) => { if (e?.unchecked && e.kind !== 'abimee') store.unchecked = true; /* base occupée : le contrôle reste à faire */ if (e?.kind === 'abimee') wound(e); else if (e && !e.kind) console.error(e.message); });
   w.on('error', (e) => console.error(e));
   w.on('exit', () => { copying = false; });
 }

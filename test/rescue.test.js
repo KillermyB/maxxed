@@ -182,3 +182,23 @@ test('grosse base copiée il y a peu : ouverte d’abord, contrôlée ensuite, e
   assert.equal(now.unchecked, undefined);
   now.close();
 });
+
+test('une base abîmée en marche ne remplace jamais la bonne copie', (t) => {
+  const { path } = place(t), copy = `${path}.secours`, s = fill(path, 6000);
+  assert.equal(keepCopy(s, path), true);
+  const old = new Date(Date.now() - 2 * 864e5), size = s.db.prepare('PRAGMA page_size').get().page_size;
+  s.close(); utimesSync(copy, old, old);
+  const good = readFileSync(copy), file = readFileSync(path);
+  // Une page d'appels recopiée sur une autre : tout se lit encore, VACUUM et le contrôle rapide ne disent rien, et des appels manquent.
+  const calls = Array.from({ length: file.length / size }, (_, p) => p * size).filter((at) => at && [10, 13].includes(file[at]) && file.subarray(at, at + size).includes('cc:msg_'));
+  const half = calls.length >> 1; file.copy(file, calls[half], calls[half - 1], calls[half - 1] + size);
+  writeFileSync(path, file);
+  const hurt = openStore(path);
+  assert.throws(() => keepCopy(hurt, path), { kind: 'abimee' });
+  assert.equal(keepCopy(hurt, path), false); // le doute est noté : plus de copie avant la réparation
+  hurt.close();
+  assert.deepEqual(readFileSync(copy), good);
+  const back = openSafely(path);
+  assert.equal(count(back), 6000);
+  back.close();
+});

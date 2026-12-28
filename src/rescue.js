@@ -10,6 +10,8 @@ const copyOf = (path) => `${path}.secours`, draftOf = (path) => `${path}.brouill
 const info = (path) => statSync(path, { throwIfNoEntry: false });
 const remove = (path) => { for (const x of ['', '-wal', '-shm', '-journal']) rmSync(path + x, { force: true }); };
 const sound = (db) => db.prepare('PRAGMA quick_check(1)').get().quick_check === 'ok';
+/** Trois fois plus long : voit aussi une page remplacée par une autre de même taille. À part de l'app, ou quand il y a un doute. */
+const intact = (db) => db.prepare('PRAGMA integrity_check(1)').get().integrity_check === 'ok';
 // Refaits à l'ouverture ou à l'analyse suivante. Promethee se relit chez lui : repris à moitié, son historique garderait un trou.
 const SKIP = new Set(['summary', 'pricingHash', 'lastScan', 'promethee', 'avis']);
 
@@ -19,17 +21,17 @@ const BIG = 5e7, doubtOf = (path) => `${path}.a-verifier`;
 /** Une page abîmée a été vue en marche : l'ouverture suivante contrôle et répare avant tout. */
 export function doubt(path = FILE()) { try { writeFileSync(doubtOf(path), '', { mode: 0o600 }); } catch { /* disque plein : la page suivante qui ne se lit pas le redira */ } }
 /** Le contrôle remis à plus tard. */
-export function verify(store, path = FILE()) { if (!sound(store.db)) { doubt(path); throw explain({ code: 'ERR_SQLITE_ERROR', errcode: 11 }, dirname(path)); } }
+export function verify(store, path = FILE()) { if (!intact(store.db)) { doubt(path); throw explain({ code: 'ERR_SQLITE_ERROR', errcode: 11 }, dirname(path)); } }
 
 /** store.unchecked : la base reste à contrôler, par `verify`. */
 export function openSafely(path = FILE(), big = BIG) {
   const file = info(path), seen = file?.ino, age = Date.now() - (info(copyOf(path))?.mtimeMs ?? 0);
-  const later = file?.size > big && Math.abs(age) < 7 * DAY && !info(doubtOf(path));
+  const doubted = info(doubtOf(path)), later = file?.size > big && Math.abs(age) < 7 * DAY && !doubted;
   let store;
   try {
     store = openStore(path);
     if (later) return Object.assign(store, { unchecked: true });
-    if (sound(store.db)) { rmSync(doubtOf(path), { force: true }); return store; }
+    if ((doubted ? intact : sound)(store.db)) { rmSync(doubtOf(path), { force: true }); return store; }
   } catch (e) {
     const { kind } = explain(e, dirname(path));
     if (kind === 'pleine') { store?.close(); return openStore(path, { alone: true }); }
@@ -82,7 +84,7 @@ function repair(path, seen) {
     let from = null;
     if (copy) try {
       const db = new DatabaseSync(copyOf(path), { readOnly: true });
-      try { if (sound(db)) from = copy.mtime; } finally { db.close(); }
+      try { if (intact(db)) from = copy.mtime; } finally { db.close(); }
     } catch (e) { if (explain(e, dirname(path)).kind !== 'abimee') throw e; }
     if (from) copyFileSync(copyOf(path), draft, constants.COPYFILE_FICLONE);
     const store = openStore(draft);
@@ -118,15 +120,17 @@ function salvage(path, store) {
 }
 
 export const copyDue = (path = FILE()) => Math.abs(Date.now() - (info(copyOf(path))?.mtimeMs ?? 0)) >= DAY;
-/** Une copie au plus par jour, une seule gardée. Sans rien de Promethee : « Délier » promet de tout effacer du disque. */
+/** Une copie au plus par jour, une seule gardée. Sans rien de Promethee : « Délier » promet de tout effacer du disque.
+ *  La base est contrôlée juste avant : VACUUM recopie sans rien dire une page mal rangée ou des lignes en moins, et la bonne copie serait perdue. */
 export function keepCopy(store, path = FILE()) {
-  if (!copyDue(path)) return false;
+  if (!copyDue(path) || info(doubtOf(path))) return false;
   const { bavail, bsize } = statfsSync(dirname(path));
   if (bavail * bsize < 3 * (info(path)?.size ?? 0) + 5e8) return false;
+  verify(store, path);
   const draft = draftOf(path);
   remove(draft);
   try {
-    store.db.prepare('VACUUM INTO ?').run(draft); // échoue si une page est illisible : une base abîmée ne remplace jamais la bonne copie
+    store.db.prepare('VACUUM INTO ?').run(draft);
     const db = new DatabaseSync(draft);
     try { db.exec("PRAGMA journal_mode=MEMORY; PRAGMA secure_delete=ON; DROP TABLE IF EXISTS focus_sessions; DROP TABLE IF EXISTS focus_days; DROP TABLE IF EXISTS focus_notes; DELETE FROM kv WHERE k='promethee'"); } finally { db.close(); }
     swapSync(draft, copyOf(path));
