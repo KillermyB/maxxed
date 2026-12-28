@@ -247,6 +247,7 @@ function reach(anchor) {
   setTimeout(stop, 2500);
 }
 function goto(vue, anchor) {
+  $('fiche').close(); // ⌘, ou le menu Maxxed, une fenêtre ouverte par-dessus la page
   const barTop = $('contenu').offsetTop;
   if (state.vue !== vue) { anchored = anchor ?? null; set({ vue }); } else if (anchor) return reach(anchor);
   if (scrollY > barTop) scrollTo({ top: barTop });
