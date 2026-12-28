@@ -13,6 +13,7 @@ jobs:
       matrix:
         machine: [macos-26-intel]
         fenetre: [non]
+        calme: [non, oui]
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 25
     steps:
@@ -42,6 +43,9 @@ jobs:
           cp package.json /tmp/p.json; sed -i '' -E 's/"version": "[^"]+"/"version": "1.99.0"/' package.json; bash macos/build.sh "$arch" dist/apres; cp /tmp/p.json package.json
           ditto -c -k --keepParent dist/apres/Maxxed.app "$s/download/v1.99.0/Maxxed-1.99.0-$arch.zip"
           (cd "$s/download/v1.99.0" && shasum -a 256 *.zip) > "$s/latest/download/SHA256SUMS"; echo '{"tag_name":"v1.99.0"}' > "$s/repos/KillermyB/maxxed/releases/latest"; cat "$s/latest/download/SHA256SUMS"
+      - name: Machine au calme
+        if: matrix.calme == 'oui'
+        run: for i in $(seq 50); do l=$(sysctl -n vm.loadavg | awk '{print $2}'); echo "$(date +%T) $l"; awk "BEGIN{exit !($l < 3)}" && break; sleep 12; done
       - name: Mise à jour en un clic
         if: always()
         run: |
@@ -57,6 +61,6 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: preuves-${{ matrix.machine }}-${{ matrix.fenetre }}
+          name: preuves-${{ matrix.machine }}-${{ matrix.fenetre }}-${{ matrix.calme }}
           path: ${{ runner.temp }}/preuves
           retention-days: 3
