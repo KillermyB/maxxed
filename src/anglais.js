@@ -1109,12 +1109,14 @@ export const EN = {
     'Tes projets y sont toujours anonymes. Tout se fabrique sur ce Mac.': 'Your projects are always anonymous in it. Everything is made on this Mac.',
     'Thème': 'Theme',
     'Dessin': 'Design',
+    'Où je poste': 'Where I post',
+    'Partout': 'Anywhere',
+    'Promethee ajoute lui-même le bandeau, le pseudo et le rapport.': 'Promethee adds the banner, username and report itself.',
     'Fichier': 'File',
     'Fond': 'Background',
     'Afficher': 'Show',
     'Montants': 'Amounts',
-    'Mon avatar': 'My avatar',
-    'Mon prénom': 'My first name',
+    'Avatar': 'Avatar',
     'La phrase qui va avec': 'The line that goes with it',
     'Copier la phrase': 'Copy the line',
     // partage/focus.js
@@ -1127,6 +1129,11 @@ export const EN = {
     ', sélection filtrée': ', filtered selection',
     ', cloud compris': ', cloud included',
     '{0}{1} en focus': '{0}{1} in focus',
+    // partage/habillage.js
+    '@pseudo': '@username',
+    'temps': 'time',
+    'série': 'streak',
+    'rang': 'rank',
     // partage/jours.js
     'Jours': 'Days',
     'Ma régularité, jour après jour': 'My consistency, day after day',

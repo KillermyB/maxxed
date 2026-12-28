@@ -87,7 +87,7 @@ Le lundi, une petite carte en bas de la colonne de gauche te prévient que ton b
 
 ### Partager ton chiffre
 
-« Partager » fait une vidéo, un GIF ou une image, sur ton ordinateur, avec neuf dessins au choix. L'onglet « Promethee » en a quatre de plus, dans la nuit : Arcades, Balance, Constellation et Aqueduc. « Sablier » et « Focus » s'ajoutent si tu relies [ton compte Promethee](#promethee-si-tu-lutilises). Le bilan de la semaine a les trois siens, et tes records aussi : clique sur un palier atteint. Les projets y restent toujours anonymes, et tu choisis si les montants se voient. Une phrase courte va avec, écrite avec tes chiffres et prête à copier. « Une autre » en propose une nouvelle.
+« Partager » fait une vidéo, un GIF ou une image, sur ton ordinateur, avec neuf dessins au choix. L'onglet « Promethee » en a quatre de plus, dans la nuit : Arcades, Balance, Constellation et Aqueduc. « Sablier » et « Focus » s'ajoutent si tu relies [ton compte Promethee](#promethee-si-tu-lutilises). Le bilan de la semaine a les trois siens, et tes records aussi : clique sur un palier atteint. Les projets y restent toujours anonymes, et tu choisis si les montants se voient. Si tu postes sur Promethee, choisis-le dans « Où je poste » : l'image laisse la place au bandeau, au pseudo et au rapport qu'il ajoute. Une phrase courte va avec, écrite avec tes chiffres et prête à copier. « Une autre » en propose une nouvelle.
 
 Depuis le résumé, « Partager ma journée » fait la même chose avec ta journée.
 

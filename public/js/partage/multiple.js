@@ -61,7 +61,7 @@ export default {
     g.restore();
 
     s.head(F.period, t, { from: 0.55 });
-    const L = { large: { x: 56, y: 398, size: 290, max: 560, cap: 34 }, carre: { x: 72, y: 424, size: 276, max: 936, cap: 40 }, haut: { x: 72, y: 604, size: 400, max: 936, cap: 50 } }[format];
+    const L = { large: { x: 56, y: 398, size: 290, max: 560, cap: 34 }, carre: { x: 72, y: 424, size: 276, max: 936, cap: 40 }, haut: { x: 72, y: s.place ? 630 : 604, size: 400, max: 936, cap: 50 } }[format];
     const o = { size: L.size, weight: 600, tight: -0.045 }, boxed = S.kind === 'x', size = Math.min(L.size, Math.floor((L.size * L.max) / (s.width(S.hero, o) + (boxed ? 0.36 * L.size : 0))));
     if (boxed) s.mark(S.hero, L.x, L.y, t + 0.12, { size, pad: 0.18 }); else s.count(S.hero, L.x - size * 0.04, L.y, t - 0.02, { ...o, size, tight: -0.045 });
     const y1 = L.y + size * 0.2 + L.cap * 1.15 + (boxed ? 0 : s.dip(S.hero, size) - size * 0.08);
