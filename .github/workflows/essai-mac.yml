@@ -1,0 +1,45 @@
+# La 1.19.1 publiée, mise à jour par ses propres boutons sur des machines d'essai. Données inventées.
+name: Essai Mac
+on:
+  push:
+    branches: ['essai-mac-120']
+permissions:
+  contents: read
+jobs:
+  essai:
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [macos-26-intel]
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Version d'après et 1.19.1 publiée
+        run: |
+          v=$(node -p 'require("./package.json").version'); arch=$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64); s=$RUNNER_TEMP/serveur
+          mkdir -p "$s/download/v$v" "$s/latest/download" "$s/repos/KillermyB/maxxed/releases" "$RUNNER_TEMP/apps"
+          bash macos/build.sh "$arch" dist/apres; ditto -c -k --keepParent dist/apres/Maxxed.app "$s/download/v$v/Maxxed-$v-$arch.zip"
+          (cd "$s/download/v$v" && shasum -a 256 *.zip) > "$s/latest/download/SHA256SUMS"; echo "{\"tag_name\":\"v$v\"}" > "$s/repos/KillermyB/maxxed/releases/latest"
+          curl -fsSL "https://github.com/KillermyB/maxxed/releases/download/v1.19.1/Maxxed-1.19.1-$arch.zip" -o "$RUNNER_TEMP/avant.zip"; ditto -x -k "$RUNNER_TEMP/avant.zip" "$RUNNER_TEMP/apps"
+          node outils/demo.mjs "$RUNNER_TEMP/demo" --port 4755 > "$RUNNER_TEMP/demo.log" 2>&1 & demo=$!
+          for _ in $(seq 60); do u=$(grep -Eo 'http://127[^ ]+cle=[A-Za-z0-9_-]+' "$RUNNER_TEMP/demo.log" | head -1); k=${u##*cle=}; curl -fsS -H "Maxxed-Cle: $k" http://127.0.0.1:4755/api/status 2>/dev/null | grep -q '"lastScan":[0-9]' && break; sleep 1; done
+          kill $demo; sleep 2; ls -A "$RUNNER_TEMP/demo/maison"
+      - name: Essai
+        run: |
+          for d in .claude .codex .gemini .local; do [ -d "$RUNNER_TEMP/demo/maison/$d" ] && ditto "$RUNNER_TEMP/demo/maison/$d" "$HOME/$d"; done
+          mkdir -p "$HOME/Library/Application Support/Maxxed"; ditto "$RUNNER_TEMP/demo/maison/Library/Application Support/Maxxed" "$HOME/Library/Application Support/Maxxed"
+          node outils/servir.mjs "$RUNNER_TEMP/serveur" 4799 &
+          swiftc -O -swift-version 5 outils/essai-cle.swift -o "$RUNNER_TEMP/essai-cle"
+          "$RUNNER_TEMP/essai-cle" "$RUNNER_TEMP/apps/Maxxed.app" http://127.0.0.1:4799 "$RUNNER_TEMP/preuves" "$(node -p 'require("./package.json").version')"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preuves-${{ matrix.machine }}
+          path: ${{ runner.temp }}/preuves
+          retention-days: 3
