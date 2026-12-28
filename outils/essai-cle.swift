@@ -115,11 +115,20 @@ let places2 = radios(app, "Promethee"); check("où je poste : deux choix « Prom
 if let r = places2.last { AXUIElementPerformAction(r, kAXPressAction as CFString); check("où je poste : l'explication s'affiche", page("Promethee ajoute lui-même", nil, 5) != nil) }; wait(2); shot("lieu-promethee")
 if let r = page("Image", "AXRadioButton") { AXUIElementPerformAction(r, kAXPressAction as CFString); wait(1) }
 NSPasteboard.general.clearContents(); press("Copier", "AXButton", 1); check("carte : image copiée", until(25) { NSPasteboard.general.data(forType: .png) != nil })
-if let r = page("Vidéo", "AXRadioButton") { AXUIElementPerformAction(r, kAXPressAction as CFString); wait(1) }
 let places = ["Documents", "Downloads", "Desktop"].map { URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent($0) }
-func film() -> URL? { places.lazy.compactMap { (try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil))?.first { $0.pathExtension == "mp4" } }.first }
-press("Enregistrer la vidéo", "AXButton", 0.5); _ = until(150) { sheets() > 0 || film() != nil }; wait(1); shot("carte-enregistrer"); if sheets() > 0 { key(RETURN, [], 2) }
-check("carte : vidéo enregistrée", until(20) { film() != nil }, film()?.lastPathComponent ?? ""); if let f = film() { try? FileManager.default.copyItem(at: f, to: proof.appendingPathComponent(f.lastPathComponent)) }
+func made(_ ext: String) -> URL? { places.lazy.compactMap { (try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil))?.first { $0.pathExtension == ext } }.first }
+/// Fabrique un fichier, l'enregistre et le range avec les preuves : ses dimensions et ses images sont regardées ensuite.
+func film(_ kind: String, _ ext: String, _ button: String, _ set: String) {
+    if let r = page(kind, "AXRadioButton") { AXUIElementPerformAction(r, kAXPressAction as CFString); wait(1) }
+    press(button, "AXButton", 0.5); _ = until(180) { sheets() > 0 || made(ext) != nil }; wait(1); shot("enregistrer-\(set)-\(ext)"); if sheets() > 0 { key(RETURN, [], 2) }
+    check("\(kind), \(set) : enregistré", until(20) { made(ext) != nil }, made(ext)?.lastPathComponent ?? ""); wait(1)
+    if let f = made(ext) { try? FileManager.default.moveItem(at: f, to: proof.appendingPathComponent("carte-\(set).\(ext)")) }
+    launch(); wait(2) // le Finder est passé devant pour montrer le fichier
+}
+let gif = "Enregistrer le GIF", mp4 = "Enregistrer la vidéo"
+film("Vidéo", "mp4", mp4, "promethee"); film("GIF", "gif", gif, "promethee")
+if let r = page("Partout", "AXRadioButton") { AXUIElementPerformAction(r, kAXPressAction as CFString); wait(2) } else { check("où je poste : Partout", false) }
+film("Vidéo", "mp4", mp4, "partout"); film("GIF", "gif", gif, "partout")
 launch(); wait(2); key(ESC, [], 1.5) // le Finder est passé devant pour montrer la vidéo
 key(R, .maskCommand, 3); check("⌘R recharge", page("Partager", "AXButton", 15) != nil && page("Ouvre Maxxed depuis son app", nil, 1) == nil)
 key(W, .maskCommand, 1.5); check("⌘W ferme la fenêtre", until(8) { main() == nil }); launch(); check("fenêtre rouverte", until(15) { main() != nil } && page("Partager", "AXButton", 15) != nil)
