@@ -379,6 +379,7 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 .autres-prix { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .autres-prix .libre { margin: 0 0 0 auto; white-space: nowrap; } .autres-lignes .rond { width: 32px; height: 32px; } .autres-lignes .champ { min-width: 0; }
 .zone { width: 100%; padding: 12px 16px; border-radius: 14px; font: 400 12px/1.5 var(--donnees); resize: vertical; }
 .rapports:empty { display: none; }
+.rapport-debut { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; color: var(--sourdine); font-size: 13px; } .rapport-debut .champ { width: auto; }
 /* Les étapes d'un guide. Les schémas et la mise en page des guides sont dans guide.css. */
 .nuage-cadre { container-type: inline-size; }
 .nuage, .coller { align-content: start; } .coller { display: grid; gap: 14px; min-width: 0; } .coller .message:empty { display: none; }

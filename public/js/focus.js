@@ -2,6 +2,7 @@
 import { h, fill, onWidth, showTip, hideTip, $ } from './dom.js';
 import { climb, letters } from './gestes.js';
 import * as f from './format.js';
+import { cloudPart, cloudShort, dotted } from './cloud.js';
 import * as api from './api.js';
 import { state, set, range, filters, hasFilter, periodName } from './state.js';
 import { cell, cells, grid, niceStep } from './charts.js';
@@ -115,12 +116,11 @@ export const crest = (...tools) => h('div', { class: 'focus-tete' }, badge(), h(
 let arriving = false;
 /** Va à la liste complète des sessions de focus. */
 export const allSessions = (ctx) => { arriving = true; state.liste = 'focus'; ctx.goto('sessions'); };
-/** Ce qui est mesuré, ce qui est estimé pour le cloud, et comment. */
+/** Ce qui est mesuré et ce qui est estimé pour le cloud ; comment, au survol. */
 export function cloudNote(t, main) {
-  const c = main?.cloud, note = (...text) => h('p', { class: 'note' }, text);
-  if (!(t.estimated > 0.005)) return c?.skipped ? note('Mesuré sur ce Mac. Tes fils cloud datés à la semaine comptent à partir de 7 jours.') : null;
-  const where = c?.timed > 0.005 ? `entre son début et sa fin${c.weekly > 0.005 ? ', ou sur sa semaine de création' : ''}` : 'sur sa semaine de création';
-  return note(t.cost - t.estimated > 0.005 && `${f.cost(t.cost - t.estimated)} mesurés sur ce Mac. `, `${f.cost(t.estimated)} estimés pour le cloud : chaque fil est réparti ${where}, et seule la part tombée pendant ton focus compte.`);
+  const c = main?.cloud, own = t.cost - t.estimated;
+  const bits = c && (t.estimated > 0.005 ? [own > 0.005 && `${f.cost(own)} mesurés sur ce Mac`, cloudPart(t.estimated, c, 'Seule la part tombée pendant ton focus compte ici. ')] : [cloudShort(c)]).filter(Boolean);
+  return bits?.length ? h('p', { class: 'note' }, dotted(bits)) : null;
 }
 export function focusTile({ focus, main }, ctx) {
   const p = ctx.promethee;

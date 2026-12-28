@@ -54,6 +54,7 @@ export const addGroup = (from, to) => call('groups', { method: 'POST', headers: 
 export const removeGroup = (from) => call('groups?' + qs({ from: anon.real(from) }), { method: 'DELETE' }).then(anon.mask.groups);
 export const cloud = () => call('cloud').then(anon.mask.cloud);
 export const importCloud = (text) => call('cloud', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) }).then(anon.mask.cloud);
+export const startCloud = (project, from) => call('cloud/start', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project: anon.real(project), from }) }).then(anon.mask.cloud);
 export const deleteCloud = (project) => call('cloud?' + qs({ project: anon.real(project) }), { method: 'DELETE' }).then(anon.mask.cloud);
 export const importFile = (file) => call('import', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
 export const promethee = () => call('promethee');

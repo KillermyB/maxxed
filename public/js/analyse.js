@@ -1,6 +1,7 @@
 import { h, fill, showTip, hideTip } from './dom.js';
 import { band, levels, shares, swing } from './bandes.js';
 import * as f from './format.js';
+import { cloudUndated } from './cloud.js';
 import { state, set, hasFilter } from './state.js';
 import { tile, empty, toggle, delta } from './views.js';
 import { providerClass, providerOf, sides } from './sources.js';
@@ -32,7 +33,7 @@ export function movers(now, prior) {
   return [...old].map(([key, was]) => ({ key, was, now: cur.get(key) ?? 0, diff: (cur.get(key) ?? 0) - was })).filter((m) => Math.abs(m.diff) >= 0.01).sort((a, b) => b.diff - a.diff);
 }
 
-export function renderAnalysis(host, { main, base, past, prior }) {
+export function renderAnalysis(host, { main, base, past, prior }, ctx) {
   const t = main.totals, days = main.range.days;
   if (!t.tokens) return fill(host, empty('Rien à analyser sur cette sélection.', h('button', { type: 'button', class: 'pilule', onclick: () => set({ periode: 'tout', source: '', projet: '', modele: '' }) }, 'Voir tout l’historique')));
   const subs = (base.subscriptions ?? []).filter((s) => s.monthlyUsd > 0 && s.provider !== 'autre'), months = monthly(past.daily, subs);
@@ -80,7 +81,7 @@ export function renderAnalysis(host, { main, base, past, prior }) {
   };
   const profit = tile('large', 'Mois par mois', paying ? 'Valeur API face à tes abonnements' : 'Valeur au tarif API', paying ? 'au prix actuel des abonnements' : null,
     h('ul', { class: 'mois' }, months.toReversed().map(monthRow)),
-    main.cloud.undated > 0.005 && h('p', { class: 'note' }, `${f.cost(main.cloud.undated)} de projets cloud ne sont dans aucun mois : leurs rapports n’ont pas de date.`));
+    main.cloud.undated > 0.005 && h('p', { class: 'note' }, cloudUndated(main.cloud, ctx, 'Absents de ces mois. ')));
 
   // Hausses et baisses sur un seul axe : les plus grands écarts d'abord choisis, puis rangés de la plus forte hausse à la plus forte baisse.
   const all = prior ? movers(main.byProject, prior.byProject) : [], moves = all.toSorted((a, b) => Math.abs(b.diff) - Math.abs(a.diff)).slice(0, 8).sort((a, b) => b.diff - a.diff), reach = Math.max(...moves.map((m) => Math.abs(m.diff)), 0), left = all.filter((m) => !moves.includes(m));

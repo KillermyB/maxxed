@@ -180,7 +180,7 @@ function renderView(fresh) {
   if (changed) renderFoot();
   if (state.vue !== 'sessions') sessionsView = null;
   if (state.vue === 'apercu') renderOverview(host, data, ctx);
-  else if (state.vue === 'analyse') renderAnalysis(host, data);
+  else if (state.vue === 'analyse') renderAnalysis(host, data, ctx);
   else if (state.vue === 'sessions') { if (sessionsView) fresh ? sessionsView.refresh() : sessionsView.sync(); else sessionsView = (state.liste && linked(ctx.promethee) ? renderFocusSessions : renderSessions)(host, ctx); }
   else if (state.vue === 'promethee') renderPromethee(host, data, ctx, changed);
   else if (state.vue === 'couverture') renderCoverage(host, ctx.coverage, ctx, data.main);

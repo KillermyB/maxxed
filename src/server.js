@@ -10,7 +10,7 @@ import { entries, extract } from './archive.js';
 import { dataDir, explain, PHRASES } from './store.js';
 import { copyDue, openSafely } from './rescue.js';
 import { cloudReports, group, listGroups, measured, overview, sessions, span, ungroup } from './queries.js';
-import { checkDates, parseReports, saveReports } from './cloud.js';
+import { checkDates, checkStart, parseReports, saveReports } from './cloud.js';
 import { costOf, loadPricing, resolveModel } from './pricing.js';
 import { changeSettings, deletePhoto, imageType, MAX_PHOTO, readPhoto, readPortrait, readSettings, savePhoto } from './settings.js';
 import { checkDue, checkUpdates, updatesState } from './updates.js';
@@ -231,7 +231,12 @@ const api = {
     return { imported: cloudReports(store, pricing).filter((r) => names.has(r.project)) };
   },
   'PUT /api/cloud/dates': async (req) => { store.set('cloudDates', checkDates((await readJson(req, 5e6)).dates)); return { reports: cloudReports(store, pricing) }; },
-  'DELETE /api/cloud': (_, q) => { store.deleteReport(q.get('project') ?? ''); return { reports: cloudReports(store, pricing) }; },
+  'PUT /api/cloud/start': async (req) => {
+    const { project, from } = checkStart(await readJson(req), store.reports()), { [project]: _, ...rest } = store.get('cloudStarts', {});
+    store.set('cloudStarts', from ? { ...rest, [project]: from } : rest);
+    return { reports: cloudReports(store, pricing) };
+  },
+  'DELETE /api/cloud': (_, q) => { const { [q.get('project')]: gone, ...rest } = store.get('cloudStarts', {}); if (gone) store.set('cloudStarts', rest); store.deleteReport(q.get('project') ?? ''); return { reports: cloudReports(store, pricing) }; },
 };
 
 const server = createServer(async (req, res) => {
