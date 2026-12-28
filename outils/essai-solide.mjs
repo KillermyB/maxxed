@@ -160,6 +160,17 @@ const PARTS = {
     }
   },
 
+  /** Les fichiers à envoyer, avec la vraie version en ligne. */
+  async public() {
+    const wg = (...a) => { console.log(`  $ winget ${a.join(' ')}`); try { return execFileSync('winget', [...a, '--disable-interactivity'], { encoding: 'utf8', timeout: 300_000 }); } catch (e) { return `ÉCHEC ${e.status}\n${e.stdout}${e.stderr}`; } };
+    const v = '1.18.0', made = execFileSync(process.execPath, ['windows/winget.mjs', v, join(proofs, 'publics')], { encoding: 'utf8' }).trim(), agree = ['--accept-package-agreements', '--accept-source-agreements'];
+    console.log(wg('--version'), wg('settings', '--enable', 'LocalManifestFiles')); let out = wg('validate', '--manifest', made); check('acceptés par winget validate', /succeeded/i.test(out), out.trim());
+    ps("$r = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings\\ZoneMap\\Domains\\github.com'; New-Item $r -Force | Out-Null; Set-ItemProperty $r 'https' 2 -Type DWord"); // comme la source publique, que winget tient pour sûre
+    const it = app(EXE); out = wg('install', '--manifest', made, '--silent', ...agree); console.log(out); check('installée depuis GitHub', existsSync(EXE) && fiche('DisplayVersion') === v, fiche('DisplayVersion')); check('au menu Démarrer', existsSync(LINK)); shot('apres-installation'); if (!existsSync(EXE)) return;
+    debugPort(); const { p } = await start(it); check('elle s’ouvre', p && main()); shot('ouverte'); await it.quit();
+    out = wg('list', 'Maxxed', '--accept-source-agreements'); check('winget la retrouve', out.includes(v), out.trim()); out = wg('uninstall', '--manifest', made, '--silent', '--accept-source-agreements'); check('retirée', !existsSync(EXE) && !existsSync(LINK), out.trim().split('\n').at(-1));
+  },
+
   async winget() {
     let limit = 240_000; const wg = (...a) => { console.log(`  $ winget ${a.join(' ')}`); try { return execFileSync('winget', [...a, '--disable-interactivity'], { encoding: 'utf8', timeout: limit }).replaceAll(/[█▒▓░]+[^\n]*\r?|\r(?!\n)[-\\|/ ]*/g, ''); } catch (e) { return `ÉCHEC ${e.status}\n${e.stdout}${e.stderr}`; } };
     const make = (v, base) => execFileSync(process.execPath, ['windows/winget.mjs', v, join(proofs, base ? 'essai' : 'publics'), ...(base ? ['--base', base] : [])], { encoding: 'utf8' }).trim();

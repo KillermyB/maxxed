@@ -27,7 +27,7 @@ jobs:
           $toutes = @(
             @{ partie = 'echelle'; os = 'windows-2025' }, @{ partie = 'echelle'; os = 'windows-11-arm' }, @{ partie = 'echelle'; os = 'windows-2025'; avant = 'oui' },
             @{ partie = 'ecrans'; os = 'windows-2022' }, @{ partie = 'ecrans'; os = 'windows-2022'; avant = 'oui' },
-            @{ partie = 'veille'; os = 'windows-2025' }, @{ partie = 'veille'; os = 'windows-2025'; avant = 'oui' }, @{ partie = 'accents'; os = 'windows-2025' }, @{ partie = 'winget'; os = 'windows-2025' })
+            @{ partie = 'veille'; os = 'windows-2025' }, @{ partie = 'veille'; os = 'windows-2025'; avant = 'oui' }, @{ partie = 'accents'; os = 'windows-2025' }, @{ partie = 'winget'; os = 'windows-2025' }, @{ partie = 'public'; os = 'windows-2025' })
           $seul = [regex]::Match($env:MESSAGE, '\[seul:([\w,]+)\]').Groups[1].Value
           if ($seul) { $toutes = $toutes | Where-Object { $_.partie -in $seul.Split(',') } }
           "parties=$(ConvertTo-Json -Compress -InputObject @($toutes))" >> $env:GITHUB_OUTPUT
@@ -103,7 +103,7 @@ jobs:
           Get-Content C:/Windows/INF/setupapi.dev.log -Tail 110; Get-WinEvent -LogName Microsoft-Windows-DriverFrameworks-UserMode/Operational -MaxEvents 20 -ErrorAction SilentlyContinue | Format-List TimeCreated, Message
           Stop-Process -Name IddSampleApp -Force -ErrorAction SilentlyContinue; exit 0
       - name: winget récent
-        if: matrix.partie == 'winget'
+        if: matrix.partie == 'winget' || matrix.partie == 'public'
         shell: powershell
         run: |
           $t = "$env:RUNNER_TEMP/wg"; New-Item -ItemType Directory -Force $t | Out-Null; $ProgressPreference = 'SilentlyContinue'; $u = 'https://github.com/microsoft/winget-cli/releases/latest/download'
