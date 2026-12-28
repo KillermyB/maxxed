@@ -104,7 +104,16 @@ try {
   await speak('fr'); check('puis en français', await until(async () => await lang(p).catch(() => '') === 'fr', 15_000)); await wait(1500);
   const ready = async () => until(async () => (await text(p)).includes('au tarif API'), 60_000);
   if (await p.js("document.body.innerText.includes('Passer') || document.body.innerText.includes('Commencer')")) { shot('accueil'); console.log('  accueil :', (await text(p)).slice(0, 200).replaceAll('\n', ' / ')); for (const l of ['Passer', 'Commencer', 'Voir mon tableau', 'Entrer']) if (await press(p, main, l, 500)) await wait(1500); }
-  check('le tableau s’affiche', await ready()); await wait(2500); shot('tableau');
+  check('le tableau s’affiche', await ready());
+  const week = () => p.js("Boolean(document.querySelector('dialog[open] .hebdo'))"), sharing = () => p.js("Boolean(document.querySelector('dialog[open] .partage'))"), closed = () => p.js("!document.querySelector('dialog[open]')");
+  // Il a pu venir pendant le passage en anglais : la semaine est remise à voir.
+  await p.js(`void fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{"semaineVue":"2000-01-03"}' }).then(() => location.reload())`); await wait(1500);
+  check('bilan : il se présente seul', await until(week, 30_000)); await wait(2500); shot('bilan-film'); await wait(8000); shot('bilan');
+  check('bilan : rien ne dépasse', await p.js("(() => { const d = document.querySelector('dialog[open]'); return d && d.scrollWidth <= d.clientWidth && d.scrollHeight <= d.clientHeight + 1; })()"));
+  await press(p, main, 'Partager'); check('bilan : « Partager » ouvre son dessin', await until(sharing, 8000), await p.js("document.querySelector('[name=partage-dessin]:checked, .partage-dessins input:checked')?.value ?? ''")); await wait(3000); shot('bilan-partage');
+  hand('touches', 'echap'); check('bilan : Échap ferme', await until(closed, 4000));
+  await press(p, main, 'Le bilan de ta semaine'); check('bilan : il se rouvre par le bas de la colonne', await until(week, 8000)); await wait(1500); hand('touches', 'ctrl', 'virgule'); check('bilan : Ctrl+, le ferme et ouvre les réglages', await until(async () => await closed() && (await text(p)).includes('Sur ce PC'), 6000));
+  await press(p, main, 'Aperçu'); await wait(2500); shot('tableau');
   check('ni « Mac » ni ⌘ dans la page', !/\bMac\b|macOS|⌘/.test(await text(p)), (await text(p)).match(/.{20}(\bMac\b|macOS|⌘).{20}/)?.[0]);
   const amount = "document.querySelector('.reponse')?.innerText.match(/[\\d\\u202f\\u00a0 ]+\\$/)?.[0]"; check('chiffres de la démo', await p.js(amount), await p.js(amount));
   if (!main().front) { clean(); await wait(600); hand('clic', main().x + 200, main().y + 12); await wait(600); }
@@ -171,6 +180,14 @@ try {
   }
   if (!widget()) hand('touches', 'ctrl', 'alt', 't'); await until(widget, 5000); await wait(900);
   await press(v, widget, 'Partager ma journée'); check('partager ma journée', await until(() => p.js("Boolean(document.querySelector('dialog[open]'))"), 6000) && !widget()); await wait(1500); shot('partager-ma-journee'); hand('touches', 'echap'); await wait(800);
+
+  console.log('— Alerte de quota');
+  console.log('  ', execFileSync(process.execPath, [join(import.meta.dirname, 'quota-haut.mjs'), USERPROFILE], { encoding: 'utf8' }).trim());
+  await p.js("fetch('/api/rescan', { method: 'POST' }).then(() => 0)");
+  const waiting = async () => (await p.js("fetch('/api/alertes').then((r) => r.json())"));
+  const alert = await until(async () => (await waiting())[0], 40_000); check('alerte : le service la donne', alert, alert && `${alert.title} · ${alert.text}`);
+  const bubble = () => hand('cherche', 'de ta semaine').split('\n').find((l) => l.includes('de ta semaine') && !/Maxxed, widget/.test(l));
+  const there = await until(bubble, 75_000, 1000); check('alerte : la bulle de Windows', there, there); shot('alerte'); check('alerte : dite une seule fois', await until(async () => !(await waiting()).length, 15_000)); await wait(1000);
 
   console.log('— Fermer, rouvrir');
   const c = main(); hand('clic', c.x + c.w - Math.round(24 * c.k), c.y + Math.round(16 * c.k)); check('la croix cache la fenêtre', await until(() => !main(), 4000)); await wait(900); shot('fermee'); check('l’app reste là', alive('Maxxed') && alive('node'));

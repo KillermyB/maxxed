@@ -11,7 +11,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, windows-11-arm, windows-2022]
+        include:
+          - { os: windows-2025, bilan: rang }
+          - { os: windows-11-arm, bilan: ville }
+          - { os: windows-2022, bilan: carte }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -45,6 +48,7 @@ jobs:
           $p = Start-Process node "outils/demo.mjs `"$d`" --port 4755" -PassThru -NoNewWindow -RedirectStandardOutput "$env:RUNNER_TEMP/demo.log"
           for ($i = 0; $i -lt 60; $i++) { Start-Sleep 1; try { if ((Invoke-RestMethod http://127.0.0.1:4755/api/status).lastScan) { break } } catch { } }
           Stop-Process $p -Force; Start-Sleep 2; Get-Content "$env:RUNNER_TEMP/demo.log"
+          node outils/bilan-voulu.mjs "$d/maison" ${{ matrix.bilan }}
           Copy-Item "$d/maison/*" $env:USERPROFILE -Recurse -Force
       # La machine Windows 11 s'ouvre sur l'écran d'accueil de Windows, qui couvre tout
       - name: Bureau
