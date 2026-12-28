@@ -200,16 +200,19 @@ namespace Maxxed
     /// <summary>Une question ou une panne, aux couleurs de l'app.</summary>
     sealed class Notice : Form
     {
-        Notice(string title, string text, string[] buttons, bool dark)
+        Notice(Screen screen, string title, string text, string[] buttons, bool dark)
         {
-            var k = DeviceDpi / 96f;
-            Font = SystemFonts.MessageBoxFont;
-            (Text, FormBorderStyle, MaximizeBox, MinimizeBox, ShowInTaskbar, StartPosition) = ("Maxxed", FormBorderStyle.FixedDialog, false, false, false, FormStartPosition.CenterParent);
+            // Mesurée pour l'écran où elle s'ouvre : DeviceDpi et les polices de Windows restent à l'échelle du démarrage de l'app.
+            var k = (float)Native.Scale(screen);
+            var usual = SystemFonts.MessageBoxFont;
+            Font = new Font(usual.FontFamily, usual.SizeInPoints * 96 / 72 * k, GraphicsUnit.Pixel);
+            (Text, FormBorderStyle, MaximizeBox, MinimizeBox, ShowInTaskbar, StartPosition) = ("Maxxed", FormBorderStyle.FixedDialog, false, false, false, FormStartPosition.Manual);
+            Location = new Point(screen.WorkingArea.Left + screen.WorkingArea.Width / 2, screen.WorkingArea.Top + screen.WorkingArea.Height / 2);
             (BackColor, ForeColor) = (Theme.Paper(dark), Theme.Ink(dark));
             (AutoSize, AutoSizeMode, Padding) = (true, AutoSizeMode.GrowAndShrink, new Padding((int)(22 * k)));
-            var stack = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 1 };
+            var stack = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 1, Location = new Point((int)(22 * k), (int)(22 * k)) };
             var width = new Size((int)(420 * k), 0);
-            stack.Controls.Add(new Label { Text = title, AutoSize = true, MaximumSize = width, Font = new Font(Font.FontFamily, Font.Size * 1.25f, FontStyle.Bold), Margin = new Padding(0, 0, 0, (int)(8 * k)), UseMnemonic = false });
+            stack.Controls.Add(new Label { Text = title, AutoSize = true, MaximumSize = width, Font = new Font(Font.FontFamily, Font.Size * 1.25f, FontStyle.Bold, GraphicsUnit.Pixel), Margin = new Padding(0, 0, 0, (int)(8 * k)), UseMnemonic = false });
             if (text != "") stack.Controls.Add(new Label { Text = text, AutoSize = true, MaximumSize = width, UseMnemonic = false });
             var row = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Anchor = AnchorStyles.Right, Margin = new Padding(0, (int)(18 * k), 0, 0), WrapContents = false };
             for (var i = 0; i < buttons.Length; i++)
@@ -227,9 +230,16 @@ namespace Maxxed
         }
         public static DialogResult Ask(IWin32Window owner, string title, string text, bool dark, params string[] buttons)
         {
-            using (var n = new Notice(title, text, buttons, dark))
+            var form = owner as Form;
+            var screen = form == null ? Screen.PrimaryScreen : Screen.FromControl(form);
+            using (var n = new Notice(screen, title, text, buttons, dark))
             {
-                if (owner == null) { n.StartPosition = FormStartPosition.CenterScreen; n.ShowInTaskbar = true; n.TopMost = true; }
+                n.Load += (_, __) =>
+                {
+                    Rectangle area = screen.WorkingArea, about = form == null || form.WindowState == FormWindowState.Minimized ? area : form.Bounds;
+                    n.Location = new Point(Math.Max(area.Left, Math.Min(about.Left + (about.Width - n.Width) / 2, area.Right - n.Width)), Math.Max(area.Top, Math.Min(about.Top + (about.Height - n.Height) / 2, area.Bottom - n.Height)));
+                };
+                if (owner == null) { n.ShowInTaskbar = true; n.TopMost = true; }
                 return n.ShowDialog(owner);
             }
         }
