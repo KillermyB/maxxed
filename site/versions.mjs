@@ -14,6 +14,7 @@ export const versions = [
       "**Windows** : l’app suit l’échelle de chaque écran, et se remet à jour dès que le PC sort de veille.",
       "**Vidéos partagées** : leur vignette est l’image finie, plus une image vide.",
       "**1.18.1** : les réglages tiennent en quatre rubriques, Général, Abonnements, Données et Mises à jour.",
+      "**1.18.2** : de petits défauts d’affichage sont corrigés, dont le bouton Partager du widget et les titres des fenêtres.",
     ] },
     en: { titre: "Your week in review", points: [
       "**Weekly review**: on Monday, your week as an animated image, ready to share. Three designs take turns: Rank, City and Card.",
@@ -21,6 +22,7 @@ export const versions = [
       "**Windows**: the app follows each screen’s scaling, and refreshes as soon as the PC wakes up.",
       "**Shared videos**: their thumbnail is the finished image, no longer a blank one.",
       "**1.18.1**: settings now fit in four sections, General, Plans, Data and Updates.",
+      "**1.18.2**: small display flaws are fixed, including the widget’s Share button and dialog titles.",
     ] },
   },
   {
