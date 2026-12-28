@@ -116,7 +116,7 @@ let places = ["Documents", "Downloads", "Desktop"].map { URL(fileURLWithPath: NS
 func film() -> URL? { places.lazy.compactMap { (try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil))?.first { $0.pathExtension == "mp4" } }.first }
 press("Enregistrer la vidéo", "AXButton", 0.5); _ = until(150) { sheets() > 0 || film() != nil }; wait(1); shot("carte-enregistrer"); if sheets() > 0 { key(RETURN, [], 2) }
 check("carte : vidéo enregistrée", until(20) { film() != nil }, film()?.lastPathComponent ?? ""); if let f = film() { try? FileManager.default.copyItem(at: f, to: proof.appendingPathComponent(f.lastPathComponent)) }
-key(ESC, [], 1.5)
+launch(); wait(2); key(ESC, [], 1.5) // le Finder est passé devant pour montrer la vidéo
 key(R, .maskCommand, 3); check("⌘R recharge", page("Partager", "AXButton", 15) != nil && page("Ouvre Maxxed depuis son app", nil, 1) == nil)
 key(W, .maskCommand, 1.5); check("⌘W ferme la fenêtre", until(8) { main() == nil }); launch(); check("fenêtre rouverte", until(15) { main() != nil } && page("Partager", "AXButton", 15) != nil)
 key(Q, .maskCommand, 2); check("⌘Q quitte", until(10) { running() == nil }); wait(1)
