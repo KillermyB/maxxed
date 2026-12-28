@@ -17,7 +17,7 @@ const check = (name, ok, more = '') => { if (ok) good++; else bad.push(name); co
 const hand = (...a) => { try { return execFileSync(hands, a.map(String), { encoding: 'utf8', timeout: 60_000 }).trim(); } catch (e) { return e.stdout?.trim() ?? ''; } };
 const shot = (name) => hand('capture', join(proofs, `${String(++n).padStart(2, '0')}-${name}.png`));
 /** Les touches vont à la fenêtre de devant : Maxxed y est remis d'abord. */
-const front = async () => { for (let turn = 0; turn < 3 && main() && !main().front; turn++) { console.log('   Maxxed n’était pas devant'); clean(); await wait(600); hand('clic', main().x + 200, main().y + 12); await wait(800); } };
+const front = async () => { for (let turn = 0; turn < 3 && main() && !main().front; turn++) { console.log('   Maxxed n’était pas devant'); clean(); await wait(600); hand('clic', main().x + main().w - 200, main().y + 12); await wait(800); } };
 const windows = (name = 'Maxxed') => hand('fenetres', ...(name ? [name] : [])).split('\n').filter(Boolean).map((l) => { const [id, pid, proc, cls, title, x, y, w, h, cx, cy, cw, ch, front, small, dpi] = l.replace('\r', '').split('\t'); return { id, pid: +pid, proc, cls, title, x: +x, y: +y, w: +w, h: +h, cx: +cx, cy: +cy, cw: +cw, ch: +ch, front: front === 'devant', small: small === 'reduite', k: dpi / 96 }; });
 const main = () => windows().find((w) => w.title === 'Maxxed' && w.cls.startsWith('WindowsForms'));
 const widget = () => windows().find((w) => w.title === 'Maxxed, widget');
@@ -41,7 +41,7 @@ async function page(path) {
 const FIND = (label) => `(() => { const all = [...(document.querySelector('dialog[open]') ?? document).querySelectorAll('button, a, input, label, [role=tab], summary')], text = (e) => (e.getAttribute('aria-label') ?? e.textContent).trim(); const e = all.find((e) => text(e) === ${JSON.stringify(label)} && e.getClientRects().length) ?? all.find((e) => text(e).startsWith(${JSON.stringify(label)}) && e.getClientRects().length); if (!e) return null; e.scrollIntoView({ block: 'center', behavior: 'instant' }); return new Promise((r) => setTimeout(() => { const b = e.getBoundingClientRect(); r([b.left + b.width / 2, b.top + b.height / 2]); }, 350)); })()`;
 /** Les machines ARM ouvrent d'elles-mêmes une console « wsl.exe » par-dessus tout. Son parent est écrit, pour être sûr que ce n'est pas Maxxed. */
 function clean() {
-  ps("Get-Process SystemPropertiesPerformance -ErrorAction SilentlyContinue | Stop-Process -Force"); // une boîte de Windows Server vient parfois couvrir l'app
+  ps("Get-Process SystemPropertiesPerformance -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; exit 0"); // une boîte de Windows Server vient parfois couvrir l'app
   ps(`$t = Add-Type -PassThru -Name W -Namespace X -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);'; Get-Process hosted-compute-agent -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { [void]$t::ShowWindow($_.MainWindowHandle, 6) }`);
   const said = ps("Get-CimInstance Win32_Process -Filter \"Name='wsl.exe'\" | ForEach-Object { $up = Get-CimInstance Win32_Process -Filter \"ProcessId=$($_.ParentProcessId)\"; \"$($_.CommandLine) lancé par $($up.Name)\"; Stop-Process -Id $_.ProcessId -Force }");
   console.log('  devant Maxxed :', said || windows(null).find((w) => w.front)?.title || 'rien');
@@ -114,11 +114,11 @@ try {
   if (await p.js("document.body.innerText.includes('Passer') || document.body.innerText.includes('Commencer')")) { shot('accueil'); console.log('  accueil :', (await text(p)).slice(0, 200).replaceAll('\n', ' / ')); for (const l of ['Passer', 'Commencer', 'Voir mon tableau', 'Entrer']) if (await press(p, main, l, 500)) await wait(1500); }
   check('le tableau s’affiche', await ready());
   const week = () => p.js("Boolean(document.querySelector('dialog[open] .hebdo'))"), sharing = () => p.js("Boolean(document.querySelector('dialog[open] .partage'))"), closed = () => p.js("!document.querySelector('dialog[open]')");
-  clean(); await wait(800); if (!main().front) { hand('clic', main().x + 200, main().y + 12); await wait(800); }
+  clean(); await wait(800); if (!main().front) { hand('clic', main().x + main().w - 200, main().y + 12); await wait(800); }
   await press(p, main, 'Aperçu'); await wait(2500); shot('tableau');
   check('ni « Mac » ni ⌘ dans la page', !/\bMac\b|macOS|⌘/.test(await text(p)), (await text(p)).match(/.{20}(\bMac\b|macOS|⌘).{20}/)?.[0]);
   const amount = "document.querySelector('.reponse')?.innerText.match(/[\\d\\u202f\\u00a0 ]+\\$/)?.[0]"; check('chiffres de la démo', await p.js(amount), await p.js(amount));
-  if (!main().front) { clean(); await wait(600); hand('clic', main().x + 200, main().y + 12); await wait(600); }
+  if (!main().front) { clean(); await wait(600); hand('clic', main().x + main().w - 200, main().y + 12); await wait(600); }
   check('fenêtre devant', main().front);
   check('rien ne déborde', await p.js('document.documentElement.scrollWidth <= innerWidth'), await p.js('`${document.documentElement.scrollWidth} / ${innerWidth}`'));
 
@@ -227,7 +227,7 @@ try {
   await offer(CHAIN[0]); console.log('  ', install().trim().split('\n').at(-1)); check(`${CHAIN[0]} installée`, version() === CHAIN[0], version());
   open(); await until(main, 30_000); p = await until(() => page('/'), 40_000); await ready();
   for (const next of [...CHAIN.slice(1), V0]) {
-    await wait(1500); await offer(next); await front(); if (!main()?.front) { hand('clic', main().x + 200, main().y + 12); await wait(800); }
+    await wait(1500); await offer(next); await front(); if (!main()?.front) { hand('clic', main().x + main().w - 200, main().y + 12); await wait(800); }
     check(`${next} proposée`, await look(next)); if (version().startsWith('1.21.')) aim(); const was = main().pid; await press(p, main, `Installer la ${next}`);
     check(`${next} : fermée puis rouverte`, await until(() => { const x = main(); return x && x.pid !== was; }, 90_000)); check(`${next} : la bonne version`, version() === next, version());
     p = await until(() => page('/'), 40_000); check(`${next} : les chiffres sont là`, await ready() && /\d/.test(await p.js(amount) ?? ''), await p.js(amount)); check(`${next} : sans clé, refusé`, await fetch(`${await p.js('location.origin')}/api/status`).then((x) => x.status) === 403);
