@@ -906,6 +906,14 @@ function speak(next, first) {
   $("#w-live").textContent = last ? `+${usd(last, 2)} ${t().now}` : t().ok;
   multiple(mult, true); paintDay(true); log(); axis(); plans(); unpoint(); dotsRest(); roll(); hug(); clock(); readTheme(); say(step); hear(); filmState(); filmFrame(); noteLabels(); tally(); focusSay(!$("#promethee").classList.contains("in")); recapSay(true);
 }
+/* Arrivée sur un lien direct comme /#film : la page bouge encore pendant qu'elle se met en place, on garde la section en haut tant que personne ne défile. */
+const goal = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+if (goal) {
+  const hold = new ResizeObserver(() => goal.scrollIntoView({ behavior: "instant" })), leave = () => hold.disconnect();
+  hold.observe(document.body);
+  for (const n of ["wheel", "touchstart", "pointerdown", "keydown", "hashchange"]) addEventListener(n, leave, { once: true, passive: true });
+  addEventListener("load", () => document.fonts.ready.then(() => setTimeout(leave, 2500)));
+}
 /* Une page par langue, pour les liens et les moteurs de recherche. Ici, le changement se fait sur place et l'adresse suit. */
 const TITLE = { fr: "Maxxed · Ton abonnement IA, tu en tires combien\u00a0?", en: "Maxxed · How much do you get out of your AI plan?" };
 const online = $("link[rel=canonical]")?.href.startsWith(`${location.origin}/`);
