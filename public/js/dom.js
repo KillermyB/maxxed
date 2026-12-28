@@ -52,5 +52,6 @@ const sizes = new ResizeObserver((entries) => { for (const e of entries) e.targe
 export function onWidth(el, draw) {
   let last = 0;
   el.redraw = (w) => { if (w && Math.abs(w - last) > 1) { last = w; draw(w); } };
+  el.again = () => { if (last) draw(last); };
   sizes.observe(el);
 }

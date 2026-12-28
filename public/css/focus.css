@@ -22,7 +22,7 @@
 .session .focus-avec { display: flex; align-items: center; gap: 7px; flex: 0 1 auto; min-width: 0; }
 
 /* L'onglet Promethee */
-.focus-tarif { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 0 24px; } .focus-tarif .segment { margin: 8px 0 18px; }
+.focus-tarif { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 0 24px; } .focus-tarif .outils { margin: 8px 0 18px; }
 .relier .promethee { margin-bottom: 26px; } .relier .ensuite { margin-top: 24px; }
 .calendrier, .ligne-jour { outline-offset: 8px; }
 .colonne.prise .temps { fill: var(--pic); stroke: var(--lisere); stroke-width: .75; }

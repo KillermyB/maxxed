@@ -4,7 +4,8 @@ import { climb, letters } from './gestes.js';
 import * as f from './format.js';
 import * as api from './api.js';
 import { state, set, range, filters, hasFilter, periodName } from './state.js';
-import { bins, cell, cells, grid, niceStep } from './charts.js';
+import { cell, cells, grid, niceStep } from './charts.js';
+import { bins, chosen, columnsFor, page, spanLabel, steer, stepper, tickLabel } from './temps.js';
 import { badge, flame } from './flamme.js';
 import { inviteTile, linked, reading } from './liaison.js';
 import { sourceClass, sourceRank } from './sources.js';
@@ -27,24 +28,24 @@ export const total = (days) => {
   return { ...t, perHour: t.seconds >= FEW ? t.cost / (t.seconds / 3600) : null };
 };
 
+/** À chaque colonne, son focus, son coût et le prix de l'heure. */
+export const withTotals = (groups, daily) => Object.assign(groups.map((b) => ({ ...b, ...total(daily.filter((d) => d.date >= b.from && d.date <= b.to)) })), { step: groups.step, months: groups.months });
+
 let drawn = '', rise = null;
 /** La section est quittée : les colonnes remonteront de zéro au retour. */
 export function restartFocus() { rise?.run.stop(); rise = null; drawn = ''; }
 
 /** Le miroir : les heures de focus montent, les dollars partis pendant ce temps descendent, à la couleur de leur outil. */
-function plot(host, daily, names, onPick) {
+function plot(host, daily, names, onPick, onSize) {
   const signature = daily[0].date + daily.at(-1).date;
   if (signature !== drawn) { host.dataset.entree = ''; drawn = signature; }
   onWidth(host, (W) => {
-    const groups = bins(daily, Math.floor(W / 11)), data = groups.map((b) => {
-      const days = daily.filter((d) => d.date >= b.from && d.date <= b.to), by = {};
-      for (const d of days) for (const [k, cost] of Object.entries(d.bySource ?? {})) (by[k] ??= { cost: 0 }).cost += cost;
-      return { from: b.from, to: b.to, by, ...total(days) };
-    });
+    const all = withTotals(columnsFor(daily, Math.floor(W / 11)), daily), data = page(host, all, W, 11, 14);
+    onSize?.(all);
     const slot = W / data.length, bw = slot - Math.max(2, Math.min(9, slot * 0.16)), mid = (i) => slot * (i + 0.5), rows = 11, pitch = 10.5, ch = pitch - 2.5, r = Math.min(3, ch / 2, bw / 3);
-    const top = 26, floor = top + rows * pitch, spent = data.some((b) => b.cost > 0), roof = floor + 26, H = spent ? roof + rows * pitch : roof;
+    const top = 26, floor = top + rows * pitch, spent = all.some((b) => b.cost > 0), roof = floor + 26, H = spent ? roof + rows * pitch : roof;
 
-    const most = Math.max(...data.map((b) => b.seconds)), unit = UNITS.find((u) => most / u <= rows) ?? Math.ceil(most / rows / 3600) * 3600, coin = coins(Math.max(...data.map((b) => b.cost)), rows);
+    const most = Math.max(...all.map((b) => b.seconds)), unit = UNITS.find((u) => most / u <= rows) ?? Math.ceil(most / rows / 3600) * 3600, coin = coins(Math.max(...all.map((b) => b.cost)), rows);
     const up = data.map((b) => (b.seconds ? Math.max(1, Math.round(b.seconds / unit)) : 0)), lit = data.map((b) => cells(b.by, 'cost', coin)), down = lit.map((l) => Math.min(rows, l.at(-1)?.[2] ?? 0));
     const paths = data.map(() => h('path', { class: 'temps' })), drops = lit.map((l) => l.map(([key]) => h('path', { class: sourceClass(key) }))), n = data.length;
     const stack = (i, from, to, y) => { let d = ''; for (let c = from; c < to; c++) d += cell(mid(i) - bw / 2, y(c), bw, ch, r); return d; };
@@ -60,7 +61,7 @@ function plot(host, daily, names, onPick) {
     const svg = h('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' },
       h('text', { class: 'etage', x: 0, y: 12 }, `Heures de focus, une case = ${hours(unit)}`), spent && h('text', { class: 'etage', x: W, y: 12, 'text-anchor': 'end' }, W < 480 ? `une case = ${f.axisCost(coin)}` : `Tokens pendant ce temps, une case = ${f.axisCost(coin)}`),
       grid(lefts, rows, floor, pitch, 2.5, bw, r), spent && grid(lefts, rows, roof + rows * pitch, pitch, 2.5, bw, r), columns,
-      data.map((b, i) => (n - 1 - i) % every ? null : h('text', { class: 'gradue', x: Math.max(24, Math.min(W - 24, mid(i))), y: floor + 17, 'text-anchor': 'middle' }, daily.length > 200 ? f.monthYear(b.from) : f.dayShort(b.from))));
+      data.map((b, i) => (n - 1 - i) % every ? null : h('text', { class: 'gradue', x: Math.max(24, Math.min(W - 24, mid(i))), y: floor + 17, 'text-anchor': 'middle' }, tickLabel(b, data, daily.length))));
     fill(host, svg);
 
     let current = -1;
@@ -70,26 +71,23 @@ function plot(host, daily, names, onPick) {
       const box = svg.getBoundingClientRect(), b = data[i], line = (k, v) => h('span', { class: 'bulle-ligne' }, k, h('b', null, v));
       showTip(px ?? box.left + mid(i), py ?? box.top + top, [
         h('strong', null, b.perHour != null ? perHour(b.perHour) : b.seconds ? hours(b.seconds) : 'Pas de focus'),
-        h('span', { class: 'bulle-date' }, b.from === b.to ? f.dayFull(b.from) : `${f.dayShort(b.from)} au ${f.dayYear(b.to)}`),
+        h('span', { class: 'bulle-date' }, spanLabel(b)),
         b.seconds > 0 && line('Focus', hours(b.seconds)), b.seconds > 0 && line('Tokens pendant ce temps', f.cost(b.cost)), Object.entries(b.by).filter(([, v]) => v.cost > 0).sort(([x], [y]) => sourceRank(x) - sourceRank(y)).slice(0, 5).map(([key, v]) => line([h('i', { class: 'pastille ' + sourceClass(key) }), ' ', names[key] ?? key], f.cost(v.cost))),
         h('span', { class: 'bulle-ligne' + (b.seconds ? ' bulle-cumul' : '') }, b.from === b.to ? 'Toute la journée' : 'Toute la période', h('b', null, f.cost(b.dayCost))),
       ].flat().filter(Boolean));
     };
     const leave = () => { near(false); current = -1; delete host.dataset.lecture; hideTip(); };
-    const at = (e) => Math.max(0, Math.min(data.length - 1, Math.floor((e.clientX - svg.getBoundingClientRect().left) / slot))), open = (b) => { if (b && data.length > 1) { hideTip(); onPick(b.from, b.to); } };
+    const at = (e) => Math.max(0, Math.min(data.length - 1, Math.floor((e.clientX - svg.getBoundingClientRect().left) / slot))), open = (i) => { const b = data[i]; if (b && all.length > 1) { hideTip(); onPick(b.from, b.to); } };
     host.onpointermove = (e) => pick(at(e), e.clientX, e.clientY);
     host.onpointerleave = host.onblur = leave;
-    host.onclick = (e) => open(data[at(e)]);
-    host.onkeydown = (e) => {
-      const go = { ArrowLeft: Math.max(0, (current < 0 ? data.length : current) - 1), ArrowRight: Math.min(data.length - 1, current + 1), Home: 0, End: data.length - 1 }[e.key];
-      if (go !== undefined) { e.preventDefault(); pick(go); } else if (e.key === 'Escape') leave(); else if (e.key === 'Enter') open(data[current]);
-    };
+    host.onclick = (e) => open(at(e));
+    steer(host, { count: n, current: () => current, pick, leave, open });
   });
 }
 
-const table = (daily) => h('div', { class: 'tableau-defile', tabindex: 0, role: 'region', 'aria-label': 'Focus par jour' }, h('table', { class: 'tableau' },
-  h('thead', null, h('tr', null, ['Jour', 'Focus', 'Tokens pendant ce temps', 'Par heure', 'Toute la journée'].map((x) => h('th', null, x)))),
-  h('tbody', null, daily.toReversed().map((d) => h('tr', null, h('th', { scope: 'row' }, f.dayYear(d.date)), [d.seconds ? hours(d.seconds) : '–', d.seconds ? f.cost(d.cost) : '–', d.perHour != null ? hourly(d.perHour) : '–', f.cost(d.dayCost)].map((x) => h('td', null, x)))))));
+const table = (rows) => h('div', { class: 'tableau-defile', tabindex: 0, role: 'region', 'aria-label': 'Focus dans le temps' }, h('table', { class: 'tableau' },
+  h('thead', null, h('tr', null, [{ jour: 'Jour', semaine: 'Semaine', mois: 'Mois' }[rows.step], 'Focus', 'Tokens pendant ce temps', 'Par heure', 'En tout'].map((x) => h('th', null, x)))),
+  h('tbody', null, rows.toReversed().map((d) => h('tr', null, h('th', { scope: 'row' }, d.from === d.to ? f.dayYear(d.from) : spanLabel(d)), [d.seconds ? hours(d.seconds) : '–', d.seconds ? f.cost(d.cost) : '–', d.perHour != null ? hourly(d.perHour) : '–', f.cost(d.dayCost)].map((x) => h('td', null, x)))))));
 
 /** Une ligne de plus dans la bulle du grand graphique. */
 export const focusLine = (focus) => focus && ((b) => {
@@ -127,15 +125,16 @@ export function focusTile({ focus, main }, ctx) {
   if (!t.seconds) return tile('large focus', 'Focus', 'Avec Promethee', null, crest(open), nothing(t, p), late);
   const body = h('div', { class: 'focus-corps' }), chart = h('div', { class: 'onde', tabindex: 0, role: 'group', 'data-fk': 'focus', 'aria-label': `Heures de focus et prix de l’heure, jour par jour. Flèches pour parcourir, Entrée pour ouvrir un jour. ${hours(t.seconds)} de focus en tout.` });
   let asTable = false;
+  const pace = !one && stepper(focus.daily, 'focus'), told = (list) => pace?.mark?.(list.step);
   const draw = () => {
     if (one) fill(body, sessionList(focus.sessions.slice(0, 6), clocks));
-    else if (asTable) fill(body, table(focus.daily));
-    else { fill(body, chart); plot(chart, focus.daily, Object.fromEntries((main?.filters.sources ?? []).map((s) => [s.key, s.label])), (du, au) => set({ periode: 'dates', du, au })); }
+    else if (asTable) { const rows = withTotals(bins(focus.daily, Infinity, chosen(focus.daily)), focus.daily); told(rows); fill(body, table(rows)); }
+    else { fill(body, chart); plot(chart, focus.daily, Object.fromEntries((main?.filters.sources ?? []).map((s) => [s.key, s.label])), (du, au) => set({ periode: 'dates', du, au }), told); }
   };
   const swap = button('Tableau', () => { asTable = !asTable; swap.setAttribute('aria-pressed', String(asTable)); swap.textContent = asTable ? 'Graphique' : 'Tableau'; draw(); }, ' discrete', { 'aria-pressed': 'false' });
   draw();
   return tile('large focus', 'Focus', hasFilter() ? 'Avec ce filtre' : 'Ce que coûte une heure', t.dayCost > 0 && t.cost > 0 && `${f.pct(Math.min(1, t.cost / t.dayCost))} du coût part pendant le focus`,
-    crest(!one && swap, open), price(t, 'focus'), body, cloudNote(main), late, (!one || focus.sessions.length > 6) && button(hasFilter() ? 'Voir les sessions de focus' : t.sessions > 1 ? `Voir les ${f.int(t.sessions)} sessions de focus` : 'Voir la session de focus', () => allSessions(ctx), ' discrete', { 'data-fk': 'focus+' }));
+    crest(pace, !one && swap, open), price(t, 'focus'), body, cloudNote(main), late, (!one || focus.sessions.length > 6) && button(hasFilter() ? 'Voir les sessions de focus' : t.sessions > 1 ? `Voir les ${f.int(t.sessions)} sessions de focus` : 'Voir la session de focus', () => allSessions(ctx), ' discrete', { 'data-fk': 'focus+' }));
 }
 
 /* Sessions */

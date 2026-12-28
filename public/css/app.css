@@ -183,7 +183,9 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
 .alerte { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; padding: 10px 10px 10px 18px; border: 1px solid var(--ambre); border-radius: 4px; }
 
 /* Onde */
-.onde-tete { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px 20px; margin-bottom: 14px; }
+.onde-tete { display: flex; flex-direction: column-reverse; gap: 14px; margin-bottom: 14px; }
+.onde-tete .outils > .segment:first-child { margin-right: auto; }
+.page-temps { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; } .page-temps p { color: var(--sourdine); font-size: 12px; }
 .cles { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .cle { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; font-weight: 500; }
 .cle .mono { color: var(--sourdine); }
@@ -491,7 +493,7 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
   .mot { gap: 0 12px; } .mot-valeur { font-size: clamp(38px, 14cqi, 64px); }
   .onglets { width: 100%; } .onglets > button { padding: 0 4px; }
   .segment > button, .segment > label > span, .onglets > button { min-height: 36px; }
-  .onde-tete { flex-direction: column; } .onde-corps { min-height: 260px; }
+  .onde-corps { min-height: 260px; } .outils { flex: 0 1 auto; flex-wrap: wrap; }
   .index-ligne { grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; min-height: 48px; padding: 5px 0; }
   .index-nom { font-size: 16px; } .index-tokens { display: none; } .index-trait { grid-column: 1 / -1; grid-row: 2; }
   .constats, .duo { grid-template-columns: minmax(0, 1fr); gap: 22px; }
