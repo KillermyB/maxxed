@@ -23,7 +23,7 @@ func shot(_ name: String) {
 
 // Souris et clavier
 let source = CGEventSource(stateID: .hidSystemState)
-func mouse(_ type: CGEventType, _ p: CGPoint) { CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap) }
+func mouse(_ type: CGEventType, _ p: CGPoint) { let e = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: p, mouseButton: .left); e?.flags = []; e?.post(tap: .cghidEventTap) } // sans le ⌃ du raccourci : ce serait un clic droit
 func click(_ p: CGPoint, _ after: Double = 0.7) { mouse(.mouseMoved, p); wait(0.15); mouse(.leftMouseDown, p); wait(0.06); mouse(.leftMouseUp, p); wait(after) }
 func key(_ code: Int, _ flags: CGEventFlags = [], _ after: Double = 0.7) {
     for down in [true, false] { let e = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(code), keyDown: down); e?.flags = flags; e?.post(tap: .cghidEventTap); wait(0.04) }
@@ -103,6 +103,10 @@ key(T, [.maskControl, .maskAlternate], 1); check("⌃⌥T depuis une autre app",
 if let p = panel(), let analyse = find(app, 40, { role($0) == "AXButton" && name($0) == "Analyse" && p.frame.contains(center(frame($0))) }) {
     click(center(frame(analyse)), 1.5); check("« Analyse » : widget fermé, app devant", panel() == nil && NSWorkspace.shared.frontmostApplication?.processIdentifier == pid); shot("analyse")
 } else { check("bouton « Analyse » du widget", false) }
+
+// Clic droit : rien sur la page, pas de menu du navigateur
+func menus() -> Int { windows(pid).filter { $0.layer == Int(CGWindowLevelForKey(.popUpMenuWindow)) && abs($0.frame.width - 320) > 2 }.count }
+if let m = main() { let p = CGPoint(x: m.frame.midX, y: m.frame.minY + 30); CGEvent(mouseEventSource: source, mouseType: .rightMouseDown, mouseCursorPosition: p, mouseButton: .right)?.post(tap: .cghidEventTap); CGEvent(mouseEventSource: source, mouseType: .rightMouseUp, mouseCursorPosition: p, mouseButton: .right)?.post(tap: .cghidEventTap); wait(0.8); check("clic droit : aucun menu du navigateur", menus() == 0); shot("clic-droit"); if menus() > 0 { key(ESC) } }
 
 // Partage : image, GIF, vidéo, par le vrai bouton et le vrai panneau
 NSRunningApplication(processIdentifier: pid)?.activate(options: [.activateIgnoringOtherApps]); wait(0.6)
