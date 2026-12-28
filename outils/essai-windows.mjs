@@ -67,6 +67,8 @@ try {
   said = install(); check('déjà à jour', said.includes('déjà à jour'), said.trim());
 
   console.log('— Ouverture');
+  // Sur un compte administrateur, WebView2 ignore la variable d'environnement : le port de débogage passe aussi par le registre de cette machine d'essai.
+  ps(`foreach ($r in 'HKLM:', 'HKCU:') { $k = "$r\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments"; New-Item -Path $k -Force | Out-Null; New-ItemProperty -Path $k -Name 'Maxxed.exe' -Value '--remote-debugging-port=${CDP}' -Force | Out-Null }`);
   open();
   check('la fenêtre s’ouvre', await until(main, 30_000)); await wait(300); shot('ouverture');
   let p = await until(() => page('/'), 40_000); check('la page est là', p);
