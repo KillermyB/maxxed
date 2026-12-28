@@ -1045,6 +1045,8 @@ export const EN = {
     'Rang': 'Rank',
     'Ville': 'City',
     'Carte': 'Card',
+    '1 jour avec mes agents': '1 day with my agents',
+    '{0} jours avec mes agents': '{0} days with my agents',
     'Le rang de ma semaine, et mon meilleur jour': 'My week’s rank, and my best day',
     'Semaine mythique': 'Mythic week',
     'Semaine légendaire': 'Legendary week',
