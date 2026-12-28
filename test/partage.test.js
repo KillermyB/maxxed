@@ -86,7 +86,7 @@ test('vie privée : aucun vrai nom de projet, aucun montant masqué, prénom seu
 });
 
 test('dessins : le même instant donne la même image', () => {
-  for (const data of [CASES.mois, CASES.bilan]) every((d, o, label) => { const s = scene(d, data, o); const a = spoken(() => s.paint(context(), 1)); s.paint(context(), 5); assert.equal(spoken(() => s.paint(context(), 1)), a, label); }, data);
+  for (const data of [CASES.mois, CASES.bilan]) every((d, o, label) => { const s = scene(d, data, o); s.paint(context(), 1); /* ce qui ne bouge pas n'est écrit qu'une fois */ const a = spoken(() => s.paint(context(), 1)); s.paint(context(), 5); assert.equal(spoken(() => s.paint(context(), 1)), a, label); }, data);
 });
 
 test('durées : la vidéo tient entre 6 et 10 s avec une fin posée, et la boucle du GIF se referme', () => {
