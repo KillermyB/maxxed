@@ -1082,6 +1082,8 @@ export const EN = {
     '{0} prix de mes': '{0} price of my',
     'payé {0} d’abonnements': 'paid {0} for plans',
     '{0} {1} prix de mes abonnements': '{0} {1} price of my plans',
+    // partage/ville.js
+    'Ma semaine en ville, une tour par jour': 'My week as a city, one tower a day',
     // index.html et widget.html
     'Aller au détail': 'Skip to details',
     'Synthèse': 'Summary',
