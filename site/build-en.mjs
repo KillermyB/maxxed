@@ -6,9 +6,10 @@ const app = readFileSync(file("app.js"), "utf8");
 const EN = Function(`return {${app.split("const EN = {")[1].split("\n};")[0]}}`)();
 let page = readFileSync(file("index.html"), "utf8");
 
-const missing = [];
+const missing = [], french = {};
 page = page.replace(/(<(\w+)[^>]*\sdata-t="(\w+)"[^>]*>)(.*?)(<\/\2>)/g, (all, open, tag, key, text, close) => {
   if (!(key in EN)) { missing.push(key); return all; }
+  if ((french[key] ??= text) !== text) throw new Error(`Deux textes pour la clé ${key} : « ${french[key]} » et « ${text} »`);
   return open + EN[key] + close;
 });
 if (missing.length) throw new Error(`Sans traduction : ${missing.join(", ")}`);

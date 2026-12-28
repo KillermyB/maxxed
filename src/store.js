@@ -127,6 +127,7 @@ export function openStore(path = join(dataDir(), 'data.db'), { alone = false } =
     wipe: db.prepare('DELETE FROM events WHERE file=?'),
     file: db.prepare('INSERT OR REPLACE INTO files VALUES (?,?,?,?,?,?)'),
     files: db.prepare('SELECT path,size,mtimeMs,offset,carry FROM files WHERE reader=?'),
+    wsl: db.prepare(String.raw`SELECT path FROM files WHERE reader=? AND path LIKE '\\wsl%'`),
     dayOf: db.prepare('SELECT day FROM events WHERE id=?'),
     stale: db.prepare('INSERT OR IGNORE INTO stale_days VALUES (?)'),
     staleFile: db.prepare('INSERT OR IGNORE INTO stale_days SELECT DISTINCT day FROM events WHERE file=?'),
@@ -179,6 +180,7 @@ export function openStore(path = join(dataDir(), 'data.db'), { alone = false } =
     writes: () => writes,
     get: (k, fallback = null) => { const r = st.get.get(k); return r ? JSON.parse(r.v) : fallback; },
     set: (k, v) => st.set.run(k, JSON.stringify(v)),
+    wslFiles: (reader) => st.wsl.all(reader).map((f) => f.path),
     files: (reader) => new Map(st.files.all(reader).map((f) => [f.path, { ...f, carry: f.carry ? JSON.parse(f.carry) : null }])),
     // Événements et position de lecture dans la même transaction : une coupure ne perd ni ne double rien.
     commit: (reader, { file, reset, events }, costOf) => tx(() => {
