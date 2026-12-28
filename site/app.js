@@ -569,7 +569,7 @@ canvas.addEventListener("pointerleave", dotsRest);
 
 /* ---------------------------------------------------------------- Thème */
 const themeBtn = $("#theme");
-const readTheme = () => { dark = root.dataset.theme === "dark"; ink = dark ? [242, 240, 233] : [23, 23, 20]; themeBtn.setAttribute("aria-label", t().theme[+dark]); if (still && W) paint(performance.now()); };
+const readTheme = () => { dark = root.dataset.theme === "dark"; ink = dark ? [242, 240, 233] : [23, 23, 20]; themeBtn.setAttribute("aria-label", t().theme[+dark]); $$("meta[name=theme-color]").forEach((m) => { m.content = dark ? "#131311" : "#ffffff"; }); if (still && W) paint(performance.now()); };
 let swap = null;
 themeBtn.addEventListener("click", () => {
   swap?.skipTransition();
@@ -936,8 +936,18 @@ forms = (() => {
 /* Sommaire : le lime suit la tuile en cours de lecture. */
 const links = $$("#sommaire a"), targets = links.map((a) => $(a.getAttribute("href")));
 let ticking = 0, here = -1;
+/* Le texte d'une tuile s'efface quand la suivante prend l'écran : il ne reste que celui de la tuile qu'on regarde. */
+const blocks = $$(".caption, .faq, .fin").map((el) => (el.matches(".caption") ? { tile: $(".tile", el.parentElement), text: el } : { tile: el }));
+const quiet = () => {
+  const seen = blocks.map(({ tile }) => { const { top, bottom, height } = tile.getBoundingClientRect(); return { top, bottom, part: Math.max(0, Math.min(bottom, innerHeight) - Math.max(top, 0)) / Math.min(height, innerHeight) }; });
+  blocks.forEach(({ text }, i) => {
+    const next = seen.find(({ top }, k) => k > i && top >= seen[i].bottom);
+    text?.classList.toggle("passe", seen[i].top < 0 && seen[i].bottom < innerHeight * 0.32 && !!next && next.part > seen[i].part);
+  });
+};
 const follow = () => {
   ticking = 0;
+  quiet();
   let now = 0;
   targets.forEach((el, i) => { if (el.getBoundingClientRect().top < innerHeight * 0.45) now = i; });
   if (scrollY + innerHeight > root.scrollHeight - 4) now = targets.length - 1;
@@ -945,7 +955,7 @@ const follow = () => {
   here = now;
   links.forEach((a, i) => { if (i === now) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
 };
-addEventListener("scroll", () => { ticking ||= requestAnimationFrame(follow); }, { passive: true });
+for (const n of ["scroll", "resize"]) addEventListener(n, () => { ticking ||= requestAnimationFrame(follow); }, { passive: true });
 follow();
 
 /* ---------------------------------------------------------------- Appliquer la langue */
