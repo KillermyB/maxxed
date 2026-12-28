@@ -120,6 +120,8 @@ Tes journaux, ta base et ta photo restent sur ton ordinateur. Pas de compte à c
 
 Au lancement puis une fois par jour, Maxxed lit deux fichiers publics sur GitHub : les tarifs et le numéro de la dernière version. Rien sur toi ni sur ton usage n'est envoyé ; GitHub voit ton adresse IP, comme pour n'importe quelle page. Pour arrêter ces lectures : Réglages > Mises à jour, puis éteins « Vérifier tout seul, une fois par jour ». Ensuite, seul un clic sur « Vérifier les mises à jour » les relance. Une nouvelle version ne se télécharge que si tu cliques sur « Installer ».
 
+L'insecte au bas de la colonne sert à écrire un problème ou une idée. Au clic sur « Envoyer », et jamais avant, ton message part par le site de Maxxed avec ton e-mail si tu le laisses, la version de l'app et celle de ton système.
+
 Tes données sont dans `~/Library/Application Support/Maxxed` sur Mac, et dans `%LOCALAPPDATA%\Maxxed` sur Windows.
 
 ### Promethee, si tu l'utilises
@@ -170,7 +172,7 @@ La dernière ligne demande les outils de développement d'Apple (`xcode-select -
 
 ## Proposer un tarif ou un agent
 
-- **Une idée ou un problème** : écris-le [sur le site](https://maxxed-app.vercel.app/#retour), ou [ouvre un ticket](https://github.com/KillermyB/maxxed/issues).
+- **Une idée ou un problème** : écris-le dans l'app, avec l'insecte au bas de la colonne, [sur le site](https://maxxed-app.vercel.app/#retour), ou [ouvre un ticket](https://github.com/KillermyB/maxxed/issues).
 - **Un tarif** : modifie `data/pricing.json`, avec la page officielle dans `source` et la date dans `checkedAt`. Une fois accepté, il arrive chez tout le monde en un jour. Les règles de calcul sont dans [docs/TARIFS.md](docs/TARIFS.md).
 - **Un agent** : ajoute un lecteur dans `src/readers/`, puis inscris-le dans `src/readers/index.js`. Le contrat tient en une page, [docs/CONTRAT.md](docs/CONTRAT.md). Dans les tests, n'utilise que des journaux inventés.
 
