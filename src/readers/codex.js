@@ -4,6 +4,7 @@ import { open } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { createZstdDecompress } from 'node:zlib';
+import { slashed } from '../poste.js';
 import { projectOf } from './claude-code.js';
 import { gaps, lastUse, listFiles, oneLine, openBase, plural, skippedBy, tailHash } from './commun.js';
 
@@ -134,8 +135,8 @@ function loadTitles(codex) {
 }
 
 function projectFor(cwd, { codex, home }) {
-  let dir = typeof cwd === 'string' ? cwd : null;
-  const trees = join(codex, 'worktrees') + '/';
+  let dir = typeof cwd === 'string' ? slashed(cwd) : null;
+  const trees = `${slashed(codex)}/worktrees/`;
   if (dir?.startsWith(trees)) {
     // ~/.codex/worktrees/<nom>/<dépôt> : le fichier .git du worktree pointe vers le dépôt parent
     const [name, repo] = dir.slice(trees.length).split('/');
@@ -145,7 +146,7 @@ function projectFor(cwd, { codex, home }) {
     } catch { return { name: repo, path: null }; } // worktree supprimé
   }
   // Codex crée un dossier daté par conversation lancée hors projet
-  const loose = join(home, 'Documents/Codex');
+  const loose = `${slashed(home)}/Documents/Codex`;
   if (dir === loose || dir?.startsWith(loose + '/')) return { name: 'Codex (hors projet)', path: loose };
   const { name, path } = projectOf(dir, home);
   // ~/Documents/GitHub/<dossier> sans .git : le dossier, pas « GitHub »

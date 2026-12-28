@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { shut } from './aide.js';
 
 const SRC = new URL('../src/', import.meta.url).href;
 
@@ -20,7 +21,7 @@ test('l’analyse saute un journal impossible, et la couverture du service l’a
   };
   rollout('a', 'gpt-5.5');
   rollout('b', { x: 1 }); // refusé par la base, pas par le lecteur
-  chmodSync(rollout('c', 'gpt-5.5'), 0);
+  shut(rollout('c', 'gpt-5.5'));
   rollout('d', 'gpt-5.5');
   // Un vrai processus : le dossier personnel se change par l'environnement, et l'analyse a son propre fil
   const script = `

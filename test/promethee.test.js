@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { WINDOWS } from './aide.js';
 
 process.env.TZ = 'Europe/Zurich';
 const { approve, browse, fakePromethee } = await import('../outils/faux-promethee.mjs');
@@ -90,7 +91,7 @@ test('connexion complète par le vrai service, et ce qu’un site ouvert dans le
   assert.deepEqual([s.data.status, s.data.sessions, s.data.error], ['on', 1, null]);
   assert.equal(focus.data.sessions[0].task, 'Titre <img src=x onerror=alert(1)> à garder', 'texte rendu tel quel en JSON, sans caractère de contrôle');
   const kept = JSON.parse(await readFile(join(data, 'promethee.json'), 'utf8'));
-  assert.equal((await stat(join(data, 'promethee.json'))).mode & 0o777, 0o600);
+  if (!WINDOWS) assert.equal((await stat(join(data, 'promethee.json'))).mode & 0o777, 0o600);
   const base64 = async () => (await Promise.all((await readdir(data)).map((f) => readFile(join(data, f), 'latin1')))).join('');
   for (const secret of [kept.access, kept.refresh]) {
     assert.ok(!(s.text + focus.text + page.text + noise).includes(secret));

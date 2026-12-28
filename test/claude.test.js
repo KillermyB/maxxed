@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFileSync, chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { zstdCompressSync } from 'node:zlib';
@@ -8,6 +8,7 @@ import { coverage, detect, hiddenUsage, limits, planSignal, projectOf, scan } fr
 import { importFile } from '../src/readers/claude-export.js';
 import { resolveModel } from '../src/pricing.js';
 import { openStore } from '../src/store.js';
+import { reopen, shut } from './aide.js';
 
 const HOME = '/tmp/tmt-faux-home';
 const T0 = Date.parse('2026-12-01T10:00:00Z');
@@ -227,12 +228,12 @@ test('un dossier illisible n’enlève que ses propres journaux, et la couvertur
   s.journal('a/s1.jsonl', lines(reply('m1', 0)));
   const p = s.journal('b/s2.jsonl', lines(reply('m2', 0, { sid: 's2' })));
   await m.pass(s);
-  chmodSync(dirname(p), 0);
+  shut(dirname(p));
   s.journal('c/s3.jsonl', lines(reply('m3', 0, { sid: 's3' })));
   assert.deepEqual((await m.pass(s)).map((r) => r.id), ['cc:m1', 'cc:m2', 'cc:m3']); // m2, déjà lu, reste
   assert.equal((await detect({ roots: s.roots })).sessions, 2);
   const text = await detail(s);
-  chmodSync(dirname(p), 0o755);
+  reopen(dirname(p));
   assert.match(text, /^2 sessions lues .* Il manque 1 dossier illisible\.$/);
 });
 
@@ -242,12 +243,12 @@ test('un journal anormal ou fermé n’arrête pas les suivants', async (t) => {
   s.journal('p/b.jsonl', lines(reply('m2', 0, { sid: 'b' }), { type: 'cost-state', sessionId: 'b', modelUsage: { 'claude-test-1': null } }));
   const p = s.journal('p/c.jsonl', lines(reply('m3', 0, { sid: 'c' })));
   s.journal('p/d.jsonl', lines(reply('m4', 0, { sid: 'd' })));
-  chmodSync(p, 0);
+  shut(p);
   let skipped = 0;
   const { events } = await s.run(() => { skipped++; });
   assert.deepEqual([events.map((e) => e.id), events[0].project, skipped], [['cc:m1', 'cc:m2', 'cc:m4'], 'Sans projet', 1]);
   assert.match(await detail(s, { skipped }), / Il manque 1 journal illisible\.$/);
-  chmodSync(p, 0o644);
+  reopen(p);
   assert.deepEqual((await s.run()).events.map((e) => e.id), ['cc:m3']); // réessayé
 });
 
@@ -288,10 +289,10 @@ test('sous-agent lu après coup : ses tokens quittent l’écart, sans compter d
   const s = sandbox(t), m = magasin();
   s.journal('p/s1.jsonl', lines(reply('m1', 0), reply('m2', 5), cost({ 'claude-test-1': usage(6, 300, 30, 60, 30) })));
   const p = s.journal('p/s1/subagents/agent-a.jsonl', lines(reply('a1', 1, { isSidechain: true })));
-  chmodSync(p, 0);
+  shut(p);
   const sum = (rows) => rows.reduce((k, r) => k + r.output, 0);
   assert.equal(sum(await m.pass(s)), 30);
-  chmodSync(p, 0o644);
+  reopen(p);
   const rows = await m.pass(s);
   assert.deepEqual([rows.map((r) => r.id), sum(rows)], [['cc:a1', 'cc:m1', 'cc:m2'], 30]);
   // Puis effacé : l'écart ne le reprend pas

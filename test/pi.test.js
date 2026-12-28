@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { coverage, detect, scan } from '../src/readers/pi.js';
+import { reopen, shut } from './aide.js';
 
 const HOME = '/tmp/tmt-faux-home';
 const at = (min) => new Date(Date.parse('2026-05-04T08:00:00Z') + min * 60000).toISOString();
@@ -88,11 +89,11 @@ test('dossier ou journal fermé : les autres sont lus, et la couverture le dit',
   const closed = s.put('--a--/2_s2.jsonl', lines(head('s2'), reply('b', 1, usage(20, 0, 0, 5))));
   const locked = dirname(s.put('--b--/3_s3.jsonl', lines(head('s3'), reply('c', 1, usage(30, 0, 0, 5)))));
   s.put('--c--/4_s4.jsonl', lines(head('s4'), reply('d', 1, usage(40, 0, 0, 5))));
-  chmodSync(closed, 0);
-  chmodSync(locked, 0);
+  shut(closed);
+  shut(locked);
   let skipped = 0;
   assert.deepEqual((await s.run(() => { skipped++; })).events.map((e) => e.input), [10, 40]);
   assert.equal(skipped, 1);
   assert.match((await coverage({ roots: s.roots, skipped }))[0].detail, / Il manque 1 journal illisible et 1 dossier illisible\.$/);
-  chmodSync(locked, 0o755);
+  reopen(locked);
 });

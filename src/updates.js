@@ -2,6 +2,7 @@
 // Quand elles ont lieu et comment les couper : docs/CONTRAT.md.
 import { readFileSync } from 'node:fs';
 import { checkPricing, loadPricing, PRICING_FILE, receivedFile } from './pricing.js';
+import { WINDOWS } from './poste.js';
 import { replaceFile } from './store.js';
 
 const app = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -49,7 +50,7 @@ export function updatesState(store, enabled, pricing) {
   return {
     enabled, repo, version, latest, newer: Boolean(latest) && compareVersions(latest, version) > 0,
     url: repo && `https://github.com/${repo}/releases/latest`,
-    command: repo && `curl -fsSL ${RAW}/${repo}/main/install.sh | bash`,
+    command: repo && (WINDOWS ? `irm ${RAW}/${repo}/main/install.ps1 | iex` : `curl -fsSL ${RAW}/${repo}/main/install.sh | bash`),
     error: versionError,
     pricing: { checkedAt: pricing.checkedAt, bundled: pricing.checkedAt === own, lastCheck, error },
   };
