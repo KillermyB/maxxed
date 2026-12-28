@@ -1,11 +1,15 @@
 // La fabrique : image, vidéo ou GIF, calculés dans la page, image par image et sans attendre l'horloge.
 import { scene, loopLength, loopTime, START } from './dessins.js';
 import { mp4, undate } from './mp4.js';
+import { png } from './png.js';
 import { TAILLES } from './toile.js';
 
+/** GIF : 25 images par seconde, ou ce que demande un dessin dont tout bouge à la fois. */
 const FPS = 60, GIF_FPS = 25;
+/** Une image complète toutes les quatre secondes : à chaque seconde, elles pesaient un quart du fichier pour redire la même chose. */
+const KEY = 4 * FPS;
 // Promethee reprend sans conversion un H.264 jusqu'à 1280 × 720 et 4 Mb/s : la vidéo large reste dessous.
-const RATE = { large: 3.6e6, carre: 5e6, haut: 8e6 }, LEVEL = { large: '20', carre: '2a', haut: '2a' }, GIF_SCALE = { large: 0.625, carre: 5 / 9, haut: 0.45 };
+const RATE = { large: 2e6, carre: 2.8e6, haut: 4.4e6 }, LEVEL = { large: '20', carre: '2a', haut: '2a' }, GIF_SCALE = { large: 0.625, carre: 5 / 9, haut: 0.45 };
 const sizes = (k) => Object.fromEntries(Object.entries(TAILLES).map(([f, [w, h]]) => [f, [Math.round(w * k(f)), Math.round(h * k(f))]]));
 /** Dimensions de chaque fichier, par format. */
 export const SIZES = { video: TAILLES, gif: sizes((f) => GIF_SCALE[f]), image: sizes(() => 2) };
@@ -34,9 +38,12 @@ export function bare(bytes) {
 }
 export async function image(design, data, o) {
   const s = scene(design, data, o), c = canvasOf(...SIZES.image[o.format]);
-  s.paint(c.getContext('2d'), s.length, 2);
+  const g = c.getContext('2d', { willReadFrequently: true }), about = { ext: 'png', width: c.width, height: c.height, F: s.F };
+  s.paint(g, s.length, 2);
+  const light = await png(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+  if (light) return { ...about, blob: new Blob(light, { type: 'image/png' }) };
   const blob = await new Promise((ok) => c.toBlob(ok, 'image/png'));
-  return { blob: bare(new Uint8Array(await blob.arrayBuffer())), ext: 'png', width: c.width, height: c.height, F: s.F };
+  return { ...about, blob: bare(new Uint8Array(await blob.arrayBuffer())) };
 }
 
 /** Un encodeur qui ne rend plus rien pendant ce temps-là est tenu pour bloqué : vu sur un Mac sans carte graphique, où la fabrication restait à 2 %. */
@@ -59,7 +66,7 @@ async function encode(c, g, s, settings, onProgress, signal) {
     for (let i = 0; i < n; i++) {
       s.paint(g, START + i / FPS);
       const frame = new VideoFrame(c, { timestamp: Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS), alpha: 'discard' });
-      encoder.encode(frame, { keyFrame: i % FPS === 0 }); frame.close();
+      encoder.encode(frame, { keyFrame: i % KEY === 0 }); frame.close();
       if (encoder.encodeQueueSize > 8 || performance.now() - slice > 14) { await breathe(); while (encoder.encodeQueueSize > 8) { await next(); check(); } slice = performance.now(); onProgress((i + 1) / n); }
       check();
     }
@@ -113,17 +120,17 @@ async function studio() {
   };
 }
 export async function gifFilm(design, data, o, { onProgress = () => {}, signal } = {}) {
-  const s = scene(design, data, o), k = GIF_SCALE[o.format], [w, h] = SIZES.gif[o.format], c = canvasOf(w, h), g = c.getContext('2d', { willReadFrequently: true }), n = Math.round(loopLength(design) * GIF_FPS);
+  const s = scene(design, data, o), k = GIF_SCALE[o.format], [w, h] = SIZES.gif[o.format], c = canvasOf(w, h), g = c.getContext('2d', { willReadFrequently: true }), fps = design.gifFps ?? GIF_FPS, n = Math.round(loopLength(design) * fps);
   const shot = (t) => { s.paint(g, t, k); return g.getImageData(0, 0, w, h).data; };
   // Les images qui se répètent sont regroupées : une seule, plus longue.
-  const plan = []; for (let i = 0; i < n; i++) { const t = loopTime(design, i / GIF_FPS); if (plan.at(-1)?.t === t) plan.at(-1).delay += 100 / GIF_FPS; else plan.push({ t, delay: 100 / GIF_FPS }); }
+  const plan = []; for (let i = 0; i < n; i++) { const t = loopTime(design, i / fps); if (plan.at(-1)?.t === t) plan.at(-1).delay += 100 / fps; else plan.push({ t, delay: 100 / fps }); }
   const work = await studio();
   try {
     await work.open({ samples: [s.length, START, 0.6, 1, design.ready * 0.5, design.ready * 0.75].map(shot), width: w, height: h });
     let sent = Promise.resolve();
     for (const [i, p] of plan.entries()) { const px = shot(p.t); await sent; stopped(signal); sent = work.add(px, p.delay); sent.catch(() => {}); onProgress((i + 1) / plan.length); await breathe(); }
     await sent; stopped(signal);
-    return { blob: new Blob(await work.end(), { type: 'image/gif' }), ext: 'gif', width: w, height: h, seconds: n / GIF_FPS, F: s.F };
+    return { blob: new Blob(await work.end(), { type: 'image/gif' }), ext: 'gif', width: w, height: h, seconds: n / fps, F: s.F };
   } finally { work.close(); }
 }
 export const FABRIQUES = { video, gif: gifFilm, image };

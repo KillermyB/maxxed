@@ -7,7 +7,7 @@ import { state, periodName, hasFilter } from '../state.js';
 
 const CLOUD = 'claude-cloud';
 const sum = (by) => Object.values(by).reduce((n, v) => n + v.cost, 0);
-/** Une journée seule se raconte par heures, avec les sources quand la page les connaît. */
+/** L'usage heure par heure, tous jours confondus, avec les sources quand on les connaît. Le cloud n'a pas d'heure : il n'y est pas. */
 function byHour({ main, hours }) {
   const rows = hours ?? [[main.bySource.length === 1 ? main.bySource[0].key : '', main.heatmap ?? []]];
   return Array.from({ length: 24 }, (_, hr) => {
@@ -54,12 +54,13 @@ export function facts({ main, base, hours, focus, jour }, { amounts = true } = {
   const t = main.totals, filtered = hasFilter(), oneDay = main.range.days === 1;
   const { paying, paid, covered, ratio } = filtered ? { paying: [], paid: 0, covered: 0, ratio: null } : balance(base.subscriptions);
   const days = oneDay ? byHour({ main, hours }) : main.daily.map((d) => ({ date: d.date, by: d.bySource ?? {}, cost: d.cost }));
+  const clock = oneDay ? days : byHour({ main, hours });
   const dated = days.reduce((n, d) => n + d.cost, 0), loose = oneDay ? 0 : Math.max(0, t.cost - dated);
   const who = sides(main.bySource).filter((s) => s.cost > 0);
   const { from, to } = main.range, dates = oneDay ? f.dayFull(from) : `${(from.slice(0, 4) === to.slice(0, 4) ? f.dayShort : f.dayYear)(from)} au ${f.dayYear(to)}`;
   const money = (v) => (amounts ? f.cost(v) : f.pct(v / (t.cost || 1)));
   return {
-    amounts, filtered, oneDay, days, who, ratio, paid, covered, saved: f.gap(covered, paid), outside: paid > 0 ? Math.max(0, f.gap(t.cost, covered)) : 0, loose: loose > 0.005 ? loose : 0, total: t.cost,
+    amounts, filtered, oneDay, days, clock, who, ratio, paid, covered, saved: f.gap(covered, paid), outside: paid > 0 ? Math.max(0, f.gap(t.cost, covered)) : 0, loose: loose > 0.005 ? loose : 0, total: t.cost,
     period: jour ? (from === f.iso(new Date()) ? 'aujourd’hui' : dates) : state.periode === 'dates' ? dates : periodName(), dates, from, to,
     tokens: f.tokens(t.tokens), rawTokens: t.tokens, calls: t.calls, hero: amounts ? f.cost(t.cost) : f.tokens(t.tokens), unit: amounts ? 'au tarif API' : 'tokens',
     names: f.list(who.map((s) => s.name)), money,
@@ -67,7 +68,7 @@ export function facts({ main, base, hours, focus, jour }, { amounts = true } = {
     share: main.bySource.filter((s) => s.tokens > 0).map((s) => ({ cls: sourceClass(s.key), tokens: s.tokens })),
     bars: (max) => (oneDay ? days.map((d) => ({ by: d.by })) : bins(main.daily, max, chosen(main.daily))),
     rhythm: rhythm(days, oneDay), when: (d) => (oneDay ? `${d.hour} h` : f.dayShort(d.date)),
-    projects: main.byProject.map((p) => [p.key ? anonymous(p) : 'Sans projet', p.cost]), models: main.byModel.map((m) => [m.label, m.cost]),
+    projects: main.byProject.map((p) => [p.key ? anonymous(p) : 'Sans projet', p.cost]), models: main.byModel.map((m) => [m.label, m.cost, providerClass(m.provider)]),
     guessed: t.estimatedCost > 0.5 ? t.estimatedCost : 0, focus: focusFacts(focus, from, oneDay), alone: !!jour, cloud: main.bySource.some((s) => s.key === CLOUD && s.cost > 0),
   };
 }

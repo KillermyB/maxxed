@@ -77,7 +77,7 @@ Télécharge l'archive `win-x64` de la [dernière version](https://github.com/Ki
 
 ### Partager ton chiffre
 
-« Partager » fait une vidéo, un GIF ou une image, sur ton ordinateur, avec cinq dessins au choix. Un sixième, « Focus », s'ajoute si tu relies [Promethee](#promethee-si-tu-lutilises). Les projets y restent toujours anonymes, et tu choisis si les montants se voient. Une phrase courte va avec, écrite avec tes chiffres et prête à copier. « Une autre » en propose une nouvelle.
+« Partager » fait une vidéo, un GIF ou une image, sur ton ordinateur, avec neuf dessins au choix. Un dixième, « Focus », s'ajoute si tu relies [Promethee](#promethee-si-tu-lutilises). Les projets y restent toujours anonymes, et tu choisis si les montants se voient. Une phrase courte va avec, écrite avec tes chiffres et prête à copier. « Une autre » en propose une nouvelle.
 
 Depuis le résumé, « Partager ma journée » fait la même chose avec ta journée.
 
