@@ -163,7 +163,16 @@ try {
     check(`carte ${c} : dessinée`, await p.js("(() => { const c = [...document.querySelectorAll('dialog[open] canvas')].sort((a, b) => b.width - a.width)[0], k = document.createElement('canvas'); k.width = k.height = 64; const g = k.getContext('2d'); g.drawImage(c, 0, 0, 64, 64); return new Set(g.getImageData(0, 0, 64, 64).data).size > 24; })()"));
   }
   check('partage : ni « Mac » ni ⌘', !/\bMac\b|⌘/.test(await p.js("document.querySelector('dialog[open]').innerText + ' ' + [...document.querySelectorAll('dialog[open] textarea')].map((e) => e.value).join(' ')")));
+  // « Où je poste » : l'aperçu montre ce que Promethee ajoute, et l'image change ; « Partout » remet tout comme avant.
+  const lieu = async (label) => { // la même étiquette existe dans les thèmes : celle-ci est cherchée dans son groupe
+    const pt = await p.js(`(() => { const e = [...document.querySelectorAll('[name=partage-lieu]')].find((i) => i.parentElement.textContent.trim() === '${label}')?.parentElement; if (!e) return null; e.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    if (!pt) return false; await wait(400); const w = main(); hand('clic', Math.round(w.cx + pt[0] * w.k), Math.round(w.cy + pt[1] * w.k)); await wait(2500); return true;
+  };
+  const over = () => p.js("(() => { const e = document.querySelector('.habillage'); return !!e && !e.hidden && e.getBoundingClientRect().width > 100; })()");
+  check('où je poste : « Partout » au départ', !await over());
+  check('où je poste : Promethee', await lieu('Promethee') && await over()); shot('lieu-promethee');
   await exports('promethee', [PNG, MP4]);
+  check('où je poste : retour à Partout', await lieu('Partout') && !await over()); shot('lieu-partout');
   hand('touches', 'echap'); await wait(800);
 
   console.log('— Widget');

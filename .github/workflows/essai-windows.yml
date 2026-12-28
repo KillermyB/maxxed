@@ -41,11 +41,11 @@ jobs:
           Copy-Item "dist/win/*.zip", "dist/win/SHA256SUMS" "$s/download/v$v"; Copy-Item install.ps1 $s
           ./windows/build.ps1 -Version 1.99.0 -Sortie dist/apres
           Copy-Item "dist/apres/*.zip", "dist/apres/SHA256SUMS" "$s/download/v1.99.0"
-          # La 1.19.1 telle que publiée, puis la 1.19.2 fabriquée depuis son tag
-          New-Item -ItemType Directory -Force "$s/download/v1.19.1", "$s/download/v1.19.2" | Out-Null
-          foreach ($f in 'Maxxed-1.19.1-win-x64.zip', 'SHA256SUMS') { Invoke-WebRequest "https://github.com/KillermyB/maxxed/releases/download/v1.19.1/$f" -OutFile "$s/download/v1.19.1/$f" }
-          git clone -q --depth 1 --branch v1.19.2 https://github.com/KillermyB/maxxed.git "$env:RUNNER_TEMP/v1192"
-          pwsh -NoProfile -WorkingDirectory "$env:RUNNER_TEMP/v1192" -Command "./windows/build.ps1 -Sortie '$env:RUNNER_TEMP/v1192/dist/win'"; Copy-Item "$env:RUNNER_TEMP/v1192/dist/win/*.zip", "$env:RUNNER_TEMP/v1192/dist/win/SHA256SUMS" "$s/download/v1.19.2"
+          # Les versions par où passe quelqu'un qui met à jour, telles que publiées
+          foreach ($o in '1.19.1', '1.20.0') {
+            New-Item -ItemType Directory -Force "$s/download/v$o" | Out-Null
+            foreach ($f in "Maxxed-$o-win-x64.zip", 'SHA256SUMS') { Invoke-WebRequest "https://github.com/KillermyB/maxxed/releases/download/v$o/$f" -OutFile "$s/download/v$o/$f" }
+          }
           Get-ChildItem "$s/download" -Recurse -File | ForEach-Object FullName
       - name: Démo
         shell: pwsh
@@ -73,7 +73,7 @@ jobs:
         run: |
           Add-Type -Path outils/essai-windows.cs -ReferencedAssemblies System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes, WindowsBase -OutputAssembly "$env:RUNNER_TEMP/essai.exe" -OutputType ConsoleApplication
           Start-Job { while ($true) { Stop-Process -Name wsl, wslhost, wslsettings -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 400 } } | Out-Null
-          node outils/essai-windows.mjs "$env:RUNNER_TEMP/serveur" "$env:RUNNER_TEMP/preuves" (Get-Content package.json -Raw | ConvertFrom-Json).version 1.99.0 1.19.1 1.19.2
+          node outils/essai-windows.mjs "$env:RUNNER_TEMP/serveur" "$env:RUNNER_TEMP/preuves" (Get-Content package.json -Raw | ConvertFrom-Json).version 1.99.0 1.19.1 1.20.0
           exit $LASTEXITCODE
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
