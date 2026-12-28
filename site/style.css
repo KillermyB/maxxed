@@ -80,7 +80,7 @@ i.g,i.c{display:inline-block;width:7px;height:7px;border-radius:50%;background:v
 .fin{max-width:1440px;margin:0 auto;padding:110px var(--gutter) var(--gutter);container-type:inline-size}
 .fin-haut{display:flex;flex-direction:column;align-items:flex-start;gap:26px;position:relative;z-index:1}
 .fin .affiche{margin-top:-11cqw}.fin .affiche svg{width:100%;height:auto;display:block;overflow:visible;color:var(--ink)}
-/* Sous le mot qui fond : la place des gouttes et de la tablette, qui n'apparaît que pendant la fonte. */
+/* Sous le mot qui fond : la place des coulures et des gouttes. */
 .fin .affiche{padding-bottom:10.5cqw}.fin .tire{height:27%}.fonte{position:absolute;top:0;pointer-events:none}.fonte[hidden]{display:none}.fondu{visibility:hidden}
 .fin .foot{display:grid;grid-template-columns:repeat(12,1fr);gap:20px;align-items:start;margin-top:clamp(34px,4cqw,56px)}
 .foot>p{grid-column:1/span 5;font-size:15px;line-height:1.55;color:var(--muted);text-wrap:pretty}.foot>p+p{grid-column:9/-1}

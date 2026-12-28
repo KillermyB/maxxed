@@ -42,7 +42,7 @@ void main() {
   q.x += m * (9. * sin(p.y * .014 - time * .7 + p.x * .004) + 7. * sin(p.y * .031 + time * .5 + p.x * .011)) * smoothstep(0., .5, up + .25);
   q.y = BASE + (q.y - BASE) / h;
   vec2 uv = place(q), in_ = clamp(uv, .002, .998); float off = length((uv - in_) * vec2(${W}., ${SH * CELL}.));
-  float crisp = texture(sharp, in_).r, melted = cubic(round_, in_, vec2(textureSize(round_, 0)));
+  float crisp = mix(texture(sharp, in_).r, cubic(sharp, in_, vec2(textureSize(sharp, 0))), smoothstep(0., .12, m)), melted = cubic(round_, in_, vec2(textureSize(round_, 0)));
   float d = mix(crisp, melted, .52 * smoothstep(0., 1., m)) + off;
   d += m * mix(-1., 11., up);
   for (int k = 0; k < ${DRIPS}; k++) {
@@ -81,8 +81,41 @@ function* field(word) {
     for (let x = 0; x < SW; x++) { line(map, x, SW, SH); if (x % 90 === 89) yield; }
     for (let y = 0; y < SH; y++) { line(map, y * SW, 1, SW); if (y % 40 === 39) yield; }
   }
-  const d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = (Math.sqrt(out[i]) - Math.sqrt(into[i])) * CELL;
+  let d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = (Math.sqrt(out[i]) - Math.sqrt(into[i])) * CELL;
   yield;
+  /* Près du contour, la distance exacte aux courbes remplace celle des pixels : sinon le bord ondule. */
+  const near = new Float32Array(n).fill(far), R = 5;
+  for (const path of word) {
+    let a = null, first = null;
+    for (const [, c, nums] of path.matchAll(/([MLCZ])([^MLCZ]*)/g)) {
+      const v = (nums.match(/-?[\d.]+/g) || []).map(Number), e = c === "Z" ? first : v.slice(-2);
+      if (c === "M") { a = first = e; continue; }
+      const at = (t) => { const u = 1 - t; return [0, 1].map((i) => (c === "C" ? u ** 3 * a[i] + 3 * u * u * t * v[i] + 3 * u * t * t * v[2 + i] + t ** 3 * e[i] : a[i] + (e[i] - a[i]) * t)); };
+      const count = Math.max(1, Math.ceil(Math.hypot(e[0] - a[0], e[1] - a[1]) / 4));
+      for (let k = 0, p = a; k < count; k++) {
+        const o = at((k + 1) / count), px = (p[0] - X0) / CELL - 0.5, py = (p[1] - SY) / CELL - 0.5, dx = (o[0] - p[0]) / CELL, dy = (o[1] - p[1]) / CELL, long = dx * dx + dy * dy || 1;
+        const cx = Math.round(px + dx / 2), cy = Math.round(py + dy / 2); p = o;
+        if (d[cy * SW + cx] < -1.6) continue;
+        for (let y = cy - R; y <= cy + R; y++) for (let x = cx - R; x <= cx + R; x++) {
+          const t = clamp(((x - px) * dx + (y - py) * dy) / long), h = Math.hypot(x - px - t * dx, y - py - t * dy) * CELL, i = y * SW + x;
+          if (h < near[i]) near[i] = h;
+        }
+      }
+      a = e;
+    }
+    yield;
+  }
+  for (let i = 0; i < n; i++) if (near[i] < 7) d[i] = px[i * 4 + 3] > 127 ? -near[i] : near[i];
+  yield;
+  /* Un léger lissage efface l'escalier des pixels sans toucher aux arrondis. */
+  for (const by of [1, SW]) {
+    const t = d.slice(), G = [0.25, 0.21, 0.116, 0.049];
+    for (let y = 4; y < SH - 4; y++) {
+      for (let i = y * SW + 4, end = i + SW - 8; i < end; i++) t[i] = G[0] * d[i] + G[1] * (d[i - by] + d[i + by]) + G[2] * (d[i - 2 * by] + d[i + 2 * by]) + G[3] * (d[i - 3 * by] + d[i + 3 * by]);
+      if (y % 120 === 0) yield;
+    }
+    d = t; yield;
+  }
   /* Le même champ, réduit et flouté : c'est la forme vers laquelle les lettres s'affaissent. */
   const Q = 6, w = Math.ceil(SW / Q), h = Math.ceil(SH / Q); let s = new Float32Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) s[y * w + x] = d[Math.min(SH - 1, y * Q + 3) * SW + Math.min(SW - 1, x * Q + 3)];
@@ -102,6 +135,9 @@ export async function fonte(canvas, word) {
   const program = gl.createProgram();
   for (const [kind, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) { const s = gl.createShader(kind); gl.shaderSource(s, source); gl.compileShader(s); gl.attachShader(program, s); }
   gl.linkProgram(program);
+  /* Le pilote compile à côté : on l'attend sans bloquer la page. */
+  const side = gl.getExtension("KHR_parallel_shader_compile");
+  for (let i = 0; side && i < 200 && !gl.getProgramParameter(program, side.COMPLETION_STATUS_KHR); i++) await new Promise((go) => setTimeout(go, 16));
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { console.warn(gl.getAttachedShaders(program).map((s) => gl.getShaderInfoLog(s)).join("\n")); return null; }
   gl.useProgram(program);
   const spot = (name) => gl.getUniformLocation(program, name), at = Object.fromEntries(["rows", "sharp", "round_", "time", "dot_", "level", "tall", "drip", "drop", "lime", "ink", "tip"].map((n) => [n, spot(n)]));
