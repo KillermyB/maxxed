@@ -70,12 +70,12 @@ export default {
     const base = { large: 230, carre: 316, haut: 440 }[format], o = { size: big, weight: 600, tight: -0.055 };
     const chip = F.ratio >= 1, chipSize = { large: 92, carre: 84, haut: 110 }[format], chipText = chip ? f.times(F.ratio) : '';
     const beside = format !== 'haut', room = w - 2 * s.mx - (chip && beside ? s.width(chipText, { size: chipSize, weight: 600 }) + 90 : 0) - (wide ? 170 : 0), size = s.fit(F.hero, room, o), dip = s.dip(F.hero, size);
-    s.count(F.hero, s.mx - size * 0.05, base, t - 0.04, { ...o, size });
+    const grown = s.count(F.hero, s.mx - size * 0.05, base, t - 0.04, { ...o, size, over: 2.2 });
     const cap = { large: 26, carre: 34, haut: 42 }[format], short = F.amounts ? (F.guessed ? 'estimés au tarif API' : 'au tarif API') : 'tokens utilisés', unit = F.amounts ? `${F.guessed ? 'estimés ' : ''}au tarif API, ${F.tokens} tokens` : `tokens avec ${F.names || 'mes agents'}`;
     if (wide) {
       // Le repère du sommet passe devant la légende, jamais derrière : elle est posée au-dessus du plan.
       const free = w - 2 * s.mx - s.width(F.hero, { ...o, size }) - 56 - (chip ? s.width(chipText, { size: chipSize, weight: 600 }) + 50 : 0);
-      s.text(s.width(unit, { size: cap }) > free ? short : unit, s.mx + s.width(F.hero, { ...o, size }) + 26, base, { size: cap, color: C.sourd, part: seg(t, 0.35, 0.85) });
+      s.text(s.width(unit, { size: cap }) > free ? short : unit, s.mx + grown + 26, base, { size: cap, color: C.sourd, part: seg(t, 0.35, 0.85) });
     } else s.text(chip && beside && s.width(unit, { size: cap }) > w * 0.44 ? short : unit, s.mx, base + dip + cap * 1.6, { size: cap, color: C.sourd, part: seg(t, 0.35, 0.85), max: w - 2 * s.mx });
     if (chip) {
       const q = t - 1.35;

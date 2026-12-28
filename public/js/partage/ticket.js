@@ -52,7 +52,7 @@ export default {
     const P = { large: s.place ? { x: 742, slot: 660, k: Math.min(1.06, 584 / T.high) } : { x: 742, slot: 654, k: Math.min(1.06, 600 / T.high) }, carre: { x: 536, slot: 950, k: Math.min(1.12, 606 / T.high) }, haut: { x: 0, slot: 1660, k: Math.min(1.7, 980 / T.high) } }[format];
     const pw = WIDTH * P.k, aside = format !== 'haut', px = aside ? P.x + (w - s.mx - P.x - pw) / 2 : (w - pw) / 2;
     // L'imprimante avance par à-coups : d'abord jusqu'au total, puis elle s'arrête un instant avant les abonnements.
-    const at = (i) => (i <= T.total ? 0.04 + (0.8 * i) / T.total : 1.35 + 0.17 * (i - T.total)), cut = at(T.L.length) + 0.25;
+    const at = (i) => (i <= T.total ? 0.04 + (1.35 * i) / T.total : 1.8 + 0.17 * (i - T.total)), cut = at(T.L.length) + 0.25;
     let done = 0; T.L.forEach((l, i) => { done += l.h * out(seg(t, at(i), at(i) + 0.075)); });
     const free = spring(t - cut), sway = t > cut ? Math.exp(-1.6 * (t - cut)) * Math.sin(5.2 * (t - cut)) : 0, stamp = t - cut - 0.75, hit = stamp > 0 ? Math.exp(-14 * stamp) : 0;
     // Plus tard, un courant d'air le balance par le haut.
@@ -77,11 +77,11 @@ export default {
 
     s.head(F.period, t, { side: wide ? 'left' : 'right' });
     const big = { large: 178, carre: 190, haut: 240 }[format], o = { size: big, weight: 600, tight: -0.055 }, room = wide ? P.x - s.mx - 20 : w - 2 * s.mx, size = s.fit(F.hero, room, o), dip = s.dip(F.hero, size), cap = { large: 34, carre: 38, haut: 48 }[format], base = { large: 316, carre: 302, haut: 440 }[format];
-    s.count(F.hero, s.mx - size * 0.05, base, t - 0.04, { ...o, size });
+    s.count(F.hero, s.mx - size * 0.05, base, t - 0.04, { ...o, size, over: 1.8 });
     s.text(F.unit === 'tokens' ? 'tokens utilisés' : 'au tarif API', s.mx, base + dip + cap * 1.5, { size: cap, weight: 600, tight: -0.02, part: seg(t, 0.3, 0.75) });
     if (F.ratio > 0) {
-      const q = t - 1.35, won = F.ratio >= 1, paid = F.amounts ? f.cost(F.paid) : won ? f.times(F.ratio) : f.pct(F.ratio), y = base + dip + cap * { large: 4.6, carre: 6.4, haut: 3.1 }[format], big2 = { large: 92, carre: 116, haut: cap }[format];
-      if (aside) { const o2 = { size: big2, weight: 600, tight: -0.05 }; s.count(paid, s.mx - 4, y, q, { ...o2, color: C.sourd }); const under = F.amounts ? ['pour mes', 'abonnements'] : [`${won ? 'le' : 'du'} prix de mes`, 'abonnements']; (wide ? [under.join(' ')] : under).forEach((x, i) => s.text(x, s.mx, y + cap * (1.4 + 1.15 * i), { size: cap * 0.82, color: C.sourd, part: seg(q, 0.2 + i * 0.1, 0.7 + i * 0.1) })); }
+      const q = t - 1.6, won = F.ratio >= 1, paid = F.amounts ? f.cost(F.paid) : won ? f.times(F.ratio) : f.pct(F.ratio), y = base + dip + cap * { large: 4.6, carre: 6.4, haut: 3.1 }[format], big2 = { large: 92, carre: 116, haut: cap }[format];
+      if (aside) { const o2 = { size: big2, weight: 600, tight: -0.05 }; s.count(paid, s.mx - 4, y, q, { ...o2, color: C.sourd, over: 1.3 }); const under = F.amounts ? ['pour mes', 'abonnements'] : [`${won ? 'le' : 'du'} prix de mes`, 'abonnements']; (wide ? [under.join(' ')] : under).forEach((x, i) => s.text(x, s.mx, y + cap * (1.4 + 1.15 * i), { size: cap * 0.82, color: C.sourd, part: seg(q, 0.2 + i * 0.1, 0.7 + i * 0.1) })); }
       else s.text(F.amounts ? `payé ${paid} d’abonnements` : `${paid} ${won ? 'le' : 'du'} prix de mes abonnements`, s.mx, y, { size: cap, color: C.sourd, part: seg(q, 0, 0.6) });
       if (F.amounts && F.saved > 0) { const z = { large: 26, carre: 34, haut: 46 }[format]; if (aside) s.pill(`+${f.cost(F.saved)}`, wide ? s.mx + s.width(paid, { size: big2, weight: 600, tight: -0.05 }) + 22 : s.mx, wide ? y - 30 : y + cap * 4.1, t - cut - 0.95, { size: z, align: 'left', turn: wide ? -0.05 : 0 }); else s.pill(`+${f.cost(F.saved)}`, s.mx + s.width(`payé ${paid} d’abonnements`, { size: cap }) + 24, y - cap * 0.34, t - cut - 0.95, { size: z, align: 'left', turn: -0.05 }); }
     }

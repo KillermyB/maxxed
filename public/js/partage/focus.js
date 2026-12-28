@@ -41,9 +41,9 @@ export default {
     const stacked = !wide, half = stacked ? room : room / 2 - 20, size = Math.min(s.fit(time, half, o), s.fit(F.hero, half, o)), second = stacked ? L.base + size * (format === 'haut' ? 1.42 : 1.36) : L.base, x2 = stacked ? s.mx : w - s.mx, side = stacked ? 'left' : 'right';
     // Une virgule descend sous la ligne : les deux légendes côte à côte s'alignent sur la plus basse.
     const dip = stacked ? null : Math.max(s.dip(time, size), s.dip(F.hero, size));
-    s.count(time, s.mx - size * 0.05, L.base, t - 0.03, { ...o, size });
+    s.count(time, s.mx - size * 0.05, L.base, t - 0.1, { ...o, size, over: 2.4 });
     s.text(rate ? `de focus, à ${about}${rate}` : 'de focus', s.mx, L.base + (dip ?? s.dip(time, size)) + L.cap * 1.6, { size: L.cap, color: C.sourd, part: seg(t, 0.35, 0.8) });
-    s.count(F.hero, x2 - (stacked ? size * 0.05 : 0), second, t - 0.4, { ...o, size, align: side });
+    s.count(F.hero, x2 - (stacked ? size * 0.05 : 0), second, t - 0.1, { ...o, size, align: side, over: 2.4 });
     s.text(`${F.amounts ? 'de tokens' : 'tokens'} en tout${F.filtered ? ', sélection filtrée' : F.cloud ? ', cloud compris' : ''}`, x2, second + (dip ?? s.dip(F.hero, size)) + L.cap * 1.6, { size: L.cap, color: C.sourd, align: side, part: seg(t, 0.75, 1.25) });
 
     const k = slices(F, L.max), n = k.list.length, slot = room / n, air = Math.min(slot * 0.2, 14), bw = slot - air, floor = L.y + L.up, top = floor + L.gap, pitch = L.down / L.rows, ch = pitch * 0.74, r = Math.min(ch * 0.34, bw * 0.3), at = (i) => s.mx + slot * i + air / 2;

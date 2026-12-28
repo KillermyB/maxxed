@@ -11,6 +11,9 @@ export function peak(clock) {
   return { best, share: best.cost / total, night: sum(clock.filter((c) => c.hour >= 22 || c.hour < 6)) / total };
 }
 
+/** L'allure du premier tour : assez douce pour lire les heures qui passent. */
+const glide = (x) => x * x * (3 - 2 * x);
+
 export default {
   id: 'cadran', theme: 'rythme', name: 'Cadran', pitch: 'Les heures où mes agents travaillent', length: 7.5, ready: 3.6,
   fits: (F) => F.clock.filter((c) => c.cost > 0).length > 2,
@@ -33,7 +36,7 @@ export default {
     const paint = (color, list) => { const { g } = s; if (!list.length) return; g.fillStyle = color; g.strokeStyle = color; g.lineWidth = Math.min(4, pitch * 0.14); g.lineJoin = 'round'; g.beginPath(); for (const [hr, n] of list) ring(hr, n, 0.97); g.fill(); g.stroke(); };
     s.layer('cadran', () => paint(C.eteint, F.clock.flatMap((c) => Array.from({ length: L.rows }, (_, n) => [c.hour, n]))));
 
-    const from = 0.05, turn = 1.75, hand = inout(seg(t, from, from + turn)) * 24, hand2 = inout(seg(t, 4.3, 5.9)) * 24, passed = (hr) => { let a = 0, z = 1; for (let i = 0; i < 18; i++) { const m = (a + z) / 2; if (inout(m) * 24 < hr) a = m; else z = m; } return from + turn * z; };
+    const from = 0.15, turn = 2.2, hand = glide(seg(t, from, from + turn)) * 24, hand2 = inout(seg(t, 4.3, 5.9)) * 24, passed = (hr) => { let a = 0, z = 1; for (let i = 0; i < 18; i++) { const m = (a + z) / 2; if (glide(m) * 24 < hr) a = m; else z = m; } return from + turn * z; };
     const born = (F.born ??= F.clock.map((c) => passed(c.hour + 0.5))), again = (hr) => Math.sin(Math.PI * seg(t, 2.7 + hr * 0.03, 3.15 + hr * 0.03)) + bell(t, 4.3 + ((born[Math.floor(hr)] - from) / turn) * 1.6, 4.75 + ((born[Math.floor(hr)] - from) / turn) * 1.6);
     const by = {}; let tip = 0;
     for (const c of F.clock) {
@@ -52,7 +55,7 @@ export default {
 
     const hero = f.hour(P.best.hour).replace(' ', '\u00a0'), o = { size: L.size, weight: 600, tight: -0.055 }, y1 = L.base + L.cap * 1.35;
     if (f.english) o.size = s.fit(hero, L.room, o);
-    s.count(hero, s.mx - L.size * 0.05, L.base, t - 0.03, o);
+    s.count(hero, s.mx - L.size * 0.05, L.base, t, { ...o, rise: (x) => clamp((glide(seg(x, from, from + turn)) * 24) / Math.max(1, P.best.hour + 0.5)) });
     s.text(F.oneDay ? 'l’heure de pointe' : 'mon heure de pointe', s.mx, y1, { size: L.cap, weight: 600, tight: -0.02, part: seg(t, 0.3, 0.8) });
     const lines = [`${f.pct(P.share)} de ${F.oneDay ? 'la journée' : 'mon usage'}${F.amounts ? `, ${f.cost(P.best.cost)}` : ''}`, P.night >= 0.01 && `${f.pct(P.night)} entre 22 h et 6 h`, F.cloud && 'hors cloud, sans heure'].filter(Boolean);
     if (format === 'carre') {

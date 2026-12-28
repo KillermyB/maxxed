@@ -1,6 +1,6 @@
 // La balance : d'un côté ce que je paie, de l'autre ce que mes tokens auraient coûté. Elle penche du côté du feu quand les abonnements sont remboursés.
 import * as f from '../format.js';
-import { clamp, seg, mix, spring } from './toile.js';
+import { clamp, pace, seg, mix, spring, tally } from './toile.js';
 import { arc, bottom, camera, country, croquis, DA, fire, gust, reading, sky, soil, top, trace } from './craie.js';
 
 /** x : le mât ; y : le pivot ; arm : un bras ; drop : la longueur des chaînes ; foot : le bas du socle. */
@@ -55,25 +55,28 @@ export default {
   fits: (F) => F.ratio > 0 && !F.alone, says: (F) => (F.ratio >= 1 ? `×${f.fold(F.ratio)}` : f.pct(F.ratio)),
   draw(s, F, t) {
     const { w, h, wide, format, g } = s, L = LAYOUT[format], e = wide ? 1 : 1.45, k = seg(t, -0.15, 1.7);
+    // Le multiple monte avec le feu : à peine pendant que les pièces tombent, puis en grand.
+    const won = (x) => 0.12 * pace(x - 0.15, 1.1) + 0.88 * pace(x - 0.8, 2.05);
     sky(s, 'balance', CIEL.map(([p, ...c]) => [p * (L.land / h), ...c]).concat([[1, 4, 5, 10]]));
     camera(s, t, L.land, 0.02, () => { trace(g, country(s, 'balance', { land: L.land, far: wide ? 74 : 120, clouds: wide ? 6 : 5, stars: 60, seed: 40, ridge: '#241a20', valleys: [-1, 1].map((u) => [L.x + u * L.arm, L.pan * 0.72]), free: [[L.at[0] - L.room / 2, L.at[1] - L.size * 1.2, L.room, L.size * 1.35], [L.x - L.arm * 1.5, L.y - 60 * e, L.arm * 3, L.land - L.y]] }), k);
     trace(g, soil(s, 'balance', { top: L.land + 12, bottom: h, n: wide ? 50 : 64, seed: 21, free: [[L.x - 130 * e, L.land, 260 * e, L.foot - L.land + 8]] }), k); });
     camera(s, t, L.land, 0.05, () => {
     // Les pièces tombent une à une et la font pencher de leur côté ; puis le feu prend, et l'emporte s'il vaut plus. L'angle final suit le multiple.
     const n = clamp(Math.round(3 + 3 / Math.max(0.5, F.ratio)), 3, 7), falls = Array.from({ length: n }, (_, i) => 0.3 + (0.5 * i) / n), step = (x, slow, fast) => (x > 0 ? 1 - Math.exp(-slow * x) * Math.cos(fast * x) : 0);
+    const coins = tally(falls.map(() => 1), (i) => falls[i] + 0.12, 0.16);
     const rest = clamp(Math.log2(F.ratio) * 0.075, -0.2, 0.2), first = -0.11, x = Math.max(0, t - 1.2), paid = falls.reduce((m, at) => m + step(t - at - 0.2, 4.5, 9) / n, 0), wind = gust(t);
     const tilt = first * paid + (rest - first) * step(x, 2, 3.7) + 0.004 * Math.sin(t * 1.3) + 0.016 * Math.sin(t * 4.2) * wind, end = (u) => [L.x + u * L.arm * Math.cos(tilt), L.y + u * L.arm * Math.sin(tilt)], lag = (rest - first) * Math.exp(-1.6 * x) * Math.sin(3.7 * x) * 0.4 - 0.05 * wind;
     trace(g, post(s, L), k);
     const hang = (u, load) => { const [px, py] = end(u); g.save(); g.translate(px, py); g.rotate(lag); trace(g, pan(s, L, true), k); load(); trace(g, pan(s, L, false), k); g.restore(); };
     hang(-1, () => falls.forEach((at, i) => { const q = seg(t, at, at + 0.2); if (q <= 0) return; const down = t > 0.02 ? (1 - q * q) * L.drop * 0.95 : 0; g.save(); g.globalAlpha = clamp(q * 4); g.translate(0, -down); trace(g, coin(s, L, i, n), Math.max(k, q)); g.restore(); }));
-    hang(1, () => fire(g, 0, L.drop + 4 * e, L.blaze * mix(0.5, 1, clamp(F.ratio / 3)) * Math.max(0, spring((t - 1.05) * 0.62)), t, 2, { width: 0.56, wind: 0.26 * wind }));
+    hang(1, () => fire(g, 0, L.drop + 4 * e, L.blaze * mix(0.5, 1, clamp(F.ratio / 3)) * Math.max(0, spring((t - 1.05) * 0.62)) * mix(0.62, 1, won(t - 0.05)), t, 2, { width: 0.56, wind: 0.26 * wind }));
     g.save(); g.translate(L.x, L.y); g.rotate(tilt); trace(g, beam(s, L), k); g.restore();
     // Sous chaque plateau, ce qu'il pèse.
-    if (F.amounts) for (const [u, name, v, from] of [[-1, 'Payé', F.paid, 0.55], [1, F.guessed ? 'Valeur estimée' : 'Valeur', F.covered, 1.3]]) { const [px, py] = end(u); reading(s, name, f.cost(v), px, py + L.drop + L.pan * 0.4 + L.under, t - from, { size: L.tag, small: L.tag * 0.5, max: L.arm * 1.7 }); }
+    if (F.amounts) for (const [u, name, v, from, rise] of [[-1, 'Payé', F.paid, 0.3, (x) => coins(x + 0.3)], [1, F.guessed ? 'Valeur estimée' : 'Valeur', F.covered, 0.85, (x) => pace(x, 2.05)]]) { const [px, py] = end(u); reading(s, name, f.cost(v), px, py + L.drop + L.pan * 0.4 + L.under, t - from, { size: L.tag, small: L.tag * 0.5, max: L.arm * 1.7, rise }); }
     });
 
     top(s, F, t);
-    const over = F.ratio >= 1; reading(s, over ? 'Mes abonnements, remboursés' : 'Mes abonnements, remboursés à', over ? f.fold(F.ratio) : f.pct(F.ratio), L.at[0], L.at[1], t - 0.05, { size: L.size, small: L.small, max: L.room, cross: over });
+    const over = F.ratio >= 1; reading(s, over ? 'Mes abonnements, remboursés' : 'Mes abonnements, remboursés à', over ? f.fold(F.ratio) : f.pct(F.ratio), L.at[0], L.at[1], t - 0.05, { size: L.size, small: L.small, max: L.room, cross: over, rise: won });
     bottom(s, F, t);
   },
 };

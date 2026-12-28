@@ -4,6 +4,7 @@ import { dessineAvatar } from '../avatar.js';
 import { CARREAUX, PEAK } from '../logo.js';
 import { zones } from './habillage.js';
 import { clamp, mix } from './nombres.js';
+import { english } from '../format.js';
 
 export const TAILLES = { large: [1280, 720], carre: [1080, 1080], haut: [1080, 1920] };
 export const PIC = '#d0ff41', SUR_PIC = '#171714', LIEN = 'maxxed.ch';
@@ -17,6 +18,14 @@ export const out = (x) => 1 - (1 - x) ** 4;
 export const inout = (x) => (x < 0.5 ? 8 * x ** 4 : 1 - (-2 * x + 2) ** 4 / 2);
 /** Le ressort de climb() : les mêmes rebonds que dans l'app. */
 export const spring = (s) => (s <= 0 ? 0 : s > 0.9 ? 1 : 1 - Math.exp(-7.5 * s) * (Math.cos(9 * s) + (7.5 / 9) * Math.sin(9 * s)));
+const smooth = (x) => x * x * (3 - 2 * x);
+const DOUX = 1.2;
+/** L'allure d'un compteur, de 0 à 1 en over secondes : il part doucement, file, puis se pose. */
+export const pace = (t, over) => smooth(1 - (1 - clamp(t / over)) ** DOUX);
+/** L'instant où cette allure atteint p : ce qui se pose pendant la montée arrive en même temps que son chiffre. */
+export const reach = (p, over) => over * (1 - clamp(0.5 + Math.sin(Math.asin(1 - 2 * clamp(p)) / 3)) ** (1 / DOUX));
+/** Une montée menée par la scène : chaque poids s'ajoute à son instant, en span secondes. */
+export const tally = (weights, at, span = 0.3) => { const all = weights.reduce((n, v) => n + v, 0) || 1; return (t) => { let n = 0; weights.forEach((v, i) => { if (v > 0) n += v * smooth(seg(t, at(i), at(i) + span)); }); return n / all > 0.9999 ? 1 : n / all; }; };
 /** Une cloche : 0, 1, puis 0, entre a et z. */
 export const bell = (t, a, z) => Math.sin(Math.PI * seg(t, a, z));
 /** Une lueur qui passe à l'instant at : elle s'allume d'un coup et s'éteint doucement. */
@@ -54,6 +63,21 @@ function measure(g, s, font, tight) {
     widths.set(key, { xs, w: s.length ? xs.at(-1) - tight : 0, loose });
   }
   return widths.get(key);
+}
+
+/** Les nombres d'un texte : la place de chaque chiffre, combien suivent la virgule, et la valeur sans elle. Dans « 24 sur 30 », seul le premier se compte. */
+const NOMBRE = english ? /\d{1,3}(?:,\d{3}(?!\d))+(?:\.\d+)?|\d+(?:\.\d+)?/g : /\d{1,3}(?:[\u202f\u00a0 ]\d{3}(?!\d))+(?:,\d+)?|\d+(?:,\d+)?/g, POINT = english ? '.' : ',', read = new Map();
+export function runs(text) {
+  if (!read.has(text)) {
+    if (read.size > 500) read.clear();
+    const list = []; let end = 0;
+    for (const { 0: s, index } of text.matchAll(NOMBRE)) {
+      if (!(list.length && /^ \p{L}+ $/u.test(text.slice(end, index)))) { const at = [...s].flatMap((c, i) => (c >= '0' && c <= '9' ? [index + i] : [])), cut = s.indexOf(POINT); list.push({ at, dec: cut < 0 ? 0 : s.length - cut - 1, goal: +s.replace(/\D/g, '') }); }
+      end = index + s.length;
+    }
+    read.set(text, list);
+  }
+  return read.get(text);
 }
 
 /** La police des cartes Promethee, à côté de celles de l'app. */
@@ -97,35 +121,53 @@ export function toile({ format, light, ink, avatar, name, palette, place = false
       g.globalAlpha = 1;
       return m.w;
     },
-    /** Compteur : chaque chiffre roule jusqu'au sien, à sa place définitive. t : secondes depuis le départ, lisible après 0,8 s. */
-    count(text, x, y, t, { size, weight = 600, color = C.encre, align = 'left', tight = -0.05, font: police }) {
-      const font = face(size, weight, false, police), m = measure(g, text, font, tight * size), x0 = x - (align === 'right' ? m.w : align === 'center' ? m.w / 2 : 0);
-      if (t <= 0) return m.w;
-      const digits = [...text].filter((c) => c >= '0' && c <= '9').length, step = Math.min(0.045, 0.2 / Math.max(1, digits)), high = size * 0.92;
-      g.font = font; g.fillStyle = color; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-      if (t < 1.1) { g.save(); g.beginPath(); g.rect(x0 - size, y - size * 0.86, m.w + 2 * size, size * 1.04); g.clip(); }
-      let d = 0;
-      for (let i = 0; i < text.length; i++) {
-        const c = text[i], at = x0 + m.xs[i];
-        if (!c.trim()) continue;
-        if (c >= '0' && c <= '9') {
-          const k = 1 - (1 - clamp((t - d * step) / 0.72)) ** 5, spot = k * (10 * (1 + (d % 2)) + +c), low = Math.floor(spot + 1e-6), part = spot - low; d++;
-          if (part < 0.002) { g.globalAlpha = 1; g.fillText(String(low % 10), at, y); continue; }
-          const mid = g.measureText(c).width / 2;
-          for (const [n, dy] of [[low, -part], [low + 1, 1 - part]]) { const q = String(n % 10); g.globalAlpha = 1 - dy * dy; g.fillText(q, at + mid - g.measureText(q).width / 2, y + dy * high); }
-        } else { g.globalAlpha = out(seg(t, d * step, d * step + 0.3)); g.fillText(c, at, y); }
+    /** Compteur : il part de zéro et grimpe jusqu'au nombre écrit, comme un compteur kilométrique ; les chiffres de gauche n'arrivent qu'à leur tour. over : la durée de la montée. rise(t) : son avancée, quand la scène la mène. before : [largeur, dessin] de ce qui reste collé devant. Renvoie la largeur du moment. */
+    count(text, x, y, t, { size, weight = 600, color = C.encre, align = 'left', tight = -0.05, font: police, over = 1.9, rise = (q) => pace(q - 0.15, over), before } = {}) {
+      const font = face(size, weight, false, police), pull = tight * size, m = measure(g, text, font, pull), lead = before?.[0] ?? 0, p = t <= 0 ? 0 : clamp(rise(t)), high = size * 0.8;
+      const wide = (c) => measure(g, c, font, 0).w, slots = [...text].map((c, i) => ({ c, adv: m.xs[i + 1] - m.xs[i], open: 1 }));
+      if (p < 1) {
+        const speed = 60 * (p - (t > 1 / 60 ? clamp(rise(t - 1 / 60)) : 0)), soon = clamp(rise(t + 0.1)), tab = wide('0') + pull, settle = smooth(seg(p, 0.82, 1));
+        for (const run of runs(text)) {
+          const v = run.goal * p, fast = run.goal * speed;
+          run.at.forEach((i, n) => {
+            const place = run.at.length - 1 - n, unit = 10 ** place, turns = v / unit, low = Math.floor(turns + 1e-9), from = clamp(fast * 0.07, 0.02, place ? unit * 0.15 : 1), o = slots[i];
+            // Un chiffre qui file ne roule plus : il saute, sinon l'œil n'y lit qu'un tremblement.
+            let part = smooth(clamp((v - low * unit - (unit - from)) / from)) * (1 - seg(fast / unit, 16, 28));
+            o.open = 1;
+            // Un chiffre de tête s'annonce un peu avant son tour : sa place s'ouvre, puis il monte, sans à-coup.
+            if (low < 1 && place > run.dec) { const next = (run.goal * soon) / unit, near = next > 1 ? clamp((next - 1) / Math.max(1e-9, next - turns)) : 0; o.open = Math.max(part, smooth(near)); part = Math.max(part, smooth(seg(near, 0.6, 1))); }
+            o.low = low; o.part = part; // Lent, un chiffre prend sa propre largeur, pour qu'un 0 ne morde jamais sur un 1 ; rapide, une largeur égale, pour que le nombre ne tremble pas.
+            const own = mix(wide(String(low % 10)), wide(String((low + 1) % 10)), part) + pull;
+            o.adv = mix(mix(own, tab, smooth(seg(fast / unit, 2, 9))), o.adv, p > 0.999 ? 1 : low % 10 === +o.c ? settle * (1 - part) : 0) * o.open;
+            if (n && run.at[n - 1] < i - 1 && place >= run.dec) { slots[i - 1].open = slots[run.at[n - 1]].open; slots[i - 1].adv *= slots[i - 1].open; }
+          });
+        }
       }
-      g.globalAlpha = 1;
-      if (t < 1.1) g.restore();
-      return m.w;
+      const all = lead + slots.reduce((n, o) => n + o.adv, 0) - pull, z = all > 0 ? clamp(((before ? 1.35 : 1.08) * (lead + m.w)) / all, 0.5) : 1; let at = x - (align === 'right' ? all : align === 'center' ? all / 2 : 0);
+      if (t <= 0) return all * z;
+      const shown = out(seg(t, 0, 0.3));
+      // En route, des chiffres larges peuvent dépasser la place du nombre fini : le tout se resserre un peu.
+      g.save(); g.translate(x, y); g.scale(z, z); g.translate(-x, -y);
+      if (before) { before[1](at); at += lead; }
+      g.font = font; g.fillStyle = color; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      for (const o of slots) {
+        const mid = at + (o.adv - pull * o.open) / 2, put = (c, dy, a) => { if (a <= 0.01) return; g.globalAlpha = a * shown; g.fillText(c, mid - wide(c) / 2, y + dy * high); };
+        const rolls = o.low != null && o.part > 0; if (rolls) { g.save(); g.beginPath(); g.rect(at - size, y - size * 0.77, o.adv + 2 * size, size * 0.8); g.clip(); }
+        if (o.low == null) { if (o.c.trim() && o.open > 0) { g.globalAlpha = o.open * shown; g.fillText(o.c, at, y); } }
+        else if (o.open > 0) { if (o.low >= 1 || o.open === 1) put(String(o.low % 10), -o.part, 1 - o.part * o.part); if (o.part > 0) put(String((o.low + 1) % 10), 1 - o.part, 1 - (1 - o.part) ** 2); }
+        if (rolls) g.restore();
+        at += o.adv;
+      }
+      g.restore(); g.globalAlpha = 1;
+      return all * z;
     },
     /** Mot surligné de l'app : l'encre s'ouvre de gauche à droite, le mot est dessus. Renvoie sa largeur. */
-    mark(text, x, y, t, { size, align = 'left', pad = 0.2, roll = true } = {}) {
+    mark(text, x, y, t, { size, align = 'left', pad = 0.2, roll = true, over = 1.6, rise } = {}) {
       const o = { size, weight: 600, tight: -0.04 }, tw = s.width(text, o), bw = tw + 2 * pad * size, bh = size * 1.12, left = x - (align === 'right' ? bw : align === 'center' ? bw / 2 : 0), k = out(seg(t, 0, 0.4));
       if (k <= 0) return bw;
       s.box(left, y - size * 0.92, bw * k, bh, size * 0.09, C.encre);
       g.save(); g.beginPath(); g.rect(left, y - size * 0.92, bw * k, bh); g.clip();
-      if (roll) s.count(text, left + pad * size, y, t - 0.05, { ...o, color: C.fond }); else s.text(text, left + pad * size, y, { ...o, color: C.fond });
+      if (roll) s.count(text, left + bw / 2, y, t - 0.05, { ...o, color: C.fond, align: 'center', over, rise }); else s.text(text, left + pad * size, y, { ...o, color: C.fond });
       g.restore();
       return bw;
     },

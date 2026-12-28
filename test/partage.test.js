@@ -24,7 +24,7 @@ const { slices } = await import('../public/js/partage/focus.js');
 const { facts, fileName, rhythm, streak } = await import('../public/js/partage/faits.js');
 const { phrases } = await import('../public/js/partage/phrases.js');
 const { grid, place } = await import('../public/js/partage/jours.js');
-const { TAILLES } = await import('../public/js/partage/toile.js');
+const { pace: climb, reach, runs, tally, TAILLES } = await import('../public/js/partage/toile.js');
 const { boxes: places } = await import('../public/js/partage/rang.js');
 const { BILANS, ofWeek, rank } = await import('../public/js/partage/semaine.js');
 const { due, lastWeek } = await import('../public/js/semaine.js');
@@ -100,11 +100,20 @@ test('dessins : le même instant donne la même image', () => {
 test('durées : la vidéo tient entre 6 et 10 s avec une fin posée, et la boucle du GIF se referme', () => {
   for (const d of DESSINS) {
     assert.ok(d.length >= 6 && d.length <= 10 && d.length - d.ready >= 2, d.id);
-    assert.deepEqual([0, 1, 60].map((i) => filmTime(d, i / 60)), [d.length, START + 1 / 60, START + 1], 'la vidéo : l’image finie en vignette, puis le film');
+    assert.deepEqual([0, 1, 60].map((i) => filmTime(d, i / 60)), [START, START + 1 / 60, START + 1], 'la vidéo commence au début, pas sur l’image finie');
     const end = loopLength(d);
-    assert.equal(loopTime(d, 0), d.length); assert.ok(d.length - loopTime(d, end - 0.01) < 0.011, `${d.id} : la boucle se referme sur sa première image`);
+    assert.equal(loopTime(d, 0), START); assert.equal(loopTime(d, d.length - START + 0.5), d.length); assert.ok(loopTime(d, end - 0.01) - START < 0.011, `${d.id} : la boucle se referme sur sa première image`);
     for (let t = 0; t < end; t += 0.04) assert.ok(loopTime(d, t) >= START - 1e-9 && loopTime(d, t) <= d.length);
   }
+});
+
+test('le compteur : il part de zéro, ne redescend jamais, et finit sur le nombre exact', () => {
+  assert.deepEqual(runs('1\u202f473\u00a0$').map((r) => [r.goal, r.dec]), [[1473, 0]]); assert.deepEqual(runs('4,11\u00a0$').map((r) => [r.goal, r.dec]), [[411, 2]]);
+  assert.deepEqual(runs('24 sur 30').map((r) => r.goal), [24], 'le total ne se compte pas'); assert.deepEqual(runs('115h 25m').map((r) => r.goal), [115, 25]);
+  for (const over of [0.8, 2, 2.7]) for (let p = 0; p <= 1.0001; p += 0.02) { assert.ok(Math.abs(climb(reach(p, over), over) - Math.min(1, p)) < 1e-6); assert.ok(climb(p * over, over) <= climb(p * over + 0.02, over)); }
+  const rise = tally([3, 0, 5], (i) => 0.4 + i); assert.deepEqual([rise(0.4), rise(1.2), rise(3)], [0, 0.375, 1]);
+  // La première image d'un film ne donne jamais le nombre final.
+  for (const d of designs(CASES.mois)) for (const format in TAILLES) { const s = scene(d, CASES.mois, { format }), hero = d.id === 'multiple' ? s.F.story?.hero : s.F.hero, first = spoken(() => s.paint(context(), START)); if (hero && d.id !== 'ticket') assert.ok(!first.includes(hero.replace(/\s/g, '')), `${d.id} ${format} : il commence par la fin`); }
 });
 
 const strokes = (s, t) => { const list = [], blank = context(); s.paint(new Proxy(blank, { get: (g, k) => (['measureText', 'getTransform'].includes(k) || k.startsWith?.('create') ? g[k] : (...args) => { list.push([String(k), ...args.map((v) => (typeof v === 'number' ? Math.round(v * 1e2) / 1e2 + 0 : ''))].join(' ')); }), set: () => true }), t); return list.join('|'); };

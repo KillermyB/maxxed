@@ -72,12 +72,12 @@ export default {
     });
 
     top(s, F, t);
-    const [name, figure] = told(F); reading(s, name, figure, L.at[0], L.at[1], t - 0.05, { size: L.size, small: L.small, max: L.room });
+    const [name, figure] = told(F); reading(s, name, figure, L.at[0], L.at[1], t - 0.05, { size: L.size, small: L.small, max: L.room, over: 2.7 });
     if (name === 'Mon focus') return void bottom(s, F, t);
     // À côté de chaque ampoule, son total.
     const o = { size: L.tag, small: L.tag * 0.5, align: 'left', max: w - s.mx * 0.6 - L.x - L.r - L.side * 0.3 }, x = L.x + L.r * 1.26 + 40 * e;
-    if (wide) { reading(s, 'Focus', spell(focus.seconds), x, mix(L.a, L.z, 0.27), t - 0.95, o); reading(s, focus.guessed && F.amounts ? 'Tokens, estimés' : 'Tokens', F.amounts ? f.cost(focus.cost) : f.tokens(focus.tokens), x, mix(L.a, L.z, 0.8), t - 1.3, o); }
-    else { const c = { ...o, align: 'center', max: L.x - L.r * 1.46 - 50 }, left = (L.x - L.r * 1.46) / 2 + 14, y = mix(L.a, L.z, format === 'haut' ? 0.5 : 0.46); reading(s, 'Focus', spell(focus.seconds), left, y, t - 0.95, c); reading(s, focus.guessed && F.amounts ? 'Tokens, estimés' : 'Tokens', F.amounts ? f.cost(focus.cost) : f.tokens(focus.tokens), w - left, y, t - 1.3, c); }
+    if (wide) { reading(s, 'Focus', spell(focus.seconds), x, mix(L.a, L.z, 0.27), t - 0.95, { ...o, over: 1.9 }); reading(s, focus.guessed && F.amounts ? 'Tokens, estimés' : 'Tokens', F.amounts ? f.cost(focus.cost) : f.tokens(focus.tokens), x, mix(L.a, L.z, 0.8), t - 0.95, { ...o, over: 1.9 }); }
+    else { const c = { ...o, align: 'center', max: L.x - L.r * 1.46 - 50 }, left = (L.x - L.r * 1.46) / 2 + 14, y = mix(L.a, L.z, format === 'haut' ? 0.5 : 0.46); reading(s, 'Focus', spell(focus.seconds), left, y, t - 0.95, { ...c, over: 1.9 }); reading(s, focus.guessed && F.amounts ? 'Tokens, estimés' : 'Tokens', F.amounts ? f.cost(focus.cost) : f.tokens(focus.tokens), w - left, y, t - 0.95, { ...c, over: 1.9 }); }
     bottom(s, F, t);
   },
 };

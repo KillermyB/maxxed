@@ -1,6 +1,6 @@
 // Les jours : une seule chaîne, une perle par jour, qui serpente du premier au dernier. L'histoire est la régularité, pas l'argent.
 import * as f from '../format.js';
-import { PIC, bell, mix, out, seg, spring } from './toile.js';
+import { PIC, bell, mix, out, seg, spring, tally } from './toile.js';
 import { sourceClass } from '../sources.js';
 
 /** La grille où la chaîne serpente : la plus grande perle possible, avec le moins de places vides au bout. by : colonnes par multiples de sept quand on compte en semaines. */
@@ -28,7 +28,7 @@ export default {
     const x0 = (wide ? R.x + R.w - most - sx * (cols - 1) : R.x + most), y0 = R.y + (R.h - sy * (rows - 1)) / 2;
     const costs = days.map((d) => d.cost).filter((c) => c > 0).sort((a, b) => a - b), ref = costs[Math.floor(costs.length * 0.95)] || 1;
     const date = (d) => (n > 300 ? f.dayYear(d.date) : F.when(d));
-    const when = (i) => 0.05 + (1.15 * i) / Math.max(1, n - 1);
+    const when = (i) => 0.18 + (1.85 * i) / Math.max(1, n - 1);
 
     s.head(F.period, t);
     // Une onde part du record et pousse les perles ; les liens les suivent.
@@ -76,7 +76,7 @@ export default {
     // Le texte se lit de haut en bas, sur une seule marge. Dans le carré, les détails passent à droite du nombre.
     const left = s.mx, split = format === 'carre', room = wide ? x0 - most - left - 40 : w - 2 * left, hero = f.int(beat.active), o = { weight: 600, tight: -0.05 };
     const big = s.fit(hero, split ? room * 0.55 : room, { ...o, size: { large: 236, carre: 236, haut: 400 }[format] }), base = { large: 124, carre: 178, haut: 268 }[format] + big * 0.72;
-    s.count(hero, left - big * 0.04, base, t - 0.03, { ...o, size: big });
+    s.count(hero, left - big * 0.04, base, t, { ...o, size: big, rise: tally(days.map((d) => +(d.cost > 0)), when, 0.14) });
     const u = { size: { large: 46, carre: 46, haut: 76 }[format], weight: 600, tight: -0.03 }, phrase = `${beat.active < 2 ? one : many}${beat.apart ? (beat.active < 2 ? ' mesuré' : ' mesurés') : ''} sur ${beat.unit === 'heure' ? 24 : f.int(beat.of)}`, y1 = base + u.size * 1.3;
     u.size = s.fit(phrase, split ? room * 0.55 : room, u); s.text(phrase, left, y1, { ...u, part: seg(t, 0.4, 0.9) });
     const lines = [`avec ${F.names || 'mes agents'}`, beat.streak > 1 && beat.streak < beat.of && `${f.int(beat.streak)} ${many} d’affilée`, `${F.hero}${F.amounts ? (F.guessed ? ' estimés' : '') + (beat.apart ? ', cloud compris' : ' au tarif API') : ' de tokens'}`].filter(Boolean);

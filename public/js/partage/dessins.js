@@ -1,6 +1,6 @@
 // Les dessins à partager, leur déroulé, et le rendu d'une image à un instant donné.
 import { facts } from './faits.js';
-import { inks, toile, TAILLES } from './toile.js';
+import { clamp, inks, toile, TAILLES } from './toile.js';
 import multiple from './multiple.js';
 import ticket from './ticket.js';
 import egaliseur from './egaliseur.js';
@@ -41,15 +41,12 @@ export function scene(design, data, { format = 'large', light = true, amounts = 
 }
 /** Le dessin part en plein mouvement : à zéro, la page serait vide. */
 export const START = 0.2;
-/** La vidéo : sa toute première image, un soixantième de seconde, est l'image finie. C'est elle que beaucoup de messageries montrent avant la lecture. */
-export const filmTime = (design, t) => (t < 1 / 60 ? design.length : START + t);
-/** La boucle du GIF : l'image finie d'abord (c'est elle qu'on voit quand il ne joue pas), elle se défait, se refait, puis vit jusqu'à la fin du film, qui est justement cette première image. Le raccord est exact. */
-const HOLD = 1.1, BACK = 0.5, FAST = 1.25;
-export const loopLength = (design) => HOLD + BACK + (design.ready - START) / FAST + design.length - design.ready;
+/** La vidéo commence au début : le chiffre final ne se montre qu'une fois atteint. */
+export const filmTime = (design, t) => Math.min(design.length, START + t);
+/** La boucle du GIF : le film entier, l'image finie qui tient, puis tout se défait en une demi-seconde jusqu'à la première image. Le raccord est exact. */
+const HOLD = 1.1, BACK = 0.5;
+export const loopLength = (design) => design.length - START + HOLD + BACK;
 export function loopTime(design, t) {
-  if (t < HOLD) return design.length;
-  const q = (t - HOLD) / BACK;
-  if (q < 1) return START + (design.ready - START) * (1 - q * q * (3 - 2 * q));
-  const x = t - HOLD - BACK, up = START + x * FAST;
-  return up < design.ready ? up : Math.min(design.length, design.ready + x - (design.ready - START) / FAST);
+  const film = design.length - START, q = clamp((t - film - HOLD) / BACK);
+  return q > 0 ? START + (design.ready - START) * (1 - q * q * (3 - 2 * q)) : Math.min(design.length, START + t);
 }

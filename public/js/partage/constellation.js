@@ -1,6 +1,6 @@
 // La constellation : une étoile par jour, d'autant plus haute qu'il a compté, reliée à la suivante quand les deux se suivent. Un observatoire les regarde.
 import * as f from '../format.js';
-import { clamp, inout, mix, out, seg, spring } from './toile.js';
+import { clamp, inout, mix, out, seg, spring, tally } from './toile.js';
 import { arc, bottom, BRAISE, camera, country, croquis, DA, halo, noise, reading, since, sky, soil, title, top, trace } from './craie.js';
 
 const LAYOUT = {
@@ -67,7 +67,7 @@ export default {
     top(s, F, t);
     const of = beat.unit === 'heure' ? 24 : beat.of, figure = beat.active < of ? `${f.int(beat.active)} sur ${f.int(of)}` : f.int(beat.active);
     const what = beat.apart ? 'jours mesurés, hors cloud' : (figure === '1' ? one : many)[beat.unit];
-    reading(s, what[0].toUpperCase() + what.slice(1), figure, w / 2, L.y, t - 0.1, { size: L.size, small: L.small });
+    reading(s, what[0].toUpperCase() + what.slice(1), figure, w / 2, L.y, t, { size: L.size, small: L.small, rise: tally(cost.map((c) => +(c > 0)), born, 0.12) });
     bottom(s, F, t);
   },
 };

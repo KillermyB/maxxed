@@ -119,7 +119,7 @@ export default {
 
     top(s, F, t);
     const o = { font: 'titre', weight: 500, tight: -0.032 }, size = s.fit(F.hero, w - 2 * s.mx, { ...o, size: L.size });
-    s.count(F.hero, w / 2, L.base, t - 0.05, { ...o, size, align: 'center' });
+    s.count(F.hero, w / 2, L.base, t - 0.05, { ...o, size, align: 'center', over: 2.4 });
     const say = F.amounts ? `${F.guessed ? 'estimés ' : ''}au tarif API, ${F.tokens} tokens` : `tokens avec ${F.names || 'mes agents'}`;
     title(s, say, w / 2, L.sub, { size: s.fit(say, w - 2 * s.mx, { ...o, tight: 0, weight: 400, size: L.cap }), weight: 400, tight: 0, color: DA.sourd, align: 'center', part: seg(t, 0.35, 0.9) });
     const items = F.who.map((x) => ({ name: x.name, color: s.ink[x.cls] })), key = `1 lumière = ${f.tokens(u)}${u < 1e6 ? '' : ' de'} tokens`;

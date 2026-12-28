@@ -35,7 +35,7 @@ const make = (id) => ({
     // Le chiffre et son unité tiennent dans le cœur.
     const [value, word] = hush ? [f.int(B.level), `sur ${B.of}`] : figure(B, unit), o = { weight: 600, tight: -0.05 }, size = s.fit(value, r * HEART * 1.5, { ...o, size: r * 0.42 }), small = r * 0.115;
     const base = y + size * 0.36 - small * 0.45;
-    s.count(value, x, base, t - 0.03, { ...o, size, align: 'center' });
+    s.count(value, x, base, t - 0.03, { ...o, size, align: 'center', over: 2.3 });
     s.text(word, x, base + small * 1.35, { size: small, weight: 500, color: C.sourd, align: 'center', part: seg(t, 0.4, 0.8) });
 
     // Le nom de l'aura, ce qu'elle demande, et le jour où elle est tombée.

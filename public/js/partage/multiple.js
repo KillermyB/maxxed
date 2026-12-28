@@ -1,6 +1,6 @@
 // Le multiple : un carré vaut le prix des abonnements. La caméra part du premier, le seul payé, et recule pour montrer tous les autres.
 import * as f from '../format.js';
-import { PIC, clamp, flash, inout, mix, out, seg, spring } from './toile.js';
+import { PIC, clamp, flash, inout, mix, out, pace, reach, seg, spring } from './toile.js';
 
 /** Colonnes et rangées pour n cellules, au format allongé de l'égaliseur. */
 export function grid(n, w, h) {
@@ -30,6 +30,8 @@ function story(F) {
   return { kind: 'tokens', n, last: 1, hero: F.tokens, caption: `tokens avec ${F.names || 'mes agents'}`, shares: split(F.share.map((x) => ({ ...x, v: x.tokens })), n), note: `1 case = ${f.tokens(u)}${u < 1e6 ? '' : ' de'} tokens` };
 }
 
+/** Le compteur et les cases montent ensemble : chacune se pose quand le nombre l'atteint. */
+const RISE = 2;
 export default {
   id: 'multiple', theme: 'total', name: 'Multiple', pitch: 'Combien de fois je rembourse mes abonnements', length: 7, ready: 3.4,
   draw(s, F, t) {
@@ -37,11 +39,11 @@ export default {
     const R = { large: { x: 668, y: 122, w: 556, h: 482 }, carre: { x: 72, y: 668, w: 936, h: 274 }, haut: { x: 72, y: 930, w: 936, h: 740 } }[format];
     if (S.note && !wide) { const room = format === 'haut' ? 52 : 40; R.y += room; R.h -= room; }
     const G = (S[format] ??= grid(S.n, R.w, R.h)), cw = R.w / G.c, ch = R.h / G.r, gap = Math.min(cw * 0.1, ch * 0.2, 12), r = Math.min(14, ch * 0.2, cw * 0.2);
-    const zoom = Math.exp(mix(Math.log(Math.max(1, Math.min(R.w / cw, R.h / ch))), 0, inout(seg(t, 0.06, 0.8)))), from = seg(t, 1.9, 3.1) * 1.25;
+    const zoom = Math.exp(mix(Math.log(Math.max(1, Math.min(R.w / cw, R.h / ch))), 0, inout(seg(t, 0.06, RISE * 0.86)))), from = seg(t, 2.45, 3.4) * 1.25, lit = S.kind === 'part' ? S.shares.at(-1)?.z || 1 : S.n, last = 0.2 + reach(1 - 0.5 / lit, RISE);
     const lists = {}, off = [], glows = []; let tip = null;
     for (let k = 0; k < G.c * G.r; k++) {
       const c = Math.floor(k / G.r), row = k % G.r, x = c * cw, y = -(row + 1) * ch;
-      const on = k < S.n && (S.kind !== 'part' || k < S.shares.at(-1)?.z), q = k === 0 ? 1 : spring(t - 0.14 - 0.5 * (k / S.n) ** 0.7);
+      const on = k < S.n && (S.kind !== 'part' || k < S.shares.at(-1)?.z), q = k === 0 ? 1 : spring(t - 0.2 - reach((k + 0.5) / lit, RISE));
       // L'onde de l'app repart du premier carré et traverse tous les autres.
       const far = Math.hypot((c + 0.5) / G.c, (row + 0.5) / G.r), band = from > 0 && from < 1.25 ? Math.max(0, 1 - Math.abs(far - from * 1.2) / 0.16) : 0, z = (on ? mix(0.3, 1, q) : 1) * (1 - 0.16 * band);
       if (on && q <= 0) continue;
@@ -60,13 +62,13 @@ export default {
     for (const [color, list] of Object.entries(lists)) s.cells(color, list, r);
     for (const [cell, glow] of glows) { g.globalAlpha = 0.7 * glow; s.cells('#ffffff', [cell], r); } g.globalAlpha = 1;
     // La touche citron : une crête posée sur le dernier carré.
-    if (tip && S.kind === 'x' && S.n > 1) { const q = t - 0.95, high = Math.max(4, Math.min(12, ch * 0.16)); if (q > 0) { g.globalAlpha = clamp(q / 0.1); s.box(tip[0], tip[1] - gap * 0.7 - high - 70 * (1 - spring(q)) ** 2, tip[2], high, high * 0.4, PIC); g.globalAlpha = 1; } }
+    if (tip && S.kind === 'x' && S.n > 1) { const q = t - last - 0.25, high = Math.max(4, Math.min(12, ch * 0.16)); if (q > 0) { g.globalAlpha = clamp(q / 0.1); s.box(tip[0], tip[1] - gap * 0.7 - high - 70 * (1 - spring(q)) ** 2, tip[2], high, high * 0.4, PIC); g.globalAlpha = 1; } }
     g.restore();
 
     s.head(F.period, t, { from: 0.55 });
     const L = { large: { x: 56, y: 398, size: 290, max: 560, cap: 34 }, carre: { x: 72, y: 424, size: 276, max: 936, cap: 40 }, haut: { x: 72, y: s.place ? 630 : 604, size: 400, max: 936, cap: 50 } }[format];
     const o = { size: L.size, weight: 600, tight: -0.045 }, boxed = S.kind === 'x', size = Math.min(L.size, Math.floor((L.size * L.max) / (s.width(S.hero, o) + (boxed ? 0.36 * L.size : 0))));
-    if (boxed) s.mark(S.hero, L.x, L.y, t + 0.12, { size, pad: 0.18 }); else s.count(S.hero, L.x - size * 0.04, L.y, t - 0.02, { ...o, size, tight: -0.045 });
+    if (boxed) s.mark(S.hero, L.x, L.y, t + 0.12, { size, pad: 0.18, rise: (x) => pace(x - 0.27, RISE) }); else s.count(S.hero, L.x - size * 0.04, L.y, t - 0.05, { ...o, size, tight: -0.045, over: RISE });
     const y1 = L.y + size * 0.2 + L.cap * 1.15 + (boxed ? 0 : s.dip(S.hero, size) - size * 0.08);
     s.text(S.caption, L.x, y1, { size: L.cap, weight: 600, tight: -0.02, part: seg(t, 0.3, 0.85), max: L.max });
     const small = { large: 23, carre: 29, haut: 37 }[format], detail = S.kind === 'tokens' ? (F.amounts ? `${F.hero} au tarif API` : null) : F.amounts ? `${f.cost(F.covered)}${F.guessed ? ' estimés' : ''} au tarif API pour ${f.cost(F.paid)}${F.guessed ? '' : ' payés'}` : `${F.tokens} tokens`;
@@ -75,6 +77,6 @@ export default {
     const ly = wide ? R.y + R.h - 4 : y1 + small * 3.7;
     if (S.note) s.text(S.note, L.x, wide ? ly - small * 1.8 : ly + small * 1.8, { size: small * 0.86, color: C.sourd, mono: true, part: seg(t, 1.7, 2.2) });
     s.legend(items, L.x, ly, t - 1.4, { size: small, max: L.max });
-    s.foot(t, Math.sin(Math.PI * seg(t, 0.95, 1.5)));
+    s.foot(t, Math.sin(Math.PI * seg(t, last + 0.25, last + 0.8)));
   },
 };

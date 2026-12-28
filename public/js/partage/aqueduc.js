@@ -1,6 +1,6 @@
 // L'aqueduc, la nuit, et sur son tablier un feu par journée, d'autant plus haut qu'elle a dépensé.
 import * as f from '../format.js';
-import { clamp, mix, out, seg, spring } from './toile.js';
+import { clamp, mix, out, pace, seg, spring, tally } from './toile.js';
 import { arc, bottom, BRAISE, camera, country, croquis, DA, fire, gust, halo, reading, since, sky, soil, title, top, trace } from './craie.js';
 
 /** deck : le dessus du tablier ; land : le sol ; up : le plus grand feu ; max : le plus d'arches. */
@@ -63,7 +63,9 @@ export default {
       title(s, said, clamp((best + 0.5) * slot, s.mx + half, w - s.mx - half), L.deck - L.up * 1.12 - L.tag * 0.9 + (1 - q) * 8, { size: L.tag, tight: -0.01, align: 'center', alpha: q, color: BRAISE });
     }
     top(s, F, t);
-    reading(s, F.amounts ? `Mes tokens au tarif API${F.guessed ? ', estimés' : ''}` : 'Mes tokens', F.hero, w / 2, L.y, t - 0.05, { size: L.size, small: L.small });
+    // Le total monte avec les feux : chaque journée allumée s'y ajoute.
+    const each = tally(cost, (i) => 0.5 + (1.6 * i) / n, 0.5), rise = (x) => 0.45 * pace(x - 0.2, 2.5) + 0.55 * each(x);
+    reading(s, F.amounts ? `Mes tokens au tarif API${F.guessed ? ', estimés' : ''}` : 'Mes tokens', F.hero, w / 2, L.y, t, { size: L.size, small: L.small, rise });
     bottom(s, F, t);
   },
 };

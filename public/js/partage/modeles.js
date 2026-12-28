@@ -54,7 +54,7 @@ export default {
       biggest = size; // une part plus petite ne s'écrit jamais plus gros
       
       g.save(); g.beginPath(); g.rect(c.x, c.y, c.w, c.h); g.clip();
-      if (size >= L.min) s.count(part, c.x + pad - size * 0.04, c.y + pad + size * 0.72, q, { ...o, size, color: ink });
+      if (size >= L.min) s.count(part, c.x + pad - size * 0.04, c.y + pad + size * 0.72, q, { ...o, size, color: ink, over: c.i ? 1.5 : 2.2 });
       if (c.h > name.size * 2.2) lines.forEach((x, i) => s.text(x, c.x + pad, c.y + c.h - pad - (lines.length - 1 - i) * name.size * 1.12, { ...name, color: ink, part: seg(q, 0.25, 0.75), max: room }));
       const money = F.amounts ? f.cost(c.cost) : ''; if (money && !c.i && c.w - 2 * pad - s.width(c.name, name) > s.width(money, { size: name.size }) + 30) s.text(money, c.x + c.w - pad, c.y + c.h - pad, { size: name.size, color: ink, align: 'right', part: seg(q, 0.45, 0.95) });
       g.restore();

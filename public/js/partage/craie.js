@@ -158,13 +158,12 @@ const TITRE = { font: 'titre', weight: 500, tight: -0.022 };
 /** Un texte dans la voix de Promethee. */
 export const title = (s, text, x, y, o) => s.text(text, x, y, { ...TITRE, ...o });
 /** Un relevé : son nom, puis son chiffre en grand. (x, y) : la ligne du chiffre. */
-export function reading(s, name, figure, x, y, t, { size, small = size * 0.3, align = 'center', max = s.w - 2 * s.mx, color = DA.encre, cross = false } = {}) {
+export function reading(s, name, figure, x, y, t, { size, small = size * 0.3, align = 'center', max = s.w - 2 * s.mx, color = DA.encre, cross = false, over = 1.6, rise } = {}) {
   const o = { ...TITRE, tight: -0.035 }, big = s.fit(figure, max * (cross ? 0.7 : 1), { ...o, size }), n = s.fit(name, max, { ...TITRE, weight: 400, tight: 0, size: small });
   title(s, name, x, y - big * 0.72 - small * 0.72, { size: n, weight: 400, tight: 0, align, color: DA.encre, part: seg(t, 0, 0.55) });
   // La croix du multiple est fine, à mi-hauteur des chiffres.
-  const arm = cross ? big * 0.27 : 0, all = s.width(figure, { ...o, size: big }) + (cross ? arm + big * 0.13 : 0), k = out(seg(t, 0.15, 0.7));
-  if (cross && k > 0) { const { g } = s, r = (arm / 2) * k, a = x - all / 2 + arm / 2, b = y - big * 0.35; g.strokeStyle = color; g.lineWidth = big * 0.05; g.lineCap = 'round'; g.beginPath(); g.moveTo(a - r, b - r); g.lineTo(a + r, b + r); g.moveTo(a + r, b - r); g.lineTo(a - r, b + r); g.stroke(); g.lineCap = 'butt'; }
-  s.count(figure, cross ? x + all / 2 : x, y, t, { ...o, size: big, align: cross ? 'right' : align, color });
+  const arm = big * 0.27, k = out(seg(t, 0, 0.5)), cry = (left) => { if (k <= 0) return; const { g } = s, r = (arm / 2) * k, a = left + arm / 2, b = y - big * 0.35; g.strokeStyle = color; g.lineWidth = big * 0.05; g.lineCap = 'round'; g.beginPath(); g.moveTo(a - r, b - r); g.lineTo(a + r, b + r); g.moveTo(a + r, b - r); g.lineTo(a - r, b + r); g.stroke(); g.lineCap = 'butt'; };
+  s.count(figure, x, y, t, { ...o, size: big, align, color, over, rise, before: cross ? [arm + big * 0.13, cry] : null });
 }
 /** « 128h 30m », comme dans Promethee. */
 export const spell = (seconds) => { const m = Math.round(seconds / 60), h = Math.floor(m / 60); return !h ? `${m}m` : m % 60 && h < 1000 ? `${h}h ${m % 60}m` : `${h}h`; };

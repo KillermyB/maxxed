@@ -49,7 +49,7 @@ export default {
 
     const L = { large: { size: 210, base: 316, cap: 44, small: 24, room: 540 }, carre: { size: 220, base: 330, cap: 44, small: 27, room: 936 }, haut: { size: 340, base: 510, cap: 74, small: 40, room: 936 } }[format];
     const hero = f.int(S.novels), o = { size: L.size, weight: 600, tight: -0.055 }, size = s.fit(hero, L.room, o);
-    s.count(hero, s.mx - size * 0.05, L.base, t - 0.03, { ...o, size });
+    s.count(hero, s.mx - size * 0.05, L.base, t - 0.03, { ...o, size, over: 2.2 });
     const y1 = L.base + L.cap * 1.35, lines = ['lus, relus et écrits par mes agents', `${F.tokens}${/M|Md$/.test(F.tokens) ? ' de' : ''} tokens${F.amounts ? `, ${F.hero} au tarif API` : ''}${F.filtered ? ', sélection filtrée' : ''}`], key = `1 livre = ${S.u > 1 ? `${f.int(S.u)} romans` : '1 roman'}, à ${f.int(ROMAN)} tokens le roman`;
     s.text('romans', s.mx, y1, { size: L.cap, weight: 600, tight: -0.03, part: seg(t, 0.3, 0.7) });
     lines.forEach((l, i) => s.text(l, s.mx, y1 + L.small * (1.7 + 1.45 * i), { size: L.small, color: C.sourd, part: seg(t, 0.6 + 0.2 * i, 1.2 + 0.2 * i), max: L.room }));
