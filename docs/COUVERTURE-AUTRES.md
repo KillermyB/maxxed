@@ -92,7 +92,7 @@ Ce qui manque :
 
 - App et CLI gardent une base SQLite par conversation, où chaque réponse est un message protobuf. Le format n'est pas publié : les numéros de champs viennent de [tokscale](https://github.com/junhoyeo/tokscale) et de [CodexBar](https://github.com/steipete/CodexBar). Une réponse dont les compteurs ne se recoupent pas est ignorée.
 - Tout ce qui passe par Antigravity est payé par Google AI Pro ou Ultra, même quand le modèle est Claude ou GPT.
-- **Quota** : désactivé au départ. Si la personne l'active dans « Couverture », Maxxed lance `agy usage --json`, la commande de Google, toutes les dix minutes au plus. C'est elle qui se connecte ; Maxxed ne lit aucun jeton. Il faut `agy` 1.5.22 ou plus récent. Pas encore proposé sous Windows.
+- **Quota** : désactivé au départ. Si la personne l'active dans Réglages, « Quotas », Maxxed lance `agy usage --json`, la commande de Google, toutes les dix minutes au plus. C'est elle qui se connecte ; Maxxed ne lit aucun jeton. Il faut `agy` 1.5.22 ou plus récent. Pas encore proposé sous Windows.
 
 ## Copilot CLI
 

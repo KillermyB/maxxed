@@ -97,7 +97,7 @@ export function reading(ask) {
   };
 }
 
-/** La ligne de la couverture et des réglages : d'où vient le quota, ce qui est demandé et à qui, et le bouton. known : un quota est déjà lu sur ce Mac. */
+/** La ligne des réglages : d'où vient le quota, ce qui est demandé et à qui, et le bouton. known : un quota est déjà lu sur ce Mac. */
 export function consent({ id, label, provider, key, settings, command, last, known, from, offer, given }) {
   const line = (status, detail, action, on) => ({ id, label, provider, status, detail, action: { label: action, kind: 'reglage', patch: { [key]: !on } } });
   if (!settings?.[key]) return command ? line(known ? 'measured' : 'uncovered', `${known ? `${from} ` : ''}${offer}`, 'Relever toutes les 30 minutes', false) : null;

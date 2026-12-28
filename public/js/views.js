@@ -15,7 +15,7 @@ import { macForm, updateBox } from './maj.js';
 import { inApp } from './mac.js';
 import { cloudBox, openCloud } from './nuage.js';
 import { profileForm } from './profil.js';
-import { quotaForm } from './quotas.js';
+import { isQuota, late, quotaForm } from './quotas.js';
 
 export const caption = (title, sub, meta) => h('div', { class: 'legende' }, h('h2', null, title, sub && h('span', null, ' · ' + sub)), meta && h('p', null, meta));
 export const tile = (cls, title, sub, meta, ...body) => h('section', { class: 'tuile ' + cls }, h('div', { class: 'plaque' }, body), caption(title, sub, meta));
@@ -73,10 +73,11 @@ export function quotaText(l, now = Date.now()) {
     rows: [reset, paced && ['À ce rythme', full < l.resetsAt ? `plein ${when(full)}` : `${f.pct(l.used / 100 / (since / span))} d’ici là`], ['Temps passé, le trait', f.pct(spent)], read].filter(Boolean), spent,
   };
 }
-export function quotaTile(limits) {
+export function quotaTile(ctx) {
+  const { limits } = ctx;
   if (!limits?.length) return null;
   const list = limits.toSorted((a, b) => b.provider.localeCompare(a.provider) || b.minutes - a.minutes || !!a.model - !!b.model);
-  return tile('large', 'Quotas', 'Déjà utilisé', null, h('ul', { class: 'quotas' }, list.map((l) => {
+  return tile('large', 'Quotas', 'Déjà utilisé', late(ctx) && h('button', { type: 'button', class: 'lien', 'data-fk': 'quotas', onclick: () => ctx.goto('reglages', 'quotas') }, 'Garder à jour'), h('ul', { class: 'quotas' }, list.map((l) => {
     const { short, rows, spent, done } = quotaText(l), used = done ? 0 : Math.min(100, l.used), cls = providerClass(l.provider), name = l.label ?? providerName(l.provider) + (l.model ? ' ' + l.model : ''), value = done ? '–' : f.pct(used / 100);
     const tell = (x, y) => showTip(x, y, [h('strong', null, `${name}, ${WINDOW(l.minutes)}`), ...rows.map(([k, v]) => h('span', { class: 'bulle-ligne' }, k, h('b', null, v)))]);
     const bar = h('div', { class: 'jauge ' + cls }, h('span', null, used > 0 && grow(h('i', { vars: { width: `${used}%` } }), 'quota' + l.provider + l.minutes + (l.model ?? ''), used / 100)), spent != null && h('b', { vars: { left: `${spent * 100}%` } }));
@@ -144,7 +145,7 @@ export function renderOverview(host, data, ctx) {
   if (dated.length || undated) drawBody();
   const focus = focusTile(data, ctx);
   if (focus) focus.id = 'focus';
-  fill(host, h('div', { class: 'tuiles' }, daily, focus, quotaTile(ctx.limits),
+  fill(host, h('div', { class: 'tuiles' }, daily, focus, quotaTile(ctx),
     tile('large', 'Projets', 'Où part l’usage', f.plural(projects.length, 'projet'), index('projet', projects, 'projet', { extra: (it) => sourceDots(it.sources ?? []) })),
     tile('large', 'Modèles', 'Au tarif de chacun', f.plural(models.length, 'modèle'), index('modele', models, 'modele', { limit: 6, extra: (it) => [h('i', { class: 'pastille ' + providerClass(it.provider) }), it.approx && chip('tarif approx.', 'Pas de tarif publié : tarif d’un modèle voisin')] })),
     partTile, kindTile,
@@ -215,10 +216,10 @@ const addable = (i) => !!i.action && !i.action.url;
 /** Un rapport collé n'a pas de dates : c'est dans « Tout » qu'on le voit. */
 const seeAll = () => set({ periode: 'tout', vue: 'apercu' });
 
-/** L'inventaire des fournisseurs de la personne ; tout l'inventaire tant qu'on n'en connaît aucun. */
+/** L'inventaire des fournisseurs de la personne, sans les relevés de quota, qui se règlent à part ; tout l'inventaire tant qu'on n'en connaît aucun. */
 export function covered(ctx) {
   const here = present({ agents: ctx.agents, sources: ctx.sources(), settings: ctx.settings });
-  return ctx.coverage.items.filter((i) => !here.length || here.includes(i.provider) || i.status !== 'uncovered');
+  return ctx.coverage.items.filter((i) => !isQuota(i) && (!here.length || here.includes(i.provider) || i.status !== 'uncovered'));
 }
 export function coverageCounts(items) {
   const n = (s) => items.filter((i) => i.status === s).length, m = n('measured'), e = n('estimated'), u = n('uncovered');

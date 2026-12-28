@@ -322,13 +322,13 @@ export async function coverage({ roots, settings, skipped = skippedBy(id) } = {}
   ];
 }
 
+const WHO = 'C’est lui qui interroge OpenAI avec ta connexion : rien de tes conversations ne part, et Maxxed ne voit aucun jeton.';
 async function quotaLine(roots, settings) {
   const known = (await logged(roots)).length > 0, command = findCodex(roots?.home);
   if (settings.quotaChatgpt) await patient(limits({ roots, settings }));
   return consent({ id: 'chatgpt-quota', label: 'Quota ChatGPT', provider: 'openai', key: 'quotaChatgpt', settings, command, known, last: quota.last,
-    from: 'Lu dans les journaux de Codex, il date de ton dernier message à Codex.',
-    offer: 'Maxxed peut demander un relevé à Codex toutes les 30 minutes. Codex envoie alors une requête à OpenAI avec ta connexion, sans rien de tes conversations. Maxxed ne voit aucun jeton.',
-    given: 'Demandé à Codex, qui interroge OpenAI avec ta connexion. Un relevé toutes les 30 minutes au plus, sans rien de tes conversations.' });
+    from: 'Codex l’écrit dans ses journaux à chaque réponse.',
+    offer: `Maxxed peut le demander à Codex toutes les 30 minutes. ${WHO}`, given: `Demandé à Codex toutes les 30 minutes au plus. ${WHO}` });
 }
 
 /** Quotas en cours : le relevé demandé à Codex, si la personne l'a accepté, ou celui de ses journaux, s'il est plus récent. */

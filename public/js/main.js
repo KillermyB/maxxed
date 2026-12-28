@@ -194,15 +194,16 @@ async function loadCoverage() {
   const [cov, limits, updates, agents] = await Promise.all([api.coverage().catch(() => null), api.limits().catch(() => null), api.updates().catch(() => null), api.agents().catch(() => null)]);
   if (agents) learn(ctx.agents = agents);
   if (updates) { ctx.updates = updates; fresh ||= justUpdated(updates.version); }
-  if (limits && JSON.stringify(limits) !== JSON.stringify(ctx.limits)) { ctx.limits = limits; drawQuotas(); }
+  const first = cov && !ctx.coverage;
   if (cov) ctx.coverage = cov;
+  if (limits && (first || JSON.stringify(limits) !== JSON.stringify(ctx.limits))) { ctx.limits = limits; drawQuotas(); }
   renderFoot();
   if (!cov) return;
   if (booted && state.vue === 'couverture' && shownView === 'couverture') renderCoverage($('vue'), cov, ctx, data?.main);
 }
 function drawQuotas() {
   if (!booted || shownView !== 'apercu') return;
-  const old = $('vue').querySelector('.tuile:has(.quotas)'), next = quotaTile(ctx.limits);
+  const old = $('vue').querySelector('.tuile:has(.quotas)'), next = quotaTile(ctx);
   if (old) next ? old.replaceWith(next) : old.remove(); else if (next) $('vue').querySelector('.tuile')?.after(next);
 }
 // La version installée, toujours là en bas de la colonne : un clic vérifie sur place.

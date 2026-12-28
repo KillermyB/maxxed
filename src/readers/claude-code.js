@@ -418,13 +418,13 @@ export async function coverage({ roots, settings, skipped = skippedBy(id) } = {}
   return items;
 }
 
+const WHO = 'C’est elle qui interroge Anthropic avec ta connexion : rien de tes conversations ne part, et Maxxed ne voit aucun jeton.';
 async function quotaLine(roots, settings) {
   const known = (await kept(roots)).length > 0, command = findClaude(roots?.home);
   if (settings.quotaClaude) await patient(limits({ roots, settings }));
   return consent({ id: 'claude-quota', label: 'Quota Claude', provider: 'anthropic', key: 'quotaClaude', settings, command, known, last: quota.last,
-    from: 'Lu dans ce que l’app Claude garde sur ce Mac, donc à jour quand elle est ouverte.',
-    offer: 'Maxxed peut demander un relevé à la commande « claude » toutes les 30 minutes. Elle envoie alors une requête à Anthropic avec ta connexion, sans rien de tes conversations. Maxxed ne voit aucun jeton.',
-    given: 'Demandé à la commande « claude », qui interroge Anthropic avec ta connexion, quand l’app Claude n’a rien donné depuis 30 minutes. Lecture nouvelle, à comparer avec /usage.' });
+    from: 'L’app Claude le donne tant qu’elle est ouverte.',
+    offer: `Maxxed peut le demander à la commande « claude » toutes les 30 minutes. ${WHO}`, given: `Demandé à la commande « claude » quand l’app Claude n’a rien donné depuis 30 minutes. ${WHO} Lecture nouvelle : compare-la avec /usage.` });
 }
 /** Quota en cours : ce que l'app Claude garde, ou le relevé demandé à Claude Code, si la personne l'a accepté et s'il est plus récent. */
 export async function limits({ roots, settings } = {}) {

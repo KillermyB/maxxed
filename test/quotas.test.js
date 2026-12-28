@@ -56,7 +56,7 @@ test('ChatGPT : rien sans accord, puis un relevé toutes les demi-heures, sans j
   const a = fake('codex', SERVER({ id: 2, result: { rateLimits: { limitId: 'codex', primary: { usedPercent: 3, windowDurationMins: 10080, resetsAt: 1799022062 } } } }));
   const off = await line(codex, 'chatgpt-quota', a, {});
   assert.deepEqual([off.status, off.action.patch], ['uncovered', { quotaChatgpt: true }]);
-  assert.match(off.detail, /requête à OpenAI/);
+  assert.match(off.detail, /interroge OpenAI/);
   assert.deepEqual([await codex.limits({ roots: a.roots, settings: {} }), a.calls()], [[], []]);
   const on = { quotaChatgpt: true }, [given, shown] = await Promise.all([codex.limits({ roots: a.roots, settings: on }), line(codex, 'chatgpt-quota', a, on)]);
   assert.deepEqual(given.map(({ at, ...l }) => l), [{ provider: 'openai', minutes: 10080, used: 3, resetsAt: 1799022062000 }]);
