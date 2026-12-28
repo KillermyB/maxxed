@@ -18,7 +18,7 @@ let bold = Grid(lit: [4, 3, 5, 4, 8, 6, 5], rows: 9, dx: 8, dy: 9, round: 11)
 
 /// Couleurs des cellules, de l'éteinte au pic.
 struct Palette { var off, base, top, peak: String }
-let citron = Palette(off: "#45443c", base: "#f5f3ec", top: "#e08a55", peak: "#d0ff41")
+let citron = Palette(off: "#3a3a3a", base: "#f5f3ec", top: "#e08a55", peak: "#d0ff41")
 
 /// Le jeton : un groupe .colonne par colonne, du bas vers le haut, cellules .eteinte puis .allumee.
 func token(_ p: Palette, faint: Bool = false, grid: Grid = fine, accents: [Int] = accent, peakAt: Int? = peak) -> String {
@@ -48,9 +48,9 @@ func svg(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ body: String)
 func plate(_ inside: String, _ style: String = "") -> String {
     svg(0, 0, 1024, 1024, """
     \(style)<defs>\(clip)<clipPath id="cadre"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath>\
-    <linearGradient id="fond" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#34332d"/><stop offset="1" stop-color="#12120f"/></linearGradient>\
+    <linearGradient id="fond" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1f1f1f"/><stop offset="1" stop-color="#050505"/></linearGradient>\
     <filter id="ombre" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity=".35"/></filter></defs>\
-    <rect x="100" y="100" width="824" height="824" rx="186" fill="#12120f" filter="url(#ombre)"/>\
+    <rect x="100" y="100" width="824" height="824" rx="186" fill="#050505" filter="url(#ombre)"/>\
     <rect class="plaque" x="100" y="100" width="824" height="824" rx="186" fill="url(#fond)"/>\
     <rect x="100" y="100" width="824" height="824" rx="186" fill="none" stroke="#fff" stroke-opacity=".13" stroke-width="5" clip-path="url(#cadre)"/>\(inside)
     """)
@@ -209,7 +209,7 @@ let climb = """
 """
 let onLight = Palette(off: "#e4e2da", base: ink, top: citron.top, peak: citron.peak)
 // Même jeton aux couleurs des graphiques de l'app : ChatGPT en bas, Claude au-dessus.
-let duo = token(Palette(off: "#3a3a34", base: "#10a37f", top: "#d97757", peak: "#d97757"), accents: [2, 2, 5, 3, 6, 4, 5], peakAt: nil)
+let duo = token(Palette(off: "#333333", base: "#10a37f", top: "#d97757", peak: "#d97757"), accents: [2, 2, 5, 3, 6, 4, 5], peakAt: nil)
 let files: [(String, String)] = [
     ("maxxed-icone", plate(token(citron))),
     ("maxxed-icone-animee", plate(token(citron), motion)),
