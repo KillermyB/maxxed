@@ -1,7 +1,7 @@
 // Les romans : les tokens rangés sur des étagères. Un livre vaut toujours le même nombre de romans, écrit sur l'image.
 import * as f from '../format.js';
 import { split } from './multiple.js';
-import { chance, clamp, out, seg, spring, PIC } from './toile.js';
+import { PIC, bell, chance, clamp, inout, out, seg, spring } from './toile.js';
 
 /** Un roman de 300 pages fait environ 90 000 mots, et un mot français un peu plus d'un token. */
 export const ROMAN = 120000;
@@ -30,7 +30,9 @@ export default {
     S.books.forEach((b, k) => {
       const q = t - born(k); if (q <= 0) return;
       const last = k === S.n - 1, floor = R.y + tall * (b.shelf + 1) - plank - 2, high = (tall - plank - (wide ? 20 : 26)) * b.high, gap = Math.min(3, b.w * 0.12), bw = b.w - gap, fall = clamp(q / 0.24), drop = (1 - fall * fall) * Math.min(130, tall * 0.7), squash = 1 - 0.07 * Math.sin(Math.PI * seg(q, 0.22, 0.42));
-      const cls = S.shares.find((p) => k >= p.a && k < p.z)?.cls, color = s.ink[cls] ?? C.encre, hop = 14 * Math.sin(Math.PI * seg(t, 2.7 + 0.6 * (k / S.n), 2.95 + 0.6 * (k / S.n)));
+      const cls = S.shares.find((p) => k >= p.a && k < p.z)?.cls, color = s.ink[cls] ?? C.encre, wave = 14 * bell(t, 2.7 + 0.6 * (k / S.n), 2.95 + 0.6 * (k / S.n));
+      // Puis quelqu'un hésite : trois livres sortent à moitié du rang, l'un après l'autre.
+      const pick = [0.22, 0.52, 0.8].findIndex((u) => Math.round(u * (S.n - 1)) === k), hop = wave + (pick < 0 || last ? 0 : Math.min(tall * 0.24, Math.max(10, tall - plank - high - 6)) * inout(bell(t, 4.5 + pick * 0.4, 5.6 + pick * 0.4)));
       // Il tombe de derrière la planche du dessus.
       g.save(); g.beginPath(); g.rect(R.x - 4, R.y + tall * b.shelf - (b.shelf ? 0 : 40), R.w + 8, tall + (b.shelf ? 0 : 40)); g.clip(); g.globalAlpha = clamp(q / 0.08); g.translate(R.x + b.x, floor - drop - hop);
       // Le dernier livre n'a pas de voisin pour le tenir : il penche.

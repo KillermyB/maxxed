@@ -4,7 +4,7 @@ import * as f from '../format.js';
 import { cells } from '../charts.js';
 import { FORME } from '../flamme.js';
 import { sourceClass } from '../sources.js';
-import { out, seg, spring, PIC } from './toile.js';
+import { PIC, bell, flash, out, seg, spring } from './toile.js';
 
 /** Durée en tête d'affiche : « 3 h 10 », « 45 min », « 128 h ». */
 const spell = (s) => (s < 172800 ? f.duration(s * 1000).replace(/\u00a000$/, '') : `${f.int(s / 3600)}\u00a0h`);
@@ -56,7 +56,7 @@ export default {
       for (const [p, q] of k.spans) { const z = Math.min(q, edge); if (z > p) { const x = s.mx + p * slot, bwide = Math.max(4, (z - p) * slot - 2); s.box(x, L.y, bwide, L.up, 16, C.encre); } }
     } else {
       const most = Math.max(...k.list.map((b) => b.seconds)) || 1;
-      k.list.forEach((b, i) => { if (!(b.seconds > 0)) return; const high = Math.max(5, L.up * (b.seconds / most)) * Math.min(1.06, Math.max(0, spring(t - born(i)))); if (high > 0) s.box(at(i), floor - high, bw, high, Math.min(8, bw * 0.24), C.encre); });
+      k.list.forEach((b, i) => { if (!(b.seconds > 0)) return; const high = Math.max(5, L.up * (b.seconds / most)) * Math.min(1.06, Math.max(0, spring(t - born(i)))) * (1 - 0.3 * bell(t, 4 + (1.4 * (i + 0.5)) / n, 4.4 + (1.4 * (i + 0.5)) / n)); if (high > 0) s.box(at(i), floor - high, bw, high, Math.min(8, bw * 0.24), C.encre); });
     }
     // En dessous, les tokens : ils tombent du focus vers le bas, un étage à la fois, à la couleur de leur outil.
     const cost = (b) => Object.values(b.by).reduce((m, v) => m + v.cost, 0), peak = Math.max(...k.list.map(cost)), unit = peak / L.rows || 1, by = {};
@@ -65,7 +65,10 @@ export default {
       for (const [key, from, to] of cells(b.by, 'cost', unit)) for (let c = from; c < Math.min(to, L.rows); c++) if (c < level) (by[sourceClass(key)] ??= []).push([at(i), top + c * pitch + (pitch - ch) / 2, bw, ch]);
     });
     for (const [cls, list] of Object.entries(by)) s.cells(s.ink[cls], list, r);
-    if (sweep > 0 && sweep < 1) { g.globalAlpha = Math.min(1, 6 * sweep, 6 * (1 - sweep)); s.box(s.mx + sweep * room - 2, L.y - 12, 4, L.up + L.gap + L.down + 24, 2, PIC); g.globalAlpha = 1; }
+    // Le temps repasse une fois : chaque jour s'éclaire quand il le croise.
+    const later = seg(t, 4, 5.4);
+    k.list.forEach((b, i) => { const glow = flash(t, 4 + (1.4 * (i + 0.5)) / n); if (glow < 0.02) return; const list = []; for (const [, from, to] of cells(b.by, 'cost', unit)) for (let c = from; c < Math.min(to, L.rows); c++) list.push([at(i), top + c * pitch + (pitch - ch) / 2, bw, ch]); g.globalAlpha = 0.6 * glow; s.cells('#ffffff', list, r); g.globalAlpha = 1; });
+    for (const sweep of [seg(t, 0.5, 2.5), later]) if (sweep > 0 && sweep < 1) { g.globalAlpha = Math.min(1, 6 * sweep, 6 * (1 - sweep)); s.box(s.mx + sweep * room - 2, L.y - 12, 4, L.up + L.gap + L.down + 24, 2, PIC); g.globalAlpha = 1; }
 
     // Les deux étages se nomment : la flamme de Promethee pour le focus, les pastilles pour les outils.
     const line = L.y - L.tag * 1.15, mark = L.tag * 1.25, q = out(seg(t, 0.2, 0.6));

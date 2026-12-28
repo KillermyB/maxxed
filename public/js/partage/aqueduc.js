@@ -1,7 +1,7 @@
 // L'aqueduc, la nuit, et sur son tablier un feu par journée, d'autant plus haut qu'elle a dépensé.
 import * as f from '../format.js';
 import { clamp, mix, out, seg, spring } from './toile.js';
-import { arc, bottom, BRAISE, country, croquis, DA, fire, reading, since, sky, soil, title, top, trace } from './craie.js';
+import { arc, bottom, BRAISE, camera, country, croquis, DA, fire, gust, halo, reading, since, sky, soil, title, top, trace } from './craie.js';
 
 /** deck : le dessus du tablier ; land : le sol ; up : le plus grand feu ; max : le plus d'arches. */
 const LAYOUT = {
@@ -38,14 +38,23 @@ export default {
   draw(s, F, t) {
     const { w, h, wide, format, g } = s, L = LAYOUT[format], e = wide ? 1 : 1.45, sum = (b) => Object.values(b.by).reduce((n, v) => n + v.cost, 0), bars = F.bars(L.max), list = F.oneDay ? bars : since(bars, (b) => sum(b) > 0), n = list.length, cost = list.map(sum), most = Math.max(...cost) || 1, best = cost.indexOf(most), slot = w / n, k = seg(t, -0.15, 1.9);
     sky(s, 'aqueduc', CIEL.map(([p, ...c]) => [p * (L.land / h), ...c]).concat([[1, 4, 5, 10]]));
-    trace(g, country(s, 'aqueduc', { land: L.land, far: (L.land - L.deck) * 0.62, clouds: wide ? 6 : 5, stars: 90, seed: 3, free: [[w / 2 - L.size * 2.6, L.y - L.size * 1.5, L.size * 5.2, L.size * 1.75], [0, L.deck - L.up * 1.45, w, L.up * 1.5]] }), k);
-    trace(g, bridge(s, L, n), k); trace(g, soil(s, 'aqueduc', { top: L.land + 12, bottom: h, n: wide ? 46 : 60, seed: 5 }), k);
+    camera(s, t, L.land, 0.02, () => { trace(g, country(s, 'aqueduc', { land: L.land, far: (L.land - L.deck) * 0.62, clouds: wide ? 6 : 5, stars: 90, seed: 3, free: [[w / 2 - L.size * 2.6, L.y - L.size * 1.5, L.size * 5.2, L.size * 1.75], [0, L.deck - L.up * 1.45, w, L.up * 1.5]] }), k);
+    trace(g, soil(s, 'aqueduc', { top: L.land + 12, bottom: h, n: wide ? 46 : 60, seed: 5 }), k); });
+    camera(s, t, L.land, 0.055, () => {
+    trace(g, bridge(s, L, n), k);
     const r = Math.min(slot * 0.27, 26 * e), cup = bowl(r, Math.min(e, r / 9)), wideFire = clamp((slot * 0.86) / (L.up * 0.5), 0.2, 0.62);
     list.forEach((b, i) => {
       if (!(cost[i] > 0)) return;
       const x = (i + 0.5) * slot, q = Math.max(0, spring(t - 0.5 - (1.6 * i) / n)), high = Math.max(slot * 0.34, L.up * (cost[i] / most) ** 0.8) * q;
-      fire(g, x, L.deck - r * 0.5, high, t, i * 1.7, { width: Math.min(0.62, (slot * 0.92) / Math.max(1, high), Math.max(wideFire, 0.46)), sparks: slot > 60 && i !== best, slim: slot < 90 });
+      fire(g, x, L.deck - r * 0.5, high, t, i * 1.7, { width: Math.min(0.62, (slot * 0.92) / Math.max(1, high), Math.max(wideFire, 0.46)), sparks: slot > 60 && i !== best, slim: slot < 90, wind: 0.34 * gust(t, i / n) });
       g.save(); g.translate(x, L.deck); trace(g, cup); g.restore();
+    });
+    // Une étincelle court sur le tablier et les allume l'un après l'autre.
+    const run = (t - 0.42) / 1.6, lit = Math.sin(Math.PI * clamp(run)) ** 0.4;
+    if (run > 0 && run < 1) {
+      const x = run * w, y = L.deck - r * 0.9 - 5 * e * Math.abs(Math.sin(run * 40)); halo(g, x, y, 46 * e, 0.9 * lit);
+      for (let i = 0; i < 9; i++) { g.globalAlpha = lit * (1 - i / 9); g.fillStyle = i < 2 ? '#fbe4d3' : BRAISE; const z = 4.4 * e * (1 - i / 11); g.beginPath(); g.arc(x - i * 6.5 * e, y + Math.sin(i * 1.9 + t * 30) * i * 0.7 * e, z, 0, 7); g.fill(); } g.globalAlpha = 1;
+    }
     });
     // La plus grosse journée dit son nom.
     const q = out(seg(t, 2.3, 2.9)), b = list[best];

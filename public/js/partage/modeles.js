@@ -1,6 +1,6 @@
 // Les modèles : une mosaïque où chaque tuile a la taille de sa part. La première tient tout, puis les autres se font une place.
 import * as f from '../format.js';
-import { out, seg, spring } from './toile.js';
+import { bell, out, seg, spring } from './toile.js';
 
 /** Un arbre de coupes en deux, décidé sur les parts finales : les tuiles grandissent ensuite sans jamais changer de place. */
 export function tree(items, w, h) {
@@ -39,8 +39,10 @@ export default {
     // Avec un prénom ou un avatar, la période prend déjà cette place.
     if (S.small && !s.named) s.text(`et ${f.plural(S.small, 'autre')}, ${f.pct(S.left)}`, w - s.mx, s.my + (wide ? 64 : 88) / 2 + (wide ? 24 : 32) * 0.35, { size: wide ? 24 : 32, color: s.C.sourd, align: 'right', alpha: out(seg(t, 1.8, 2.3)) });
     const born = (i) => 0.12 + 1.3 * ((i - 1) / Math.max(1, S.n - 1)), grown = (i) => (i ? Math.max(0, spring((t - born(i)) * 0.8)) : 1), hum = (i) => 1 + 0.05 * Math.sin(Math.PI * 2 * seg(t, 2.3 + i * 0.05, 3 + i * 0.05));
+    // Les petits poussent pour gagner de la place ; le premier la reprend.
+    const shove = (i) => 1 + 0.42 * (i / Math.max(1, S.n - 1)) * bell(t, 4.3 + i * 0.05, 5.5 + i * 0.05);
     let biggest = Infinity;
-    for (const c of lay(S.tree, s.mx, L.y, w - 2 * s.mx, L.high, (n) => n.v * grown(n.i) * hum(n.i), L.gap)) {
+    for (const c of lay(S.tree, s.mx, L.y, w - 2 * s.mx, L.high, (n) => n.v * grown(n.i) * hum(n.i) * shove(n.i), L.gap)) {
       if (c.w < 2 || c.h < 2) continue;
       const color = s.ink[c.cls], ink = over(color), pad = Math.min(L.pad, c.w * 0.13, c.h * 0.16), q = c.i ? t - born(c.i) - 0.15 : t;
       s.box(c.x, c.y, c.w, c.h, Math.min(wide ? 16 : 22, c.h * 0.2), color);

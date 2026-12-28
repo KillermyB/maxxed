@@ -34,7 +34,7 @@ const { duel } = await import('../public/js/partage/duel.js');
 const { perBook, shelve, ROMAN } = await import('../public/js/partage/romans.js');
 const { zones } = await import('../public/js/partage/habillage.js');
 const { png } = await import('../public/js/partage/png.js');
-const { bare } = await import('../public/js/partage/fabrique.js');
+const { bare, sizeOf } = await import('../public/js/partage/fabrique.js');
 const { mp4, undate } = await import('../public/js/partage/mp4.js');
 const { gif, lzw, palette } = await import('../public/js/partage/gif.js');
 const { setOn } = await import('../public/js/anon.js');
@@ -102,9 +102,24 @@ test('durées : la vidéo tient entre 6 et 10 s avec une fin posée, et la boucl
     assert.ok(d.length >= 6 && d.length <= 10 && d.length - d.ready >= 2, d.id);
     assert.deepEqual([0, 1, 60].map((i) => filmTime(d, i / 60)), [d.length, START + 1 / 60, START + 1], 'la vidéo : l’image finie en vignette, puis le film');
     const end = loopLength(d);
-    assert.equal(loopTime(d, 0), d.length); assert.equal(loopTime(d, end - 0.01), d.length);
+    assert.equal(loopTime(d, 0), d.length); assert.ok(d.length - loopTime(d, end - 0.01) < 0.011, `${d.id} : la boucle se referme sur sa première image`);
     for (let t = 0; t < end; t += 0.04) assert.ok(loopTime(d, t) >= START - 1e-9 && loopTime(d, t) <= d.length);
   }
+});
+
+const strokes = (s, t) => { const list = [], blank = context(); s.paint(new Proxy(blank, { get: (g, k) => (['measureText', 'getTransform'].includes(k) || k.startsWith?.('create') ? g[k] : (...args) => { list.push([String(k), ...args.map((v) => (typeof v === 'number' ? Math.round(v * 1e2) / 1e2 + 0 : ''))].join(' ')); }), set: () => true }), t); return list.join('|'); };
+test('chaque film a un second mouvement une fois tout posé, et finit sur une image calme', () => {
+  for (const data of [CASES.mois, CASES.records, CASES.bilan]) for (const d of designs(data)) for (const format in TAILLES) {
+    const s = scene(d, data, { format, name: 'Camille' }), end = strokes(s, d.length), seen = Array.from({ length: 30 }, (_, i) => strokes(s, d.ready + 0.4 + ((d.length - d.ready - 1.1) * i) / 29));
+    assert.ok(seen.filter((x) => x !== end).length >= 8, `${d.id} ${format} : il se fige trop tôt`);
+    // Le feu, les villes et la carte vivent jusqu'au bout ; les autres se posent.
+    if (!d.palette && !['rang', 'ville', 'carte', 'ticket'].includes(d.id)) assert.equal(strokes(s, d.length - 0.5), end, `${d.id} ${format} : la fin bouge encore`);
+  }
+});
+test('la vidéo large : 1080p partout, 720p pour Promethee qui la reprend alors sans conversion', () => {
+  const size = (format, place) => sizeOf('video', { format, place });
+  assert.deepEqual([size('large', false), size('large', true), size('carre', false), size('haut', true)], [[1920, 1080], [1280, 720], [1080, 1080], [1080, 1920]]);
+  assert.deepEqual(sizeOf('image', { format: 'large' }), [2560, 1440]);
 });
 
 test('chaque dessin a son thème, et un thème tient sur une ligne : quatre vignettes, cinq pour Promethee', () => {

@@ -55,7 +55,9 @@ export default {
     const at = (i) => (i <= T.total ? 0.04 + (0.8 * i) / T.total : 1.35 + 0.17 * (i - T.total)), cut = at(T.L.length) + 0.25;
     let done = 0; T.L.forEach((l, i) => { done += l.h * out(seg(t, at(i), at(i) + 0.075)); });
     const free = spring(t - cut), sway = t > cut ? Math.exp(-1.6 * (t - cut)) * Math.sin(5.2 * (t - cut)) : 0, stamp = t - cut - 0.75, hit = stamp > 0 ? Math.exp(-14 * stamp) : 0;
-    const turn = -0.022 * free + 0.012 * sway, y0 = P.slot - done * P.k - (14 * free) * P.k + 5 * hit;
+    // Plus tard, un courant d'air le balance par le haut.
+    const air = t > 4.9 && t < 6.9 ? 0.024 * Math.sin((t - 4.9) * 4.7) * Math.sin((Math.PI * (t - 4.9)) / 2) : 0;
+    const turn = -0.022 * free + 0.012 * sway + air, y0 = P.slot - done * P.k - (14 * free) * P.k + 5 * hit;
 
     g.save(); if (free <= 0) { g.beginPath(); g.rect(0, 0, w, P.slot); g.clip(); }
     g.translate(px + pw / 2, y0); g.rotate(turn); g.scale(P.k, P.k); g.translate(-WIDTH / 2, 0);

@@ -1,4 +1,4 @@
-// Les cartes Maxxed × Promethee : la nuit, la craie et le feu, dans l'esprit du rapport hebdomadaire de Promethee. Les scènes sont les nôtres et tout est dessiné ici ; de Promethee, seul le logo est repris, tel quel.
+// Les cartes Promethee × Maxxed : la nuit, la craie et le feu, dans l'esprit du rapport hebdomadaire de Promethee. Les scènes sont les nôtres et tout est dessiné ici ; de Promethee, seul le logo est repris, tel quel.
 import { FORME } from '../flamme.js';
 import { chance, clamp, LIEN, mix, out, seg, spring } from './toile.js';
 import { dessineAvatar } from '../avatar.js';
@@ -107,6 +107,14 @@ export function soil(s, key, { top, bottom, n = 60, seed = 0, free = [] }) {
   });
 }
 
+/** La caméra recule d'un rien pendant que la scène se dessine : le premier plan (deep plus grand) glisse plus vite que le fond. y : la ligne qui ne bouge pas, le sol. */
+export function camera(s, t, y, deep, draw) {
+  const k = 1 + deep * (1 - seg(t, -0.2, 3.4)) ** 3, { g, w } = s; if (k === 1) return void draw();
+  g.save(); g.translate(w / 2, y); g.scale(k, k); g.translate(-w / 2, -y); draw(); g.restore();
+}
+/** Un coup de vent, une fois tout posé : il passe de gauche à droite et rend tout comme il l'a trouvé. at : la place, de 0 à 1. */
+export function gust(t, at = 0, from = 4.7) { const x = t - from - at * 0.7; return x > 0 && x < 1.7 ? Math.sin((Math.PI * x) / 1.7) ** 2 * (1 + 0.25 * Math.sin(x * 11)) : 0; }
+
 // --- Le feu -------------------------------------------------------------------
 
 const heat = new Map();
@@ -117,31 +125,31 @@ export function halo(g, x, y, r, alpha) {
   g.globalAlpha = clamp(alpha); g.drawImage(c, x - r, y - r, 2 * r, 2 * r); g.globalAlpha = 1;
 }
 /** Une langue de feu. lean : vers où elle penche ; la pointe danse, le pied tient. */
-function tongue(g, x, y, w, h, t, seed, lean, color) {
+function tongue(g, x, y, w, h, t, seed, lean, color, wind) {
   const n = Math.max(9, Math.min(34, Math.round(h / 5))), L = [], R = [], rough = Math.min(1.5, h * 0.016);
   for (let i = 0; i <= n; i++) {
-    const v = i / n, half = w * 0.92 * (v + 0.16) ** 0.62 * (1 - v) ** 1.05 * 1.36, sway = h * v * v * (lean + 0.07 * Math.sin(t * 2.9 + seed - v * 3.4) + 0.03 * Math.sin(t * 5.3 + seed * 2 - v * 6)), jag = (k) => (dice(i, Math.round(seed * 9) + k) - 0.5) * 2 * rough;
+    const v = i / n, half = w * 0.92 * (v + 0.16) ** 0.62 * (1 - v) ** 1.05 * 1.36, sway = h * v * v * (lean + wind + 0.07 * Math.sin(t * 2.9 + seed - v * 3.4) + 0.03 * Math.sin(t * 5.3 + seed * 2 - v * 6)), jag = (k) => (dice(i, Math.round(seed * 9) + k) - 0.5) * 2 * rough;
     L.push([x + sway - half + jag(1), y - h * v]); R.push([x + sway + half + jag(2), y - h * v]);
   }
   g.fillStyle = color; g.beginPath(); L.forEach(([a, b], i) => (i ? g.lineTo(a, b) : g.moveTo(a, b))); for (let i = n; i >= 0; i--) g.lineTo(R[i][0], R[i][1]); g.fill();
   return (v) => { const i = clamp(v) * n, a = Math.floor(i), b = Math.min(n, a + 1), k = i - a; return [mix(L[a][0], L[b][0], k), mix(R[a][0], R[b][0], k), y - h * v]; };
 }
 /** Un feu de hauteur h, posé en (x, y). Les grands ont trois langues et des hachures, les petits l'essentiel. */
-export function fire(g, x, y, h, t, seed = 0, { width = 0.46, sparks = true, slim = false } = {}) {
+export function fire(g, x, y, h, t, seed = 0, { width = 0.46, sparks = true, slim = false, wind = 0 } = {}) {
   if (h < 2) return;
   const w = (h * width) / 2, big = h > 70;
   halo(g, x, y - h * 0.4, h * 1.15, slim ? 0.24 : 0.42);
-  if (big && !slim) { tongue(g, x - w * 0.62, y, w * 0.5, h * 0.62, t, seed + 1.3, -0.2, '#b9623c'); tongue(g, x + w * 0.66, y, w * 0.46, h * 0.54, t, seed + 2.6, 0.22, '#b9623c'); }
-  const edge = tongue(g, x, y, w, h, t, seed, 0, big ? '#c46d44' : '#e0875b');
+  if (big && !slim) { tongue(g, x - w * 0.62, y, w * 0.5, h * 0.62, t, seed + 1.3, -0.2, '#b9623c', wind); tongue(g, x + w * 0.66, y, w * 0.46, h * 0.54, t, seed + 2.6, 0.22, '#b9623c', wind); }
+  const edge = tongue(g, x, y, w, h, t, seed, 0, big ? '#c46d44' : '#e0875b', wind);
   if (big) {
     // Des hachures qui suivent la flamme, du pied vers la pointe.
     const n = Math.round(clamp(h / 24, 5, 13)), lines = new Path2D();
     for (let i = 1; i < n; i++) { const u = i / n, end = 0.84 - 0.62 * Math.abs(u - 0.5) * 2 + 0.08 * dice(i, 4); for (let v = 0.05; v < end; v += 0.035) { const [a, b, yy] = edge(v), px = mix(a, b, u) + (dice(i, Math.round(v * 99)) - 0.5) * h * 0.006; if (v === 0.05) lines.moveTo(px, yy); else lines.lineTo(px, yy); } }
     g.strokeStyle = '#eda37b'; g.lineWidth = Math.max(1.2, h * 0.009); g.lineJoin = 'round'; g.stroke(lines);
   }
-  const heart = tongue(g, x, y, w * 0.5, h * 0.56, t * 1.1, seed + 0.7, 0, '#f2b189');
+  const heart = tongue(g, x, y, w * 0.5, h * 0.56, t * 1.1, seed + 0.7, 0, '#f2b189', wind);
   if (big) { const l = new Path2D(); for (const u of [0.26, 0.5, 0.74]) for (let v = 0.06; v < 0.82 - Math.abs(u - 0.5); v += 0.05) { const [a, b, yy] = heart(v), px = mix(a, b, u); if (v === 0.06) l.moveTo(px, yy); else l.lineTo(px, yy); } g.strokeStyle = '#fbe4d3'; g.lineWidth = Math.max(1.1, h * 0.008); g.stroke(l); }
-  if (sparks) for (let i = 0; i < (big ? 6 : 2); i++) { const life = (t * 0.42 + chance(i + seed * 3)) % 1, a = Math.sin(life * Math.PI) * 0.9, px = x + (chance(i + seed * 5 + 9) - 0.5) * w * 2.2 + Math.sin(t * 1.6 + i) * w * 0.12, py = y - h * (0.92 + life * 0.5), l = Math.max(2.4, h * 0.035); g.globalAlpha = a; g.fillStyle = BRAISE; g.beginPath(); g.roundRect(px, py, Math.max(1.4, h * 0.012), l, 1); g.fill(); g.globalAlpha = 1; }
+  if (sparks) for (let i = 0; i < (big ? 6 : 2); i++) { const life = (t * 0.42 + chance(i + seed * 3)) % 1, a = Math.sin(life * Math.PI) * 0.9, px = x + (chance(i + seed * 5 + 9) - 0.5) * w * 2.2 + Math.sin(t * 1.6 + i) * w * 0.12 + h * wind * (1 + 2.4 * life), py = y - h * (0.92 + life * 0.5), l = Math.max(2.4, h * 0.035); g.globalAlpha = a; g.fillStyle = BRAISE; g.beginPath(); g.roundRect(px, py, Math.max(1.4, h * 0.012), l, 1); g.fill(); g.globalAlpha = 1; }
 }
 
 /** Les jours d'avant le premier usage laisseraient la moitié du dessin vide : on part de lui, avec une semaine au moins. */
@@ -173,7 +181,7 @@ export function both(s, x, base, t, size) {
   x += title(s, 'Promethee', x, base, { size, alpha: k(0.06) }) + gap;
   const q = k(0.18), mid = base - size * 0.35, r = (cross / 2) * mix(0.4, 1, q);
   if (q > 0) { g.globalAlpha = q; g.strokeStyle = DA.sourd; g.lineWidth = size * 0.066; g.beginPath(); g.moveTo(x + cross / 2 - r, mid - r); g.lineTo(x + cross / 2 + r, mid + r); g.moveTo(x + cross / 2 + r, mid - r); g.lineTo(x + cross / 2 - r, mid + r); g.stroke(); g.globalAlpha = 1; }
-  s.word(x + cross + gap, base, size * 1.24, t - 0.22);
+  s.word(x + cross + gap, base, size * 1.24, t - 0.22, { pull: s.bye(t) });
 }
 /** Pour Promethee : à droite du bandeau et à sa hauteur, les deux noms, puis qui et quelle période. */
 function besideBanner(s, F, t) {
