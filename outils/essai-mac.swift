@@ -180,6 +180,27 @@ for (from, choice, share, item) in [("Réglages", "English", "Share", "Check for
     key(T, [.maskControl, .maskAlternate], 1.5); shot("widget-" + choice); key(ESC, [], 0.7)
 }
 
+// Mode sombre : la page, la barre de titre et le widget sont d'un noir neutre, sans brun
+func tint(_ r: CGRect) -> (Int, Int, Int) { // la couleur la plus fréquente de cette zone de l'écran
+    let f = proof.appendingPathComponent("zone.png"), p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+    p.arguments = ["-x", "-R\(Int(r.minX)),\(Int(r.minY)),\(Int(r.width)),\(Int(r.height))", f.path]; try? p.run(); p.waitUntilExit()
+    defer { try? FileManager.default.removeItem(at: f) }
+    guard let d = try? Data(contentsOf: f), let b = NSBitmapImageRep(data: d) else { return (-1, -1, -1) }
+    var seen: [[Int]: Int] = [:], c = [Int](repeating: 0, count: 5)
+    for y in stride(from: 0, to: b.pixelsHigh, by: 2) { for x in stride(from: 0, to: b.pixelsWide, by: 2) { b.getPixel(&c, atX: x, y: y); seen[Array(c[0..<3]), default: 0] += 1 } }
+    let top = seen.max { $0.value < $1.value }?.key ?? [-1, -1, -1]; return (top[0], top[1], top[2])
+}
+func black(_ c: (Int, Int, Int)) -> Bool { c.0 >= 0 && max(c.0, c.1, c.2) <= 40 && max(c.0, c.1, c.2) - min(c.0, c.1, c.2) <= 3 }
+press("Réglages", nil, 1.5)
+if let r = page("Sombre", "AXRadioButton") { AXUIElementPerformAction(r, "AXScrollToVisible" as CFString); wait(0.3); AXUIElementPerformAction(r, kAXPressAction as CFString); wait(2) } else { check("choix du mode sombre", false) }
+if let m = main()?.frame {
+    let bar = tint(CGRect(x: m.minX + 100, y: m.minY + 4, width: m.width - 200, height: 18)), body = tint(CGRect(x: m.minX + 20, y: m.minY + 60, width: m.width - 40, height: m.height - 90))
+    check("sombre : barre de titre noire et neutre", black(bar), "\(bar)"); check("sombre : page noire et neutre", black(body), "\(body)"); shot("sombre-reglages")
+}
+press("Aperçu", nil, 2); shot("sombre-apercu")
+key(T, [.maskControl, .maskAlternate], 1.5); if let p = panel()?.frame { let c = tint(p.insetBy(dx: 12, dy: 12)); check("sombre : widget noir et neutre", black(c), "\(c)") } else { check("sombre : widget ouvert", false) }; shot("sombre-widget"); key(ESC, [], 0.7)
+press("Partager", "AXButton", 3); shot("sombre-partage"); key(ESC, [], 0.9)
+
 // Fin : le moteur s'arrête avec l'app
 func engines() -> Int { let p = Process(), out = Pipe(); p.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep"); p.arguments = ["-P", "\(pid)"]; p.standardOutput = out; try? p.run(); p.waitUntilExit(); return String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n").count }
 let child = engines()
