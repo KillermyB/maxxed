@@ -5,7 +5,7 @@ import { release, version as named } from 'node:os';
 import { version } from './updates.js';
 
 // Tests et démos : TMT_UPDATE_BASE remplace aussi cette adresse, aucun mail ne peut partir.
-const SITE = `${process.env.TMT_UPDATE_BASE ?? 'https://maxxed-app.vercel.app'}/api/retour`;
+const SITE = `${process.env.TMT_UPDATE_BASE ?? 'https://maxxed.ch'}/api/retour`;
 const KINDS = ['probleme', 'idee', 'autre'], MIN = 10, MAX = 3000;
 const SAID = {
   court: 'Écris au moins quelques mots.', email: 'Cette adresse e-mail n’est pas valable.', long: `Message trop long : ${MAX} caractères au maximum.`,
