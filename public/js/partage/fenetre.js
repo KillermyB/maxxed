@@ -37,7 +37,7 @@ export async function openShare(data) {
     fill(d, h('div', { class: 'fiche-corps' }, close, h('h2', { id: 'fiche-titre' }, 'Rien à partager'), h('p', { class: 'note' }, 'Aucun usage sur cette période. Choisis-en une autre.')));
     return d.showModal();
   }
-  const [way, hours] = await Promise.all([videoWay(), data.hours ?? hoursOf(data), prepareAvatar(), ...['500 40px Geist', '600 40px Geist', '700 40px Geist', '500 40px "Geist Mono"'].map((x) => document.fonts.load(x))]);
+  const [way, hours] = await Promise.all([videoWay(), data.hours ?? hoursOf(data), prepareAvatar(), ...['500 40px Geist', '600 40px Geist', '700 40px Geist', '500 40px "Geist Mono"', '500 40px "DM Sans"', '400 40px "DM Sans"'].map((x) => document.fonts.load(x))]);
   data = { ...data, hours };
   // Choisis exprès, l'avatar et le prénom sont proposés d'office ; ils se retirent d'un clic.
   turn++;
@@ -74,6 +74,9 @@ export async function openShare(data) {
     note.textContent = !way ? 'La vidéo demande macOS 13.3 ou plus récent. Le GIF et l’image marchent ici.' : way === 'direct' && choice.kind === 'video' ? `Ce Mac enregistre la vidéo en la jouant : compte ${number(seconds())} s, fenêtre ouverte.` : '';
     canvas.setAttribute('aria-label', `Aperçu, ${design().name} : ${design().says?.(film.F) ?? `${film.F.hero} ${film.F.unit}`}`);
   };
+  const radios = (legend, name, list, value, apply, off, cls = null) => h('fieldset', null, h('legend', { class: cls }, legend), h('div', { class: 'segment' }, list.map(([k, label]) => h('label', null, h('input', { type: 'radio', name, value: k, checked: k === value, disabled: k === off, onchange: () => apply(k) }), h('span', null, label)))));
+  // Une carte Promethee est toujours de nuit : le choix du fond ne s'y montre pas.
+  const fond = radios('Fond', 'partage-fond', FONDS, choice.light ? 'clair' : 'sombre', (k) => pick({ light: k === 'clair' }, { all: true }));
   // La phrase suit le dessin et les réglages, tant que la personne ne l'a pas réécrite.
   const words = h('textarea', { class: 'champ zone partage-phrase', id: 'partage-phrase', rows: 5, spellcheck: 'false', oninput: () => { said.own = true; } }), said = { list: [], at: 0, own: false };
   const another = h('button', { type: 'button', class: 'pilule', onclick: () => { said.own = false; said.at = (said.at + 1) % said.list.length; words.value = said.list[said.at]; if (!calm()) words.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); } }, 'Une autre');
@@ -83,14 +86,15 @@ export async function openShare(data) {
     // Chaque ouverture commence par une autre phrase du même dessin.
     if (!said.own) { said.at = turn % (said.list.mine || 1); words.value = said.list[said.at] ?? ''; }
   };
-  // Un thème à la fois, quatre vignettes au plus. Changer de thème montre tout de suite un de ses dessins, le dernier choisi s'il y en a un.
+  // Un thème à la fois, quatre ou cinq vignettes, sur une ligne. Changer de thème montre tout de suite un de ses dessins, le dernier choisi s'il y en a un.
   const themes = THEMES.filter(([k]) => DESSINS.some((x) => x.theme === k)), kept = {};
   const cards = DESSINS.map((x) => {
     const thumb = h('canvas', { width: 400, height: 225, 'aria-hidden': 'true' });
     return { x, thumb, label: h('label', null, h('input', { type: 'radio', name: 'partage-dessin', value: x.id, checked: x.id === choice.design, autofocus: x.id === choice.design, onchange: () => pick({ design: x.id }) }), thumb, h('span', null, x.name)) };
   });
+  const rail = h('fieldset', { class: 'partage-dessins' }, h('legend', { class: 'cache-visuel' }, 'Dessin'), cards.map((c) => c.label));
   const shelf = () => {
-    const { theme } = design();
+    const { theme } = design(); rail.style.setProperty('--vignettes', Math.max(4, DESSINS.filter((x) => x.theme === theme).length));
     for (const { x, thumb, label } of cards) {
       label.hidden = x.theme !== theme; label.firstChild.checked = x.id === choice.design;
       if (!label.hidden) scene(x, data, { ...options(), format: 'large' }).paint(thumb.getContext('2d'), x.length, thumb.width / 1280);
@@ -99,7 +103,7 @@ export async function openShare(data) {
   const turnTo = (theme) => pick({ design: kept[theme] ?? DESSINS.find((x) => x.theme === theme).id }, { all: true });
   const refresh = ({ all = false } = {}) => {
     film = scene(design(), data, options()); msg.textContent = '';
-    kept[design().theme] = choice.design; if (all) shelf();
+    kept[design().theme] = choice.design; fond.hidden = !!design().palette; if (all) shelf();
     describe(); fit(); run(); speak(choice.design + choice.amounts);
   };
   const pick = (patch, o) => { Object.assign(choice, patch); for (const k in patch) if (k in memory) memory[k] = patch[k]; if (patch.design || patch.kind) at = playing ? 0 : null; refresh(o); };
@@ -135,18 +139,17 @@ export async function openShare(data) {
     }
   }
 
-  const radios = (legend, name, list, value, apply, off, cls = null) => h('fieldset', null, h('legend', { class: cls }, legend), h('div', { class: 'segment' }, list.map(([k, label]) => h('label', null, h('input', { type: 'radio', name, value: k, checked: k === value, disabled: k === off, onchange: () => apply(k) }), h('span', null, label)))));
   const check = (label, on, apply) => h('label', { class: 'choix' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => pick(apply(e.target.checked), { all: true }) }), h('span', null, label));
   const actions = h('div', { class: 'actions' }, save, copy, bar, stop);
   fill(d, h('div', { class: 'fiche-corps partage' }, close, h('h2', { id: 'fiche-titre' }, 'Partager'), h('p', { class: 'note' }, 'Tes projets y sont toujours anonymes. Tout se fabrique sur ce Mac.'),
     h('div', { class: 'partage-corps' },
       h('div', { class: 'partage-vue' }, stage, h('div', { class: 'partage-legende' }, facts, play),
         h('div', { class: 'partage-themes' }, themes.length > 1 && radios('Thème', 'partage-theme', themes, design().theme, turnTo, null, 'cache-visuel'), pitch),
-        h('fieldset', { class: 'partage-dessins' }, h('legend', { class: 'cache-visuel' }, 'Dessin'), cards.map((c) => c.label))),
+        rail),
       h('div', { class: 'partage-reglages' },
         radios('Fichier', 'partage-fichier', KINDS, choice.kind, (kind) => pick({ kind }), way ? null : 'video'),
         radios('Format', 'partage-format', FORMATS, choice.format, (format) => pick({ format })),
-        radios('Fond', 'partage-fond', FONDS, choice.light ? 'clair' : 'sombre', (k) => pick({ light: k === 'clair' }, { all: true })),
+        fond,
         h('fieldset', null, h('legend', null, 'Afficher'), h('div', { class: 'choix-liste' }, check('Montants', choice.amounts, (amounts) => ({ amounts })), check('Mon avatar', choice.avatar, (avatar) => ({ avatar })), profile?.name && check('Mon prénom', true, (on) => ({ name: on ? profile.name : null })))),
         h('fieldset', { class: 'partage-mots' }, h('legend', null, h('label', { for: 'partage-phrase' }, 'La phrase qui va avec')), words, h('div', { class: 'actions' }, h('button', { type: 'button', class: 'pilule', onclick: async () => { msg.textContent = await copyText(words.value, words); } }, 'Copier la phrase'), another)),
         note, h('div', { class: 'partage-fin' }, actions, msg)))));

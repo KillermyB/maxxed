@@ -6,6 +6,14 @@ Maxxed est sous licence MIT (voir [LICENSE](LICENSE)). Il contient ou reprend le
 
 Polices de l'interface, réduites aux caractères latins. Copyright 2024 The Geist Project Authors, https://github.com/vercel/geist-font. Licence SIL Open Font License 1.1, texte complet dans [public/fonts/OFL.txt](public/fonts/OFL.txt).
 
+## Police des cartes Maxxed × Promethee
+
+DM Sans, dans la fenêtre de partage seulement, réduite aux caractères latins. Elle vient de son dépôt d'origine. Copyright 2014 The DM Sans Project Authors, https://github.com/googlefonts/dm-fonts. Licence SIL Open Font License 1.1, même texte dans [public/fonts/OFL.txt](public/fonts/OFL.txt).
+
+## Promethee
+
+Le nom et le logo de Promethee appartiennent à leurs auteurs, https://promethee.io. Maxxed n'est pas un produit officiel de Promethee. Les cartes de partage à son style sont dessinées par le code de Maxxed : aucune image, aucun dessin et aucun fichier de police du site ou de l'app Promethee n'y est repris.
+
 ## Node.js
 
 Le programme Node.js est inclus dans l'app à télécharger, pas dans ce dépôt. Copyright Node.js contributors, https://nodejs.org, licence MIT. Son texte complet, avec les licences des bibliothèques qu'il contient, est dans l'app : `Maxxed.app/Contents/Resources/licences/Node.txt` sur Mac, `licences/Node.txt` dans le dossier de l'app sous Windows.

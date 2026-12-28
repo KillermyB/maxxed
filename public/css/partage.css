@@ -35,7 +35,7 @@
 /* Un thème, puis ses dessins : quatre vignettes au plus, toutes visibles, à la même taille d'un thème à l'autre. */
 .partage-themes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 14px; }
 .partage .partage-themes .note { margin: 0; }
-.partage-dessins { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.partage-dessins { display: grid; grid-template-columns: repeat(var(--vignettes, 4), minmax(0, 1fr)); gap: 14px; }
 .partage .partage-dessins { margin-top: 14px; }
 .partage-dessins label { position: relative; cursor: pointer; }
 .partage-dessins input { position: absolute; opacity: 0; pointer-events: none; }
@@ -85,3 +85,6 @@
   .partage-fin { margin: 0 -18px -18px; padding-inline: 18px; }
 }
 @media (max-width: 720px) { .fiche-corps.partage > .rond:first-child + h2 { margin-top: 1px; } }
+
+/* La police des cartes Maxxed × Promethee, chargée avec la fenêtre de partage. */
+@font-face { font-family: "DM Sans"; font-weight: 400 600; src: url("/fonts/dm-sans.woff2") format("woff2"); }

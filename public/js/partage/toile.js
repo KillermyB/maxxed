@@ -51,13 +51,16 @@ function measure(g, s, font, tight) {
   return widths.get(key);
 }
 
-export function toile({ format, light, ink, avatar, name }) {
-  const [w, hh] = TAILLES[format], C = light ? JOUR : NUIT, wide = format === 'large', mx = wide ? 56 : 72, my = { large: 44, carre: 64, haut: 132 }[format];
+/** La police des cartes Promethee, à côté de celles de l'app. */
+const POLICES = { titre: '"DM Sans"' };
+
+export function toile({ format, light, ink, avatar, name, palette }) {
+  const [w, hh] = TAILLES[format], C = palette ?? (light ? JOUR : NUIT), wide = format === 'large', mx = wide ? 56 : 72, my = { large: 44, carre: 64, haut: 132 }[format];
   const layers = new Map();
   let g;
-  const face = (size, weight, mono) => `${weight} ${size}px ${mono ? '"Geist Mono", ui-monospace, monospace' : 'Geist, Arial, sans-serif'}`;
+  const face = (size, weight, mono, font) => `${weight} ${size}px ${font ? `${POLICES[font]}, Arial, sans-serif` : mono ? '"Geist Mono", ui-monospace, monospace' : 'Geist, Arial, sans-serif'}`;
   const s = {
-    w, h: hh, C, ink, format, wide, light, mx, my, named: !!(avatar || name), use(ctx, k) { g = s.g = ctx; s.k = k; },
+    w, h: hh, C, ink, format, wide, light, mx, my, named: !!(avatar || name), avatar, name, use(ctx, k) { g = s.g = ctx; s.k = k; },
     box(x, y, bw, bh, r, color) { if (!(bw > 0 && bh > 0)) return; g.fillStyle = color; g.beginPath(); g.roundRect(x, y, bw, bh, Math.min(r, bw / 2, bh / 2)); g.fill(); },
     /** Beaucoup de cellules d'une même couleur, en un seul remplissage. */
     cells(color, list, r) { if (!list.length) return; g.fillStyle = color; g.beginPath(); for (const [x, y, bw, bh] of list) if (r > 1.2) g.roundRect(x, y, bw, bh, Math.min(r, bw / 2, bh / 2)); else g.rect(x, y, bw, bh); g.fill(); },
@@ -66,14 +69,14 @@ export function toile({ format, light, ink, avatar, name }) {
       if (layers.get(key)?.k !== s.k) { const c = document.createElement('canvas'), was = g; c.width = Math.round(w * s.k); c.height = Math.round(hh * s.k); g = s.g = c.getContext('2d'); g.setTransform(s.k, 0, 0, s.k, 0, 0); draw(); layers.set(key, { k: s.k, c }); g = s.g = was; }
       g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(layers.get(key).c, 0, 0); g.restore();
     },
-    width: (text, { size, weight = 500, mono = false, tight = 0 }) => measure(g, text, face(size, weight, mono), tight * size).w,
+    width: (text, { size, weight = 500, mono = false, tight = 0, font }) => measure(g, text, face(size, weight, mono, font), tight * size).w,
     /** La plus grande taille qui tient dans max. */
     fit(text, max, o) { const width = s.width(text, o); return width > max ? Math.floor((o.size * max) / width) : o.size; },
     /** Place à laisser sous un nombre : la virgule descend sous la ligne. */
     dip: (text, size) => (text.includes(',') ? size * 0.09 : 0),
     /** part : les lettres montent l'une après l'autre. tight : en fraction de la taille. max : coupe avec « … ». */
-    text(text, x, y, { size = 24, weight = 500, color = C.encre, align = 'left', mono = false, tight = 0, max, part = 1, alpha = 1 } = {}) {
-      const font = face(size, weight, mono);
+    text(text, x, y, { size = 24, weight = 500, color = C.encre, align = 'left', mono = false, tight = 0, max, part = 1, alpha = 1, font: police } = {}) {
+      const font = face(size, weight, mono, police);
       let m = measure(g, text, font, tight * size);
       if (max && m.w > max) { let cut = text; while (cut.length > 1 && measure(g, cut + '…', font, tight * size).w > max) cut = cut.slice(0, -1); text = cut.trimEnd() + '…'; m = measure(g, text, font, tight * size); }
       const x0 = x - (align === 'right' ? m.w : align === 'center' ? m.w / 2 : 0);
@@ -88,8 +91,8 @@ export function toile({ format, light, ink, avatar, name }) {
       return m.w;
     },
     /** Compteur : chaque chiffre roule jusqu'au sien, à sa place définitive. t : secondes depuis le départ, lisible après 0,8 s. */
-    count(text, x, y, t, { size, weight = 600, color = C.encre, align = 'left', tight = -0.05 }) {
-      const font = face(size, weight), m = measure(g, text, font, tight * size), x0 = x - (align === 'right' ? m.w : align === 'center' ? m.w / 2 : 0);
+    count(text, x, y, t, { size, weight = 600, color = C.encre, align = 'left', tight = -0.05, font: police }) {
+      const font = face(size, weight, false, police), m = measure(g, text, font, tight * size), x0 = x - (align === 'right' ? m.w : align === 'center' ? m.w / 2 : 0);
       if (t <= 0) return m.w;
       const digits = [...text].filter((c) => c >= '0' && c <= '9').length, step = Math.min(0.045, 0.2 / Math.max(1, digits)), high = size * 0.92;
       g.font = font; g.fillStyle = color; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
@@ -166,12 +169,12 @@ export function toile({ format, light, ink, avatar, name }) {
       s.token(mx, base - high * 0.84, high * 0.84, t); s.word(mx + high * 1.12, base, high, t, { pull });
       s.text(LIEN, w - mx, base - 1, { size, mono: true, color: C.sourd, align: 'right', alpha: out(seg(t, 0.1, 0.5)) });
     },
-    legend(items, x, y, t, { size = 22, align = 'left', gap = 1.3, max = w } = {}) {
-      const full = items.reduce((n, i) => n + size * 1.09 + s.width(i.name, { size }), (items.length - 1) * size * gap); if (full > max) size *= max / full;
-      const dot = size * 0.64, each = items.map((i) => dot + size * 0.45 + s.width(i.name, { size })), all = each.reduce((n, v) => n + v, 0) + (items.length - 1) * size * gap;
+    legend(items, x, y, t, { size = 22, align = 'left', gap = 1.3, max = w, font } = {}) {
+      const full = items.reduce((n, i) => n + size * 1.09 + s.width(i.name, { size, font }), (items.length - 1) * size * gap); if (full > max) size *= max / full;
+      const dot = size * 0.64, each = items.map((i) => dot + size * 0.45 + s.width(i.name, { size, font })), all = each.reduce((n, v) => n + v, 0) + (items.length - 1) * size * gap;
       let at = x - (align === 'right' ? all : align === 'center' ? all / 2 : 0);
       items.forEach((it, i) => {
-        const k = seg(t, i * 0.09, i * 0.09 + 0.35); if (k > 0) { const z = spring(k * 0.9); s.box(at + (dot * (1 - z)) / 2, y - dot + (dot * (1 - z)) / 2, dot * z, dot * z, dot * 0.24, it.color); s.text(it.name, at + dot + size * 0.45, y, { size, color: C.sourd, part: k }); }
+        const k = seg(t, i * 0.09, i * 0.09 + 0.35); if (k > 0) { const z = spring(k * 0.9); s.box(at + (dot * (1 - z)) / 2, y - dot + (dot * (1 - z)) / 2, dot * z, dot * z, dot * 0.24, it.color); s.text(it.name, at + dot + size * 0.45, y, { size, color: C.sourd, part: k, font }); }
         at += each[i] + size * gap;
       });
       return all;
