@@ -21,7 +21,8 @@ const { facts, fileName, rhythm, streak } = await import('../public/js/partage/f
 const { phrases } = await import('../public/js/partage/phrases.js');
 const { grid, place } = await import('../public/js/partage/jours.js');
 const { TAILLES } = await import('../public/js/partage/toile.js');
-const { boxes: places, rank } = await import('../public/js/partage/semaine.js');
+const { boxes: places } = await import('../public/js/partage/rang.js');
+const { BILANS, ofWeek, rank } = await import('../public/js/partage/semaine.js');
 const { due, lastWeek } = await import('../public/js/semaine.js');
 const { peak } = await import('../public/js/partage/cadran.js');
 const { duel } = await import('../public/js/partage/duel.js');
@@ -263,7 +264,7 @@ test('la phrase à partager : des chiffres de la période, jamais un projet, auc
   const month = usage(), focus = { totals: { seconds: 11400, cost: 142, tokens: 9e7, perHour: 44.8, dayCost: 180 } };
   state.periode = '30j';
   for (const design of DESSINS.map((x) => x.id)) for (const amounts of [true, false]) {
-    const data = design === 'semaine' ? weekly({ k: 9 }) : month, days = data.main.range.days;
+    const data = BILANS.includes(design) ? weekly({ k: 9 }) : month, days = data.main.range.days;
     const alone = phrases(facts(data, { amounts }), { design, days }), linked = phrases(facts(data, { amounts }), { design, focus, days });
     assert.ok(alone.length >= 8 && linked.length === alone.length + (amounts ? 6 : 2), design);
     assert.equal(new Set(linked).size, linked.length);
@@ -302,6 +303,18 @@ test('le bilan : le rang ne suit que le multiple, et les jours actifs sans abonn
   for (let n = 1; n <= 7; n++) assert.equal(rank({ ratio: null, week: { days: W.days.map((d, i) => ({ ...d, cost: i < n ? 1 : 0 })) } }).glyph, String(n));
 });
 
+test('le bilan : il change chaque semaine, et pas le même pour tout le monde', () => {
+  const mondays = Array.from({ length: 60 }, (_, i) => new Date(Date.UTC(2026, 9, 5 + 7 * i)).toISOString().slice(0, 10)), who = Array.from({ length: 300 }, (_, i) => 1.75e12 + i * 86461e3);
+  for (const w of who.slice(0, 20)) { const seen = mondays.map((m) => ofWeek(m, w)); assert.ok(seen.every((x, i) => BILANS.includes(x) && x !== seen[i - 1])); assert.deepEqual(new Set(seen.slice(0, 3)), new Set(BILANS)); }
+  for (const id of BILANS) { const n = who.filter((w) => ofWeek(mondays[0], w) === id).length; assert.ok(n > 60 && n < 140, `${id} : ${n}`); }
+  assert.ok(BILANS.includes(ofWeek(mondays[0], undefined)));
+  for (const d of DESSINS.filter((x) => BILANS.includes(x.id))) for (const format in TAILLES) for (const data of [weekly(), weekly({ weekly: 900 })]) {
+    const zones = d.zones(format, facts(data)), [w, h] = TAILLES[format];
+    assert.deepEqual(zones.map(([k]) => k).filter((k) => k !== 'rang'), data.main.cloud.weekly ? [0, 1, 2, 3, 4, 5, 6, 'cloud'] : [0, 1, 2, 3, 4, 5, 6], d.id);
+    for (const [k, b] of zones) assert.ok(b.w > 0 && b.h > 0 && b.x >= 0 && b.y >= 0 && b.x + b.w <= w && b.y + b.h <= h, `${d.id} ${format} ${k}`);
+  }
+});
+
 test('le bilan : son meilleur jour, et le cloud sans jour précis à part', () => {
   const plain = facts(weekly()).week, day3 = plain.days.reduce((a, d) => (d.cost > a.cost ? d : a));
   assert.deepEqual([plain.days.length, plain.apart, plain.guess, plain.about, plain.best.date], [7, 0, null, false, day3.date]);
@@ -315,7 +328,7 @@ test('le bilan : son meilleur jour, et le cloud sans jour précis à part', () =
   Object.assign(state, { periode: 'tout', source: 'codex' });
   const F = facts(weekly()); Object.assign(state, { periode: '30j', source: '' });
   assert.ok(!F.filtered && F.ratio > 0 && F.period === F.dates);
-  assert.ok(designs(weekly()).some((d) => d.id === 'semaine') && !designs(usage({ days: 7 })).some((d) => d.id === 'semaine'));
+  assert.ok(designs(weekly()).some((d) => BILANS.includes(d.id)) && !designs(usage({ days: 7 })).some((d) => BILANS.includes(d.id)));
   for (const format in TAILLES) for (const n of [7, 8]) { const B = places(format, n), z = B.list.at(-1); assert.ok(B.list.length === n && z.x + z.w <= B.x + B.w + 1e-6); }
 });
 

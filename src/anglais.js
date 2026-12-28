@@ -1042,6 +1042,9 @@ export const EN = {
     '{0} romans': '{0} novels',
     '1 roman': '1 novel',
     // partage/semaine.js
+    'Rang': 'Rank',
+    'Ville': 'City',
+    'Carte': 'Card',
     'Le rang de ma semaine, et mon meilleur jour': 'My week’s rank, and my best day',
     'Semaine mythique': 'Mythic week',
     'Semaine légendaire': 'Legendary week',

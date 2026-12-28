@@ -11,12 +11,14 @@ import cadran from './cadran.js';
 import duel from './duel.js';
 import modeles from './modeles.js';
 import romans from './romans.js';
-import semaine from './semaine.js';
+import rang from './rang.js';
+import ville from './ville.js';
+import carte from './carte.js';
 
-export const DESSINS = [semaine, multiple, ticket, romans, resume, duel, modeles, egaliseur, jours, cadran, focus];
+export const DESSINS = [rang, ville, carte, multiple, ticket, romans, resume, duel, modeles, egaliseur, jours, cadran, focus];
 /** Ce que chaque dessin raconte. Quatre au plus par thème : la fenêtre les montre tous sans défiler. */
 export const THEMES = [['semaine', 'Semaine'], ['total', 'Total'], ['outils', 'Outils'], ['rythme', 'Rythme']];
-/** Ceux que ces données permettent : la semaine vient du bilan du lundi, un duel demande deux outils, le focus un compte Promethee relié et du temps de focus sur la période. */
+/** Ceux que ces données permettent : les trois bilans de la semaine viennent avec celui du lundi, un duel demande deux outils, le focus un compte Promethee relié et du temps de focus sur la période. */
 export const designs = (data) => { const F = facts(data); return DESSINS.filter((d) => !d.fits || d.fits(F)); };
 
 /** Prépare un dessin : { w, h, length, F, paint(g, t, échelle) }. Le même instant donne toujours la même image. */
