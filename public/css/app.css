@@ -274,7 +274,12 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
 /* Une ligne de carreaux, couchée */
 .bande { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 2px; height: 8px; }
 .bande.haute { height: 16px; }
-.bande i { border-radius: 2px; background: var(--puce); transition: background-color 260ms ease calc(var(--k) * 11ms), opacity 260ms ease calc(var(--k) * 11ms); }
+.bande i { border-radius: 2px; background: var(--puce); }
+/* Pendant qu'elle s'allume : l'ancienne rangée s'efface de gauche à droite, la nouvelle paraît au même endroit. */
+.bande > .rangee { --bord: #000 33.4%, transparent 48%; display: grid; grid-area: 1 / 1 / 2 / -1; grid-template-columns: inherit; gap: inherit; -webkit-mask: linear-gradient(90deg, var(--bord)) 100% 0 / 300% 100% no-repeat; mask: linear-gradient(90deg, var(--bord)) 100% 0 / 300% 100% no-repeat; }
+.bande > .avant { --bord: transparent 33.4%, #000 48%; }
+.bande[data-passe] > .rangee { animation: allume-bande calc(var(--n) * 11ms + 180ms) linear forwards; }
+@keyframes allume-bande { to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
 .bande i:where([class]:not([class=""])) { background: currentColor; } .bande .encre { background: var(--encre); } .bande .doute { background: var(--pale); }
 
 /* Analyse */

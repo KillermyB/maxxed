@@ -166,6 +166,8 @@ L'onglet montre tout l'historique, quels que soient la période et les filtres :
 - **Où partent tes tokens.** La part évitable, une astuce par cause, puis les cinq sessions les plus chères : en plein, ce que la raison principale a coûté. L'astuce de chaque session est au survol et dans sa fiche. Une recherche cache la tuile. Règles de calcul : « Raisons » dans `CONTRAT.md`. `outils/demo.mjs --longues` donne de quoi la voir.
 - **Colonne de gauche.** Les cases du calendrier grandissent avec la hauteur libre, de 13 à 30 px. Quand la colonne déborde, son bas s'efface pour dire qu'elle continue. Le pied tient en une ligne (version, sources, Promethee, signalement) : `brief()` dans `dom.js` met le détail dans la bulle, au survol comme au clavier. Seule une nouvelle version y ajoute une ligne entière.
 
+- **Carreaux.** Une ligne de carreaux (`bandes.js`) s'allume par un seul fondu posé sur la rangée, jamais carreau par carreau : avec des centaines de carreaux, chaque image de l'animation faisait recalculer toute la page.
+- **Décor long à calculer.** Dans l'aperçu du partage, il se fait dans un worker (`partage/galerie-worker.js`) et `later` prévient quand il est prêt ; une fabrication l'attend avec `prepare`.
 - **Écrans quittés.** Un écran suit un événement de la fenêtre (thème, profil, liaison Promethee) avec `follow` de `dom.js`, jamais avec une écoute à lui : elle garderait tout l'écran en mémoire. `node outils/parcours.mjs --seulement memoire` le vérifie.
 
 ## Clavier et lecteur d'écran

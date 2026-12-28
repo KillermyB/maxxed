@@ -81,3 +81,9 @@ test('écrans quittés : les événements de la fenêtre se suivent par follow, 
   const { readdirSync, readFileSync } = await import('node:fs'), dir = new URL('../public/js/', import.meta.url);
   for (const file of readdirSync(dir).filter((x) => x.endsWith('.js') && !['main.js', 'accueil.js', 'portrait.js'].includes(x))) assert.doesNotMatch(readFileSync(new URL(file, dir), 'utf8'), /(^|[^.\w])addEventListener\('(theme|profil|promethee)'/m, file);
 });
+
+test('ligne de carreaux : elle s’allume par un seul fondu, puis il ne reste que ses carreaux', async () => {
+  const { readFileSync } = await import('node:fs'), css = readFileSync(new URL('../public/css/app.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(/\.bande i \{[^}]*\}/.exec(css)[0], /transition/); // des centaines de carreaux animés un par un coûtaient plus que tout le reste de la page
+  assert.match(css, /@keyframes allume-bande \{ to \{ -webkit-mask-position: 0 0; mask-position: 0 0; \} \}/);
+});

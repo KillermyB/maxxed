@@ -10,11 +10,15 @@ export const forgetBands = () => lit.clear();
 export function band(list, key, cls = '') {
   const count = list.filter(Boolean).length, was = calm() ? count : lit.get(key) ?? 0, some = list.findLast(Boolean);
   lit.set(key, count);
-  const paint = (el, c) => { el.className = c ? c.cls ?? 'encre' : ''; el.style.opacity = c?.o ?? ''; };
+  const cells = (items) => items.map((c) => { const el = h('i', { class: c ? c.cls ?? 'encre' : null }); if (c?.o != null) el.style.opacity = c.o; return el; });
+  const host = h('span', { class: 'bande ' + cls, 'aria-hidden': 'true', vars: { '--n': list.length } });
+  if (was === count) { host.append(...cells(list)); return host; }
+  // Deux rangées l'une sur l'autre, et un seul fondu qui passe de l'une à l'autre : animer chaque carreau faisait recalculer des centaines d'éléments à chaque image.
   let seen = 0;
-  const cells = list.map((c, k) => { const el = h('i', { vars: { '--k': k } }), on = c && seen++ < was; paint(el, was >= count ? c ?? (k < was ? some : null) : on ? c : null); return el; });
-  const host = h('span', { class: 'bande ' + cls, 'aria-hidden': 'true', vars: { '--n': list.length } }, cells);
-  if (was !== count) queueMicrotask(() => whenSeen(host, () => cells.forEach((el, k) => paint(el, list[k]))));
+  const before = list.map((c, k) => (was > count ? c ?? (k < was ? some : null) : c && seen++ < was ? c : null)), after = h('span', { class: 'rangee' }, cells(list));
+  host.append(h('span', { class: 'rangee avant' }, cells(before)), after);
+  after.addEventListener('animationend', () => host.replaceChildren(...after.children));
+  queueMicrotask(() => whenSeen(host, () => { host.dataset.passe = ''; }));
   return host;
 }
 
