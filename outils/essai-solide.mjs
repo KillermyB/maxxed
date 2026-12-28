@@ -42,13 +42,24 @@ async function small(name) {
   hand('touches', 'echap'); await until(() => !widget(), 3000);
 }
 
+/** Le menu du clic droit près de l'horloge, à l'échelle lui aussi. */
+async function tray(name) {
+  const bars = 'Shell_TrayWnd|TopLevelWindowForOverflowXamlIsland|NotifyIconOverflowWindow', icon = () => hand('cherche', "^(Maxxed )?(Aujourd'hui : |Maxxed$)", bars).split('\n').find((l) => /Aujourd|Maxxed/.test(l) && !/fenêtre|window/.test(l))?.split('\t');
+  let row; const k = displays().find((d) => d.x === 0 && d.y === 0).scale / 100;
+  for (let i = 0; i < 4 && !row; i++) {
+    let at = icon(); if (!at || at[6]?.startsWith('True')) { const more = hand('cherche', 'Show Hidden Icons|Hidden Icons|icônes cachées|Notification Chevron', 'Shell_TrayWnd').split('\n')[0]?.split('\t'); if (more?.[2]) { hand('clic', +more[2] + more[4] / 2, +more[3] + more[5] / 2); await wait(1200); at = icon(); } }
+    if (!at) continue; hand('droit', +at[2] + at[4] / 2, +at[3] + at[5] / 2); await wait(900); row = hand('cherche', 'Quitter Maxxed').split('\n').find((l) => l.includes('Quitter'))?.split('\t'); if (row) shot(`${name}-menu`.replaceAll(/[ ,:%]+/g, '-')); hand('touches', 'echap'); await wait(600); hand('touches', 'echap'); await wait(300);
+  }
+  check(`${name} : le menu de l'icône est à l'échelle`, row && row[5] >= 19 * k && row[5] < 34 * k, row?.slice(2, 6).join(' '));
+}
+
 const PARTS = {
   async echelle() {
     install(); debugPort(); const it = app(EXE), size = (w, h, s) => { screen('echelle', 1, 100); screen('taille', 1, w, h); return screen('echelle', 1, s); };
     size(1920, 1080, 100); await settled();
     const { p } = await start(it); await look(p, '100 %', displays()[0]); await small('100 %');
     console.log('— Échelle changée, app ouverte');
-    for (const s of [125, 150, 175, 100]) { screen('echelle', 1, s); await settled(); await look(p, `passage à ${s} %`, displays()[0], s === 100); await small(`passage à ${s} %`); }
+    for (const s of [125, 150, 175, 100]) { screen('echelle', 1, s); await settled(); await look(p, `passage à ${s} %`, displays()[0], s === 100); await small(`passage à ${s} %`); if (s !== 125) await tray(`passage à ${s} %`); }
     console.log('— Petit portable, 1366 × 768 à 125 %');
     size(1366, 768, 125); await settled(); await look(p, 'petit portable', displays()[0]); await small('petit portable');
     console.log('— Rouverte à une autre échelle');

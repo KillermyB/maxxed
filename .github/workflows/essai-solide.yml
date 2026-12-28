@@ -99,6 +99,7 @@ jobs:
           Set-Content "$t/ecran-en-plus.cmd" "start `"`" /b `"$app`" > nul 2>&1`r`nping -n 4 127.0.0.1 > nul`r`npnputil /add-driver `"$inf`" /install > `"$t\pilote.txt`" 2>&1`r`nping -n 900 127.0.0.1 > nul"
           Start-Process cmd "/c `"$t\ecran-en-plus.cmd`"" -WindowStyle Hidden; Start-Sleep 14
           Get-Content "$t/pilote.txt"; & "$t/ecrans.exe" liste; Get-PnpDevice | Where-Object InstanceId -match 'IDDSAMPLE' | Format-Table Status, Problem, FriendlyName
+          Get-Content C:/Windows/INF/setupapi.dev.log -Tail 110; Get-WinEvent -LogName Microsoft-Windows-DriverFrameworks-UserMode/Operational -MaxEvents 20 -ErrorAction SilentlyContinue | Format-List TimeCreated, Message
           Stop-Process -Name IddSampleApp -Force -ErrorAction SilentlyContinue; exit 0
       - name: winget récent
         if: matrix.partie == 'winget'
