@@ -1,6 +1,8 @@
 /* Le mot du pied de page fond comme de la cire. Le contour des lettres devient un champ de distance :
    le shader le fait couler, l'arrondit, et y soude les coulures et les gouttes d'un seul tenant. */
 const BASE = 612, X0 = -26, Y0 = -420, W = 2000, H = 1312, CELL = 2, SY = -70, SW = 1000, SH = 372, KNOTS = 24, STEP = 1948 / (KNOTS - 1);
+/* À quel point le mot fond : 0, intact ; 1, méconnaissable. */
+const FORCE = 0.5;
 const DRIPS = 24, DROPS = 18;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), soft = (v) => { const p = clamp(v); return p * p * (3 - 2 * p); };
 /* Abscisse, bord visé (0 : le plus bas, 1 : le plafond d'un creux), longueur, rayon, retard. */
@@ -157,7 +159,7 @@ export async function fonte(canvas, word) {
     return edges[Math.min(n, edges.length - 1)];
   };
   const letter = (x) => [399, 711, 1032, 1358, 1658].filter((v) => x >= v).length;
-  const drips = PLAN.map(([x, n, reach, r, wait], i) => ({ i, x, y: under(x, n), n, l: letter(x), reach, r, wait, len: 0, v: 0, fat: 1, cut: 0 }));
+  const drips = PLAN.map(([x, n, reach, r, wait], i) => ({ i, x, y: under(x, n), n, l: letter(x), reach, r: r * 0.84, wait, len: 0, v: 0, fat: 1, cut: 0 }));
   const lime = LIME.map(([x, reach, r, wait]) => ({ x, reach, r, wait, len: 0 }));
   const level = new Float32Array(KNOTS), speed = new Float32Array(KNOTS);
   let drops = [], time = 0, on = 0;
@@ -170,7 +172,7 @@ export async function fonte(canvas, word) {
       time += dt; on = hot ? on + dt : 0;
       let alive = hot;
       for (let i = 0; i < KNOTS; i++) {
-        const x = i * STEP, to = hot ? soft((on - 0.35 - 0.5 * Math.abs(Math.sin(i * 2.4))) / 4.6) : 0, warm = Math.max(to, heat(x) * 0.8);
+        const x = i * STEP, to = hot ? FORCE * soft((on - 0.35 - 0.5 * Math.abs(Math.sin(i * 2.4))) / 4.6) : 0, warm = Math.max(to, heat(x) * FORCE);
         const k = warm > level[i] ? 26 : hot ? 5 : 62, c = hot || warm > 0 ? 10 : 10.5;
         speed[i] += ((warm - level[i]) * k - speed[i] * c) * dt; level[i] += speed[i] * dt;
         if (Math.abs(level[i]) > 0.002 || Math.abs(speed[i]) > 0.01) alive = true;
@@ -183,18 +185,18 @@ export async function fonte(canvas, word) {
         const pace = to > f.len ? 9 : 70; f.v += ((to - f.len) * pace - f.v * (to > f.len ? 7 : 13)) * dt; f.len += f.v * dt;
         f.show = f.r * soft(Math.max(m * 2.2, (f.len - f.r * 0.5) / 60));
         /* Assez lourde, la goutte se détache ; la coulure remonte un peu puis se recharge. */
-        if (!f.n && hot && f.len > f.reach * 0.8 && f.len > 76 && f.cut <= 0) {
-          drops.push({ x: f.x, y: f.at + f.len + f.r * 0.4, r: f.r * 0.92, v: 30 }); f.fat = 0.45; f.cut = 2.2 + (f.i % 4) * 0.5; onDrop(f);
+        if (!f.n && hot && f.reach > 170 && f.len > f.reach * FORCE * 0.82 && f.cut <= 0) {
+          drops.push({ x: f.x, y: f.at + f.len + f.r * 0.4, r: f.r * 0.8, v: 30 }); f.fat = 0.45; f.cut = 3.2 + (f.i % 4) * 0.5; onDrop(f);
         }
         f.cut -= dt; f.fat = Math.min(1, f.fat + dt * 0.32);
       }
       for (const f of lime) { const m = clamp(melt(f.x)); f.age = m > 0.12 ? (f.age || 0) + dt : 0; const to = m * f.reach * soft((f.age - f.wait) / 4.4); f.len += (to - f.len) * (1 - Math.exp(-dt * (to > f.len ? 6 : 9))); }
-      drops = drops.filter((o) => { o.v += 1250 * dt; o.y += o.v * dt; o.r *= Math.exp(-dt * (o.y > BASE + 215 ? 13 : 0.4)); return o.r > 2 && o.y < Y0 + H - 20; }).slice(-DROPS);
+      drops = drops.filter((o) => { o.v += 1250 * dt; o.y += o.v * dt; o.r *= Math.exp(-dt * (o.y > BASE + 160 ? 13 : 0.4)); return o.r > 2 && o.y < Y0 + H - 20; }).slice(-DROPS);
       if (drops.length) alive = true;
       return alive;
     },
     /* Une secousse : toutes les coulures déjà longues lâchent leur goutte. */
-    shake() { for (const f of drips) if (!f.n && f.len > 44) { drops.push({ x: f.x, y: f.at + f.len + f.r * 0.4, r: f.r * 0.9, v: 120 }); f.fat = 0.3; f.cut = 2.4; } },
+    shake() { for (const f of drips) if (!f.n && f.len > 34) { drops.push({ x: f.x, y: f.at + f.len + f.r * 0.4, r: f.r * 0.9, v: 120 }); f.fat = 0.3; f.cut = 2.4; } },
     draw({ ink, tip, tall = () => 1 }) {
       const s = [0, 1, 2, 3, 4, 5].map(tall), high = BASE - 612 * Math.max(...s) - 46;
       const low = Math.max(BASE + 40, ...drips.map((f) => f.at + f.len + f.r + 30), ...drops.map((o) => o.y + o.r + 30));
