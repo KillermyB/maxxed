@@ -140,7 +140,7 @@ async function clearImports() {
 // Il attend que la page ait redemandé ses chiffres.
 let inventory = null, pending = null;
 const ask = (job, broken = () => []) => Promise.all(readers.map(async (r) => {
-  try { return await r[job]?.({}) ?? []; } catch (e) { console.error(e); return broken(r); }
+  try { return await r[job]?.({ settings: readSettings(store) }) ?? []; } catch (e) { console.error(e); return broken(r); }
 })).then((l) => l.flat());
 function takeInventory() {
   ask('limits').then((l) => store.set('limits', l)).catch((e) => console.error(e));

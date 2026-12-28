@@ -4,6 +4,7 @@ import { stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findAgy, usage } from './antigravity-quota.js';
 import { projectOf } from './claude-code.js';
 import { gaps, lastUse, listFiles, modelOf, num, openBase, plural, skippedBy } from './commun.js';
 
@@ -145,8 +146,28 @@ export async function detect({ roots } = {}) {
   return { found: bases.length > 0, sessions: bases.length, lastUsed: lastUse(bases) };
 }
 
-export async function coverage({ roots, skipped = skippedBy(id) } = {}) {
-  const closed = new Set(), { length } = await listBases(resolveRoots(roots), closed), missing = gaps(skipped, closed);
-  return length || missing ? [{ id, label: 'Antigravity sur ce Mac', provider: 'google', status: length ? 'measured' : 'uncovered', action: null,
-    detail: `${plural(length, 'conversation', 'conversations')}, app et ligne de commande, tous modèles confondus.${missing}` }] : [];
+/** Quota de l'abonnement Google, si la personne a accepté que Maxxed lance « agy usage ». */
+export async function limits({ roots, settings } = {}) {
+  const agy = settings?.quotaAntigravity && process.platform !== 'win32' ? findAgy(resolveRoots(roots).home) : null;
+  if (!agy) return [];
+  const { at, windows } = await usage(agy);
+  return windows.map((w) => ({ provider: 'google', ...w, at }));
+}
+
+async function quotaItem({ home }, settings) {
+  const item = (status, detail, action = null) => ({ id: 'antigravity-quota', label: 'Quota Antigravity', provider: 'google', status, detail, action });
+  const agy = findAgy(home), change = (label, on) => ({ label, kind: 'reglage', patch: { quotaAntigravity: on } });
+  if (!agy) return item('uncovered', 'Il se lit avec « agy », la commande de Google, absente de ce Mac.', { label: 'Voir comment l’installer', url: 'https://antigravity.google/docs/install/?tab=cli' });
+  if (!settings?.quotaAntigravity) return item('uncovered', 'Maxxed peut lancer « agy usage », la commande de Google, toutes les dix minutes. C’est elle qui interroge Google avec ta connexion : Maxxed ne voit aucun jeton.', change('Lire mon quota', true));
+  const read = await Promise.race([usage(agy), new Promise((r) => setTimeout(r, 8000).unref())]);
+  if (!read) return item('uncovered', 'Première lecture en cours.', change('Arrêter', false));
+  const { error } = read;
+  return item(error ? 'uncovered' : 'measured', error ?? 'Donné par « agy usage », la commande de Google, toutes les dix minutes au plus.', change('Arrêter', false));
+}
+
+export async function coverage({ roots, settings, skipped = skippedBy(id) } = {}) {
+  const r = resolveRoots(roots), closed = new Set(), { length } = await listBases(r, closed), missing = gaps(skipped, closed);
+  const quota = process.platform !== 'win32' && (length || settings?.quotaAntigravity || findAgy(r.home)) ? [await quotaItem(r, settings)] : [];
+  return [...(length || missing ? [{ id, label: 'Antigravity sur ce Mac', provider: 'google', status: length ? 'measured' : 'uncovered', action: null,
+    detail: `${plural(length, 'conversation', 'conversations')}, app et ligne de commande, tous modèles confondus.${missing}` }] : []), ...quota];
 }

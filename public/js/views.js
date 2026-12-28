@@ -73,7 +73,7 @@ export function quotaTile(limits) {
   const list = limits.toSorted((a, b) => b.provider.localeCompare(a.provider) || b.minutes - a.minutes || !!a.model - !!b.model);
   return tile('large', 'Quotas', 'Part déjà utilisée en ce moment', list.some((l) => l.resetsAt > Date.now()) && 'Le trait marque le temps passé', h('ul', { class: 'quotas' }, list.map((l) => {
     const { note, spent, done } = quotaText(l), used = done ? 0 : Math.min(100, l.used), cls = providerClass(l.provider);
-    return h('li', null, h('h3', null, h('i', { class: 'pastille ' + cls }), `${providerName(l.provider)}${l.model ? ' ' + l.model : ''}, quota ${WINDOW(l.minutes)}`, used >= 100 && h('span', { class: 'jeton signal' }, 'Maxxé')),
+    return h('li', null, h('h3', null, h('i', { class: 'pastille ' + cls }), `${l.label ?? providerName(l.provider) + (l.model ? ' ' + l.model : '')}, quota ${WINDOW(l.minutes)}`, used >= 100 && h('span', { class: 'jeton signal' }, 'Maxxé')),
       h('strong', null, done ? '–' : f.pct(used / 100)),
       h('div', { class: 'jauge ' + cls, 'aria-hidden': 'true' }, h('span', null, used > 0 && grow(h('i', { vars: { width: `${used}%` } }), 'quota' + l.provider + l.minutes + (l.model ?? ''), used / 100)), spent != null && h('b', { vars: { left: `${spent * 100}%` }, title: 'Temps passé' })),
       h('p', null, note));
@@ -211,7 +211,7 @@ export function renderCoverage(host, cov, ctx) {
   if (!cov) return fill(host, empty('Inventaire des sources en cours.'));
   const list = covered(ctx);
   const action = (a) => !a ? null : a.url && safeUrl(a.url) ? link(a.url, a.label, 'pilule discrete')
-    : h('button', { type: 'button', class: 'pilule discrete', onclick: () => (a.kind === 'rescan' ? ctx.rescan() : a.kind === 'cloud' ? openCloud({ onImported: ctx.onImported, onSee: seeAll }) : ctx.goto('reglages', a.kind === 'import' ? a.kind : null)) }, a.label);
+    : h('button', { type: 'button', class: 'pilule discrete', onclick: () => (a.kind === 'rescan' ? ctx.rescan() : a.kind === 'reglage' ? api.saveSettings(a.patch).then((s) => { ctx.settings = s; return ctx.rescan(); }) : a.kind === 'cloud' ? openCloud({ onImported: ctx.onImported, onSee: seeAll }) : ctx.goto('reglages', a.kind === 'import' ? a.kind : null)) }, a.label);
   fill(host, h('div', { class: 'tuiles' }, STATUS.map(([key, title, sub]) => {
     const items = list.filter((i) => i.status === key);
     return items.length > 0 && tile('large', title, sub, f.plural(items.length, 'source'), h('ul', { class: 'couverture' }, items.map((i) => h('li', null, h('i', { class: 'temoin ' + key }), h('div', null, h('b', null, i.label, key === 'measured' && FRESH.has(i.id) && h('span', { class: 'jeton' }, 'nouveau')), h('p', null, i.detail, key === 'measured' && FRESH.has(i.id) && ' Lecture nouvelle, à comparer avec le compteur de l’outil.')), action(i.action)))));

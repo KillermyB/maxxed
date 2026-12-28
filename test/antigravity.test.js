@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readdirSync, utimesSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { coverage, detect, fields, scan } from '../src/readers/antigravity.js';
+import { coverage, detect, fields, limits, scan } from '../src/readers/antigravity.js';
+import { windowsOf } from '../src/readers/antigravity-quota.js';
 
 // Un protobuf inventé : { numéro: nombre | texte | message }.
 const varint = (n) => { const out = []; for (let v = BigInt(n); ; v >>= 7n) { if (v < 128n) return [...out, Number(v)]; out.push(Number(v & 127n) | 128); } };
@@ -89,4 +90,47 @@ test('base abîmée, autre base et dossier absent', async () => {
   assert.equal(fields(Buffer.from([8])), null);
   assert.equal(fields(Buffer.from([10, 200, 1])), null);
   assert.equal(fields(Buffer.from([11])), null);
+});
+
+// --- Quota ------------------------------------------------------------------------
+
+const bucket = (id, window, left, more) => ({ id, name: 'Limite', window, remaining_fraction: left, reset_time: '2026-12-29T10:00:00Z', ...more });
+const REPORT = { status: 'SUCCESS', command: { name: 'usage', data: { groups: [
+  { name: 'Gemini Models', buckets: [bucket('gemini-weekly', 'weekly', 0.86), bucket('gemini-5h', '5h', 0.955)] },
+  { name: 'Claude and GPT models', buckets: [bucket('3p-weekly', 'weekly', 0), bucket('3p-5h', '5h', 1, { disabled: true }), bucket('3p-mois', 'monthly', 0.5)] },
+] } } };
+test('quota : les fenêtres d’une réponse de « agy usage --json »', () => {
+  const at = Date.parse('2026-12-29T10:00:00Z');
+  assert.deepEqual(windowsOf(REPORT), [
+    { minutes: 10080, used: 14, resetsAt: at, label: 'Antigravity' }, { minutes: 300, used: 4.5, resetsAt: at, label: 'Antigravity' },
+    { minutes: 10080, used: 100, resetsAt: at, label: 'Antigravity, Claude et GPT', model: 'Claude et GPT' }]);
+  for (const odd of [null, {}, { status: 'ERROR' }, { status: 'SUCCESS', command: { name: 'usage', data: { groups: 'rien' } } }, { status: 'SUCCESS', command: { name: 'usage', data: { groups: [null, { buckets: [null] }] } } }]) assert.deepEqual(windowsOf(odd), []);
+});
+
+/** Une fausse commande agy : elle note ses appels, et ce qu'elle trouverait pour ouvrir un navigateur. */
+function fakeAgy({ version = '1.5.22', out = JSON.stringify(REPORT), code = 0 } = {}) {
+  const home = mkdtempSync(join(tmpdir(), 'maxxed-agy-')), bin = join(home, '.local/bin');
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(home, 'sortie'), out);
+  writeFileSync(join(bin, 'agy'), `#!/bin/sh\necho "$* maj=$AGY_CLI_DISABLE_AUTO_UPDATE" >> "${home}/appels"\nif [ "$1" = --version ]; then echo "agy ${version}"; exit 0; fi\nopen https://exemple.invalid && echo ouvert >> "${home}/appels"\ncat "${home}/sortie"; echo "compte: camille@exemple.invalid" >&2; exit ${code}\n`, { mode: 0o755 });
+  return { roots: { gemini: join(home, '.gemini'), home }, calls: () => { try { return readFileSync(join(home, 'appels'), 'utf8').trim().split('\n'); } catch { return []; } } };
+}
+const on = { quotaAntigravity: true };
+test('quota : la commande n’est lancée qu’avec l’accord de la personne, sans navigateur, une fois toutes les dix minutes', { skip: process.platform === 'win32' }, async () => {
+  const a = fakeAgy();
+  assert.deepEqual(await limits({ roots: a.roots, settings: {} }), []);
+  const [ask] = await coverage({ roots: a.roots, settings: {} });
+  assert.deepEqual([ask.id, ask.status, ask.action.patch], ['antigravity-quota', 'uncovered', { quotaAntigravity: true }]);
+  assert.deepEqual(a.calls(), []);
+  const [list, items] = await Promise.all([limits({ roots: a.roots, settings: on }), coverage({ roots: a.roots, settings: on })]);
+  assert.deepEqual(list.map((l) => [l.provider, l.minutes, l.used]), [['google', 10080, 14], ['google', 300, 4.5], ['google', 10080, 100]]);
+  assert.equal(items[0].status, 'measured');
+  await limits({ roots: a.roots, settings: on });
+  assert.deepEqual(a.calls(), ['--version maj=true', 'usage --json maj=true']);
+});
+test('quota : commande trop ancienne, en échec ou bavarde, rien d’elle ne s’affiche', { skip: process.platform === 'win32' }, async () => {
+  const old = fakeAgy({ version: '1.4.9' }), broken = fakeAgy({ code: 1 }), odd = fakeAgy({ out: 'camille@exemple.invalid' });
+  assert.match((await coverage({ roots: old.roots, settings: on }))[0].detail, /trop ancienne/);
+  assert.equal(old.calls().length, 1);
+  for (const x of [broken, odd]) { const [item] = await coverage({ roots: x.roots, settings: on }); assert.equal(item.status, 'uncovered'); assert.ok(!item.detail.includes('camille')); }
 });

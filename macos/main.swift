@@ -370,7 +370,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
                         let now = Date().timeIntervalSince1970 * 1000
                         let top = list.filter { ($0["resetsAt"] as? Double ?? .infinity) > now }.max { ($0["used"] as? Double ?? 0) < ($1["used"] as? Double ?? 0) }
                         guard let top, let used = top["used"] as? Double else { return set(money, "équivalent API d'aujourd'hui") }
-                        let name = ["anthropic": "Claude", "openai": "ChatGPT", "google": "Gemini"][top["provider"] as? String ?? ""] ?? "Quota"
+                        let name = top["label"] as? String ?? ["anthropic": "Claude", "openai": "ChatGPT", "google": "Gemini"][top["provider"] as? String ?? ""] ?? "Quota"
                         set("\(name) \(Int(used.rounded()))\u{a0}%", "ton quota le plus entamé")
                     }
                 default: set(money, "équivalent API d'aujourd'hui")
