@@ -7,6 +7,7 @@
 export const versions = [
   {
     v: "1.20.0", date: "2026-12-28T16:01:40Z",
+    visuel: { genre: "dessins", ids: ["arcades", "balance", "aqueduc"] },
     fr: { titre: "De nouvelles cartes à partager", points: [
       "**Quatre cartes pour Promethee** : Arcades, Balance, Constellation et Aqueduc. Elles se dessinent avec tes chiffres, en vidéo, en GIF ou en image.",
       "**Sablier** : une cinquième, si ton compte Promethee est relié. Elle montre ce que coûte une heure de focus.",
