@@ -37,7 +37,15 @@ export function focus(params) {
 export const sessions = (params) => call('sessions?' + qs(out(params))).then(anon.mask.sessions);
 export const coverage = () => call('coverage');
 export const pricing = () => call('pricing');
-export const settings = () => call('settings');
+export const settings = async () => {
+  const s = await call('settings');
+  // La langue a changé dans une autre fenêtre : celle-ci se recharge, une seule fois.
+  try {
+    if (!s.language || s.language === document.documentElement.lang) sessionStorage.removeItem('tmt.langue');
+    else if (sessionStorage.getItem('tmt.langue') !== s.language) { sessionStorage.setItem('tmt.langue', s.language); location.reload(); }
+  } catch { /* stockage indisponible : la langue suivra à la prochaine ouverture */ }
+  return s;
+};
 export const reportInfo = () => call('retour');
 export const sendReport = (o) => call('retour', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
 /** Les lectures automatiques ne se signalent pas. vue=1 : quelqu'un regarde, le service lit plus souvent. */

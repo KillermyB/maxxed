@@ -46,7 +46,7 @@ export function verdict(main, sold = true, all = false) {
   if (f.fromUsd(b.covered) < 1 || (days < 3 && b.ratio < 1)) return { kind: 'peu', big: f.cost(t.cost), title: 'Ça commence à peine.', text: `C’est ton usage ${span}, au tarif API. Ton multiple aura un sens dans quelques jours.` };
   const sums = `${f.cost(b.covered)} d’usage au tarif API ${span}, pour ${f.cost(b.paid)} payés.`, plural = b.paying.length > 1;
   return b.ratio >= 1
-    ? { kind: 'gagne', big: f.times(b.ratio), title: `${plural ? 'Tes abonnements te rendent' : 'Ton abonnement te rend'} ${f.times(b.ratio).replace(/^×./, '')}\u00a0fois ${plural ? 'leur' : 'son'} prix.`, text: sums, gain: { cost: b.covered - b.paid, by: b.paying.map((s) => [s.provider, (s.apiCost / b.covered) * (b.covered - b.paid)]) } }
+    ? { kind: 'gagne', big: f.times(b.ratio), title: `${plural ? 'Tes abonnements te rendent' : 'Ton abonnement te rend'} ${f.fold(b.ratio)}\u00a0fois ${plural ? 'leur' : 'son'} prix.`, text: sums, gain: { cost: b.covered - b.paid, by: b.paying.map((s) => [s.provider, (s.apiCost / b.covered) * (b.covered - b.paid)]) } }
     : { kind: 'perdu', big: b.ratio < 0.1 ? f.pct(b.ratio) : f.times(b.ratio), title: `${plural ? 'Tes abonnements ne sont' : 'Ton abonnement n’est'} pas encore ${plural ? 'remboursés' : 'remboursé'}.`, text: `${sums} Il manque ${f.cost(b.paid - b.covered)}.` };
 }
 
@@ -112,8 +112,8 @@ export function openWelcome({ ctx, host, again, onDone }) {
       wavy.update(none ? 0 : p); bar.setAttribute('aria-valuenow', Math.round(p * 100));
       if (status.error && !status.scanning) { fill(value, '–'); fill(about, h('b', null, 'La lecture s’est arrêtée'), h('span', null, status.error)); }
       else if (none) { fill(value, '0'); fill(about, h('b', null, 'agent trouvé'), h('span', null, 'Maxxed a cherché dans le dossier de chacun.')); }
-      else if (status.scanning) { fill(value, f.pct(p).replace('< 1', '0')); fill(about, h('b', null, 'de tes journaux lus'), h('span', null, 'Quelques minutes au plus, la première fois seulement.')); }
-      else { fill(value, letters('sessions', total ? f.int(total) : '100\u00a0%')); fill(about, h('b', null, total ? (total > 1 ? 'sessions trouvées' : 'session trouvée') : 'des journaux lus'), h('span', null, status.firstEvent ? `depuis le ${f.dayYear(f.iso(new Date(status.firstEvent)))}` : 'sur ce Mac')); }
+      else if (status.scanning) { fill(value, f.pct(p).replace(/<\s?1/, '0')); fill(about, h('b', null, 'de tes journaux lus'), h('span', null, 'Quelques minutes au plus, la première fois seulement.')); }
+      else { fill(value, letters('sessions', total ? f.int(total) : f.pct(1))); fill(about, h('b', null, total ? (total > 1 ? 'sessions trouvées' : 'session trouvée') : 'des journaux lus'), h('span', null, status.firstEvent ? `depuis le ${f.dayYear(f.iso(new Date(status.firstEvent)))}` : 'sur ce Mac')); }
     };
     tick();
     const view = tile('large', 'Tes agents', 'Cherchés sur ce Mac', none ? null : `${found().length} sur ${ctx.agents.length}`, h('div', { class: 'lecture' }, value, about), wavy.el, bar, h('ul', { class: 'agents' }, shown.map(row), cloud),
@@ -156,7 +156,7 @@ export function openWelcome({ ctx, host, again, onDone }) {
     const me = turn, gone = () => over || me !== turn;
     if (waiting()) {
       const wavy = reading(), big = h('p', { class: 'geant attend', vars: { '--n': 4 } });
-      tick = () => { if (!waiting()) { tick = () => {}; return result(); } fill(big, f.pct(status.progress ?? 0).replace('< 1', '0')); wavy.update(status.progress ?? 0); };
+      tick = () => { if (!waiting()) { tick = () => {}; return result(); } fill(big, f.pct(status.progress ?? 0).replace(/<\s?1/, '0')); wavy.update(status.progress ?? 0); };
       lay([big, title('Encore un instant.'), h('p', null, 'Maxxed finit de lire tes journaux. Ton résultat s’affiche ici dès que c’est prêt.'), h('div', { class: 'actions' }, back())],
         [tile('large', 'Lecture', 'Tout l’historique, une seule fois', null, wavy.el)]);
       return tick();

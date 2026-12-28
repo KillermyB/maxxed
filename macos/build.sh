@@ -58,7 +58,7 @@ cat > "$C/Info.plist" <<P
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleDevelopmentRegion</key><string>fr</string>
-<key>CFBundleLocalizations</key><array><string>fr</string></array>
+<key>CFBundleLocalizations</key><array><string>fr</string><string>en</string></array>
 <key>CFBundleShortVersionString</key><string>$VERSION</string>
 <key>CFBundleVersion</key><string>$((a * 10000 + b * 100 + c))</string>
 <key>LSMinimumSystemVersion</key><string>$MACOS</string>

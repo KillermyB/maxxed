@@ -28,7 +28,7 @@ HTML, CSS et modules ES servis tels quels depuis `public/`, sans build ni dépen
 | `js/signaler.js` | signaler un problème ou proposer une idée ; chargé au premier clic |
 | `js/forms.js` | abonnements, devise, import, tarifs, mises à jour |
 | `js/topo.js` | carte de la première analyse |
-| `js/format.js` | montants, tokens, dates en français |
+| `js/format.js` | montants, tokens, dates, en français ou en anglais |
 | `js/dom.js` | création d'éléments : tout texte passe par des nœuds texte |
 
 ## Règles
@@ -84,6 +84,15 @@ Le poids compte : un fichier léger part vite et reste net une fois recompressé
 ## Mises à jour
 
 La tuile des réglages montre la version, la date des tarifs et la ligne d'installation à copier. Une nouvelle version ajoute une ligne au pied de la synthèse, rien de plus. `pricing.error` est une information, jamais une alerte : les tarifs déjà là continuent de servir.
+
+## Langue
+
+Le code et ses textes restent en français. Quand le réglage `language` vaut `en`, le service traduit les fichiers `.js` et `.html` au moment de les servir (`src/traduire.js`), avec le dictionnaire de `src/anglais.js`. La page se recharge après le choix, dans « Réglages », tuile « Langue » ; `<html lang>` dit la langue à `format.js` (`f.english`), qui écrit alors `$1,415`, `2.3B`, `×11` et `Dec 28`.
+
+- **Un nouveau texte** : écris-le en français, puis ajoute sa version anglaise dans `src/anglais.js`. `test/anglais.test.js` échoue et le nomme s'il en manque une, si une traduction ne sert plus ou si une valeur `{0}` se perd.
+- **Un mot court qui change de sens d'un écran à l'autre** : `EN.fichiers['js/views.js']`, ou `plural>jour` pour ce que reçoit `f.plural`.
+- **Un message du service** : une clé par phrase dans `EN.service`. Le service garde tout en français, y compris dans la base ; seuls les champs de texte de ses réponses sont traduits. Un nom de projet ou de session n'est jamais touché.
+- **Hors de la page** : `tr("français", "anglais")` dans `macos/main.swift`, `Words.Say` dans `windows/Maxxed.cs`, les deux phrases côte à côte dans `install.sh` et `install.ps1`. Les deux apps retiennent la langue pour leurs menus et leurs pannes. `windows/textes.mjs` remplace le Mac par le PC dans les deux langues.
 
 ## Jamais de flèche
 

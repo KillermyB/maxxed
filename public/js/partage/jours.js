@@ -15,7 +15,7 @@ export function grid(n, w, h, by = 1) {
 /** Une ligne sur deux repart en sens inverse : deux jours qui se suivent se touchent toujours. */
 export const place = (i, cols) => { const row = Math.floor(i / cols), at = i % cols; return [row % 2 ? cols - 1 - at : at, row]; };
 
-const WORDS = { heure: ['heure', 'heures'], jour: ['jour', 'jours'], semaine: ['semaine', 'semaines'] };
+const WORDS = f.english ? { heure: ['hour', 'hours'], jour: ['day', 'days'], semaine: ['week', 'weeks'] } : { heure: ['heure', 'heures'], jour: ['jour', 'jours'], semaine: ['semaine', 'semaines'] };
 
 export default {
   id: 'jours', theme: 'rythme', name: 'Jours', pitch: 'Ma régularité, jour après jour', length: 7.5, ready: 4,

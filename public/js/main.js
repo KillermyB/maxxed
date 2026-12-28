@@ -44,7 +44,7 @@ function showApp() {
 }
 
 function firstScan(s) {
-  const pct = f.pct(s.progress ?? 0).replace('< 1', '0');
+  const pct = f.pct(s.progress ?? 0).replace(/<\s?1/, '0');
   full('ascension', () => {
     climb = { ...topo(), value: h('p', { class: 'ascension-valeur' }), bar: h('div', { class: 'cache-visuel', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': 'Première analyse' }) };
     return h('div', { class: 'ascension' }, h('div', { class: 'plaque' }, climb.svg, climb.bar), h('div', { class: 'ascension-texte' }, climb.value, h('div', null, h('h1', null, 'Première lecture des journaux'), h('p', null, `Tout l’historique ${ofAgents(ctx.agents)} est lu sur ce Mac, sans rien envoyer. Compte quelques minutes, les suivantes seront rapides.`))));
@@ -115,7 +115,7 @@ $('onglets').addEventListener('keydown', (e) => {
 new ResizeObserver(slide).observe($('onglets'));
 
 function renderFilters() {
-  const chips = [['source', ctx.sourceLabels[state.source]], ['projet', state.projet], ['modele', ctx.modelLabels[state.modele]]].filter(([k]) => state[k]);
+  const chips = [['source', ctx.sourceLabels[state.source]], ['projet', f.project(state.projet)], ['modele', ctx.modelLabels[state.modele]]].filter(([k]) => state[k]);
   fill($('filtres'), chips.map(([k, label]) => h('button', { type: 'button', class: 'jeton signal filtre', 'data-fk': 'f' + k, 'aria-label': `Retirer le filtre ${label || state[k]}`, title: label || state[k], onclick: () => set({ [k]: '' }) }, h('span', null, label || state[k]), h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: 'M7 7l10 10M17 7L7 17' })))));
 }
 
@@ -149,7 +149,7 @@ async function load({ fresh = false } = {}) {
     for (const m of main.filters.models ?? []) ctx.modelLabels[m.key] = m.label;
     for (const s of main.filters.sources ?? []) ctx.sourceLabels[s.key] = s.label;
     delete $('cadre').dataset.perime;
-    alertError(ctx.status?.error ? (/^[\w-]+ : /.test(ctx.status.error) ? 'Dernière analyse incomplète. ' : '') + ctx.status.error : null, 'Relancer l’analyse', rescan);
+    alertError(ctx.status?.error ? (/^[\w-]+ ?: /.test(ctx.status.error) ? 'Dernière analyse incomplète. ' : '') + ctx.status.error : null, 'Relancer l’analyse', rescan);
     showApp(); renderFilters(); renderVerdict(data, ctx);
     dotCalendar($('points'), { daily: past.daily.map((d) => { const c = d.bySource['claude-cloud']; return c ? { ...d, cost: d.cost - c.cost, tokens: d.tokens - c.tokens } : d; }), range: main.range, onPick: (du, au) => set({ periode: 'dates', du, au }) });
     renderView(fresh); tellSelection();
@@ -158,7 +158,7 @@ async function load({ fresh = false } = {}) {
     if (me !== run) return;
     delete $('vue').dataset.sortie;
     // Les chiffres encore visibles sont ceux de la sélection précédente : ils sont estompés.
-    if (booted) { if (e.offline && !offline) { offline = true; renderStatus(); clearTimeout(timer); timer = setTimeout(poll, 5000); } $('cadre').dataset.perime = ''; alertError(`${e.message} Les chiffres affichés ne correspondent pas à la sélection.`.replace(/([^.!?]) Les/, '$1. Les')); }
+    if (booted) { if (e.offline && !offline) { offline = true; renderStatus(); clearTimeout(timer); timer = setTimeout(poll, 5000); } $('cadre').dataset.perime = ''; alertError(`${e.message} Les chiffres affichés ne correspondent pas à la sélection.`.replace(/([^.!?]) (?=Les chiffres|The figures)/, '$1. ')); }
     else message('erreur', 'Impossible de lire les données', e.message, button('Réessayer', boot, true));
   } finally { clearTimeout(busy); if (me === run) delete $('cadre').dataset.charge; }
 }

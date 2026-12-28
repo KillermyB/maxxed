@@ -7,6 +7,7 @@ import { FABRIQUES, SIZES, videoWay } from './fabrique.js';
 import { facts as gather, fileName } from './faits.js';
 import { copyText, phrases } from './phrases.js';
 import * as api from '../api.js';
+import { english } from '../format.js';
 import { filters, state } from '../state.js';
 
 const KINDS = [['video', 'Vidéo'], ['gif', 'GIF'], ['image', 'Image']], FORMATS = [['large', 'Large'], ['carre', 'Carré'], ['haut', 'Vertical']], FONDS = [['clair', 'Clair'], ['sombre', 'Sombre']];
@@ -14,7 +15,7 @@ const SAVE = { video: 'Enregistrer la vidéo', gif: 'Enregistrer le GIF', image:
 /** Gardé tant que la page est ouverte : masquer les montants une fois suffit. */
 const memory = { design: 'multiple', kind: 'video', format: 'large', amounts: true };
 let turn = -1;
-const number = (v) => v.toLocaleString('fr-FR', { maximumFractionDigits: 1 }), weight = (b) => (b < 1e6 ? `${Math.round(b / 1e3)} ko` : `${number(b / 1e6)} Mo`);
+const number = (v) => v.toLocaleString(english ? 'en-US' : 'fr-FR', { maximumFractionDigits: 1 }), weight = (b) => (b < 1e6 ? `${Math.round(b / 1e3)} ko` : `${number(b / 1e6)} Mo`);
 const icon = (d) => h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d }));
 
 // L'adresse du dernier fichier vit jusqu'au suivant : l'app Mac peut encore attendre qu'on choisisse où l'enregistrer.
