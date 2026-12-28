@@ -71,9 +71,9 @@ Télécharge l'archive `win-x64` de la [dernière version](https://github.com/Ki
 - **Où partent tes tokens.** Par jour, par semaine ou par mois, puis par projet, par modèle et par session.
 - **Le coût du jour, dans la barre des menus du Mac.** Un clic, ou ⌃⌥T, ouvre le résumé. Tu peux y afficher les tokens, ton quota ou l'icône seule à la place, et ouvrir Maxxed avec le Mac. Sur Windows, le même résumé s'ouvre depuis l'icône près de l'horloge, ou avec Ctrl+Alt+T.
 - **Tes quotas de la semaine.** D'après le dernier relevé gardé par l'app Claude et par Codex. Si tu l'actives, Maxxed demande aussi un relevé à Codex ou à Claude Code toutes les 30 minutes ; c'est l'outil qui se connecte, Maxxed ne voit aucun jeton. Celui d'Antigravity se lit sur Mac, si tu l'actives : Maxxed lance alors la commande officielle de Google, sans lire de jeton.
-- **Des alertes avant la fin de tes quotas.** Une notification à 80 % et à 95 % de ta semaine, et une autre, plus tôt, si à ton rythme tu tombes à court avant la remise à zéro. Chacune n'arrive qu'une fois par semaine. Pour les couper : Réglages, puis Quotas.
+- **Des alertes avant la fin de tes quotas.** Une notification à 80 % et à 95 % de ta semaine, et une autre, plus tôt, si à ton rythme tu tombes à court avant la remise à zéro. Chacune n'arrive qu'une fois par semaine. Pour les couper : Réglages > Abonnements, tuile « Quotas ».
 - **Un mode anonyme.** Il masque les noms de tes projets.
-- **En français ou en anglais.** À l'installation, l'app prend la langue de ton ordinateur. Tu peux en changer dans les Réglages, tuile « Langue ».
+- **En français ou en anglais.** À l'installation, l'app prend la langue de ton ordinateur. Tu peux en changer dans Réglages > Général, tuile « Langue ».
 
 <br clear="right">
 
@@ -108,7 +108,7 @@ Un projet Claude tourne sur les serveurs d'Anthropic : Maxxed ne peut pas le lir
 1. Ouvre ton projet, dans l'onglet « Code » de l'app Claude ou sur claude.ai/code. « Projects » est à gauche, parfois rangé dans « More ». [Voir mes projets](https://claude.ai/code/projects/browse).
 2. Clique sur la roue dentée, en haut du projet.
 3. Va dans « Usage » et copie le rapport en entier. Il commence par « Project usage report ».
-4. Dans Maxxed, clique sur « Ajouter tes projets Claude du cloud » dans l'aperçu, ou va dans Réglages > Projets Claude dans le cloud, et colle-le. Un rapport par projet, plusieurs à la suite si tu veux.
+4. Dans Maxxed, clique sur « Ajouter tes projets Claude du cloud » dans l'aperçu, ou va dans Réglages > Données, tuile « Projets Claude dans le cloud », et colle-le. Un rapport par projet, plusieurs à la suite si tu veux.
 
 Dans l'app, un schéma animé montre chaque étape à côté de son texte.
 
@@ -194,7 +194,7 @@ Maxxed n'est lié ni à Anthropic, ni à OpenAI, ni à Google.
 
 **How much do you get out of your AI plan?** There is an [English page](https://maxxed-app.vercel.app/en) with the details.
 
-Maxxed is a small app for Mac and Windows that counts the tokens your coding agents use (Claude Code and Codex, plus eighteen newer ones tested only on made-up logs) and compares what they would cost at public API prices with what you pay for your Claude and ChatGPT subscriptions. A new install follows your system language, French or English. To change it, open Settings, then Language (Réglages, then Langue). On Monday, it sums up your week in an animated image you can share. It also notifies you at 80% and 95% of your weekly quota, and sooner if you're about to run out.
+Maxxed is a small app for Mac and Windows that counts the tokens your coding agents use (Claude Code and Codex, plus eighteen newer ones tested only on made-up logs) and compares what they would cost at public API prices with what you pay for your Claude and ChatGPT subscriptions. A new install follows your system language, French or English. To change it, open Settings, then General (Réglages, then Général). On Monday, it sums up your week in an animated image you can share. It also notifies you at 80% and 95% of your weekly quota, and sooner if you're about to run out.
 
 It reads local logs, never changes them, and keeps your data on your computer, unless you choose to link a Promethee account and turn on its daily note. At launch and then once a day, it fetches two public files from GitHub, the price list and the latest version number. The bug icon at the bottom of the side column sends us a problem or an idea: only when you click Send, with your email if you leave it, the app version and your system version. Amounts are an API equivalent, not a bill, and Claude cloud usage has to be pasted in by hand.
 

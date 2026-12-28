@@ -1,5 +1,6 @@
 /* Les versions de l'app, la plus récente en premier. Pour en ajouter une : un bloc en haut de la liste, puis `node site/build-nouveautes.mjs`.
    titre : ce qui change pour la personne, en quelques mots. points : quatre lignes au plus, **gras** sur le premier mot si besoin.
+   Une petite version (1.18.1) n'a pas son bloc : une ligne « **1.18.1** : … » dans celui de la version précédente.
    visuel (facultatif) : { genre: "capture", nom } prend assets/versions/<nom>-clair.webp et <nom>-sombre.webp ;
    { genre: "compare", nom, avant, apres } prend <nom>-avant.webp et <nom>-apres.webp ; { genre: "dessins", ids } reprend les vidéos de la galerie ;
    « ia » et « maj » sont dessinés dans la page. date : celle de la publication sur GitHub, en temps universel. */
@@ -12,12 +13,14 @@ export const versions = [
       "**Alertes** : une notification à 80 % et à 95 % de ton quota de la semaine, et plus tôt si tu vas tomber à court.",
       "**Windows** : l’app suit l’échelle de chaque écran, et se remet à jour dès que le PC sort de veille.",
       "**Vidéos partagées** : leur vignette est l’image finie, plus une image vide.",
+      "**1.18.1** : les réglages tiennent en quatre rubriques, Général, Abonnements, Données et Mises à jour.",
     ] },
     en: { titre: "Your week in review", points: [
       "**Weekly review**: on Monday, your week as an animated image, ready to share. Three designs take turns: Rank, City and Card.",
       "**Alerts**: a notification at 80% and 95% of your weekly quota, and sooner if you’re about to run out.",
       "**Windows**: the app follows each screen’s scaling, and refreshes as soon as the PC wakes up.",
       "**Shared videos**: their thumbnail is the finished image, no longer a blank one.",
+      "**1.18.1**: settings now fit in four sections, General, Plans, Data and Updates.",
     ] },
   },
   {
