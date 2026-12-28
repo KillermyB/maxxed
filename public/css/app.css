@@ -182,7 +182,7 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
 .filtre { max-width: 220px; min-height: 28px; gap: 4px; padding-right: 5px; }
 .filtre span { overflow: hidden; text-overflow: ellipsis; }
 .filtre svg { width: 14px; height: 14px; flex: none; }
-#partager { margin-left: auto; min-height: 38px; }
+.barre > #partager { margin-left: auto; min-height: 38px; }
 .barre-oeil { opacity: 0; } #anonyme[aria-pressed="true"] { background: var(--signal); color: var(--sur-signal); } #anonyme[aria-pressed="true"] .barre-oeil { opacity: 1; }
 .tuiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 24px; padding-top: 6px; }
 .tuile { display: flex; flex-direction: column; gap: 14px; min-width: 0; scroll-margin: calc(var(--barre, 78px) + 12px); }
@@ -543,7 +543,7 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
   .constats, .constat-un { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .mois-ligne, .ecart { grid-template-columns: minmax(0, 1fr) max-content minmax(46px, max-content); gap: 6px 12px; padding: 9px 0; } .mois-ligne .bande, .ecart .bande { grid-column: 1 / -1; grid-row: 2; }
   .ecart { grid-template-columns: minmax(0, 1fr) max-content; } .ecart small { grid-column: 1 / -1; grid-row: 3; text-align: left; }
-  .cle { flex-wrap: wrap; } .filtres:empty { display: none; } #partager { flex: none; margin-left: 0; padding: 0 14px; } .rapport-fin { flex-wrap: wrap; }
+  .cle { flex-wrap: wrap; } .filtres:empty { display: none; } .barre > #partager { flex: none; margin-left: 0; padding: 0 14px; } .rapport-fin { flex-wrap: wrap; }
   .recherche { flex-direction: column; align-items: stretch; } .champ { min-height: 40px; font-size: 16px; }
   .couverture li { grid-template-columns: auto minmax(0, 1fr); } .couverture li > :nth-child(3) { grid-column: 2; justify-self: start; margin-top: 6px; }
   .ascension-texte { grid-template-columns: 1fr; gap: 12px; }
