@@ -202,6 +202,7 @@ T = { cost, input, cacheRead, cacheWrite, output, reasoning, tokens, calls, sess
   quotaAntigravity: false, // true : la personne accepte que l'app lance « agy usage », qui interroge Google avec sa propre connexion
   quotaChatgpt: false,     // true : même accord pour « codex app-server », qui interroge OpenAI
   quotaClaude: false,      // true : même accord pour « claude --print /usage », qui interroge Anthropic
+  semaineVue: null, // lundi de la dernière semaine dont le bilan s'est présenté, 'AAAA-MM-JJ'
   profile: { name /* 40 caractères au plus, '' possible */, avatar /* 'photo' | 'jeton:0'…'jeton:7' | 'carreaux:…' | 'portrait' | null */, own /* le dernier avatar composé, ou null */,
     stamp /* change avec la photo, null sans photo */, portrait /* portrait animé présent sur ce Mac */ } }
 ```
