@@ -7,6 +7,7 @@
 set -euo pipefail
 
 REPO=KillermyB/maxxed
+ID=ch.killermy.trackmytoken
 MACOS=13.5
 
 TMP= APP= FERMEE=
@@ -41,6 +42,16 @@ quitter() {
   stop "l'app ne se ferme pas. Quitte-la (⌘Q), puis relance cette commande. Rien n'a changé." "the app won't close. Quit it (⌘Q), then run this command again. Nothing changed."
 }
 
+# Le dossier de la copie qui sert : celle qui est ouverte, sinon la dernière ouverte. La mettre à jour évite d'en poser une deuxième ailleurs.
+deja() {
+  local app
+  { ps -axww -o comm= | sed -n 's|^\(/.*/Maxxed\.app\)/Contents/MacOS/Maxxed$|\1|p'; defaults read "$ID" emplacement 2>/dev/null || true; } | while IFS= read -r app; do
+    case $app in */AppTranslocation/*|*/.Trash/*|/Volumes/*) continue ;; esac
+    [ "$(plutil -extract CFBundleIdentifier raw -o - "$app/Contents/Info.plist" 2>/dev/null)" = "$ID" ] && [ -w "${app%/*}" ] || continue
+    echo "${app%/*}"; break
+  done
+}
+
 charger() { curl -fL --proto "$PROTO" --retry 3 --connect-timeout 20 "$@" </dev/null; }
 
 installer() {
@@ -57,6 +68,7 @@ installer() {
   # uname répond x86_64 dans un terminal ouvert avec Rosetta : c'est la puce qui compte.
   [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" = 1 ] && arch=arm64 || arch=x64
 
+  [ -n "$dest" ] || dest=$(deja) || true
   if [ -z "$dest" ]; then
     dest=/Applications
     if [ ! -d /Applications/Maxxed.app ] && [ -d "$HOME/Applications/Maxxed.app" ] || [ ! -w /Applications ]; then dest=$HOME/Applications; fi
@@ -81,6 +93,7 @@ installer() {
     ancienne=$(plutil -extract CFBundleShortVersionString raw -o - "$APP/Contents/Info.plist" 2>/dev/null) || ancienne=
     if [ "${MAXXED_FORCER:-non}" != oui ] && [ "$ancienne" = "$version" ] && codesign --verify --deep --strict "$APP" 2>/dev/null; then
       dit "Maxxed $version est déjà à jour." "Maxxed $version is already up to date."
+      autres
       ouvrir
       return
     fi
@@ -105,7 +118,17 @@ installer() {
 
   if [ -z "$ancienne" ] || [ "$ancienne" = "$version" ]; then dit "Maxxed $version est installé dans $dest." "Maxxed $version is installed in $dest."
   else dit "Maxxed est passé de $ancienne à $version." "Maxxed went from $ancienne to $version."; fi
+  autres
   ouvrir
+}
+
+# Une deuxième copie resterait à une vieille version, et Spotlight pourrait l'ouvrir. Le bouton de l'app n'en parle pas.
+autres() {
+  local a
+  [ -z "${MAXXED_APP:-}" ] || return 0
+  for a in /Applications/Maxxed.app "$HOME/Applications/Maxxed.app"; do
+    [ ! -d "$a" ] || [ "$a" -ef "$APP" ] || dit "Une autre copie de Maxxed est restée dans ${a%/*}. Tu peux la mettre à la corbeille." "Another copy of Maxxed is still in ${a%/*}. You can move it to the Trash."
+  done
 }
 
 ouvrir() { [ "${MAXXED_OUVRIR:-oui}" = non ] || open "$APP" </dev/null || dit "Ouvre Maxxed depuis $APP" "Open Maxxed from $APP"; }
