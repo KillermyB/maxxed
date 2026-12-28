@@ -2,7 +2,7 @@
 import * as f from '../format.js';
 import { cells } from '../charts.js';
 import { sourceClass } from '../sources.js';
-import { clamp, inout, out, seg, spring, PIC } from './toile.js';
+import { PIC, bell, clamp, inout, out, seg, spring } from './toile.js';
 
 const TURN = 2 * Math.PI, sum = (list) => list.reduce((n, x) => n + x.cost, 0);
 /** Ce que l'horloge raconte : l'heure de pointe, et la part de la nuit, de 22 h à 6 h. */
@@ -33,8 +33,8 @@ export default {
     const paint = (color, list) => { const { g } = s; if (!list.length) return; g.fillStyle = color; g.strokeStyle = color; g.lineWidth = Math.min(4, pitch * 0.14); g.lineJoin = 'round'; g.beginPath(); for (const [hr, n] of list) ring(hr, n, 0.97); g.fill(); g.stroke(); };
     s.layer('cadran', () => paint(C.eteint, F.clock.flatMap((c) => Array.from({ length: L.rows }, (_, n) => [c.hour, n]))));
 
-    const from = 0.05, turn = 1.75, hand = inout(seg(t, from, from + turn)) * 24, passed = (hr) => { let a = 0, z = 1; for (let i = 0; i < 18; i++) { const m = (a + z) / 2; if (inout(m) * 24 < hr) a = m; else z = m; } return from + turn * z; };
-    const born = (F.born ??= F.clock.map((c) => passed(c.hour + 0.5))), again = (hr) => Math.sin(Math.PI * seg(t, 2.7 + hr * 0.03, 3.15 + hr * 0.03));
+    const from = 0.05, turn = 1.75, hand = inout(seg(t, from, from + turn)) * 24, hand2 = inout(seg(t, 4.3, 5.9)) * 24, passed = (hr) => { let a = 0, z = 1; for (let i = 0; i < 18; i++) { const m = (a + z) / 2; if (inout(m) * 24 < hr) a = m; else z = m; } return from + turn * z; };
+    const born = (F.born ??= F.clock.map((c) => passed(c.hour + 0.5))), again = (hr) => Math.sin(Math.PI * seg(t, 2.7 + hr * 0.03, 3.15 + hr * 0.03)) + bell(t, 4.3 + ((born[Math.floor(hr)] - from) / turn) * 1.6, 4.75 + ((born[Math.floor(hr)] - from) / turn) * 1.6);
     const by = {}; let tip = 0;
     for (const c of F.clock) {
       if (!(c.cost > 0)) continue;
@@ -46,7 +46,8 @@ export default {
     // La touche citron : l'heure de pointe touche le plafond.
     const q = t - born[P.best.hour] - 0.35;
     if (q > 0 && tip) { const k = spring(q), r = L.R + pitch * 0.12 + 50 * (1 - k) ** 2, mid = angle(P.best.hour + 0.5), half = slot / 2 - air / 2 / r; g.strokeStyle = PIC; g.lineWidth = Math.max(6, pitch * 0.34); g.lineCap = 'butt'; g.globalAlpha = clamp(q / 0.1); g.beginPath(); g.arc(L.cx, L.cy, r, mid - half, mid + half); g.stroke(); g.globalAlpha = 1; }
-    if (hand > 0 && hand < 24) { const a = angle(hand); g.strokeStyle = C.encre; g.lineWidth = wide ? 4 : 6; g.lineCap = 'round'; g.globalAlpha = Math.min(1, hand * 2, (24 - hand) * 2); g.beginPath(); g.moveTo(L.cx, L.cy); g.lineTo(L.cx + (L.R + pitch * 0.5) * Math.cos(a), L.cy + (L.R + pitch * 0.5) * Math.sin(a)); g.stroke(); g.globalAlpha = 1; }
+    // L'aiguille fait un tour ; plus tard elle en refait un, et les heures se lèvent à son passage.
+    for (const hr of [hand, hand2]) if (hr > 0 && hr < 24) { const hand = hr, a = angle(hand); g.strokeStyle = C.encre; g.lineWidth = wide ? 4 : 6; g.lineCap = 'round'; g.globalAlpha = Math.min(1, hand * 2, (24 - hand) * 2); g.beginPath(); g.moveTo(L.cx, L.cy); g.lineTo(L.cx + (L.R + pitch * 0.5) * Math.cos(a), L.cy + (L.R + pitch * 0.5) * Math.sin(a)); g.stroke(); g.globalAlpha = 1; }
     for (const [hr, dx, dy, align] of [[0, 0, -1, 'center'], [6, 1, 0, 'left'], [12, 0, 1, 'center'], [18, -1, 0, 'right']]) { const r = L.R + L.tag * (dx ? 0.9 : dy < 0 ? 0.8 : 1.5); s.text(f.hour(hr), L.cx + dx * r, L.cy + dy * r + (dx ? L.tag * 0.35 : 0), { size: L.tag, mono: true, color: C.sourd, align, alpha: out(seg(t, 0.1, 0.5)) }); }
 
     const hero = f.hour(P.best.hour).replace(' ', '\u00a0'), o = { size: L.size, weight: 600, tight: -0.055 }, y1 = L.base + L.cap * 1.35;

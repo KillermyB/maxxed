@@ -14,7 +14,7 @@ const word = take("<svg", "</svg>", home.indexOf('<h1 class="logo">')).replaceAl
 const myrak = take('<a class="myrak"', "</a>");
 const early = take("<script>\n(function(){var h=document.documentElement", "</script>");
 
-const SITE = "https://maxxed-app.vercel.app", REPO = "https://github.com/KillermyB/maxxed";
+const SITE = "https://maxxed.ch", REPO = "https://github.com/KillermyB/maxxed";
 const PATH = { fr: "/nouveautes", en: "/whats-new" };
 const T = {
   fr: {

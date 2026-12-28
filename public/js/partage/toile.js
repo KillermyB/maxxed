@@ -5,7 +5,7 @@ import { CARREAUX, PEAK } from '../logo.js';
 import { zones } from './habillage.js';
 
 export const TAILLES = { large: [1280, 720], carre: [1080, 1080], haut: [1080, 1920] };
-export const PIC = '#d0ff41', SUR_PIC = '#171714', LIEN = 'maxxed-app.vercel.app';
+export const PIC = '#d0ff41', SUR_PIC = '#171714', LIEN = 'maxxed.ch';
 export const NUIT = { fond: '#0a0a0a', encre: '#f2f0e9', sourd: '#9b9b99', eteint: '#1a1a1a', puce: '#1c1c1c', barre: '#525252' };
 export const JOUR = { fond: '#ffffff', encre: '#171714', sourd: '#6e6d66', eteint: '#f0f0ed', puce: '#f2f2f0', barre: '#c9c7bf' };
 
@@ -17,6 +17,10 @@ export const out = (x) => 1 - (1 - x) ** 4;
 export const inout = (x) => (x < 0.5 ? 8 * x ** 4 : 1 - (-2 * x + 2) ** 4 / 2);
 /** Le ressort de climb() : les mêmes rebonds que dans l'app. */
 export const spring = (s) => (s <= 0 ? 0 : s > 0.9 ? 1 : 1 - Math.exp(-7.5 * s) * (Math.cos(9 * s) + (7.5 / 9) * Math.sin(9 * s)));
+/** Une cloche : 0, 1, puis 0, entre a et z. */
+export const bell = (t, a, z) => Math.sin(Math.PI * seg(t, a, z));
+/** Une lueur qui passe à l'instant at : elle s'allume d'un coup et s'éteint doucement. */
+export const flash = (t, at) => { const x = t - at; return x <= 0 || x >= 0.9 ? 0 : Math.min(1, x / 0.05) * (1 - x / 0.9) ** 3; };
 /** Hasard qui ne change jamais pour un même rang. */
 export const chance = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
@@ -152,11 +156,9 @@ export function toile({ format, light, ink, avatar, name, palette, place = false
       }
       return ww;
     },
-    /** L'adresse à droite du rapport de Promethee, dans le carré : sur deux lignes, pour rester lisible une fois l'image réduite. */
-    link(o) { const at = LIEN.indexOf('.'); s.text(LIEN.slice(0, at), w - mx, line - o.size * 0.2, { ...o, align: 'right' }); s.text(LIEN.slice(at), w - mx, line + o.size * 0.95, { ...o, align: 'right' }); },
     /** Haut : qui, et quelle période. Pour Promethee, tout se lit à droite du bandeau. */
     head(period, t, { side: where = 'right', from = 0, edge = w - mx } = {}) {
-      const side = wide ? 64 : 88, y = place ? { large: 54, carre: 86, haut: 142 }[format] - side / 2 : my, x0 = place ? lead : mx, size = wide ? 24 : 32, k = out(seg(t, 0, 0.4));
+      const side = wide ? (place ? 64 : 52) : 88, y = place ? { large: 54, carre: 86, haut: 142 }[format] - side / 2 : my, x0 = place ? lead : mx, size = wide ? 24 : 32, k = out(seg(t, 0, 0.4));
       if (avatar) {
         const blink = [1.35, 1.6, 4.4].reduce((n, at) => Math.min(n, Math.abs(t - at) < 0.09 ? Math.abs(t - at) / 0.09 : 1), 1);
         g.save(); g.translate(x0 + side / 2, y + side / 2); g.scale(mix(0.7, 1, spring(t + 0.1)), mix(0.7, 1, spring(t + 0.1)));
@@ -168,12 +170,14 @@ export function toile({ format, light, ink, avatar, name, palette, place = false
       if (name) x += s.text(name, x, base, { size: size * 1.08, weight: 600, tight: -0.02, max: Math.min(w * 0.4, left ? edge - x - size * 0.6 - s.width(period, { size }) : w), alpha: k }) + size * 0.6;
       s.text(period, left ? x : w - mx, base, { size, color: C.sourd, align: left ? 'left' : 'right', max: left ? edge - x : w * 0.42, alpha: out(seg(t, from, from + 0.4)) });
     },
+    /** Le salut : juste avant la fin, le bout du d s'étire une dernière fois. */
+    bye: (t) => (s.end ? bell(t, s.end - 1.45, s.end - 0.75) : 0),
     /** Bas : la signature. */
     foot(t, pull = 0) {
+      pull += s.bye(t);
       // Pour Promethee, elle se range de part et d'autre du rapport, sur sa ligne ; en vertical il prend toute la largeur, elle passe au-dessus.
-      const beside = place && format !== 'haut', high = wide ? 30 : beside ? 36 : 42, size = wide ? 18 : 25, base = beside ? line + high * 0.42 : hh - my - (place ? 12 : 0);
+      const beside = place && format !== 'haut', high = wide ? 30 : beside ? 36 : 42, size = wide ? 22 : 30, base = beside ? line + high * 0.42 : hh - my - (place ? 12 : 0);
       s.token(mx, base - high * 0.84, high * 0.84, t); s.word(mx + high * 1.12, base, high, t, { pull });
-      if (beside && !wide) return s.link({ size: 24, mono: true, color: C.sourd, alpha: out(seg(t, 0.1, 0.5)) });
       s.text(LIEN, w - mx, beside ? line + size * 0.35 : base - 1, { size, mono: true, color: C.sourd, align: 'right', alpha: out(seg(t, 0.1, 0.5)) });
     },
     legend(items, x, y, t, { size = 22, align = 'left', gap = 1.3, max = w, font } = {}) {

@@ -237,9 +237,9 @@ export default {
       if (all) for (let i = 0; i < (wide ? 230 : 300); i++) { const x = chance(i + 40) * w, y = chance(i + 170) * L.limb; if (y > rim(L, x - w / 2) - 14) continue; g.fillStyle = ivoire((0.2 + 0.8 * chance(i + 900) ** 4) * (0.8 + 0.2 * Math.sin(t * 1.5 + i * 2.1)) * (0.4 + 0.6 * smooth(0, L.u * 0.8, rim(L, x - w / 2) - y))); const r = (0.5 + chance(i + 500) ** 5 * 0.95) * (wide ? 1 : 1.4); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
       g.globalCompositeOperation = 'lighter'; const unit = L.u * 0.062 * Math.min(1.5, Math.sqrt(900 / Math.max(200, P.length)) * 1.04);
       P.forEach((b, i) => {
-        // Les villes s'allument depuis l'aube, vers nous.
+        // Les villes s'allument depuis l'aube, vers nous ; plus tard, une onde les traverse dans le même sens.
         const k = spring(t - 0.35 - 1.9 * (i / P.length) ** 0.85); if (k <= 0) return;
-        const beat = 1 + 0.16 * Math.sin(t * (1.4 + chance(i)) + i * 2.4), r = unit * b.size * k; g.globalAlpha = clamp(dim * mix(0.72, 1, b.z) * beat); g.drawImage(lamp(s.ink[b.cls] ?? DA.encre), b.x - r, b.y - r, 2 * r, 2 * r);
+        const wave = Math.max(0, 1 - Math.abs(i / P.length - (seg(t, 4.6, 6.4) * 1.5 - 0.25)) / 0.22), beat = 1 + 0.16 * Math.sin(t * (1.4 + chance(i)) + i * 2.4) + 0.5 * wave * wave, r = unit * b.size * k; g.globalAlpha = clamp(dim * mix(0.72, 1, b.z) * beat); g.drawImage(lamp(s.ink[b.cls] ?? DA.encre), b.x - r, b.y - r, 2 * r, 2 * r);
       });
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
       // L'aube, au milieu de l'horizon.

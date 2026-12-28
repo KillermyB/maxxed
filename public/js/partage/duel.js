@@ -36,17 +36,19 @@ export default {
 
     // Chaque ligne part à égalité, puis bascule. Un jour sans l'un ni l'autre ne compte pas.
     const gap = wide ? 8 : 10, left = [], right = [], off = [], seam = [];
+    // Une dernière fois, chacun tire sur la corde ; le score tremble et tient.
+    const tug = (u) => { const q = t - 4.6 - 0.12 * u; return q > 0 && q < 1.7 ? 0.05 * Math.sin(q * 9) * Math.exp(-1.5 * q) * (1 - q / 1.7) : 0; };
     D.rows.forEach((d, i) => {
       const y = top + step * i, born = 0.35 + (1.5 * i) / n, all = d.a + d.b, wide2 = room * out(seg(t, born - 0.3, born + 0.05));
       if (!(all > 0)) { off.push([mid - wide2 / 2, y, wide2, bar]); return; }
-      const swing = Math.sin(Math.PI * 2 * seg(t, 2.6 + (0.5 * i) / n, 3.3 + (0.5 * i) / n)) * 0.018, x = s.mx + room * clamp(mix(0.5, d.a / all, spring(t - born)) + swing), a = mid - wide2 / 2, z = mid + wide2 / 2;
+      const swing = Math.sin(Math.PI * 2 * seg(t, 2.6 + (0.5 * i) / n, 3.3 + (0.5 * i) / n)) * 0.018, x = s.mx + room * clamp(mix(0.5, d.a / all, spring(t - born)) + swing + tug(i / n)), a = mid - wide2 / 2, z = mid + wide2 / 2;
       if (x - gap / 2 > a) left.push([a, y, Math.min(z, x - gap / 2) - a, bar]); if (z > x + gap / 2) right.push([Math.max(a, x + gap / 2), y, z - Math.max(a, x + gap / 2), bar]);
       seam.push(x);
     });
     s.cells(C.eteint, off, r); s.cells(s.ink[D.a.cls], left, r); s.cells(s.ink[D.b.cls], right, r);
     // Le score final, tracé en travers de toutes les lignes.
     const q = t - 2.3;
-    if (q > 0) { const x = s.mx + (room * D.part) / 100, k = out(seg(q, 0, 0.5)), wideLine = wide ? 5 : 7; s.box(x - wideLine * 1.5, top - 12, wideLine * 3, (step * n - (step - bar) + 24) * k, 0, C.fond); s.box(x - wideLine / 2, top - 12, wideLine, (step * n - (step - bar) + 24) * k, wideLine / 2, C.encre); }
+    if (q > 0) { const x = s.mx + room * (D.part / 100 + tug(0.5)), k = out(seg(q, 0, 0.5)), wideLine = wide ? 5 : 7; s.box(x - wideLine * 1.5, top - 12, wideLine * 3, (step * n - (step - bar) + 24) * k, 0, C.fond); s.box(x - wideLine / 2, top - 12, wideLine, (step * n - (step - bar) + 24) * k, wideLine / 2, C.encre); }
     const under = L.y + L.high + L.small * 1.9, note = { size: L.small, color: C.sourd };
     const dates = F.oneDay ? [f.hour(D.first), f.hour(D.last)] : [f.dayShort(F.from), f.dayShort(F.to)], said = D.rest.length ? `${f.list(D.rest.map((x) => x.name))} à part : ${F.money(D.rest.reduce((m, x) => m + x.cost, 0))}` : F.filtered ? 'sélection filtrée' : '';
     s.text(n > 1 ? `de haut en bas, ${F.oneDay ? `de ${dates[0]} à ${dates[1]}` : `${dates[0]} au ${dates[1]}`}` : dates[0], s.mx, under, { ...note, mono: true, size: L.small * 0.92, alpha: out(seg(t, 0.5, 0.9)) });

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://maxxed-app.vercel.app/sitemap.xml
+Sitemap: https://maxxed.ch/sitemap.xml

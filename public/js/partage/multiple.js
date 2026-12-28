@@ -1,6 +1,6 @@
 // Le multiple : un carré vaut le prix des abonnements. La caméra part du premier, le seul payé, et recule pour montrer tous les autres.
 import * as f from '../format.js';
-import { clamp, inout, mix, out, seg, spring, PIC } from './toile.js';
+import { PIC, clamp, flash, inout, mix, out, seg, spring } from './toile.js';
 
 /** Colonnes et rangées pour n cellules, au format allongé de l'égaliseur. */
 export function grid(n, w, h) {
@@ -38,7 +38,7 @@ export default {
     if (S.note && !wide) { const room = format === 'haut' ? 52 : 40; R.y += room; R.h -= room; }
     const G = (S[format] ??= grid(S.n, R.w, R.h)), cw = R.w / G.c, ch = R.h / G.r, gap = Math.min(cw * 0.1, ch * 0.2, 12), r = Math.min(14, ch * 0.2, cw * 0.2);
     const zoom = Math.exp(mix(Math.log(Math.max(1, Math.min(R.w / cw, R.h / ch))), 0, inout(seg(t, 0.06, 0.8)))), from = seg(t, 1.9, 3.1) * 1.25;
-    const lists = {}, off = []; let tip = null;
+    const lists = {}, off = [], glows = []; let tip = null;
     for (let k = 0; k < G.c * G.r; k++) {
       const c = Math.floor(k / G.r), row = k % G.r, x = c * cw, y = -(row + 1) * ch;
       const on = k < S.n && (S.kind !== 'part' || k < S.shares.at(-1)?.z), q = k === 0 ? 1 : spring(t - 0.14 - 0.5 * (k / S.n) ** 0.7);
@@ -50,12 +50,15 @@ export default {
       if (!on) { off.push(cell); continue; }
       const color = S.kind === 'x' && k === 0 ? C.encre : s.ink[S.shares.find((p) => k >= p.a && k < p.z)?.cls] ?? C.encre;
       (lists[color] ??= []).push(cell);
+      // Plus tard, une lueur saute de case en case, dans l'ordre : on les compte.
+      const glow = flash(t, 4.2 + 1.15 * (k / S.n)); if (glow > 0.02) glows.push([cell, glow]);
       if (k === S.n - 1) tip = cell;
     }
     g.save(); g.beginPath(); g.rect(R.x - 4, wide ? 0 : R.y - 30, w - R.x + 4, R.y + R.h + 4 - (wide ? 0 : R.y - 30)); g.clip();
     g.translate(R.x, R.y + R.h); g.scale(zoom, zoom);
     g.globalAlpha = out(seg(t, 0.3, 0.8)); s.cells(C.eteint, off, r); g.globalAlpha = 1;
     for (const [color, list] of Object.entries(lists)) s.cells(color, list, r);
+    for (const [cell, glow] of glows) { g.globalAlpha = 0.7 * glow; s.cells('#ffffff', [cell], r); } g.globalAlpha = 1;
     // La touche citron : une crête posée sur le dernier carré.
     if (tip && S.kind === 'x' && S.n > 1) { const q = t - 0.95, high = Math.max(4, Math.min(12, ch * 0.16)); if (q > 0) { g.globalAlpha = clamp(q / 0.1); s.box(tip[0], tip[1] - gap * 0.7 - high - 70 * (1 - spring(q)) ** 2, tip[2], high, high * 0.4, PIC); g.globalAlpha = 1; } }
     g.restore();
