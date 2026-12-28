@@ -1,4 +1,4 @@
-// Un palier débloqué : son aura en grand, le chiffre au cœur. Un dessin par famille ; il ne vient qu'avec l'onglet Records.
+// Un palier débloqué : son aura en grand, le chiffre au cœur. Un dessin par famille ; il ne vient qu'avec la rubrique Records.
 import * as f from '../format.js';
 import { aura, HEART, partAt, PITCH, zoom } from '../aura.js';
 import { AURAS, deed, FAMILIES, figure } from '../paliers.js';

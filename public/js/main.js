@@ -1,7 +1,7 @@
-import { h, fill, link, $, brief, hideTip, watched } from './dom.js';
+import { h, fill, link, $, brief, hideTip, telling, watched } from './dom.js';
 import * as f from './format.js';
 import * as api from './api.js';
-import { state, set, onChange, readUrl, range, filters, hasFilter, periodName, VIEWS, PERIODS } from './state.js';
+import { HOME, state, set, onChange, readUrl, range, filters, hasFilter, periodName, VIEWS, PERIODS } from './state.js';
 import { dotCalendar, restart } from './charts.js';
 import * as anon from './anon.js';
 import { renderAnalysis } from './analyse.js';
@@ -23,13 +23,13 @@ import { followPromethee, footLine, linked, wanted } from './liaison.js';
 import { withLogo } from './flamme.js';
 import { dayData, renderPromethee, restartPromethee } from './promethee.js';
 import { topo } from './topo.js';
-import { renderOverview, renderSessions, renderCoverage, renderSettings, renderVerdict, showSetting, covered, coverageCounts, quotaTile, tile } from './views.js';
+import { renderOverview, renderSessions, renderCoverage, renderSettings, renderVerdict, settingsGroup, settingsGroups, openGroup, showSetting, covered, coverageCounts, quotaTile, tile } from './views.js';
 import { adviceTile } from './conseil.js';
 import { history, renderRecords, restartRecords, unread } from './records.js';
 
 if (navigator.userAgent.includes('MaxxedApp')) document.documentElement.dataset.app = '';
 
-const ctx = { settings: null, pricing: null, coverage: null, status: null, updates: null, agents: [], firstEvent: null, limits: [], conseil: null, modelLabels: {}, sourceLabels: {}, rescan, goto, welcome, share, onSettings, onImported, onInvite: () => renderTabs(), sources: () => Object.keys(ctx.sourceLabels), onUpdates: (u) => { ctx.updates = u; renderFoot(); }, projects: () => data?.main.filters.projects.map((p) => p.key) ?? [], onGroups: () => load({ fresh: true }) };
+const ctx = { settings: null, pricing: null, coverage: null, status: null, updates: null, agents: [], firstEvent: null, limits: [], conseil: null, modelLabels: {}, sourceLabels: {}, rescan, goto, welcome, share, onSettings, onImported, onInvite: () => renderTabs(), onGroup: () => renderRubrics(), sources: () => Object.keys(ctx.sourceLabels), onUpdates: (u) => { ctx.updates = u; renderFoot(); }, projects: () => data?.main.filters.projects.map((p) => p.key) ?? [], onGroups: () => load({ fresh: true }) };
 const HISTORY_DAYS = 7 * 52;
 let loading = null, run = 0, sessionsView = null, shownView = null, booted = false, welcoming = false, data = null, anchored = null, counting = true, said = null;
 
@@ -89,7 +89,7 @@ function renderPeriod() {
 }
 
 /** L'onglet Promethee n'a pas de place chez qui a répondu « Ne plus proposer ». */
-const tabs = () => VIEWS.filter(([k]) => k !== 'promethee' || state.vue === k || wanted(ctx));
+const tabs = () => VIEWS.filter(([k]) => !HOME[k] && (k !== 'promethee' || state.vue === k || wanted(ctx))), home = () => HOME[state.vue] ?? state.vue;
 function renderTabs() {
   const host = $('onglets'), list = tabs();
   if (host.children.length !== list.length) {
@@ -97,17 +97,43 @@ function renderTabs() {
     fill(host, list.map(([k, label]) => h('button', { type: 'button', role: 'tab', 'data-k': k, id: 'onglet-' + k, 'aria-controls': 'vue', onclick: () => goto(k) }, k === 'promethee' ? h('span', { class: 'avec-logo' }, withLogo(label)) : label)));
     if (held) $('onglet-' + held)?.focus({ preventScroll: true });
   }
-  for (const b of host.children) { const on = b.dataset.k === state.vue; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
+  for (const b of host.children) { const on = b.dataset.k === home(); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
+  renderRubrics();
   tellRecords();
   slide();
-  $('vue').setAttribute('aria-labelledby', 'onglet-' + state.vue);
 }
-/** Un palier atteint depuis la dernière visite : un point citron sur l'onglet, jusqu'à ce qu'il soit vu. */
+/** Les rubriques d'un onglet : [clé, nom, ce que dit la bulle, ce que fait un clic]. */
+function rubrics() {
+  if (home() === 'analyse') return [['analyse', 'Tendances', null, () => goto('analyse')], ['records', 'Records', null, () => goto('records')]];
+  if (home() === 'reglages') return settingsGroups().map(([k, label, tell]) => [k, label, tell, () => { openGroup(k); goto('reglages'); }]).toSpliced(3, 0, ['couverture', 'Sources', null, () => goto('couverture')]);
+  return [];
+}
+const rubric = () => (state.vue === 'reglages' ? settingsGroup() : state.vue);
+function renderRubrics() {
+  const host = $('rubriques'), list = rubrics(), of = list.length ? home() : '', on = rubric();
+  if (host.dataset.de !== of) {
+    host.dataset.de = of; host.setAttribute('aria-label', of === 'reglages' ? 'Réglages' : 'Analyse');
+    fill(host, list.map(([k, label, tell, open]) => h('button', { type: 'button', role: 'tab', id: 'rubrique-' + k, 'data-k': k, 'aria-controls': 'vue', onclick: () => { hideTip(); if (k !== rubric()) open(); }, ...(tell && telling(() => [h('span', null, tell())], true)) }, label)));
+  }
+  for (const b of host.children) { const is = b.dataset.k === on; b.setAttribute('aria-selected', String(is)); b.tabIndex = is ? 0 : -1; }
+  showRubric();
+  $('vue').setAttribute('aria-labelledby', of ? 'rubrique-' + on : 'onglet-' + state.vue);
+}
+/** Sur un petit écran, la rangée défile : la rubrique choisie reste visible. */
+function showRubric() { const host = $('rubriques'), on = host.querySelector('[aria-selected="true"]'); if (on && host.scrollWidth > host.clientWidth) host.scrollTo({ left: on.offsetLeft - (host.clientWidth - on.offsetWidth) / 2 }); }
+new ResizeObserver(showRubric).observe($('rubriques'));
+$('rubriques').addEventListener('keydown', (e) => {
+  const list = [...$('rubriques').children], n = list.length, i = list.findIndex((b) => b.dataset.k === rubric()), to = { ArrowLeft: (i - 1 + n) % n, ArrowRight: (i + 1) % n, Home: 0, End: n - 1 }[e.key];
+  if (to === undefined) return;
+  e.preventDefault(); list[to].click(); list[to].focus();
+});
+/** Un palier atteint depuis la dernière visite : un point citron sur l'onglet Analyse et sa rubrique Records, jusqu'à ce qu'il soit vu. */
 function tellRecords() {
-  const tab = $('onglet-records'), n = state.vue === 'records' ? 0 : unread();
-  if (!tab) return;
-  tab.toggleAttribute('data-neuf', n > 0);
-  if (n) tab.setAttribute('aria-label', `Records, ${f.plural(n, 'nouveau palier', 'nouveaux paliers')}`); else tab.removeAttribute('aria-label');
+  const n = state.vue === 'records' ? 0 : unread(), more = n > 0 && f.plural(n, 'nouveau palier', 'nouveaux paliers');
+  for (const [el, label] of [[$('onglet-analyse'), `Analyse, ${more}`], [$('rubrique-records'), `Records, ${more}`]]) {
+    el?.toggleAttribute('data-neuf', n > 0);
+    if (n) el?.setAttribute('aria-label', label); else el?.removeAttribute('aria-label');
+  }
 }
 /** Les onglets ont chacun leur largeur : le curseur prend celle de l'onglet choisi. */
 function slide() {
@@ -118,7 +144,7 @@ function slide() {
   if (host.scrollWidth > host.clientWidth) host.scrollTo({ left: on.offsetLeft - (host.clientWidth - on.offsetWidth) / 2 });
 }
 $('onglets').addEventListener('keydown', (e) => {
-  const list = tabs(), i = list.findIndex(([k]) => k === state.vue), n = { ArrowLeft: (i - 1 + list.length) % list.length, ArrowRight: (i + 1) % list.length, Home: 0, End: list.length - 1 }[e.key];
+  const list = tabs(), i = list.findIndex(([k]) => k === home()), n = { ArrowLeft: (i - 1 + list.length) % list.length, ArrowRight: (i + 1) % list.length, Home: 0, End: list.length - 1 }[e.key];
   if (n === undefined) return;
   e.preventDefault();
   goto(list[n][0]); $('onglet-' + list[n][0]).focus();

@@ -28,7 +28,9 @@ div.palier b { color: var(--sourdine); } .palier[data-loin] .palier-coeur { opac
 .records[data-entree] .palier[data-neuf] .couronne { animation-name: eclat; animation-duration: 900ms; }
 @keyframes couronne { from { opacity: 0; transform: scale(.55) rotate(-24deg); } }
 @keyframes eclat { from { opacity: 0; transform: scale(.3) rotate(-80deg); } 55% { opacity: 1; transform: scale(1.1) rotate(6deg); } }
+/* Le point citron, sur l'onglet Analyse puis sur la rubrique Records */
 .onglets > button[data-neuf]::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 -2px 1px 6px; border-radius: 50%; background: var(--pic); box-shadow: 0 0 0 1px var(--lisere); }
+.rubriques > button[data-neuf]::before { content: ""; position: absolute; top: calc(50% - 3px); right: -13px; width: 6px; height: 6px; border-radius: 50%; background: var(--pic); box-shadow: 0 0 0 1px var(--lisere); }
 @media (hover: hover) and (pointer: fine) { button.palier:hover .couronne { transform: scale(calc(1 + var(--r) * .014)) rotate(calc(4deg + var(--r) * 3deg)); } }
 /* Moins de place : le nom de la famille passe au-dessus de ses paliers, puis ils se rangent par quatre. */
 @container (max-width: 700px) {
@@ -39,9 +41,6 @@ div.palier b { color: var(--sourdine); } .palier[data-loin] .palier-coeur { opac
   .paliers-noms { display: none; }
   .paliers-rang ul { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 6px; }
 }
-/* Sept onglets et « Partager » tiennent sur une ligne dans une fenêtre moyenne. */
-@media (min-width: 721px) and (max-width: 1340px) { .onglets > button { padding: 0 9px; } }
-@media (min-width: 1081px) and (max-width: 1130px) { .onglets > button { padding: 0 6px; } }
 @media (max-width: 720px) {
   .record strong { font-size: 56px; }
 }

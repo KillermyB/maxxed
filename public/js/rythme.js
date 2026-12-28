@@ -1,4 +1,4 @@
-// La régularité : quels jours ont compté, lesquels se suivent, lequel est le plus fort. L'onglet Records et le dessin « Jours » lisent les mêmes chiffres ici.
+// La régularité : quels jours ont compté, lesquels se suivent, lequel est le plus fort. La rubrique Records et le dessin « Jours » lisent les mêmes chiffres ici.
 import { parseDay } from './format.js';
 
 export const CLOUD = 'claude-cloud';

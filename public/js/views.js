@@ -274,15 +274,19 @@ export function renderCoverage(host, cov, ctx, main) {
 }
 
 /* Réglages */
-const SHORT = { cloud: 'Projets du cloud', regrouper: 'Regrouper' };
-/** Quatre rubriques, et les tuiles de chacune dans l'ordre de la page. */
+const NAMES = { profil: 'Profil', apparence: 'Apparence', langue: 'Langue', mac: 'Sur ce Mac', abonnements: 'Abonnements', quotas: 'Quotas', devise: 'Devise', tarifs: 'Tarifs', cloud: 'Projets du cloud', regrouper: 'Regrouper', import: 'Import', promethee: 'Promethee', analyse: 'Analyse' };
+/** Les rubriques, et les tuiles de chacune dans l'ordre de la page. Leur rangée est dessinée par main.js, avec « Sources », qui est une vue à part. */
 const GROUPS = [
   ['general', 'Général', ['profil', 'apparence', 'langue', 'mac']],
   ['forfaits', 'Abonnements', ['abonnements', 'quotas', 'devise', 'tarifs']],
   ['donnees', 'Données', ['cloud', 'regrouper', 'import', 'promethee', 'analyse']],
   ['versions', 'Mises à jour', ['maj']],
 ];
-let group = GROUPS[0][0], pickGroup = null;
+let group = GROUPS[0][0], pickGroup = null, shownTiles = null;
+export const settingsGroups = () => GROUPS.map(([key, label, ids]) => [key, label, ids.length > 1 && (() => ids.filter((id) => (shownTiles ? shownTiles.has(id) : id !== 'mac' || inApp)).map((id) => NAMES[id]).join(', '))]);
+export const settingsGroup = () => group;
+/** Choisie depuis « Sources », la rubrique attend que les réglages s'affichent. */
+export function openGroup(key) { if (pickGroup && $('rubrique')) pickGroup(key, true); else group = key; }
 /** Une tuile demandée depuis un autre endroit de l'app : sa rubrique s'ouvre. */
 export const showSetting = (id) => { const g = GROUPS.find(([, , ids]) => ids.includes(id)); if (g) pickGroup?.(g[0]); };
 export function renderSettings(host, ctx) {
@@ -305,24 +309,17 @@ export function renderSettings(host, ctx) {
     tileId('analyse', tile('large', 'Analyse', 'Journaux de ce Mac', ctx.status?.lastScan ? `dernière : ${f.stamp(ctx.status.lastScan)}` : null, h('div', { class: 'analyse' }, h('p', null, `Relit les journaux ${ofAgents(ctx.agents)}. Seuls les fichiers modifiés sont repris.`), h('div', { class: 'actions' }, h('button', { type: 'button', class: 'pilule pleine', onclick: ctx.rescan }, 'Relancer l’analyse'), h('button', { type: 'button', class: 'pilule', onclick: () => ctx.welcome(true) }, 'Revoir l’accueil'))))),
   ].filter(Boolean);
   // Toutes les tuiles restent dans la page : une saisie en cours survit au changement de rubrique.
-  const byId = new Map(tiles.map((el) => [el.id, el])), name = (id) => SHORT[id] ?? byId.get(id).querySelector('h2').firstChild.data;
-  const panel = h('div', { class: 'tuiles', id: 'rubrique', role: 'tabpanel' }, GROUPS.flatMap(([, , ids]) => ids.map((id) => byId.get(id))));
-  const tabs = GROUPS.map(([key, label, ids]) => h('button', { type: 'button', role: 'tab', id: 'rubrique-' + key, 'data-k': key, 'aria-controls': 'rubrique', onclick: () => { hideTip(); if (key !== group) pickGroup(key, true); }, ...(ids.length > 1 && telling(() => [h('span', null, ids.filter((id) => byId.has(id)).map(name).join(', '))], true)) }, label));
+  const byId = shownTiles = new Map(tiles.map((el) => [el.id, el]));
+  const panel = h('div', { class: 'tuiles', id: 'rubrique' }, GROUPS.flatMap(([, , ids]) => ids.map((id) => byId.get(id))));
   pickGroup = (key, moved) => {
     group = key;
     const [, , ids] = GROUPS.find(([k]) => k === key);
-    for (const b of tabs) { const on = b.dataset.k === key; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
-    panel.setAttribute('aria-labelledby', 'rubrique-' + key);
     for (const [id, el] of byId) el.hidden = !ids.includes(id);
+    ctx.onGroup();
     if (moved) enter(panel, tiles.filter((el) => !el.hidden));
   };
-  const keys = (e) => {
-    const n = tabs.length, i = tabs.findIndex((b) => b.dataset.k === group), to = { ArrowLeft: (i - 1 + n) % n, ArrowRight: (i + 1) % n, Home: 0, End: n - 1 }[e.key];
-    if (to === undefined) return;
-    e.preventDefault(); pickGroup(tabs[to].dataset.k, true); tabs[to].focus();
-  };
   pickGroup(group);
-  fill(host, h('div', { class: 'rubriques', role: 'tablist', 'aria-label': 'Réglages', onkeydown: keys }, tabs), panel);
+  fill(host, panel);
 }
 
 /* Synthèse, colonne de gauche */

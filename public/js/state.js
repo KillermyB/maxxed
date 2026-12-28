@@ -2,6 +2,8 @@ import { iso, addDays } from './format.js';
 import { isOn, safeProject } from './anon.js';
 
 export const VIEWS = [['apercu', 'Aperçu'], ['analyse', 'Analyse'], ['records', 'Records'], ['sessions', 'Sessions'], ['promethee', 'Promethee'], ['couverture', 'Couverture'], ['reglages', 'Réglages']];
+/** Deux vues rangées sous l'onglet d'une autre : une rubrique les ouvre. */
+export const HOME = { records: 'analyse', couverture: 'reglages' };
 export const PERIODS = [['jour', 'Auj.', 'aujourd’hui'], ['7j', '7 j', 'les 7 derniers jours'], ['30j', '30 j', 'les 30 derniers jours'], ['mois', 'Mois', 'ce mois'], ['tout', 'Tout', 'tout l’historique'], ['dates', 'Dates', 'les dates choisies']];
 const DEFAULTS = { vue: 'apercu', periode: '30j', du: '', au: '', source: '', projet: '', modele: '', mesure: 'cout', pas: '', q: '', tri: 'cost', liste: '' };
 const DAY = /^\d{4}-\d{2}-\d{2}$/;

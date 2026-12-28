@@ -1,4 +1,4 @@
-// L'onglet Records : la plus longue série, le meilleur jour, et les paliers. Toujours sur tout l'historique, sans la période ni les filtres de la page.
+// La rubrique Records de l'onglet Analyse : la plus longue série, le meilleur jour, et les paliers. Toujours sur tout l'historique, sans la période ni les filtres de la page.
 import { h, fill, hideTip, onWidth, showTip, telling } from './dom.js';
 import * as f from './format.js';
 import * as api from './api.js';

@@ -763,6 +763,8 @@ export const EN = {
     // records.js
     'Records': 'Records',
     'Records, {0}': 'Records, {0}',
+    'Analyse, {0}': 'Analysis, {0}',
+    'Tendances': 'Trends',
     'plural>nouveau palier': 'new tier',
     'nouveaux paliers': 'new tiers',
     'Ton premier record arrive avec ton premier jour d’usage.': 'Your first record comes with your first day of use.',

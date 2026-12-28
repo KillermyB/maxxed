@@ -144,6 +144,7 @@ L'onglet montre tout l'historique, quels que soient la période et les filtres :
 
 ## Analyse et couverture
 
+- **Cinq onglets, pas plus.** Records est une rubrique de l'onglet Analyse, et la couverture s'appelle « Sources » dans les Réglages. Ce sont des vues à part entière (`?vue=records`, `?vue=couverture`) : `HOME` dans `state.js` dit sous quel onglet elles se rangent, `rubrics()` dans `main.js` dessine la rangée. Le point citron d'un nouveau palier est sur Analyse, puis sur Records.
 - **Analyse.** Un constat principal, puis six autres, chacun avec sa rangée de cases. « Ce qui bouge » est une seule liste autour d'un axe : les hausses à droite, les baisses à gauche. Un mois se choisit d'un clic, et un second clic revient à 30 jours.
 - **Couverture.** La première tuile dit quelle part du montant est lue et quelle part est estimée ; elle n'affiche jamais 100 % s'il reste une estimation. Les sources se rangent en quatre groupes : mesuré, estimé, à ajouter (il y a un bouton pour le compter), non couvert.
 - **Où partent tes tokens.** La part évitable, une astuce par cause, puis les cinq sessions les plus chères : en plein, ce que la raison principale a coûté. L'astuce de chaque session est au survol et dans sa fiche. Une recherche cache la tuile. Règles de calcul : « Raisons » dans `CONTRAT.md`. `outils/demo.mjs --longues` donne de quoi la voir.
