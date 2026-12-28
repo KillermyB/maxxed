@@ -311,13 +311,15 @@ test('disque plein : l’app reste ouverte, démarre quand même et le dit', asy
   if (!tool('create', '-size', '12m', '-fs', 'APFS', '-volname', 'essai', image) || !tool('attach', image, '-nobrowse', '-noautoopen', '-mountpoint', volume)) return t.skip('pas de volume d’essai ici');
   const mine = [], env = { TMT_DATA_DIR: join(volume, 'données') };
   const fill = () => { try { for (;;) appendFileSync(plug, Buffer.alloc(4096, 1)); } catch (e) { assert.equal(e.code, 'ENOSPC'); } };
+  // APFS rend de la place un peu après une écriture annulée : le bouchon la reprend tant que le disque doit rester plein.
+  let again; const plein = () => { fill(); again = setInterval(fill, 20); }, vide = () => { clearInterval(again); return rm(plug); };
   const stop = async (s) => { if (s.child.exitCode === null && s.child.signalCode === null) { s.child.kill(); await new Promise((r) => s.child.once('exit', r)); } s.noise = ''; };
   const open = async () => { const s = await start('plein', env); mine.push(s); return s; };
   try {
     await journal(join(dir, 'plein'), 'S1', ['m1']);
     let s = await open();
     await s.idle();
-    fill();
+    plein();
     await journal(join(dir, 'plein'), 'S2', Array.from({ length: 3000 }, (_, i) => `n${i}`));
     await s.call('POST', 'rescan');
     const full = /^Disque plein, .*\.$/;
@@ -325,22 +327,23 @@ test('disque plein : l’app reste ouverte, démarre quand même et le dit', asy
     const put = await s.call('PUT', 'settings', { displayCurrency: 'CHF' });
     assert.deepEqual([put.status, full.test(put.data.error), await calls(s)], [507, true, 1]);
     // La place revient : le suivi reprend sans relancer l'app.
-    await rm(plug);
+    await vide();
     await s.call('POST', 'rescan');
     assert.equal((await s.until('status', (x) => !x.scanning)).error, null);
     assert.equal(await calls(s), 3001);
     await stop(s);
     await journal(join(dir, 'plein'), 'S3', ['m3']);
-    fill();
+    plein();
     s = await open();
     assert.match((await s.get('status')).error, full);
     assert.equal(await calls(s), 3001);
     await stop(s);
-    await rm(plug);
+    await vide();
     s = await open();
     assert.deepEqual([(await s.until('status', (x) => !x.scanning)).error, await calls(s)], [null, 3002]);
     assert.deepEqual((await readdir(env.TMT_DATA_DIR)).filter((n) => n.includes('abimee')), []);
   } finally {
+    clearInterval(again);
     for (const s of mine) await stop(s);
     tool('detach', volume, '-force');
   }

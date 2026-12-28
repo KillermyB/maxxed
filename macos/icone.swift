@@ -6,32 +6,34 @@ import AppKit
 let ink = "#171714", paper = "#f2f0e9"
 func n(_ v: CGFloat) -> String { String(format: "%g", (Double(v) * 100).rounded() / 100) }
 
-let columns = 7, rows = 13, radius: CGFloat = 306, center: CGFloat = 512
-let slot = radius * 2 / CGFloat(columns), pitch = radius * 2 / CGFloat(rows)
-let lit = [6, 5, 8, 7, 11, 9, 8], accent = [0, 1, 2, 0, 0, 3, 1], peak = 4
+let columns = 7, radius: CGFloat = 306, center: CGFloat = 512
+let slot = radius * 2 / CGFloat(columns)
+let accent = [0, 1, 2, 0, 0, 3, 1], peak = 4
+
+/// La grille : cellules allumées par colonne, nombre de rangs, demi-espaces entre cellules, arrondi.
+struct Grid { var lit: [Int], rows: Int, dx, dy, round: CGFloat }
+let fine = Grid(lit: [6, 5, 8, 7, 11, 9, 8], rows: 13, dx: 7, dy: 5.5, round: 9)
+/// Pour les petites tailles : moins de carreaux, plus gros, qui se comptent encore à vingt-cinq pixels.
+let bold = Grid(lit: [4, 3, 5, 4, 8, 6, 5], rows: 9, dx: 8, dy: 9, round: 11)
 
 /// Couleurs des cellules, de l'éteinte au pic.
 struct Palette { var off, base, top, peak: String }
 let citron = Palette(off: "#45443c", base: "#f5f3ec", top: "#e08a55", peak: "#d0ff41")
 
 /// Le jeton : un groupe .colonne par colonne, du bas vers le haut, cellules .eteinte puis .allumee.
-func token(_ p: Palette, faint: Bool = false, heights: [Int] = lit, accents: [Int] = accent, peakAt: Int? = peak, solid: Bool = false) -> String {
+func token(_ p: Palette, faint: Bool = false, grid: Grid = fine, accents: [Int] = accent, peakAt: Int? = peak) -> String {
+    let rows = grid.rows, heights = grid.lit, pitch = radius * 2 / CGFloat(rows)
     var body = ""
     for c in 0..<columns {
         var off = "", on = ""
-        // Le cercle ne laisse qu'une miette de ces quatre cellules : elles restent vides.
-        for r in 0..<rows where !((c == 1 || c == columns - 2) && (r == 0 || r == rows - 1)) {
-            let x = center - radius + CGFloat(c) * slot + 7, y = center + radius - CGFloat(r + 1) * pitch + 5.5
+        // En grille fine, le cercle ne laisse qu'une miette de ces quatre cellules : elles restent vides.
+        for r in 0..<rows where !(rows == fine.rows && (c == 1 || c == columns - 2) && (r == 0 || r == rows - 1)) {
+            let x = center - radius + CGFloat(c) * slot + grid.dx, y = center + radius - CGFloat(r + 1) * pitch + grid.dy
             func cell(_ cls: String, _ fill: String, _ extra: String = "") -> String {
-                "<rect class=\"\(cls)\" x=\"\(n(x))\" y=\"\(n(y))\" width=\"\(n(slot - 14))\" height=\"\(n(pitch - 11))\" rx=\"9\" fill=\"\(fill)\"\(extra)/>"
+                "<rect class=\"\(cls)\" x=\"\(n(x))\" y=\"\(n(y))\" width=\"\(n(slot - 2 * grid.dx))\" height=\"\(n(pitch - 2 * grid.dy))\" rx=\"\(n(grid.round))\" fill=\"\(fill)\"\(extra)/>"
             }
             off += r < heights[c] ? "" : cell("eteinte", p.off, faint ? " opacity=\".24\"" : "")
             if r < heights[c] { on += cell("allumee", c == peakAt ? p.peak : r >= heights[c] - accents[c] ? p.top : p.base, " style=\"--c:\(c);--r:\(r)\"") }
-        }
-        // En petit, le sommet est un trait plein : découpé en cellules, son lime se perdrait.
-        if solid, c == peakAt {
-            let tall = CGFloat(heights[c]) * pitch
-            on = "<rect class=\"allumee\" x=\"\(n(center - radius + CGFloat(c) * slot + 4))\" y=\"\(n(center + radius - tall + 5.5))\" width=\"\(n(slot - 8))\" height=\"\(n(tall + 6))\" rx=\"12\" fill=\"\(p.peak)\"/>"
         }
         body += "<g class=\"colonne\">\(off)\(on)</g>"
     }
@@ -187,9 +189,9 @@ func small(_ tint: String) -> String {
     let (text, right) = wordmark(0, rise, tint, lime, compact)
     return svg(0, 0, right, rise, text)
 }
-/// La signature des images à partager : le jeton en une encre, son sommet d'un trait lime, puis le nom. Jeton et mot reposent sur la même ligne.
+/// La signature des images à partager : le jeton en une encre, la colonne du sommet en lime, puis le nom. Jeton et mot reposent sur la même ligne.
 func signature(_ tint: String) -> String {
-    let side: CGFloat = 0.84, mark = token(Palette(off: tint, base: tint, top: tint, peak: lime), faint: true, solid: true)
+    let side: CGFloat = 0.84, mark = token(Palette(off: tint, base: tint, top: tint, peak: lime), faint: true, grid: bold)
     let (text, right) = wordmark(rise * 1.12, rise, tint, lime, compact)
     return svg(0, 0, right, rise, "<defs>\(clip)</defs><g transform=\"translate(0 \(n(rise * (1 - side)))) scale(\(side)) translate(\(n(radius - center)) \(n(radius - center)))\">\(mark)</g>\(text)")
 }

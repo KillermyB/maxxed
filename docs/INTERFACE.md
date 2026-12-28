@@ -88,7 +88,7 @@ La tuile des réglages montre la version, la date des tarifs et la ligne d'insta
 
 ## Logo
 
-Un jeton rond découpé dans une grille d'égaliseur : cellules éteintes pour le disque, courbe d'usage blanche et orange, pic citron. Dans l'image à partager, il est en une seule encre et son sommet est un trait lime plein, qui se voit encore à douze pixels (`public/js/logo.js`, `brand/maxxed-signature-*`). Dans la barre des menus, macOS le teint lui-même : il reste d'une seule couleur.
+Un jeton rond découpé dans une grille d'égaliseur : cellules éteintes pour le disque, courbe d'usage blanche et orange, pic citron. Dans l'image à partager, il est en une seule encre, avec la colonne du sommet en lime. Sa grille y passe de 13 à 9 rangs, pour que les carreaux se comptent encore à vingt-cinq pixels (`CARREAUX` dans `public/js/logo.js`, `brand/maxxed-signature-*`). Dans la barre des menus, macOS le teint lui-même : il reste d'une seule couleur.
 
 Le logo texte : « maxxed » en lettres dessinées pour l'app, pleines, fendues et arrondies, dont le haut monte comme une courbe d'usage. Une seule encre, sauf le bout du d, en citron. À l'ouverture, les lettres poussent l'une après l'autre ; à chaque gain, le d s'étire. L'en-tête reprend `maxxed-texte-petit-*`, et l'image à partager relit ce tracé dans la page.
 
