@@ -105,9 +105,10 @@ function salvage(path, store) {
   } finally { old.close(); }
 }
 
+export const copyDue = (path = FILE()) => Math.abs(Date.now() - (info(copyOf(path))?.mtimeMs ?? 0)) >= DAY;
 /** Une copie au plus par jour, une seule gardée. Sans rien de Promethee : « Délier » promet de tout effacer du disque. */
 export function keepCopy(store, path = FILE()) {
-  if (Math.abs(Date.now() - (info(copyOf(path))?.mtimeMs ?? 0)) < DAY) return false;
+  if (!copyDue(path)) return false;
   const { bavail, bsize } = statfsSync(dirname(path));
   if (bavail * bsize < 3 * (info(path)?.size ?? 0) + 5e8) return false;
   const draft = draftOf(path);

@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { zstdCompressSync } from 'node:zlib';
+import { gzipSync, zstdCompressSync } from 'node:zlib';
 import { copilotCli } from '../src/readers/copilot-cli.js';
 import { droid, hermes, vibe, zed } from '../src/readers/cumuls.js';
 import { goose } from '../src/readers/goose.js';
@@ -16,6 +16,8 @@ import { kilo } from '../src/readers/opencode.js';
 import { openclaw } from '../src/readers/openclaw.js';
 import { ohMyPi } from '../src/readers/pi.js';
 import { cline, kiloCode, rooCode } from '../src/readers/taches.js';
+import { modelOf } from '../src/readers/commun.js';
+import { checkPricing, costOf, loadPricing, PRICING_FILE, resolveModel } from '../src/pricing.js';
 
 const HOME = '/tmp/tmt-faux-home', CWD = `${HOME}/Documents/Alpha`;
 const T = (min) => Date.parse('2026-05-04T08:00:00Z') + min * 60000;
@@ -28,12 +30,12 @@ function sandbox(t, reader, inside = (dir) => dir) {
   t.after(() => rmSync(dir, { recursive: true }));
   const path = (rel) => { const p = join(dir, rel); mkdirSync(dirname(p), { recursive: true }); return p; };
   return {
-    dir, roots, path,
+    dir, roots, path, files,
     put(rel, data) { writeFileSync(path(rel), typeof data === 'string' ? data : JSON.stringify(data)); return join(dir, rel); },
     base(rel, sql) { const db = new DatabaseSync(path(rel)); db.exec(sql); return db; },
     async run(onSkip) {
       const events = [];
-      for await (const b of reader.scan({ files, roots, onSkip })) { events.push(...b.events); files.set(b.file.path, JSON.parse(JSON.stringify(b.file))); }
+      for await (const b of reader.scan({ files, roots, onSkip })) { events.push(...b.events); this.reset = b.reset; files.set(b.file.path, JSON.parse(JSON.stringify(b.file))); }
       return events;
     },
   };
@@ -99,7 +101,37 @@ test('Cline, nouveau moteur : cache compris dans l’entrée, fournisseur et tit
     { role: 'assistant', id: 'a', ts: T(1), metrics: { inputTokens: 100, cacheReadTokens: 60, cacheWriteTokens: 10, outputTokens: 20 } },
     { role: 'assistant', id: 'b', ts: T(2), modelInfo: { id: 'gpt-essai', provider: 'openai' }, metrics: { inputTokens: 5, outputTokens: 1 } }] });
   assert.deepEqual((await s.run()).map((e) => [e.id, e.provider, e.model, ...counts(e), e.sessionTitle, e.project]),
-    [['cline:s1:a', 'anthropic', 'claude-essai-4-5', 30, 60, 10, 20, 'Un titre', 'Alpha'], ['cline:s1:b', 'openai', 'gpt-essai', 5, 0, 0, 1, 'Un titre', 'Alpha']]);
+    [['cline:a', 'anthropic', 'claude-essai-4-5', 30, 60, 10, 20, 'Un titre', 'Alpha'], ['cline:b', 'openai', 'gpt-essai', 5, 0, 0, 1, 'Un titre', 'Alpha']]);
+});
+
+test('Cline, nouveau moteur : rien n’est compté deux fois après une reprise, un import, une branche ou un sous-agent', async (t) => {
+  const s = sandbox(t, cline, (dir) => [dir]), metrics = { inputTokens: 100, cacheReadTokens: 60, cacheWriteTokens: 10, outputTokens: 20 };
+  const said = (id, min, o = {}) => ({ role: 'assistant', id, ts: T(min), metrics, ...o }), sheet = (id, metadata = {}) => s.put(`${id}/${id}.json`, { session_id: id, provider: 'anthropic', model: 'claude-essai-4-5', cwd: CWD, metadata });
+  // Une ancienne tâche reprise : son cumul est recopié sur sa dernière réponse, avant l'avertissement
+  sheet('reprise');
+  s.put('reprise/reprise.messages.json', { messages: [{ role: 'assistant', metrics: { ...metrics, outputTokens: 9000 } }, { role: 'user', content: [{ type: 'text', text: 'Warning: this is a legacy conversation, which means tool names may have changed.' }] }, said('r', 1)] });
+  // Une session importée garde les compteurs de l'outil d'origine
+  sheet('import', { title: 'Un titre', importedFrom: { tool: 'codex', importedAt: iso(10) } });
+  s.put('import/import.messages.json', { messages: [{ role: 'assistant', id: 'x', metrics }, said('y', 9), said('z', 11)] });
+  // Une branche recopie les messages, avec leurs identifiants
+  sheet('branche');
+  s.put('branche/branche.messages.json', { messages: [said('r', 1), said(undefined, 12)] });
+  // Un sous-agent écrit à côté de sa session de départ, sans fiche à lui
+  s.put('branche/agent-1.messages.json', { sessionId: 'branche__agent-1', agent: 'subagent', messages: [said('s', 13)] });
+  const by = new Map((await s.run()).map((e) => [e.id, e]));
+  assert.deepEqual([...by.keys()].sort(), ['cline:branche:1', 'cline:r', 'cline:s', 'cline:z']);
+  const sub = by.get('cline:s');
+  assert.deepEqual([sub.sessionId, sub.kind, sub.model, sub.project, by.get('cline:z').kind], ['branche', 'subagent', 'claude-essai-4-5', 'Alpha', 'main']);
+  assert.equal((await cline.detect({ roots: s.roots })).sessions, 3);
+});
+
+test('un journal lu avant une correction est relu en entier, et remplacé une seule fois', async (t) => {
+  const s = sandbox(t, cline, (dir) => [dir]);
+  s.put('s1/s1.json', { session_id: 's1', model: 'claude-essai-4-5' });
+  s.put('s1/s1.messages.json', { messages: [{ role: 'assistant', id: 'a', ts: T(1), metrics: { inputTokens: 5, outputTokens: 1 } }] });
+  assert.deepEqual([(await s.run()).length, s.reset, (await s.run()).length], [1, false, 0]);
+  for (const f of s.files.values()) delete f.carry.v; // tel que l'écrivait la version d'avant
+  assert.deepEqual([(await s.run()).length, s.reset, (await s.run()).length], [1, true, 0]);
 });
 
 test('Kilo CLI : la base d’OpenCode, sous un autre nom', async (t) => {
@@ -127,25 +159,25 @@ test('Goose : une ligne par appel, sans les agents qu’il pilote ni les totaux 
   db.close();
 });
 
-test('Kimi CLI : un relevé grossit sous le même identifiant, projet retrouvé par son empreinte', async (t) => {
+test('Kimi CLI : un relevé grossit sous le même identifiant, ou en garde un sans message_id, projet retrouvé par son empreinte', async (t) => {
   const s = sandbox(t, kimi, (dir) => [dir]), group = createHash('md5').update(CWD).digest('hex');
   const status = (min, id, output) => ({ timestamp: T(min) / 1000, message: { type: 'StatusUpdate', payload: { message_id: id, token_usage: { input_other: 10, input_cache_read: 60, input_cache_creation: 2, output } } } });
   s.put('kimi.json', { work_dirs: [{ path: CWD }] });
-  s.put(`sessions/${group}/s1/wire.jsonl`, lines({ type: 'metadata' }, { timestamp: T(0) / 1000, message: { type: 'TurnBegin', payload: { user_input: 'Range le code' } } }, status(1, 'a', 3), status(1, 'a', 20), status(2, null, 99)));
-  assert.deepEqual((await s.run()).map((e) => [e.id, e.model, ...counts(e), e.ts, e.project, e.sessionTitle]), [['kimi:a', 'inconnu', 10, 60, 2, 20, T(1), 'Alpha', 'Range le code']]);
+  s.put(`sessions/${group}/s1/wire.jsonl`, lines({ type: 'metadata' }, { timestamp: T(0) / 1000, message: { type: 'TurnBegin', payload: { user_input: 'Range le code' } } }, status(1, 'a', 3), status(1, 'a', 20), status(2, null, 99), status(2, null, 99)));
+  assert.deepEqual((await s.run()).map((e) => [e.id, e.model, ...counts(e), e.ts, e.project, e.sessionTitle]), [['kimi:a', 'inconnu', 10, 60, 2, 20, T(1), 'Alpha', 'Range le code'], [`kimi:${T(2) / 1000}:10.60.2.99`, 'inconnu', 10, 60, 2, 99, T(2), 'Alpha', 'Range le code']]);
 });
 
-test('Kimi Code : les appels d’un tour, pas les totaux de session, et un fork ne compte pas deux fois', async (t) => {
+test('Kimi Code : une ligne par appel, compactions et suggestions comprises, et un fork ne compte pas deux fois', async (t) => {
   const s = sandbox(t, kimi, (dir) => [dir]);
   const record = (min, usageScope, output, model = '__kimi_env_model__') => ({ type: 'usage.record', usageScope, time: T(min), model, usage: { inputOther: 10, inputCacheRead: 60, inputCacheCreation: 2, output } });
-  const log = lines({ type: 'llm.request', time: T(1), model: 'kimi-code/kimi-essai' }, record(1, 'turn', 20), record(2, 'session', 900));
+  const log = lines({ type: 'llm.request', time: T(1), model: 'kimi-code/kimi-essai' }, record(1, 'turn', 20), record(2, 'session', 900), record(3, 'prediction', 1), record(4, undefined, 2));
   s.put('workspaces.json', { workspaces: { alpha: { root: CWD } } });
   s.put('sessions/alpha/s1/agents/main/wire.jsonl', log);
   s.put('sessions/alpha/s2/agents/main/wire.jsonl', log);
-  s.put('sessions/alpha/s1/agents/sub-1/wire.jsonl', lines(record(3, 'turn', 5, 'kimi-essai')));
+  s.put('sessions/alpha/s1/agents/sub-1/wire.jsonl', lines(record(5, 'turn', 5, 'kimi-essai')));
   const events = await s.run();
-  assert.equal(new Set(events.map((e) => e.id)).size, 2);
-  assert.deepEqual(events.filter((e) => e.sessionId === 's1').map((e) => [e.model, ...counts(e), e.project, e.kind]), [['kimi-essai', 10, 60, 2, 20, 'Alpha', 'main'], ['kimi-essai', 10, 60, 2, 5, 'Alpha', 'subagent']]);
+  assert.equal(new Set(events.map((e) => e.id)).size, 5);
+  assert.deepEqual(events.filter((e) => e.sessionId === 's1').map((e) => [e.model, ...counts(e), e.project, e.kind]), [...[20, 900, 1, 2].map((n) => ['kimi-essai', 10, 60, 2, n, 'Alpha', 'main']), ['kimi-essai', 10, 60, 2, 5, 'Alpha', 'subagent']]);
   assert.equal((await kimi.detect({ roots: s.roots })).sessions, 2);
 });
 
@@ -171,6 +203,25 @@ test('OpenClaw : journaux puis base, mêmes identifiants, copies et réponses de
   assert.equal(next[0].id, old[0].id);
 });
 
+test('OpenClaw : conversation réécrite, archives froides, commandes pilotées, cache d’une heure', async (t) => {
+  const s = sandbox(t, openclaw), home = join(s.dir, 'maison'), thread = '01234567-89ab-cdef-0123-456789abcdef';
+  s.roots.home = home;
+  s.put(`maison/.codex/archived_sessions/rollout-2026-05-04T08-00-00-${thread}.jsonl`, '');
+  const reply = (id, min, output, o = {}, e = {}) => ({ type: 'message', id, timestamp: iso(min), ...e, message: { role: 'assistant', provider: 'anthropic', model: 'claude-essai-4-5', timestamp: T(min), usage: { input: 10, cacheRead: 60, cacheWrite: 5, cacheWrite1h: 3, output }, ...o } });
+  s.put('main/sessions/s1.jsonl', lines({ type: 'session', id: 's1' }, reply('a', 1, 20), reply('a2', 1, 20, {}, { supersedesEntryId: 'a', timestamp: iso(9) }),
+    reply('b', 2, 30, { api: 'cli', provider: 'google-gemini-cli' }), reply('c', 3, 40, { provider: 'claude-cli' }), reply('d', 4, 50, { idempotencyKey: `codex-app-server:${thread}:t1:assistant` })));
+  const first = await s.run();
+  assert.deepEqual(first.map((e) => [...counts(e), e.cacheWrite1h]), [[10, 60, 2, 20, 3]]);
+  // Après 30 jours sans activité, OpenClaw compresse la conversation et la retire de sa base
+  const row = (seq, e) => ({ kind: 'event', row: { seq, event_json: JSON.stringify(e), created_at: T(1) } });
+  s.put(`main/sessions/cold/${'a'.repeat(64)}.jsonl.zst`, '');
+  writeFileSync(s.path(`main/sessions/cold/${'a'.repeat(64)}.jsonl.zst`), zstdCompressSync(lines({ kind: 'header', version: 1, sessionId: 's1' }, row(1, reply('a', 1, 20)), { kind: 'event', row: { event_json: '{' } }, row(2, reply('e', 5, 60)))));
+  const cold = await s.run();
+  assert.deepEqual(cold.map((e) => [e.sessionId, e.output, e.ts]), [['s1', 20, T(1)], ['s1', 60, T(5)]]);
+  assert.equal(cold[0].id, first[0].id);
+  assert.equal((await s.run()).length, 0);
+});
+
 test('Oh My Pi : le format de Pi, titres et sous-agents en plus', async (t) => {
   const s = sandbox(t, ohMyPi);
   const reply = (min, output) => ({ type: 'message', timestamp: iso(min), message: { role: 'assistant', provider: 'anthropic', model: 'claude-essai-4-5', usage: { input: 10, cacheRead: 60, cacheWrite: 2, output } } });
@@ -179,6 +230,22 @@ test('Oh My Pi : le format de Pi, titres et sous-agents en plus', async (t) => {
   s.put('sessions/--a--/1_s1/Relecture.jsonl', lines(head('s1-Relecture'), reply(2, 5)));
   assert.deepEqual((await s.run()).map((e) => [e.source, e.sessionTitle, ...counts(e), e.kind]), [['oh-my-pi', 'Un titre', 10, 60, 2, 20, 'main'], ['oh-my-pi', null, 10, 60, 2, 5, 'subagent']]);
   assert.equal((await ohMyPi.detect({ roots: s.roots })).sessions, 1);
+});
+
+test('Oh My Pi : sessions importées, « agy », agents internes, cache d’une heure, profils et sessions compressées', async (t) => {
+  const s = sandbox(t, ohMyPi, (dir) => [join(dir, 'agent'), join(dir, 'profiles')]);
+  const reply = (min, output, o = {}, u = {}) => ({ type: 'message', timestamp: iso(min), message: { role: 'assistant', provider: 'anthropic', model: 'claude-essai-4-5', usage: { input: 10, cacheRead: 60, cacheWrite: 5, output, ...u }, ...o } });
+  const head = (id) => ({ type: 'session', version: 3, id, timestamp: iso(0), cwd: CWD });
+  s.put('agent/sessions/a/1_s1.jsonl', lines(head('s1'), reply(1, 900), { type: 'custom', customType: 'foreign_session_import', data: { source: 'claude' } }, reply(2, 20, {}, { cttl: { ephemeral1h: 4 }, reasoningTokens: 7 }),
+    reply(3, 800, { provider: 'antigravity-cli', api: 'antigravity-acp' }), reply(4, 30, { provider: 'openai-codex', model: 'gpt-essai' }, { orchestration: { input: 100, cacheRead: 40, output: 3 } })));
+  s.put('agent/sessions/a/1_s1/local/copie.jsonl', lines(head('x'), reply(5, 700)));
+  s.put('profiles/essai/agent/sessions/a/2_s2.jsonl', lines(head('s2'), reply(6, 40)));
+  const events = await s.run();
+  assert.deepEqual(events.map((e) => [e.sessionId, ...counts(e), e.cacheWrite1h, e.reasoning, e.kind]), [['s1', 10, 60, 1, 20, 4, 7, 'main'], ['s1', 110, 100, 5, 33, 0, 0, 'main'], ['s2', 10, 60, 5, 40, 0, 0, 'main']]);
+  // « omp gc » compresse une vieille session sur place
+  rmSync(s.path('profiles/essai/agent/sessions/a/2_s2.jsonl'));
+  writeFileSync(s.path('profiles/essai/agent/sessions/a/2_s2.jsonl.gz'), gzipSync(lines(head('s2'), reply(6, 40)).trimEnd()));
+  assert.deepEqual((await s.run()).map((e) => e.id), [events[2].id]);
 });
 
 test('Droid : la hausse du cumul depuis la dernière lecture, jamais une baisse', async (t) => {
@@ -239,6 +306,16 @@ test('Hermes : un cumul par session et par modèle, profils compris', async (t) 
   old.close();
   assert.deepEqual((await s.run()).map((e) => [e.sessionId, e.provider, e.model, ...counts(e), e.ts, e.sessionTitle]),
     [['s1', 'autre', 'claude-essai-4-5', 20, 120, 4, 25, T(2), 'Un titre'], ['s1', 'autre', 'gpt-essai', 10, 60, 2, 7, T(3), 'Un titre'], ['s2', 'openai', 'gpt-essai', 1, 3, 4, 2, T(4), null]]);
+});
+
+test('les noms de modèles qu’écrivent ces outils ont un tarif', () => {
+  const pricing = checkPricing(loadPricing(PRICING_FILE)), of = (name) => resolveModel(pricing, modelOf(name))?.id;
+  for (const [name, id] of [['k3.1-pro', 'kimi-k3.1-pro'], ['kimi-for-coding', 'kimi-for-coding'], ['moonshotai/kimi-k3', 'kimi-k3'], ['z-ai/glm-5.3', 'glm-5.3'], ['MiniMax-M4', 'minimax-m4'], ['qwen3.7-max-2026-05-20', 'qwen3.7-max'],
+    ['mistral-large-4-0', 'mistral-large-4-0'], ['mistral-medium-3.5', 'mistral-medium-3-5'], ['deepseek/deepseek-v4.1-flash', 'deepseek-flash'], ['x-ai/grok-4.7', 'grok-4.7'],
+    ['claude-opus-4-6-thinking', 'claude-opus-4-6'], ['gemini-3.7-flash-tiered', 'gemini-3.8-flash'], ['gemini-3-flash-agent', 'gemini-3.5-flash'], ['gemini-pro-orchestrator', 'gemini-4-carbon']]) assert.equal(of(name), id, name);
+  for (const name of ['glm-5.3-prime', 'kimi-k9', 'inconnu']) assert.equal(of(name), undefined, name);
+  // Le tarif long de Grok commence à 200 000 tokens pile
+  assert.deepEqual([199999, 200000].map((input) => costOf(pricing, { model: 'grok-4.7', input }).cost.toFixed(3)), ['0.400', '0.800']);
 });
 
 test('base illisible : sautée et dite, sans arrêter les autres', async (t) => {

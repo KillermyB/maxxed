@@ -6,6 +6,7 @@ import { readers } from './readers/index.js';
 import { tellSkipped } from './readers/commun.js';
 
 const store = openStore(workerData.db);
+store.stretch();
 const pricing = await loadPricing();
 const price = (e) => costOf(pricing, e);
 
@@ -23,11 +24,12 @@ const report = () => {
   parentPort.postMessage({ progress: total ? p.reduce((s, x) => s + x.done, 0) / total : 0 });
 };
 for (const reader of readers) {
-  let skipped = 0;
+  let skipped = 0, batches = 0;
   try {
     const onProgress = (p) => { progress[reader.id] = p; report(); }, onSkip = () => { skipped++; };
     for await (const batch of reader.scan({ files: store.files(reader.id), onProgress, onSkip })) {
       // Un journal aux valeurs impossibles est sauté ; une base verrouillée ou pleine arrête tout, elle.
+      if (++batches % 500 === 0) store.stretch(); // première analyse : la base grossit en route
       try { store.commit(reader.id, batch, price); } catch (e) { if (e.code === 'ERR_SQLITE_ERROR') throw e; onSkip(); }
     }
     tellSkipped(reader.id, skipped);

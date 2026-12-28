@@ -75,6 +75,8 @@ export function turnOf(data) {
 // --- Base vers events ------------------------------------------------------------
 
 // « Gemini 3.6 Flash (High) » : le nom affiché, quand aucune ligne de la conversation ne donne l'identifiant du modèle
+const VERSION = 2; // à changer quand une correction doit s'appliquer aux conversations déjà lues
+const named = (model) => (/^gemini-default$/i.test(model ?? '') ? null : model); // une étiquette d'aiguillage, qui ne dit pas quel modèle a répondu
 const slug = (label) => label && modelOf(label.replace(/\(.*?\)/g, '').trim().toLowerCase().replace(/\s+/g, '-'));
 const tablesOf = (db) => new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name));
 
@@ -83,12 +85,13 @@ function readBase(f, old, home) {
   try {
     const tables = tablesOf(db);
     if (!tables.has('gen_metadata')) return null;
-    const c = { next: 0, labels: {}, ...structuredClone(old?.carry ?? {}) };
+    const c = { next: 0, labels: {}, ...(old?.carry?.v === VERSION ? structuredClone(old.carry) : {}), v: VERSION };
     if ((db.prepare('SELECT max(idx) n FROM gen_metadata').get().n ?? -1) < c.next - 1) c.next = 0; // base recréée
     const turns = [];
     for (const r of db.prepare('SELECT idx, data FROM gen_metadata WHERE idx >= ? ORDER BY idx').iterate(c.next)) {
       const t = r.data instanceof Uint8Array ? turnOf(r.data) : null;
       if (!t) continue;
+      t.model = named(t.model);
       if (t.model && t.label) c.labels[t.label] = t.model;
       turns.push({ ...t, idx: r.idx });
     }
@@ -105,9 +108,10 @@ function readBase(f, old, home) {
       const steps = new Map();
       for (const { metadata } of db.prepare('SELECT metadata FROM steps').iterate()) {
         const m = metadata instanceof Uint8Array ? fields(metadata) : null, at = time(child(m, 1));
-        if (at) for (const key of [text(m, 12), text(child(m, 9), 7)]) if (key) steps.set(key, at);
+        const about = child(m, 9), rank = child(m, 20)?.get(3);
+        if (at) for (const key of [text(m, 12), text(about, 7), text(about, 11), typeof rank === 'number' ? rank : null]) if (key !== null) steps.set(key, at);
       }
-      for (const t of turns) t.at ||= steps.get(t.step) ?? steps.get(t.bot) ?? 0;
+      for (const t of turns) t.at ||= steps.get(t.step) ?? steps.get(t.response) ?? steps.get(t.bot) ?? steps.get(t.idx) ?? 0;
     }
     const project = projectOf(c.path, home);
     const events = turns.map((t) => {
@@ -127,7 +131,7 @@ function readBase(f, old, home) {
 
 export async function* scan({ files = new Map(), roots, onProgress = () => {}, onSkip = () => {} } = {}) {
   const r = resolveRoots(roots);
-  const todo = (await listBases(r)).filter((f) => { const p = files.get(f.path); return !p || p.size !== f.size || p.mtimeMs !== f.mtimeMs; });
+  const todo = (await listBases(r)).filter((f) => { const p = files.get(f.path); return !p || p.size !== f.size || p.mtimeMs !== f.mtimeMs || p.carry?.v !== VERSION; });
   const total = todo.reduce((n, f) => n + f.size, 0);
   let done = 0;
   onProgress({ done, total });
