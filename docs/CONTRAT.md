@@ -212,14 +212,14 @@ T = { cost, input, cacheRead, cacheWrite, output, reasoning, tokens, calls, sess
 `GET /api/cloud` → `{ reports: [{ project, ts, threads, onMac, partial, tokens, cost, costLow }] }`
 `POST /api/cloud` : `{ text }`, un ou plusieurs rapports d'usage de projets Claude collés tels quels → `{ imported: [...] }`. Le plus récent de chaque projet remplace l'ancien.
 `DELETE /api/cloud?project=` → `{ reports }`
-`PUT /api/cloud/dates` : `{ dates: { projet: [{ name, from, to }] } }` → `{ reports }`. Remplace les dates connues par fil, gardées dans la base et jamais dans le dépôt. Le coût d'un fil est réparti à parts égales entre ses deux jours.
+`PUT /api/cloud/dates` : `{ dates: { projet: [{ name, from, to }] } }` → `{ reports }`. Remplace les dates connues par fil, gardées dans la base et jamais dans le dépôt. `from` et `to` sont deux jours (`2026-12-20`), ou deux heures avec leur fuseau (`2026-12-20T14:03:00Z`), jamais un mélange. Le coût d'un fil est réparti à parts égales entre ses deux jours, ou entre ses deux heures sans dépasser celle du rapport. Les titres sont comparés aux espaces près.
 `GET /api/total` → `{ openai, anthropic, google, autre, at }`, coût mesuré depuis le début, sans rien d'estimé.
 
 `GET /api/groups` → `{ groups: [{ from, to }] }` : projets rangés sous un autre nom, à la lecture seulement.
 `POST /api/groups` : `{ from, to }` ; `DELETE /api/groups?from=` les sépare.
 
 Ces rapports n'ont pas de date. Sans date connue par ailleurs, leurs fils (source `claude-cloud`, modèle `cloud:<famille>`) n'entrent dans `overview` et `sessions` qu'avec `cloud=1`, que l'interface ajoute pour « Tout ». `overview.cloud` vaut `{ included, projects, cost, costLow }` et `subscriptions[].undatedCost` donne leur part.
-Les fils datés entrent dans les jours, à la semaine près : ils sont donc écartés des périodes de moins de sept jours (`cloud.skipped`) et de `heatmap`. `cloud.undated` donne le coût des fils sans date ; `cloud=0` écarte tout le cloud.
+Les fils datés entrent dans les jours. Datés au jour, ils ne valent qu'à la semaine près : ils sont écartés des périodes de moins de sept jours (`cloud.skipped`). Datés à l'heure, ils comptent dans toutes les périodes, et `sessions[]` les marque `exact: true`, avec `start` et `end` pour leurs deux heures dans la période. Aucun n'entre dans `heatmap`, sauf ceux datés à l'heure quand la période est une seule journée. `cloud.weekly` et `cloud.timed` donnent le coût affiché de chaque sorte, `cloud.undated` celui des fils sans date ; `cloud=0` écarte tout le cloud.
 
 `POST /api/import` : `{ path }`, un `conversations.json` déjà décompressé (export ChatGPT ou claude.ai) → `{ imported, source }`. 500 Mo au plus par fichier ; un export coupé, trop gros, protégé par un mot de passe ou d'un autre format reçoit un 400 qui le dit
 
@@ -233,9 +233,9 @@ Les fils datés entrent dans les jours, à la semaine près : ils sont donc éca
 ```js
 { linked, range: {from, to, days}, totals: F, daily: [{ date, ...F, bySource: { [source]: cost } }], // tous les jours, zéros compris ; bySource : le coût pendant le focus
   sessions: [{ id, task, start, end, sources: [{ key, label, cost }], projects: [{ label, cost }], ...F }] } // 200 au plus, les plus récentes d'abord ; les plus chères avec `sort=cost`
-F = { seconds /* focus sans les pauses */, cost, tokens /* pendant le focus */, perHour /* null sous 5 min */, dayCost /* tout le coût mesuré de la période */, sessions }
+F = { seconds /* focus sans les pauses */, cost, tokens /* pendant le focus */, estimated /* la part de cost estimée pour le cloud */, perHour /* null sous 5 min */, dayCost /* tout le coût de la période, fils cloud datés compris */, sessions }
 ```
-Seulement du mesuré : ni cloud, ni import. Les filtres portent sur le coût, jamais sur le temps. `sessions[]` ne compte que la part de chaque session comprise dans la période. Règles de calcul : [PROMETHEE.md](PROMETHEE.md).
+Mesuré, plus la part des fils cloud datés qui tombe pendant le focus (`cloud=0` les écarte) ; jamais d'import. `sessions[]` et le bilan restent mesurés : `estimated` y vaut 0. Les filtres portent sur le coût, jamais sur le temps. `sessions[]` ne compte que la part de chaque session comprise dans la période. Règles de calcul : [PROMETHEE.md](PROMETHEE.md).
 
 ## Résumé par jour
 

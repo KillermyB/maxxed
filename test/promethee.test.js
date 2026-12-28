@@ -16,6 +16,9 @@ const { openStore } = await import('../src/store.js');
 const { mentions, openPromethee, report } = await import('../src/promethee.js');
 const { openAuth, place } = await import('../src/promethee/auth.js');
 const { openMcp } = await import('../src/promethee/mcp.js');
+const { checkDates, parseReports, saveReports } = await import('../src/cloud.js');
+const { loadPricing, PRICING_FILE } = await import('../src/pricing.js');
+const pricing = loadPricing(PRICING_FILE);
 
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const dir = await mkdtemp(join(tmpdir(), 'maxxed-promethee-')), open = [];
@@ -36,7 +39,7 @@ async function maxxed({ now = '2026-06-10T12:00', events = [], linked = true, ..
   const store = openStore();
   store.importEvents(events, 'journal', price);
   const m = { fake: promethee, state: promethee.state, store, now: at(now), data: process.env.TMT_DATA_DIR };
-  m.boot = () => (m.app = openPromethee({ store, settings: () => ({ displayCurrency: 'USD', fxRate: 1 }), scan: () => ({ scanning: m.scanning ?? false, lastScan: m.now }), now: () => m.now }));
+  m.boot = () => (m.app = openPromethee({ store, settings: () => ({ displayCurrency: 'USD', fxRate: 1 }), pricing: () => pricing, scan: () => ({ scanning: m.scanning ?? false, lastScan: m.now }), now: () => m.now }));
   m.link = async (yes = true) => m.app.land(new URL(await approve((await m.app.connect(4999)).url, yes)).searchParams);
   m.file = async () => JSON.parse(await readFile(join(m.data, 'promethee.json'), 'utf8').catch(() => 'null'));
   m.boot();
@@ -249,8 +252,8 @@ test('calcul : minuit, changement d’heure, chevauchement, pauses, et seulement
     event('2026-10-26T10:30', 1), event('2026-10-26T11:15', 2, { source: 'claude-code', provider: 'anthropic', project: 'lumen' }), event('2026-10-26T11:45', 4), event('2026-10-26T12:00', 8),
     event('2026-10-26T10:40', 100, { source: 'chatgpt', quality: 'estimated' }), event('2026-10-27T09:10', 6), event('2026-10-27T14:01', 3)] });
   const all = m.app.focus(q({ from: '2026-10-20', to: '2026-10-28' })), day = (d) => all.daily.find((x) => x.date === d), by = (task) => all.sessions.find((s) => s.task === task);
-  assert.deepEqual(day('2026-10-20'), { date: '2026-10-20', seconds: 3600, cost: 10, tokens: 1000, perHour: 10, dayCost: 10, sessions: 1, bySource: { codex: 10 } });
-  assert.deepEqual(day('2026-10-21'), { date: '2026-10-21', seconds: 3600, cost: 20, tokens: 2000, perHour: 20, dayCost: 25, sessions: 1, bySource: { codex: 20 } });
+  assert.deepEqual(day('2026-10-20'), { date: '2026-10-20', seconds: 3600, cost: 10, tokens: 1000, estimated: 0, perHour: 10, dayCost: 10, sessions: 1, bySource: { codex: 10 } });
+  assert.deepEqual(day('2026-10-21'), { date: '2026-10-21', seconds: 3600, cost: 20, tokens: 2000, estimated: 0, perHour: 20, dayCost: 25, sessions: 1, bySource: { codex: 20 } });
   assert.deepEqual([day('2026-10-24').seconds, day('2026-10-25').seconds, by('Nuit de 25 heures').seconds], [1800, 5.5 * 3600, 6 * 3600]);
   assert.deepEqual([by('Longue').cost, by('Longue').seconds, by('Dedans').cost, by('Dedans').seconds], [5, 5400, 2, 1800], 'un instant n’a qu’une session');
   assert.deepEqual([day('2026-10-26').cost, day('2026-10-26').seconds, day('2026-10-26').dayCost], [7, 7200, 15], 'ni import ni appel après la fin');
@@ -271,6 +274,26 @@ test('calcul : minuit, changement d’heure, chevauchement, pauses, et seulement
   // Un appel de plus dans un jour déjà calculé compte aussitôt.
   m.store.importEvents([event('2026-10-26T10:50', 50)], 'journal', price);
   assert.equal(m.app.focus(q({ from: '2026-10-26', to: '2026-10-26' })).totals.cost, 57);
+});
+
+test('cloud : la part d’un fil qui tombe pendant le focus, marquée estimée, sans toucher aux sessions ni au bilan', async () => {
+  const m = await maxxed({ now: '2026-10-28T12:00', sessions: [session('2026-10-20T08:00', '2026-10-20T20:00', { task: 'Longue' }), session('2026-10-21T10:00', '2026-10-21T11:00', { task: 'Courte' })], events: [event('2026-10-20T10:00', 3)] });
+  // Opus : 100K en sortie, 2 $ par fil.
+  saveReports(m.store, parseReports(`Project usage report (2026-10-26T10:00:00+01:00)\nProject: Nuage\n\nThreads:\n${['Semaine', 'À la minute', 'Sans date'].map((t) => `- ${t} [Opus]: 1M tokens (1%) · cache hit 98% · 0 in / 100K out / 0 cache read / 0 cache write`).join('\n')}`));
+  m.store.set('cloudDates', checkDates({ Nuage: [{ name: 'Semaine', from: '2026-10-19', to: '2026-10-22' }, { name: 'À la minute', from: '2026-10-20T19:00:00+02:00', to: '2026-10-20T21:00:00+02:00' }] }));
+  const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what} : ${a} au lieu de ${b}`), wide = { from: '2026-10-18', to: '2026-10-26' };
+  const all = m.app.focus(q(wide)), day = (d) => all.daily.find((x) => x.date === d);
+  // 0,50 $ par jour pour « Semaine », la moitié du 20 en focus ; « À la minute » y passe une heure sur deux.
+  near(day('2026-10-20').estimated, 0.25 + 1, 'le 20'); near(day('2026-10-20').cost, 3 + 1.25, 'le 20, mesuré compris'); near(day('2026-10-20').dayCost, 3 + 0.5 + 2, 'toute la journée');
+  near(day('2026-10-21').estimated, 0.5 / 24, 'le 21'); near(day('2026-10-22').estimated, 0, 'sans focus');
+  near(day('2026-10-20').bySource['claude-cloud'], 1.25, 'par outil'); near(all.totals.perHour, all.totals.cost / 13, 'par heure');
+  assert.deepEqual(all.sessions.map((s) => [s.task, s.cost, s.estimated]), [['Courte', 0, 0], ['Longue', 3, 0]]);
+  // Une journée seule : l'heure du fil suffit, sa semaine non. Le bilan et `cloud=0` s'en tiennent au mesuré.
+  near(m.app.focus(q({ from: '2026-10-20', to: '2026-10-20' })).totals.estimated, 1, 'une journée');
+  near(m.app.focus(q({ ...wide, cloud: 0 })).totals.cost, 3, 'sans cloud');
+  near(m.app.focus(q({ ...wide, source: 'codex' })).totals.cost, 3, 'filtré');
+  m.store.set('groups', { Nuage: 'boussole' });
+  near(m.app.focus(q({ ...wide, project: 'boussole' })).totals.cost, all.totals.cost, 'projet regroupé');
 });
 
 test('hors ligne, puis déconnexion pendant une requête', async () => {

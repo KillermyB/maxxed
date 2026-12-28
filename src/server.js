@@ -30,7 +30,7 @@ let pricing = loadPricing();
 const settings = () => readSettings(store);
 
 const status = { scanning: false, progress: 0, lastScan: store.get('lastScan'), error: null };
-const promethee = openPromethee({ store, settings, scan: () => status });
+const promethee = openPromethee({ store, settings, pricing: () => pricing, scan: () => status });
 let took = 0, watched = 0;
 // Base réparée à l'ouverture : dit une fois, le temps qu'une fenêtre l'affiche. Base trouvée abîmée en marche : dit jusqu'à la relance.
 let notice = store.get('avis'), noticed = 0, hurt = null;

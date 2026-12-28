@@ -122,12 +122,12 @@ export function renderOverview(host, data, ctx) {
   // Au-delà de huit agents, les plus petits se replient.
   const many = main.bySource.length > 8, unfold = () => { opened.has('sources') ? opened.delete('sources') : opened.add('sources'); drawKeys(); };
   const key = (s) => h('button', { type: 'button', class: 'cle', 'data-fk': 'src' + s.key, 'aria-pressed': String(state.source === s.key), onclick: () => toggle('source', s.key) },
-    h('i', { class: 'pastille ' + sourceClass(s.key) }), h('span', { class: 'surligne' }, s.label), h('span', { class: 'mono' }, state.mesure === 'tokens' ? f.tokens(s.tokens) : f.cost(s.cost)), s.key === 'claude-cloud' ? chip(undated && !(datedCloud.cost > 0.005) ? 'estimé, sans date' : 'estimé', 'Le rapport donne un cumul par fil, placé dans sa semaine de création quand elle est connue') : s.estimatedCost > 0 && chip('estimé'));
+    h('i', { class: 'pastille ' + sourceClass(s.key) }), h('span', { class: 'surligne' }, s.label), h('span', { class: 'mono' }, state.mesure === 'tokens' ? f.tokens(s.tokens) : f.cost(s.cost)), s.key === 'claude-cloud' ? chip(undated && !(datedCloud.cost > 0.005) ? 'estimé, sans date' : 'estimé', 'Le rapport donne un cumul par fil, réparti sur ses dates quand elles sont connues') : s.estimatedCost > 0 && chip('estimé'));
   const keys = h('div', { class: 'cles' }), drawKeys = () => { const all = !many || opened.has('sources'); fill(keys, (all ? main.bySource : main.bySource.slice(0, 6)).map(key), many && h('button', { type: 'button', class: 'cle lien', 'data-fk': 'src+', 'aria-expanded': String(all), onclick: unfold }, all ? 'Réduire' : `et ${main.bySource.length - 6} autres`)); };
   drawKeys();
   const seg = (value, label) => h('button', { type: 'button', 'data-fk': 'mes' + value, 'aria-pressed': String(state.mesure === value), onclick: () => set({ mesure: value }, { replace: true }) }, label);
   const tableBtn = h('button', { type: 'button', class: 'pilule discrete', 'aria-pressed': 'false', onclick: () => { table = !table; tableBtn.setAttribute('aria-pressed', String(table)); tableBtn.textContent = table ? 'Graphique' : 'Tableau'; drawBody(); } }, 'Tableau');
-  const daily = tile('large', one ? 'Par heure' : 'Par jour', stack.length > 2 ? `De bas en haut : ${stack.map((s) => s.name).join(', ')}` : stack.length > 1 ? `${stack[0].name} en bas, ${stack[1].name} au-dessus` : dated.map((s) => s.label).join(', '), one ? f.dayFull(main.range.from) : datedCloud.cost > 0.005 ? 'Claude cloud placé à la semaine près' : peakDay[by] > 0 && h('span', { class: 'sommet' }, peakNote('jour')),
+  const daily = tile('large', one ? 'Par heure' : 'Par jour', stack.length > 2 ? `De bas en haut : ${stack.map((s) => s.name).join(', ')}` : stack.length > 1 ? `${stack[0].name} en bas, ${stack[1].name} au-dessus` : dated.map((s) => s.label).join(', '), one ? f.dayFull(main.range.from) : main.cloud.weekly > 0.005 ? 'Claude cloud placé à la semaine près' : peakDay[by] > 0 && h('span', { class: 'sommet' }, peakNote('jour')),
     h('div', { class: 'onde-tete' }, keys, h('div', { class: 'outils' }, pace, !one && h('div', { class: 'segment' }, seg('cout', 'Coût'), seg('tokens', 'Tokens')), tableBtn)), body);
 
   // Postes de coût
@@ -157,12 +157,17 @@ export function renderOverview(host, data, ctx) {
 
 /* Sessions */
 const sessionTitle = (s) => s.title || 'Session sans titre';
+/** Un fil cloud dit ce qu'on sait de ses dates : ses deux heures, sa semaine de création, ou le jour du relevé. */
+function threadDates(s) {
+  const from = f.dayShort(f.iso(new Date(s.start))), to = f.dayShort(f.iso(new Date(s.end)));
+  return s.calls || (s.exact && from === to) ? from : s.exact ? `du ${from} au ${to}` : (s.end > s.start ? 'semaine du ' : 'relevé du ') + from;
+}
 function sessionList(items, ctx) {
   return h('ul', { class: 'sessions' }, items.map((s) => h('li', null, h('button', { type: 'button', class: 'session', 'data-fk': 'ses' + s.id, onclick: () => openSession(s, ctx) },
     h('span', { class: 'session-titre' }, h('span', { class: 'surligne' }, sessionTitle(s))),
     h('b', { title: s.estimatedCost > 0 && 'Montant estimé' }, s.estimatedCost > 0 && [h('span', { class: 'cache-visuel' }, 'environ '), h('span', { class: 'environ', 'aria-hidden': 'true' }, '≈')], f.cost(s.cost)),
     h('small', null, h('i', { class: 'pastille ' + sourceClass(s.source) }), h('span', null, s.project ?? 'Sans projet')),
-    h('small', null, `${s.calls ? '' : s.end > s.start ? 'semaine du ' : 'relevé du '}${f.dayShort(f.iso(new Date(s.start)))} · ${f.tokens(s.tokens)}`)))));
+    h('small', null, `${threadDates(s)} · ${f.tokens(s.tokens)}`)))));
 }
 
 function openSession(s, ctx) {
@@ -171,9 +176,9 @@ function openSession(s, ctx) {
   fill(d, h('div', { class: 'fiche-corps' },
     h('button', { type: 'button', class: 'rond', 'aria-label': 'Fermer', onclick: () => d.close() }, h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: 'M6 6l12 12M18 6L6 18' }))),
     h('p', { class: 'fiche-prix' }, f.cost(s.cost)), h('h2', { id: 'fiche-titre' }, sessionTitle(s)),
-    h('dl', null, row('Projet', s.project ?? 'Sans projet'), row('Source', src), row(s.models.length > 1 ? 'Modèles' : 'Modèle', s.models.map(model).join(', ')), ...(s.calls ? [row('Début', f.stamp(s.start)), row('Durée', f.duration(s.end - s.start)), row('Appels', f.int(s.calls))] : [s.end > s.start ? row('Semaine de création', `${f.dayShort(f.iso(new Date(s.start)))} au ${f.dayShort(f.iso(new Date(s.end)))}`) : row('Cumul relevé', f.stamp(s.start))])),
+    h('dl', null, row('Projet', s.project ?? 'Sans projet'), row('Source', src), row(s.models.length > 1 ? 'Modèles' : 'Modèle', s.models.map(model).join(', ')), ...(s.calls ? [row('Début', f.stamp(s.start)), row('Durée', f.duration(s.end - s.start)), row('Appels', f.int(s.calls))] : s.exact ? [row('Début', f.stamp(s.start)), row('Dernière activité', f.stamp(s.end))] : [s.end > s.start ? row('Semaine de création', `${f.dayShort(f.iso(new Date(s.start)))} au ${f.dayShort(f.iso(new Date(s.end)))}`) : row('Cumul relevé', f.stamp(s.start))])),
     h('dl', null, row('Cache relu', `${f.tokens(s.cacheRead)} · ${f.cost(s.costParts.cacheRead)}`), row('Cache écrit', `${f.tokens(s.cacheWrite)} · ${f.cost(s.costParts.cacheWrite)}`), row('Entrée', `${f.tokens(s.input)} · ${f.cost(s.costParts.input)}`), row('Sortie', `${f.tokens(s.output)} · ${f.cost(s.costParts.output)}`), s.reasoning > 0 && row('dont raisonnement', f.tokens(s.reasoning)), s.costParts.other > 0 && row('Recherches web et autres', f.cost(s.costParts.other))),
-    s.estimatedCost > 0 && h('p', { class: 'note' }, s.calls ? `${f.cost(s.estimatedCost)} estimés d’après la longueur des textes.` : 'Montant estimé : le rapport arrondit les tokens et ne dit ni la version exacte du modèle ni la durée du cache.'),
+    s.estimatedCost > 0 && h('p', { class: 'note' }, s.calls ? `${f.cost(s.estimatedCost)} estimés d’après la longueur des textes.` : `Montant estimé : le rapport arrondit les tokens et ne dit ni la version exacte du modèle ni la durée du cache.${s.exact ? ' Il ne dit pas non plus à quelle heure ils sont partis : le montant est réparti entre ces deux moments.' : ''}`),
     s.unpricedTokens > 0 && h('p', { class: 'note' }, `${f.tokens(s.unpricedTokens)} tokens sans tarif connu, absents du montant.`),
     s.project && h('button', { type: 'button', class: 'pilule', onclick: () => { d.close(); set({ projet: s.project, vue: 'apercu' }); } }, 'Voir ce projet')));
   d.showModal();
@@ -312,11 +317,11 @@ export function renderVerdict({ main, base }, ctx) {
   const first = undated && f.dayYear(f.addDays(main.range.to, 1 - undated.days));
   if (!hasFilter() && here.includes('anthropic')) $('verdict').append(h('p', { class: 'nota' }, !cloud.projects
     ? ['Ce Mac seulement : tes projets Claude dans le cloud s’ajoutent en collant leur rapport d’usage. ', button('Les ajouter', () => openCloud({ onImported: ctx.onImported, onSee: seeAll }))]
-    : [cloudIn > 0.005 && `${f.cost(cloudIn)} viennent du cloud : montant estimé${cloudIn - (cloud.included ? cloud.undated : 0) > 0.005 ? ', placé dans la semaine de création de chaque fil' : ''}. `,
-      cloud.skipped && 'Les projets cloud ne sont datés qu’à la semaine : ils comptent à partir de 7 jours. ',
-      cloud.undated > 0.005 && !cloud.included && [`Il manque ${f.cost(cloud.undated)} de projets cloud sans date. `, button('Les compter avec Tout', () => set({ periode: 'tout' })), '. '],
+    : [cloudIn > 0.005 && `${f.cost(cloudIn)} viennent du cloud : montant estimé${cloud.timed > 0.005 ? `, réparti entre le début et la fin de chaque fil${cloud.weekly > 0.005 ? ', ou sur sa semaine de création' : ''}` : cloud.weekly > 0.005 ? ', placé dans la semaine de création de chaque fil' : ''}. `,
+      cloud.skipped && 'Les fils cloud datés à la semaine comptent à partir de 7 jours. ',
+      cloud.undated > 0.005 && !cloud.included && [`Il manque ${f.cost(cloud.undated)} de projets cloud sans date. `, button('Les compter avec Tout', () => set({ periode: 'tout' })), ' '],
       cloud.included && cloud.undated > 0.005 && `${f.cost(cloud.undated)} n’ont pas de date${undated?.monthlyUsd > 0 && undated.undatedCost > undated.apiCost * 0.05 ? ` : si ces fils datent d’avant le ${first}, le multiple réel est plus bas` : ''}. `,
-      cloudIn > 0.005 && button('Voir la couverture', () => ctx.goto('couverture'))]));
+      cloudIn > 0.005 && button('Voir chaque fil', () => set({ source: 'claude-cloud', vue: 'sessions', liste: '', tri: 'cost' }))]));
 
   const host = $('abos');
   // Un fournisseur dont rien n'est lu et rien n'est payé ne prend pas de place.

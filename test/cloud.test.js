@@ -101,6 +101,23 @@ test('fils datés : répartis par jour, comptés dans la période, le reste sans
   assert.throws(() => checkDates({ P: [{ name: 'x', from: '2026-12-10', to: '2026-12-09' }] }), /illisibles/);
 });
 
+test('fils datés à la minute : étalés entre leurs deux heures, comptés même sur une journée', () => {
+  const s = openStore(':memory:'), at = (day, h) => new Date(2026, 11, day, h).toISOString(), near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} au lieu de ${b}`);
+  saveReports(s, parseReports(report('2026-12-27T10:00:00Z', fable)));
+  // Le premier passe minuit, le deuxième a continué après le rapport : son montant s'arrête avec lui. Créé après le rapport, un fil de même titre n'est pas le sien.
+  s.set('cloudDates', checkDates({ 'Essai - Projet': [{ name: 'Vu [sur Mac]', from: '2026-12-27T11:00:00Z', to: '2026-12-27T12:00:00Z' }, { name: 'Même titre', from: at(10, 18), to: at(11, 6) }, { name: 'Même titre', from: '2026-12-27T09:00:00Z', to: '2026-12-28T09:00:00Z' }] }));
+  const day = (d, more) => overview(s, q({ from: d, to: d, ...more }), ctx);
+  near(day('2026-12-10').totals.cost, 0.401); near(day('2026-12-11').totals.cost, 0.401);
+  assert.deepEqual([day('2026-12-10').cloud.skipped, day('2026-12-10').cloud.weekly], [false, 0]); near(day('2026-12-10').cloud.timed, 0.401);
+  assert.deepEqual(day('2026-12-10').heatmap.map(([, h]) => h), [18, 19, 20, 21, 22, 23]);
+  const all = overview(s, q({ cloud: '1' }), ctx);
+  near(all.cloud.undated, 2.2); near(all.totals.cost, 3.804); assert.equal(all.heatmap.length, 0);
+  assert.equal(all.daily.filter((d) => d.cost > 0).length, 3);
+  const [one] = sessions(s, q({ from: '2026-12-10', to: '2026-12-11' }), ctx).items;
+  assert.deepEqual([one.exact, one.start, one.end], [true, Date.parse(at(10, 18)), Date.parse(at(11, 6))]);
+  for (const [from, to] of [['2026-12-10', '2026-12-11T10:00:00Z'], ['2026-12-11T10:00:00', '2026-12-11T11:00:00'], ['2026-12-11T10:00:00Z', '2026-12-11T09:00:00Z']]) assert.throws(() => checkDates({ P: [{ name: 'x', from, to }] }), /illisibles/);
+});
+
 test('seulement des projets du cloud : l’app a de quoi s’ouvrir, et l’abonnement compte sur toute la période', () => {
   const store = openStore(':memory:');
   assert.equal(span(store, pricing).cloud, 0);

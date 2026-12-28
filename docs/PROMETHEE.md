@@ -2,7 +2,7 @@
 
 Facultatif. Chacun relie son propre compte dans l'onglet Promethee : ce que ça apporte, les trois étapes en images, ce qui est lu, puis la connexion dans le navigateur. L'aperçu, les réglages et le bas de la colonne de gauche y mènent. Tant que ce n'est pas fait, Maxxed n'envoie rien à Promethee et marche comme avant.
 
-Une fois relié, Maxxed croise tes sessions de focus avec les tokens mesurés sur ce Mac : ce que coûte une heure de focus, jour par jour et session par session.
+Une fois relié, Maxxed croise tes sessions de focus avec tes tokens, mesurés sur ce Mac et estimés pour tes projets Claude du cloud : ce que coûte une heure de focus, jour par jour et session par session.
 
 ## Ce que Maxxed lit et écrit
 
@@ -18,7 +18,7 @@ Maxxed n'envoie à Promethee ni projet, ni titre, ni conversation, ni nom de mod
 
 > Maxxed : 3 h 10 de focus, 142 $ de tokens pendant ce temps (45 $/h), 180 $ sur la journée.
 
-Il ajoute toujours, il ne remplace jamais ta note. Il commence le jour où tu l'actives, sans rattraper les jours d'avant, et n'écrit rien un jour sans focus. Si la réponse de Promethee se perd en route, Maxxed ne renvoie pas le bilan : il peut en manquer un, il n'y en aura pas deux.
+Ces montants sont ceux mesurés sur ce Mac, sans le cloud. Il ajoute toujours, il ne remplace jamais ta note. Il commence le jour où tu l'actives, sans rattraper les jours d'avant, et n'écrit rien un jour sans focus. Si la réponse de Promethee se perd en route, Maxxed ne renvoie pas le bilan : il peut en manquer un, il n'y en aura pas deux.
 
 ## Où c'est gardé
 
@@ -38,7 +38,9 @@ Relier un autre compte efface les sessions du précédent.
 
 ## Comment c'est compté
 
-- Seuls les tokens mesurés sur ce Mac comptent : ni cloud, ni import, ni estimation.
+- Sur ce Mac, chaque appel a son heure : le montant est mesuré. Les conversations importées ne comptent pas.
+- Dans le cloud, le rapport d'usage donne un cumul par fil, sans heure : le montant est estimé et toujours donné à part. Chaque fil est réparti à parts égales entre son début et sa fin, et la part qui tombe pendant une session de focus compte. Si seule sa semaine de création est connue, il est réparti sur cette semaine, jour et nuit, et ne compte qu'à partir de sept jours affichés. Sans date, il ne compte pas.
+- Le coût d'une session de focus reste celui mesuré sur ce Mac : réparti sur des heures, un fil cloud ne dit pas ce qui est parti pendant telle session.
 - Un appel compte pour la session pendant laquelle il part. Si deux sessions se chevauchent, il va à celle commencée en dernier, et le temps commun n'est compté qu'une fois.
 - Les pauses ne comptent pas dans la durée. Promethee ne dit pas quand elles ont eu lieu : elles sont étalées sur la session, et un appel fait pendant une pause compte.
 - Une session qui passe minuit est partagée entre les deux jours.
