@@ -24,7 +24,7 @@ const T = {
     fin: "Déjà installée&nbsp;?", finp: "Une nouvelle version s’annonce dans l’app, et s’installe en un clic.", cta: "Installer Maxxed", ctaHref: "/#installer",
     g1: "Maxxed est un projet indépendant. Il n’est ni affilié à Anthropic, à OpenAI, à Promethee ou aux autres éditeurs cités, ni approuvé par eux. Les noms et les marques appartiennent à leurs propriétaires.",
     g2: "Les montants sont des estimations au tarif API public, pas des factures. Les chiffres de cette page sont des exemples.", g3: " · Gratuit, licence MIT",
-    designs: { romans: "Romans", duel: "Duel", cadran: "Cadran", modeles: "Modèles", multiple: "Multiple", ticket: "Ticket", resume: "Résumé", jours: "Jours", egaliseur: "Égaliseur", focus: "Focus" },
+    designs: { rang: "Rang", ville: "Ville", carte: "Carte", romans: "Romans", duel: "Duel", cadran: "Cadran", modeles: "Modèles", multiple: "Multiple", ticket: "Ticket", resume: "Résumé", jours: "Jours", egaliseur: "Égaliseur", focus: "Focus" },
   },
   en: {
     title: "What’s new in Maxxed", desc: "Every version of Maxxed, the free app that prices your AI usage at API rates, and what each one changes for you.", locale: "en_US", other: "fr_CH", og: "og-en.png",
@@ -33,7 +33,7 @@ const T = {
     fin: "Already installed?", finp: "A new version shows up in the app, and installs in one click.", cta: "Install Maxxed", ctaHref: "/en#installer",
     g1: "Maxxed is an independent project. It isn’t affiliated with or endorsed by Anthropic, OpenAI, Promethee or the other companies mentioned. Names and trademarks belong to their owners.",
     g2: "Amounts are estimates at public API rates, not bills. The figures on this page are examples.", g3: " · Free, MIT license",
-    designs: { romans: "Novels", duel: "Duel", cadran: "Clock", modeles: "Models", multiple: "Multiple", ticket: "Receipt", resume: "Summary", jours: "Days", egaliseur: "Equalizer", focus: "Focus" },
+    designs: { rang: "Rank", ville: "City", carte: "Card", romans: "Novels", duel: "Duel", cadran: "Clock", modeles: "Models", multiple: "Multiple", ticket: "Receipt", resume: "Summary", jours: "Days", egaliseur: "Equalizer", focus: "Focus" },
   },
 };
 

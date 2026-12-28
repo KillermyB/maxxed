@@ -35,7 +35,7 @@ irm https://raw.githubusercontent.com/KillermyB/maxxed/main/install.ps1 | iex
 - **Sur Mac**, il te faut macOS 13.5 ou plus récent, Apple Silicon ou Intel. L'app a été essayée sur macOS 15 et 26, pas encore sur macOS 13 et 14.
 - **Sur Windows**, il te faut Windows 10 (1809) ou plus récent, ou Windows 11 pour une puce ARM. L'app a été essayée sur Windows 11 ARM, Windows Server 2022 et 2025, en machines de test, pas encore sur un PC personnel : [dis-nous ce que tu vois](https://github.com/KillermyB/maxxed/issues). Son icône est près de l'horloge, parfois parmi les icônes masquées.
 - **Tout est dans l'app** (entre 41 et 47 Mo à télécharger). Le script contrôle la somme SHA-256 du fichier et ne demande jamais ton mot de passe.
-- **Pour mettre à jour**, clique sur « Installer » quand l'app annonce une nouvelle version : elle télécharge le fichier depuis GitHub, le vérifie, se ferme et se rouvre. Tes données ne bougent pas. Relancer la même ligne marche aussi, et c'est le seul moyen depuis la 1.13 sur Mac.
+- **Pour mettre à jour**, clique sur « Installer » quand l'app annonce une nouvelle version : elle télécharge le fichier depuis GitHub, le vérifie, se ferme et se rouvre. Tes données ne bougent pas. Relancer la même ligne marche aussi, et c'est le seul moyen depuis la 1.13 sur Mac. Si ton Mac a déjà Maxxed ailleurs que dans Applications, c'est cette copie qui est mise à jour.
 
 Au premier lancement, Maxxed cherche tes agents et te demande ce que tu paies.
 
@@ -71,10 +71,17 @@ Télécharge l'archive `win-x64` de la [dernière version](https://github.com/Ki
 - **Où partent tes tokens.** Par jour, par semaine ou par mois, puis par projet, par modèle et par session.
 - **Le coût du jour, dans la barre des menus du Mac.** Un clic, ou ⌃⌥T, ouvre le résumé. Tu peux y afficher les tokens, ton quota ou l'icône seule à la place, et ouvrir Maxxed avec le Mac. Sur Windows, le même résumé s'ouvre depuis l'icône près de l'horloge, ou avec Ctrl+Alt+T.
 - **Tes quotas de la semaine.** D'après le dernier relevé gardé par l'app Claude et par Codex. Si tu l'actives, Maxxed demande aussi un relevé à Codex ou à Claude Code toutes les 30 minutes ; c'est l'outil qui se connecte, Maxxed ne voit aucun jeton. Celui d'Antigravity se lit sur Mac, si tu l'actives : Maxxed lance alors la commande officielle de Google, sans lire de jeton.
+- **Des alertes avant la fin de tes quotas.** Une notification à 80 % et à 95 % de ta semaine, et une autre, plus tôt, si à ton rythme tu tombes à court avant la remise à zéro. Chacune n'arrive qu'une fois par semaine. Pour les couper : Réglages, puis Quotas.
 - **Un mode anonyme.** Il masque les noms de tes projets.
 - **En français ou en anglais.** À l'installation, l'app prend la langue de ton ordinateur. Tu peux en changer dans les Réglages, tuile « Langue ».
 
 <br clear="right">
+
+### Le bilan de ta semaine
+
+Le lundi, à la première ouverture, Maxxed te montre ta semaine en une image animée : ce qu'elle aurait coûté au tarif API, ton meilleur jour et combien de fois tes abonnements sont remboursés. Trois dessins tournent d'une semaine à l'autre : Rang, Ville et Carte. « Partager » l'enregistre en vidéo, en GIF ou en image. Pour le revoir, clique sur « semaine », en bas de la colonne de gauche.
+
+<img src="docs/images/bilan.webp" alt="Le bilan d'une semaine, dessin Rang, avec des données inventées : 467 $ au tarif API, quinze fois le prix des abonnements, et le lundi comme meilleur jour." width="640">
 
 ### Partager ton chiffre
 
@@ -187,7 +194,7 @@ Maxxed n'est lié ni à Anthropic, ni à OpenAI, ni à Google.
 
 **How much do you get out of your AI plan?** There is an [English page](https://maxxed-app.vercel.app/en) with the details.
 
-Maxxed is a small app for Mac and Windows that counts the tokens your coding agents use (Claude Code and Codex, plus eighteen newer ones tested only on made-up logs) and compares what they would cost at public API prices with what you pay for your Claude and ChatGPT subscriptions. A new install follows your system language, French or English. To change it, open Settings, then Language (Réglages, then Langue).
+Maxxed is a small app for Mac and Windows that counts the tokens your coding agents use (Claude Code and Codex, plus eighteen newer ones tested only on made-up logs) and compares what they would cost at public API prices with what you pay for your Claude and ChatGPT subscriptions. A new install follows your system language, French or English. To change it, open Settings, then Language (Réglages, then Langue). On Monday, it sums up your week in an animated image you can share. It also notifies you at 80% and 95% of your weekly quota, and sooner if you're about to run out.
 
 It reads local logs, never changes them, and keeps your data on your computer, unless you choose to link a Promethee account and turn on its daily note. At launch and then once a day, it fetches two public files from GitHub, the price list and the latest version number. The bug icon at the bottom of the side column sends us a problem or an idea: only when you click Send, with your email if you leave it, the app version and your system version. Amounts are an API equivalent, not a bill, and Claude cloud usage has to be pasted in by hand.
 

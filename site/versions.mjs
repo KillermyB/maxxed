@@ -5,6 +5,22 @@
    « ia » et « maj » sont dessinés dans la page. date : celle de la publication sur GitHub, en temps universel. */
 export const versions = [
   {
+    v: "1.18.0", date: "2026-12-28T07:14:24Z",
+    visuel: { genre: "dessins", ids: ["rang", "ville", "carte"] },
+    fr: { titre: "Le bilan de ta semaine", points: [
+      "**Bilan** : le lundi, ta semaine en une image animée, prête à partager. Trois dessins tournent : Rang, Ville et Carte.",
+      "**Alertes** : une notification à 80 % et à 95 % de ton quota de la semaine, et plus tôt si tu vas tomber à court.",
+      "**Windows** : l’app suit l’échelle de chaque écran, et se remet à jour dès que le PC sort de veille.",
+      "**Vidéos partagées** : leur vignette est l’image finie, plus une image vide.",
+    ] },
+    en: { titre: "Your week in review", points: [
+      "**Weekly review**: on Monday, your week as an animated image, ready to share. Three designs take turns: Rank, City and Card.",
+      "**Alerts**: a notification at 80% and 95% of your weekly quota, and sooner if you’re about to run out.",
+      "**Windows**: the app follows each screen’s scaling, and refreshes as soon as the PC wakes up.",
+      "**Shared videos**: their thumbnail is the finished image, no longer a blank one.",
+    ] },
+  },
+  {
     v: "1.17.1", date: "2026-12-28T05:06:34Z",
     visuel: { genre: "compare", nom: "1.17.1", avant: "1.17.0", apres: "1.17.1" },
     fr: { titre: "Un sombre vraiment noir", points: [
