@@ -45,7 +45,7 @@ jobs:
           New-Item -ItemType Directory -Force "$s/download/v1.19.1", "$s/download/v1.19.2" | Out-Null
           foreach ($f in 'Maxxed-1.19.1-win-x64.zip', 'SHA256SUMS') { Invoke-WebRequest "https://github.com/KillermyB/maxxed/releases/download/v1.19.1/$f" -OutFile "$s/download/v1.19.1/$f" }
           git clone -q --depth 1 --branch v1.19.2 https://github.com/KillermyB/maxxed.git "$env:RUNNER_TEMP/v1192"
-          Push-Location "$env:RUNNER_TEMP/v1192"; ./windows/build.ps1; Copy-Item "dist/win/*.zip", "dist/win/SHA256SUMS" "$s/download/v1.19.2"; Pop-Location
+          pwsh -NoProfile -WorkingDirectory "$env:RUNNER_TEMP/v1192" -Command "./windows/build.ps1"; Copy-Item "$env:RUNNER_TEMP/v1192/dist/win/*.zip", "$env:RUNNER_TEMP/v1192/dist/win/SHA256SUMS" "$s/download/v1.19.2"
           Get-ChildItem "$s/download" -Recurse -File | ForEach-Object FullName
       - name: Démo
         shell: pwsh
