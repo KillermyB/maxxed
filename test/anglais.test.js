@@ -19,7 +19,7 @@ const LEFT = new Set(['Français', 'Français, English', 'à les', 'de ', 'd’'
 // Un mot seul qui commence par une majuscule est un bouton ou un titre : traduit, ou inscrit ici parce qu'il s'écrit pareil.
 const SAME = new Set(('Maxxed MaxxedApp Promethee Claude Gemini Google ChatGPT Codex OpenCode English Focus Zoom Total Tokens Agents Source Sources Code Quota Quotas Duel Image Vertical Format Multiple Avatar Session Sessions Dates Import Usage Widget '
   + 'Escape Enter Home Content-Type ArrowLeft Geist Projects Threads More Draft').split(' '));
-const alone = (s) => /^[A-ZÀ-Þ][\p{L}-]{2,}/u.exec(s)?.[0];
+const alone = (s) => /^\p{Lu}\p{Ll}[\p{L}-]+/u.exec(s)?.[0];
 
 // Des morceaux que le service assemble (l'essai des messages les lit entiers), et une erreur réservée aux essais.
 const PIECES = ['TMT_PROMETHEE attend', 'Demandé à la commande', '{0}, comptés comme', '{0} par Codex', '{0} L’export officiel'];

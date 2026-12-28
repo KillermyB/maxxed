@@ -196,6 +196,7 @@ T = { cost, input, cacheRead, cacheWrite, output, reasoning, tokens, calls, sess
   displayCurrency: 'USD'|'CHF'|'EUR', fxRate: 1,    // unités affichées pour 1 USD, saisi à la main
   welcomed: false, // accueil terminé ; vrai d'office si un abonnement était réglé avant que l'accueil existe
   updates: true,   // voir « Requêtes vers Internet »
+  language: 'fr'|'en', // 'fr' au départ ; en anglais, la page et les textes des réponses sont traduits (docs/INTERFACE.md, « Langue »)
   menuBar: 'cout'|'tokens'|'quota'|'icone', // ce que montre la barre des menus
   focusInvite: true, // proposer de relier Promethee dans l'aperçu ; false après « Ne plus proposer »
   quotaAntigravity: false, // true : la personne accepte que l'app lance « agy usage », qui interroge Google avec sa propre connexion
