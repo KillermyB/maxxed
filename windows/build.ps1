@@ -15,7 +15,20 @@ if ((Get-FileHash $archive).Hash -ne $somme) { throw 'Archive de Node refusée :
 
 if (Test-Path $Sortie) { Remove-Item $Sortie -Recurse -Force }
 $app = New-Item -ItemType Directory -Force "$Sortie/Maxxed"
-dotnet build windows/Maxxed.csproj -c Release -o "$Sortie/fabrique" "-p:Version=$Version" "-p:BaseIntermediateOutputPath=$((Get-Location).Path)/dist/obj/" --nologo -v quiet
+# Les seuls paquets que l'app embarque ou compile avec : leur empreinte est celle que nuget.org publie (packageHash). À reporter ici quand une version change.
+$paquets = @{
+  'microsoft.web.webview2/1.0.4443.33' = 'iNDOkbiSHNefKVZGSZcs6gMuyCIAd874TL/OIjkQV0Bh40VZDe08eBF/DNA1DAWnvnQqpVyHbj2LGdP4NKpwOQ=='
+  'microsoft.netframework.referenceassemblies/1.0.3' = '47gxeykGlqOAoyq92edecd2uaASXab64lQJMNAifQSYq7d9T4wmEMwsSk/AT402FSoMiOuHir+QXGGeV2o3BSA=='
+  'microsoft.netframework.referenceassemblies.net48/1.0.3' = 'XWKgyeNadNcTQaIVvQB8BrdCNrEar6fo/de1OdQRZ9HFy0jcBSaM8IV5q64ZampsSnC8AlTsACaGZUuoFw41RA=='
+}
+$objets = "-p:BaseIntermediateOutputPath=$((Get-Location).Path)/dist/obj/"
+dotnet restore windows/Maxxed.csproj $objets --nologo -v quiet
+if ($LASTEXITCODE) { throw 'Les paquets de Microsoft ne se téléchargent pas.' }
+foreach ($p in $paquets.Keys) {
+  $lue = Get-Content (Get-ChildItem "$HOME/.nuget/packages/$p" -Filter *.nupkg.sha512).FullName -Raw
+  if ($lue.Trim() -cne $paquets[$p]) { throw "Paquet refusé : l'empreinte de $p est différente." }
+}
+dotnet build windows/Maxxed.csproj --no-restore -c Release -o "$Sortie/fabrique" "-p:Version=$Version" $objets --nologo -v quiet
 if ($LASTEXITCODE) { throw "L'app ne se compile pas." }
 Copy-Item "$Sortie/fabrique/Maxxed.exe", "$Sortie/fabrique/Maxxed.exe.config", "$Sortie/fabrique/Microsoft.Web.WebView2.Core.dll", "$Sortie/fabrique/Microsoft.Web.WebView2.WinForms.dll" $app
 Copy-Item (Get-ChildItem "$Sortie/fabrique" -Recurse -Filter WebView2Loader.dll | Where-Object FullName -match 'x64' | Select-Object -First 1).FullName $app
@@ -41,13 +54,13 @@ if ($LASTEXITCODE) { throw 'Des phrases parlent encore du Mac.' }
 
 # Le service livré démarre et répond avec sa propre Node.
 $essai = Join-Path ([IO.Path]::GetTempPath()) "maxxed-fabrique-$PID"
-$env:TMT_DATA_DIR = $essai; $env:TMT_NO_SCAN = '1'; $env:TMT_PORT = '0'
+$env:TMT_DATA_DIR = $essai; $env:TMT_NO_SCAN = '1'; $env:TMT_PORT = '0'; $env:TMT_CLE = 'essai'
 $p = Start-Process "$app/node.exe" "`"$app/app/src/server.js`"" -PassThru -NoNewWindow -RedirectStandardOutput "$Sortie/moteur.txt"
 try {
   $url = $null
   for ($i = 0; $i -lt 60 -and -not $url; $i++) { Start-Sleep -Milliseconds 250; $url = [regex]::Match("$(Get-Content "$Sortie/moteur.txt" -Raw)", 'http://127\.0\.0\.1:\d+').Value }
-  if (-not $url -or (Invoke-WebRequest $url -UseBasicParsing).StatusCode -ne 200) { throw 'Le moteur livré ne répond pas.' }
-} finally { Stop-Process $p -Force; $p.WaitForExit(); Remove-Item Env:TMT_DATA_DIR, Env:TMT_NO_SCAN, Env:TMT_PORT; Remove-Item $essai -Recurse -Force -ErrorAction SilentlyContinue }
+  if (-not $url -or (Invoke-WebRequest $url -UseBasicParsing).StatusCode -ne 200 -or (Invoke-WebRequest "$url/api/status" -Headers @{ 'Maxxed-Cle' = 'essai' } -UseBasicParsing).StatusCode -ne 200) { throw 'Le moteur livré ne répond pas.' }
+} finally { Stop-Process $p -Force; $p.WaitForExit(); Remove-Item Env:TMT_DATA_DIR, Env:TMT_NO_SCAN, Env:TMT_PORT, Env:TMT_CLE; Remove-Item $essai -Recurse -Force -ErrorAction SilentlyContinue }
 
 $zip = "$Sortie/Maxxed-$Version-win-x64.zip"
 Add-Type -AssemblyName System.IO.Compression.FileSystem

@@ -166,7 +166,9 @@ Rien tant que la personne ne l'a pas activé dans Réglages, « Quotas ». Maxxe
 Le service écoute sur 127.0.0.1 et refuse (403) toute requête dont l'hôte, l'origine ou `Sec-Fetch-Site` n'est pas le sien : un site ouvert dans le navigateur ne peut ni lire ni modifier les données.
 Une seule adresse échappe aux contrôles d'origine et de `Sec-Fetch-Site`, car on y arrive depuis la page de Promethee : `GET /promethee/retour`. L'hôte y est contrôlé comme ailleurs, il faut une vraie navigation (ni image, ni cadre, ni script), et rien ne se passe sans le `state` à usage unique de la demande en cours, valable 10 minutes. La page rendue ne reprend aucun texte de l'adresse.
 Les jetons de Promethee ne sont jamais rendus par l'API, ni écrits dans la base ou un journal. Le titre d'une session est du texte libre : à afficher comme texte, jamais comme HTML.
-Il n'y a pas de mot de passe : une autre session ouverte sur le même Mac pourrait lire l'API.
+Toute adresse sous `/api/` demande aussi la clé du service (`Maxxed-Cle` en en-tête, ou le cookie de la page), car 127.0.0.1 est ouvert aux autres comptes et aux autres apps de l'ordinateur. L'app tire une clé neuve à chaque ouverture et la donne dans `TMT_CLE`, que le service retire aussitôt de son environnement. La page s'ouvre avec `?cle=` : le service répond par un cookie `HttpOnly`, `SameSite=Strict`, au nom du port, et renvoie vers la même adresse sans la clé. Lancé à la main (`npm start`), le service tire sa clé lui-même et écrit l'adresse complète dans le terminal.
+Ce que la clé n'arrête pas : un programme lancé par la même personne, qui peut de toute façon lire ses fichiers.
+Les fichiers écrits par le service ne sont lisibles que par la personne (`umask` 077).
 Les corps sont bornés. Une image n'est acceptée et servie que d'après ses octets (PNG, JPEG, WebP ; jamais de SVG), et les fichiers du portrait viennent d'une liste fermée.
 
 ## API HTTP (127.0.0.1 seulement)
