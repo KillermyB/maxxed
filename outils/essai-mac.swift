@@ -53,7 +53,8 @@ func frame(_ e: AXUIElement) -> CGRect {
 func find(_ e: AXUIElement, _ depth: Int = 40, _ test: (AXUIElement) -> Bool) -> AXUIElement? {
     if test(e) { return e }
     if depth == 0 { return nil }
-    for k in kids(e) { if let hit = find(k, depth - 1, test) { return hit } }
+    // Pas la barre des menus : la lire ouvre le menu Pomme, et l'app entière attend les icônes de ses éléments récents.
+    for k in kids(e) where depth < 40 || role(k) != "AXMenuBar" { if let hit = find(k, depth - 1, test) { return hit } }
     return nil
 }
 func center(_ r: CGRect) -> CGPoint { CGPoint(x: r.midX, y: r.midY) }
@@ -173,7 +174,7 @@ if let w = (get(app, "AXWindows") as? [AXUIElement])?.first {
 }
 
 // Langue : la page et les menus du Mac suivent le réglage, dans les deux sens
-func menuNames() -> [String] { get(app, "AXMenuBar").map { $0 as! AXUIElement }.map { bar in kids(bar).flatMap { m in [name(m)] + kids(m).flatMap { kids($0).map(name) } } } ?? [] }
+func menuNames() -> [String] { get(app, "AXMenuBar").map { $0 as! AXUIElement }.map { bar in kids(bar).dropFirst().flatMap { m in [name(m)] + kids(m).flatMap { kids($0).map(name) } } } ?? [] }
 let frMenu = menuNames(); check("menus en français au départ", frMenu.contains { $0.hasPrefix("Vérifier les mises à jour") }, frMenu.prefix(12).joined(separator: ", "))
 for (from, choice, share, item) in [("Réglages", "English", "Share", "Check for"), ("Settings", "Français", "Partager", "Vérifier les mises à jour")] {
     press(from, nil, 1.5)

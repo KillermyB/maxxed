@@ -51,7 +51,8 @@ func frame(_ e: AXUIElement) -> CGRect {
 func find(_ e: AXUIElement, _ depth: Int = 40, _ test: (AXUIElement) -> Bool) -> AXUIElement? {
     if test(e) { return e }
     if depth == 0 { return nil }
-    for k in kids(e) { if let hit = find(k, depth - 1, test) { return hit } }
+    // Pas la barre des menus : la lire ouvre le menu Pomme, et l'app entière attend les icônes de ses éléments récents.
+    for k in kids(e) where depth < 40 || role(k) != "AXMenuBar" { if let hit = find(k, depth - 1, test) { return hit } }
     return nil
 }
 func center(_ r: CGRect) -> CGPoint { CGPoint(x: r.midX, y: r.midY) }
