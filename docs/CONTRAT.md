@@ -129,7 +129,7 @@ Deux lectures (`GET`), faites par `src/updates.js` si `package.json` a un champ 
 - **Limites** : dix secondes et 1 Mo par réponse. Un tarif refusé, une panne ou l'absence de réseau laissent les tarifs en place. Un 404 (dépôt privé, aucune version publiée) n'est pas une erreur.
 - **Couper** : le réglage `updates: false`. Plus aucune requête ne part sans un clic ; les tarifs déjà reçus restent.
 - **Installer** : dans l'app Mac, le bouton lance `install.sh`, livré dans l'app, le même que la commande du Terminal. Il lit `SHA256SUMS` et l'archive sur GitHub, vérifie la somme et la signature, ferme l'app, l'échange et la rouvre ; en cas d'échec, l'ancienne revient. Le journal est dans le dossier temporaire du Mac (`maxxed-maj.log`), effacé ensuite. L'app Mac répond à la page par `webkit.messageHandlers.mac` (`public/js/mac.js`), seulement à la page de son propre service. Sans `MAXXED_DEST`, il met à jour la copie ouverte, sinon la dernière ouverte (réglage `emplacement`, écrit par l'app), sinon celle de `/Applications`, et signale une deuxième copie restée là.
-- **Tests et démos** : `TMT_UPDATE_BASE` remplace les deux hôtes et celui du site, `TMT_UPDATE_TIMEOUT` le délai en ms. `TMT_UPDATE_BASE=http://127.0.0.1:9` lance l'app comme hors ligne.
+- **Tests et démos** : `TMT_UPDATE_BASE` remplace les deux hôtes et celui du site, `TMT_UPDATE_TIMEOUT` le délai en ms. `TMT_UPDATE_BASE=http://127.0.0.1:9` lance l'app comme hors ligne. `TMT_WSL` remplace `\\wsl$` par un dossier, ou coupe la lecture de WSL s'il est vide.
 
 De nouveaux tarifs sont écrits d'un coup dans le dossier de données, puis l'analyse suivante recalcule les coûts qui changent, sans relancer l'app.
 

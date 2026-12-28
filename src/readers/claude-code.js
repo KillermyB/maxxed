@@ -18,11 +18,11 @@ const RECENT = 64; // réponses gardées en mémoire entre deux lectures, pour n
 const FORMAT = 2; // change quand un journal déjà lu doit l'être à nouveau : identifiants, fournisseur
 
 // roots : { projects: [dossiers], app: dossier de Claude Desktop, home }, ou directement la liste des dossiers de journaux
-async function resolveRoots(roots) {
+async function resolveRoots(roots, who) {
   if (typeof roots === 'string') roots = [roots];
   if (Array.isArray(roots)) return { projects: roots, app: null, home: HOME };
   if (roots) return { projects: [roots.projects ?? []].flat(), app: roots.app ?? null, home: roots.home ?? HOME };
-  const dirs = [process.env.CLAUDE_CONFIG_DIR, join(HOME, '.claude'), join(HOME, '.config/claude'), ...(await wslHomes()).flatMap((h) => [join(h, '.claude'), join(h, '.config/claude')])];
+  const dirs = [process.env.CLAUDE_CONFIG_DIR, join(HOME, '.claude'), join(HOME, '.config/claude'), ...(await wslHomes(who)).flatMap((h) => [join(h, '.claude'), join(h, '.config/claude')])];
   return { projects: [...new Set(dirs.filter(Boolean).map((d) => join(d, 'projects')))], app: claudeApp(), home: HOME };
 }
 
@@ -260,7 +260,7 @@ async function appSessions(app) {
 }
 
 export async function* scan({ files = new Map(), roots, onProgress = () => {}, onSkip = () => {} } = {}) {
-  const r = await resolveRoots(roots);
+  const r = await resolveRoots(roots, id);
   gitRoots.clear();
   const journals = await listJournals(r.projects);
   const titles = await appTitles(r.app);

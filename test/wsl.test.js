@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { wslPlace } from '../src/wsl.js';
+import { DatabaseSync } from 'node:sqlite';
+import { openBase } from '../src/readers/commun.js';
+import { wslCommand, wslHomes, wslPlace } from '../src/wsl.js';
 
 // Les lecteurs retiennent le dossier personnel à leur chargement : un dossier vide, pour ne pas lire les vrais journaux
 const dir = mkdtempSync(join(tmpdir(), 'tmt-wsl-')), wsl = join(dir, 'wsl');
@@ -52,4 +54,28 @@ test('Claude Code et Codex de deux distributions sont lus, avec leurs projets', 
 
   process.env.TMT_WSL = '';
   assert.deepEqual([...await collect(scanClaude), ...await collect(scanCodex)], []);
+});
+
+test('le wsl.exe que Windows a sans WSL n’est jamais lancé', () => {
+  const env = { SystemRoot: '/w', ProgramFiles: '/p' }, seen = (...files) => wslCommand(env, (f) => files.map((x) => join(x)).includes(f));
+  assert.equal(seen('/w/System32/wsl.exe'), null);
+  assert.equal(seen('/w/System32/wsl.exe', '/w/System32/lxss/LxssManager.dll'), join('/w/System32/wsl.exe'));
+  assert.equal(seen('/w/System32/wsl.exe', '/p/WSL/wsl.exe'), join('/p/WSL/wsl.exe'));
+});
+
+test('le dossier d’une autre personne est laissé de côté, sans passer pour illisible', { skip: process.platform === 'win32' || process.getuid() === 0 }, async () => {
+  const base = join(dir, 'autres'), closed = join(base, 'Ubuntu/root');
+  for (const d of ['Ubuntu/home/lea', 'Ubuntu/root']) mkdirSync(join(base, d), { recursive: true });
+  chmodSync(closed, 0);
+  process.env.TMT_WSL = base;
+  try { assert.deepEqual(await wslHomes(), [join(base, 'Ubuntu/home/lea')]); } finally { chmodSync(closed, 0o700); process.env.TMT_WSL = ''; }
+});
+
+test('une base ouverte de l’autre côté du réseau est lue figée : son -shm n’est pas touché', { skip: process.platform === 'win32' }, () => {
+  const path = join(dir, 'état #1.sqlite'), db = new DatabaseSync(path);
+  db.exec("PRAGMA journal_mode=WAL; CREATE TABLE t(a); INSERT INTO t VALUES (1); PRAGMA wal_checkpoint(TRUNCATE); INSERT INTO t VALUES (2)");
+  const shm = statSync(`${path}-shm`), read = (p) => { const b = openBase(p); try { return b.prepare('SELECT COUNT(*) n FROM t').get().n; } finally { b.close(); } };
+  assert.deepEqual([read(path), read(`/${path}`)], [2, 1]);
+  assert.deepEqual([statSync(`${path}-shm`).size, statSync(`${path}-shm`).ino], [shm.size, shm.ino]);
+  db.close();
 });

@@ -20,11 +20,11 @@ const PRINT = 512; // octets relus avant la reprise
 const COPY_MS = 1000; // l'historique recopié est daté de la création du fichier, à quelques centaines de ms près
 
 // roots : { codex: '~/.codex', home }, ou directement le dossier .codex. Rend un dossier par endroit : ce PC, puis chaque WSL.
-async function resolveRoots(roots) {
+async function resolveRoots(roots, who) {
   if (typeof roots === 'string') roots = { codex: roots };
   const home = roots?.home ?? homedir(), place = (codex) => ({ home, codex, ...wslPlace(codex) });
   if (roots?.codex) return [place(roots.codex)];
-  return [...new Set([process.env.CODEX_HOME ?? join(home, '.codex'), ...(await wslHomes()).map((h) => join(h, '.codex'))])].map(place);
+  return [...new Set([process.env.CODEX_HOME ?? join(home, '.codex'), ...(await wslHomes(who)).map((h) => join(h, '.codex'))])].map(place);
 }
 
 // --- Fichiers ---------------------------------------------------------------
@@ -273,7 +273,7 @@ async function readRollout(f, prev, roots, onBytes) {
 }
 
 export async function* scan({ files = new Map(), roots, onProgress = () => {}, onSkip = () => {} } = {}) {
-  const todo = (await listRollouts(await resolveRoots(roots))).filter((f) => {
+  const todo = (await listRollouts(await resolveRoots(roots, id))).filter((f) => {
     const p = files.get(f.path);
     return !p || p.size !== f.size || p.mtimeMs !== f.mtimeMs;
   });
