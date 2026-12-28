@@ -12,8 +12,8 @@ const RATE = { large: 2e6, hd: 4.5e6, carre: 2.8e6, haut: 4.4e6 }, LEVEL = { lar
 const sizes = (k) => Object.fromEntries(Object.entries(TAILLES).map(([f, [w, h]]) => [f, [Math.round(w * k(f)), Math.round(h * k(f))]]));
 /** Dimensions de chaque fichier, par format. */
 export const SIZES = { video: TAILLES, gif: sizes((f) => GIF_SCALE[f]), image: sizes(() => 2) };
-/** La vidéo large sort en 1080p, sauf pour Promethee : il reprend sans conversion un H.264 jusqu'à 1280 × 720 et 4 Mb/s. */
-const HD = 1.5, fine = (o) => o.format === 'large' && !o.place;
+/** La vidéo large sort en 1080p. */
+const HD = 1.5, fine = (o) => o.format === 'large';
 /** La taille du fichier avec ces réglages. */
 export const sizeOf = (kind, o) => (kind === 'video' && fine(o) ? SIZES.video.large.map((v) => v * HD) : SIZES[kind][o.format]);
 /** Laisse la page respirer sans subir le ralentissement des minuteries d'une fenêtre en arrière-plan. */

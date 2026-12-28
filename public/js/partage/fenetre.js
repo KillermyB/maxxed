@@ -44,7 +44,7 @@ export async function openShare(data) {
   turn++;
   const DESSINS = designs(data), profile = currentProfile(), choice = { ...memory, design: [data.design, memory.design].find((id) => DESSINS.some((x) => x.id === id)) ?? DESSINS[0].id, avatar: /^(photo|jeton|carreaux)/.test(profile?.avatar), name: profile?.name || null, light: data.light ?? !window.theme.dark };
   if (!way && choice.kind === 'video') choice.kind = 'gif';
-  const options = () => ({ format: choice.format, light: choice.light, amounts: choice.amounts, avatar: choice.avatar, name: choice.name, place: choice.place });
+  const options = () => ({ format: choice.format, light: choice.light, amounts: choice.amounts, avatar: choice.avatar, name: choice.name, place: choice.place && choice.kind === 'image' });
   const design = () => DESSINS.find((x) => x.id === choice.design), moving = () => choice.kind !== 'image', seconds = () => (choice.kind === 'gif' ? loopLength(design()) : design().length);
 
   // Aperçu : at est l'avancée en secondes, ou null pour l'image finie.
@@ -78,7 +78,7 @@ export async function openShare(data) {
   const radios = (legend, name, list, value, apply, off, cls = null) => h('fieldset', null, h('legend', { class: cls }, legend), h('div', { class: 'segment' }, list.map(([k, label]) => h('label', null, h('input', { type: 'radio', name, value: k, checked: k === value, disabled: k === off, onchange: () => apply(k) }), h('span', null, label)))));
   // Une carte Promethee, ou postée là-bas, est toujours de nuit : le choix du fond ne s'y montre pas.
   const fond = radios('Fond', 'partage-fond', FONDS, choice.light ? 'clair' : 'sombre', (k) => pick({ light: k === 'clair' }, { all: true }));
-  // Sur Promethee, l'image laisse la place à ce qu'il ajoute ; partout ailleurs, elle se sert de toute sa surface.
+  // Promethee n'habille que les images : pour elles, on dit où on poste, et la carte lui laisse la place. Un film se sert toujours de toute sa surface.
   const lieu = radios('Où je poste', 'partage-lieu', LIEUX, choice.place ? 'promethee' : 'partout', (k) => pick({ place: k === 'promethee' }, { all: true })), hint = h('p', { class: 'note' }, 'Promethee ajoute lui-même le bandeau, le pseudo et le rapport.'); lieu.append(hint);
   // La phrase suit le dessin et les réglages, tant que la personne ne l'a pas réécrite.
   const words = h('textarea', { class: 'champ zone partage-phrase', id: 'partage-phrase', rows: 5, spellcheck: 'false', oninput: () => { said.own = true; } }), said = { list: [], at: 0, own: false };
@@ -108,7 +108,7 @@ export async function openShare(data) {
   const turnTo = (theme) => pick({ design: kept[theme] ?? DESSINS.find((x) => x.theme === theme).id }, { all: true });
   const refresh = ({ all = false } = {}) => {
     const own = film = scene(design(), data, { ...options(), later: () => { if (film === own && !frame && d.open) paint(); } }); msg.textContent = '';
-    kept[design().theme] = choice.design; fond.hidden = !!design().palette || choice.place; dress.hidden = hint.hidden = !choice.place; if (all) shelf();
+    const { place } = options(); kept[design().theme] = choice.design; lieu.hidden = moving(); fond.hidden = !!design().palette || place; dress.hidden = hint.hidden = !place; if (all) shelf();
     describe(); fit(); run(); speak(choice.design + choice.amounts);
   };
   const pick = (patch, o) => { Object.assign(choice, patch); for (const k in patch) if (k in memory) memory[k] = patch[k]; if (patch.design || patch.kind) at = playing ? 0 : null; refresh(o); };
@@ -129,7 +129,7 @@ export async function openShare(data) {
       work = null; working(false); if (!d.open) return; save.focus({ preventScroll: true });
       if (!made) return;
     }
-    describe(); deliver(made.blob, `${fileName(design().id, made.F, choice.place)}.${made.ext}`);
+    describe(); deliver(made.blob, `${fileName(design().id, made.F, options().place)}.${made.ext}`);
     msg.textContent = `${READY[kind]}, ${weight(made.blob.size)}. Il ne reste qu’à copier la phrase.`;
     words.closest('fieldset').scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }); // sur un petit écran, elle est sous le bouton
   }
@@ -152,10 +152,9 @@ export async function openShare(data) {
         h('div', { class: 'partage-themes' }, themes.length > 1 && radios('Thème', 'partage-theme', themes, design().theme, turnTo, null, 'cache-visuel'), pitch),
         rail),
       h('div', { class: 'partage-reglages' },
-        lieu,
-        radios('Fichier', 'partage-fichier', KINDS, choice.kind, (kind) => pick({ kind }), way ? null : 'video'),
+        radios('Fichier', 'partage-fichier', KINDS, choice.kind, (kind) => pick({ kind }, { all: choice.place }), way ? null : 'video'),
         radios('Format', 'partage-format', FORMATS, choice.format, (format) => pick({ format })),
-        fond,
+        lieu, fond,
         h('fieldset', null, h('legend', null, 'Afficher'), h('div', { class: 'choix-liste' }, check('Montants', choice.amounts, (amounts) => ({ amounts })), check('Avatar', choice.avatar, (avatar) => ({ avatar })), profile?.name && check('Prénom', true, (on) => ({ name: on ? profile.name : null })))),
         h('fieldset', { class: 'partage-mots' }, h('legend', null, h('label', { for: 'partage-phrase' }, 'La phrase qui va avec')), words, h('div', { class: 'actions' }, h('button', { type: 'button', class: 'pilule', onclick: async () => { msg.textContent = await copyText(words.value, words); } }, 'Copier la phrase'), another)),
         note, h('div', { class: 'partage-fin' }, actions, msg)))));
