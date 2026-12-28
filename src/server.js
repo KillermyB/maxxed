@@ -8,7 +8,7 @@ import { extname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { entries, extract } from './archive.js';
 import { dataDir, explain, PHRASES } from './store.js';
-import { keepCopy, openSafely } from './rescue.js';
+import { copyDue, openSafely } from './rescue.js';
 import { cloudReports, group, listGroups, measured, overview, sessions, span, ungroup } from './queries.js';
 import { checkDates, parseReports, saveReports } from './cloud.js';
 import { costOf, loadPricing, resolveModel } from './pricing.js';
@@ -39,18 +39,28 @@ function tell(seen) {
   if (noticed && Date.now() - noticed > 600_000) notice = null;
   return status.error ?? hurt ?? notice;
 }
-function saveCopy() { try { keepCopy(store); } catch (e) { if (e.kind === 'abimee') hurt = e.message; else if (!e.kind) console.error(e); } }
+let copying = false;
+function saveCopy() {
+  if (copying || !copyDue()) return;
+  copying = true;
+  const w = new Worker(new URL('./copy-worker.js', import.meta.url), { workerData: { db: join(dataDir(), 'data.db') } });
+  w.on('message', (e) => { if (e?.kind === 'abimee') hurt = e.message; else if (e && !e.kind) console.error(e.message); });
+  w.on('error', (e) => console.error(e));
+  w.on('exit', () => { copying = false; });
+}
 let again = false;
 /** quiet : lecture automatique, que l'interface ne signale pas. after : une lecture en cours a pu commencer trop tôt, une autre la suit. */
 function rescan(quiet = false, after = false) {
   if (status.scanning) { if (!quiet) status.quiet = false; again ||= after; return; }
   if (store.alone) { status.error = PHRASES[0]; return; } // disque plein à l'ouverture : la base est en lecture jusqu'à la relance
   Object.assign(status, { scanning: true, progress: 0, quiet });
+  store.pause(true);
   const w = new Worker(new URL('./scan-worker.js', import.meta.url), { workerData: { db: join(dataDir(), 'data.db') } });
   let finished = false;
   const end = (error) => {
     if (finished) return;
     finished = true;
+    store.pause(false);
     const now = Date.now();
     // Disque plein ou base occupée : l'app reste ouverte et le dit, la lecture suivante réessaie.
     if (!error) try { store.set('lastScan', now); } catch (e) { error = e.message; }
@@ -108,6 +118,7 @@ async function importExport(path, workDir) {
     for await (const e of (source === 'chatgpt' ? importChatgpt : importClaude)(f)) if (batch.push(e) >= 2000) flush();
     flush();
   }
+  store.refresh(true); // la page redemande ses chiffres tout de suite, même si une analyse est en cours
   return { imported, source };
 }
 
@@ -157,7 +168,7 @@ async function lookForUpdates() {
   return updates();
 }
 /** Sans que personne ne l'ait demandé : seulement si le réglage le permet. */
-const lookQuietly = () => { if (settings().updates) lookForUpdates().catch((e) => console.error(e)); };
+const lookQuietly = async () => { try { if (settings().updates) await lookForUpdates(); } catch (e) { if (!explain(e).kind) console.error(e); } };
 // Pendant une analyse, la page garde ses chiffres : résumer ici des jours à moitié relus ferait attendre toutes les réponses.
 let known = null;
 const state = () => {
@@ -276,6 +287,8 @@ server.on('listening', () => {
   setInterval(async () => { try { await promethee.tick(Date.now() - watched < 15_000); } catch (e) { if (!explain(e).kind) console.error(e); } }, 10_000);
   clearImports().catch((e) => console.error(e));
   if (process.env.TMT_NO_SCAN) return;
+  // App coupée avant la fin d'un résumé : ces jours sont résumés avant que l'analyse mette la base en pause. À la première analyse, la page attend de toute façon la fin.
+  if (status.lastScan) try { store.refresh(); } catch (e) { hurt = explain(e).message; }
   rescan();
   // Fenêtre ou widget à l'écran : une lecture toutes les 10 s, pour que les dollars s'ajoutent en direct. Sinon une par minute.
   setInterval(() => { const now = Date.now(); if (now - watched < 15_000 || now - (status.lastScan ?? 0) > 58_000) rescan(true); }, 10_000);

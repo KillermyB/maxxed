@@ -23,7 +23,7 @@ Les seules requêtes vers Internet sont décrites dans « Requêtes vers Interne
 - **Abîmée** : contrôlée à chaque ouverture (`PRAGMA quick_check`, environ 50 ms pour 50 Mo). Seuls les codes SQLite 11 et 26 comptent. Une base neuve est écrite à côté : la copie de secours si elle est saine, plus tout ce que la base abîmée laisse encore lire (réglages, rapports cloud, titres, appels). Puis les deux sont échangées et les journaux relus. Promethee n'est pas repris : ses sessions se relisent chez lui, mais le bilan du jour est à réactiver.
 - **Occupée** par un autre programme : attente de dix secondes, puis nouvel essai à l'analyse suivante. **Droits refusés** : le service s'arrête avec une phrase. Dans ces deux cas, rien n'est renommé.
 - **Disque plein** : les chiffres déjà enregistrés restent lisibles et rien d'autre n'est écrit. App ouverte, le suivi reprend seul quand la place revient. Au lancement, la base est ouverte en verrou exclusif, sans fichier de travail : il faut relancer l'app une fois la place libérée.
-- La copie de secours n'est pas faite s'il reste moins de trois fois la taille de la base plus 500 Mo.
+- La copie de secours est faite à part (`src/copy-worker.js`) : l'app répond pendant ce temps. Elle n'est pas faite s'il reste moins de trois fois la taille de la base plus 500 Mo.
 - « Délier » Promethee ne nettoie pas les bases `data.db.abimee-…` : elles peuvent contenir des titres de sessions jusqu'à ce que la personne les jette.
 
 ## Lecteur (`src/readers/<id>.js`)
@@ -239,4 +239,4 @@ Seulement du mesuré : ni cloud, ni import. Les filtres portent sur le coût, ja
 
 ## Résumé par jour
 
-La table `summary` garde une ligne par jour, heure, modèle, projet et session. Chaque écriture note les jours touchés dans `stale_days`, dans la même transaction ; `store.refresh()` ne recalcule que ceux-là. Quand les tarifs changent, seuls les appels dont le coût change sont réécrits, par paquets, pour que l'app réponde pendant ce temps. Les réponses de `overview` sont gardées en mémoire jusqu'au prochain changement de données.
+La table `summary` garde une ligne par jour, heure, modèle, projet et session. Chaque écriture note les jours touchés dans `stale_days`, dans la même transaction ; `store.refresh()` ne recalcule que ceux-là et leur donne un nouveau numéro dans `revisions` (les titres de sessions ont le leur, `titres`). `src/queries.js` garde le résumé en mémoire et ne relit que les jours dont le numéro a changé : un appel de plus ne coûte pas la relecture de tout l'historique. Pendant une analyse, le service met `refresh` en pause ; c'est elle qui résume, à la fin. Quand les tarifs changent, seuls les appels dont le coût change sont réécrits, par paquets, pour que l'app réponde pendant ce temps. Les réponses de `overview` sont gardées en mémoire jusqu'au prochain changement de données.

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { localDay } from './store.js';
+import { localDay, TITLES } from './store.js';
 import { CLOUD, cloudRows } from './cloud.js';
 import { readers } from './readers/index.js';
 
@@ -13,39 +13,119 @@ const OTHERS = { copilot: ['copilot-cli'], kimi: ['kimi'], mistral: ['mistral-vi
 const KINDS = { main: 'Conversations', subagent: 'Sous-agents', review: 'Revues automatiques', cloud: 'Fils cloud' };
 export const DAYS_PER_MONTH = 365.25 / 12;
 
-// Le résumé tenu par store.js est gardé en mémoire : on ne le relit que si la base a changé.
+/**
+ * Le résumé tenu par store.js, gardé en mémoire. Seuls les jours dont la révision a changé sont relus :
+ * un appel de plus aujourd'hui ne coûte pas la relecture de deux ans d'historique.
+ */
 const cache = new WeakMap();
+const blank = () => ({ n: -1, stamp: null, asked: null, end: null, pricing: null, words: new Map(), sessions: new Map(), days: new Map(), list: [], groups: {}, saved: null, cloud: [], reports: [], answers: new Map() });
+
+/** Une seule copie de chaque mot : la base en rend une neuve à chaque ligne. */
+const once = (e, s) => { const w = e.words.get(s); if (w !== undefined) return w; e.words.set(s, s); return s; };
+function sessionOf(e, source, id) {
+  let of = e.sessions.get(source);
+  if (!of) e.sessions.set(source, of = new Map());
+  let s = of.get(id);
+  if (!s) of.set(id, s = { id, source, title: null });
+  return s;
+}
+const filed = (e, project) => (Object.hasOwn(e.groups, project) ? e.groups[project] : project);
+// folder : le projet tel qu'il est lu. project : celui où la personne l'a rangé. Même ordre que SUMMARY_COLS.
+function rowOf(e, [day, hour, wd, source, provider, model, folder, kind, sessionId, start, end, cost, input, cacheRead, cacheWrite, output, reasoning, calls,
+  pInput, pRead, pWrite, pOutput, pOther, cacheSavings, estimatedCost, unpricedTokens, approx, priced, guesses]) {
+  const place = once(e, folder), from = once(e, source);
+  return { day: once(e, day), hour, wd, source: from, provider: once(e, provider), model: once(e, model), folder: place, project: filed(e, place), kind: once(e, kind),
+    session: sessionOf(e, from, sessionId), start, end, cost, input, cacheRead, cacheWrite, output, reasoning, calls,
+    pInput, pRead, pWrite, pOutput, pOther, cacheSavings, estimatedCost, unpricedTokens, approx, priced, guesses };
+}
+
+/** Relit ce qui a changé dans la base. Rend { days, titles }, ou null si rien n'a bougé. */
+function reread(e, store) {
+  const news = store.revised(e.n), first = e.n < 0;
+  if (!news.length && !first) return null;
+  const days = news.map((r) => r.what).filter((w) => w !== TITLES), titles = first || days.length < news.length;
+  // Lignes lues après leur numéro : si une analyse écrit entre les deux, le jour sera relu une fois de trop, jamais une fois de moins.
+  if (first) for (const r of store.summaryRows()) { const row = rowOf(e, r), l = e.days.get(row.day); if (l) l.push(row); else e.days.set(row.day, [row]); }
+  else for (const day of days) { const l = Array.from(store.summaryRows(day), (r) => rowOf(e, r)); if (l.length) e.days.set(day, l); else e.days.delete(day); }
+  if (titles) for (const { source, id, title } of store.titles()) { const s = e.sessions.get(source)?.get(id); if (s) s.title = title; }
+  else for (const day of days) for (const r of e.days.get(day) ?? []) r.session.title ??= store.titleOf(r.source, r.session.id);
+  e.n = news.at(-1)?.n ?? 0;
+  return { days: first ? [...e.days.keys()] : days, titles };
+}
+
+/** Les fils cloud, et ce que chaque rapport apporte. */
+function readCloud(e, reports, dates) {
+  // Volume de chaque session de ce Mac à la date du rapport : une session continue souvent après.
+  const volumes = new Map(), locals = (ts) => {
+    if (volumes.has(ts)) return volumes.get(ts);
+    const by = new Map();
+    for (const rows of e.list) for (const r of rows) if (r.source === 'claude-code' && r.start <= ts) {
+      let v = by.get(r.session);
+      if (!v) by.set(r.session, v = { id: r.session.id, title: r.session.title, output: 0, cacheRead: 0, cacheWrite: 0 });
+      v.output += r.output; v.cacheRead += r.cacheRead; v.cacheWrite += r.cacheWrite;
+    }
+    volumes.set(ts, [...by.values()]);
+    return volumes.get(ts);
+  };
+  const cloud = cloudRows(reports, locals, e.pricing, '1h', dates), low = cloudRows(reports, locals, e.pricing, '5m', dates);
+  e.reports = reports.map((r) => {
+    const mine = (list) => list.filter((x) => x.project === r.project && !x.twin), sum = (list) => list.reduce((n, x) => n + x.cost, 0);
+    return { project: r.project, ts: r.ts, threads: r.threads.filter((t) => t.name).length,
+      onMac: cloud.filter((x) => x.project === r.project && x.twin).length,
+      partial: r.threads.some((t) => !t.name), tokens: mine(cloud).reduce((n, x) => n + x.input + x.cacheRead + x.cacheWrite + x.output, 0),
+      cost: sum(mine(cloud)), costLow: sum(mine(low)) };
+  });
+  const threads = new Map();
+  e.cloud = cloud.filter((r) => !r.twin).map(({ sessionId, title, twin, ...r }) => {
+    if (!threads.has(sessionId)) threads.set(sessionId, { id: sessionId, source: r.source, title });
+    return { ...r, folder: r.project, project: filed(e, r.project), session: threads.get(sessionId), guesses: 0 };
+  });
+}
+
+/** Ce qui se dit de tout l'historique, quels que soient la période et les filtres. */
+function digest(e) {
+  let first = Infinity, last = 0;
+  const imported = new Map(), measured = { openai: 0, anthropic: 0, google: 0, autre: 0 }, uses = new Map(), cost = { source: new Map(), project: new Map(), model: new Map() };
+  for (const rows of [...e.list, e.cloud]) for (const r of rows) {
+    if (rows !== e.cloud) {
+      if (r.start < first) first = r.start;
+      if (r.end > last) last = r.end;
+      if (r.guesses) imported.set(r.source, (imported.get(r.source) ?? 0) + r.guesses);
+    }
+    measured[r.provider] = (measured[r.provider] ?? 0) + r.cost - r.estimatedCost;
+    for (const k of ['source', 'project', 'model']) cost[k].set(r[k], (cost[k].get(r[k]) ?? 0) + r.cost);
+    const key = `${r.source} ${r.provider}`, u = uses.get(key);
+    if (!u) uses.set(key, { source: r.source, provider: r.provider, day: r.day });
+    else if (r.day && !(r.day >= u.day)) u.day = r.day;
+  }
+  return { first, last, measured, imported: [...imported].map(([source, n]) => ({ source, n })), uses: [...uses.values()],
+    choices: Object.fromEntries(Object.entries(cost).map(([k, m]) => [k, [...m].sort((a, b) => b[1] - a[1]).map(([key]) => key)])) };
+}
+
 function rollup(store, pricing) {
   store.refresh();
-  const groups = store.get('groups', {}), dates = store.get('cloudDates', {});
-  const version = createHash('sha1').update(`${store.db.prepare('PRAGMA data_version').get().data_version}:${store.writes()}:${JSON.stringify([groups, dates])}`).digest('hex').slice(0, 16);
-  const hit = cache.get(store);
-  if (hit?.version === version && hit.pricing === pricing) return hit;
+  const groups = store.get('groups', {}), dates = store.get('cloudDates', {}), asked = JSON.stringify([groups, dates]);
   // Un jour impossible (horloge déréglée, export fautif) étirerait « Tout » sur des dizaines d'années. Il est ignoré, pas effacé : l'horloge fausse peut être celle de ce Mac.
-  const end = localDay(addDays(new Date(), 1)), rows = store.summary().filter((r) => r.day >= '2020-01-01' && r.day <= end);
-  // Volume de chaque session de ce Mac à la date du rapport : une session continue souvent après.
-  const mine = rows.filter((r) => r.source === 'claude-code');
-  const locals = (ts) => [...Map.groupBy(mine.filter((r) => r.start <= ts), (r) => r.sessionId).values()].map((g) => ({
-    id: g[0].sessionId, title: g[0].title, ...Object.fromEntries(['output', 'cacheRead', 'cacheWrite'].map((k) => [k, g.reduce((n, r) => n + r[k], 0)])) }));
-  const reports = store.reports();
-  const cloud = cloudRows(reports, locals, pricing, '1h', dates), low = cloudRows(reports, locals, pricing, '5m', dates);
-  // Regroupements choisis dans les réglages : un dossier du Mac et son projet cloud peuvent ne faire qu'un.
-  const entry = {
-    version, pricing,
-    first: rows.reduce((n, r) => Math.min(n, r.start), Infinity), last: rows.reduce((n, r) => Math.max(n, r.end), 0),
-    imported: [...Map.groupBy(rows.filter((r) => r.guesses), (r) => r.source)].map(([source, g]) => ({ source, n: g.reduce((n, r) => n + r.guesses, 0) })),
-    rows: [...rows, ...cloud.filter((r) => !r.twin)].map((r) => (Object.hasOwn(groups, r.project) ? { ...r, project: groups[r.project] } : r)).map((r) => ({ ...r, session: `${r.source}:${r.sessionId}` })),
-    answers: new Map(),
-    reports: reports.map((r) => {
-      const mine = (list) => list.filter((x) => x.project === r.project && !x.twin), sum = (list) => list.reduce((n, x) => n + x.cost, 0);
-      return { project: r.project, ts: r.ts, threads: r.threads.filter((t) => t.name).length,
-        onMac: cloud.filter((x) => x.project === r.project && x.twin).length,
-        partial: r.threads.some((t) => !t.name), tokens: mine(cloud).reduce((n, x) => n + x.input + x.cacheRead + x.cacheWrite + x.output, 0),
-        cost: sum(mine(cloud)), costLow: sum(mine(low)) };
-    }),
-  };
-  cache.set(store, entry);
-  return entry;
+  const end = localDay(addDays(new Date(), 1)), stamp = `${store.db.prepare('PRAGMA data_version').get().data_version}:${store.writes()}`;
+  let e = cache.get(store);
+  if (e?.stamp === stamp && e.asked === asked && e.pricing === pricing && e.end === end) return e;
+  // Tant que la relecture n'est pas finie, rien n'est rangé : une panne au milieu fait tout relire la fois suivante.
+  cache.delete(store);
+  e ??= blank();
+  const news = reread(e, store), reports = store.reports(), saved = JSON.stringify(reports);
+  const regrouped = e.asked !== asked, repriced = e.pricing !== pricing, later = e.end !== end;
+  if (regrouped) {
+    e.groups = groups;
+    for (const rows of [...e.days.values(), e.cloud]) for (const r of rows) r.project = filed(e, r.folder);
+  }
+  if (news || later) e.list = [...e.days.keys()].filter((d) => d >= '2020-01-01' && d <= end).sort().map((d) => e.days.get(d));
+  Object.assign(e, { stamp, asked, pricing, end });
+  const known = reports.length ? localDay(new Date(Math.max(...reports.map((r) => r.ts)))) : '';
+  if (regrouped || repriced || e.saved !== saved || (known && (news?.titles || news?.days.some((d) => d <= known)))) { e.saved = saved; readCloud(e, reports, dates); }
+  else if (!news && !later) { cache.set(store, e); return e; } // une écriture qui ne change aucun chiffre
+  Object.assign(e, digest(e), { answers: new Map(), version: createHash('sha1').update(JSON.stringify([e.n, asked, saved, pricing.checkedAt])).digest('hex').slice(0, 16) });
+  cache.set(store, e);
+  return e;
 }
 export const listGroups = (store) => Object.entries(store.get('groups', {})).map(([from, to]) => ({ from, to })).sort((a, b) => a.to.localeCompare(b.to) || a.from.localeCompare(b.from));
 export function group(store, from, to) {
@@ -112,10 +192,16 @@ export function readRange(q, now = new Date()) {
 // Les dates connues le sont à la semaine près : sous sept jours elles n'auraient pas de sens. cloud=0 écarte tout le cloud.
 const inDays = (r, range) => r.day >= range.from && r.day <= range.to;
 const inRange = (r, range, cloud) => (r.kind === 'cloud' && (cloud === '0' || range.days < 7) ? cloud === '1' && r.day === null : r.day === null ? cloud === '1' : inDays(r, range));
-const matches = (q) => {
+const filter = (rows, q) => {
   const f = ['source', 'project', 'model'].filter((k) => q.get(k)).map((k) => [k, q.get(k)]);
-  return (r) => f.every(([k, v]) => r[k] === v);
+  return f.length ? rows.filter((r) => f.every(([k, v]) => r[k] === v)) : rows;
 };
+/** Les lignes d'une période : les jours de l'ordinateur, puis les fils cloud qui y entrent. */
+function within({ list, cloud }, range, how) {
+  const days = list.filter(([r]) => inDays(r, range));
+  days.push(cloud.filter((r) => inRange(r, range, how)));
+  return days.flat();
+}
 
 /** La même question sur les mêmes données a la même réponse : la page en repose plusieurs à chaque changement. */
 export function overview(store, q, ctx) {
@@ -130,30 +216,25 @@ export function overview(store, q, ctx) {
 
 function compute(store, q, { settings, pricing, resolveModel }) {
   const { start, ...range } = readRange(q);
-  const { rows: all, reports } = rollup(store, pricing);
+  const data = rollup(store, pricing), { cloud, reports, uses } = data;
   const withCloud = q.get('cloud') === '1';
-  const everything = all.filter((r) => inRange(r, range, q.get('cloud')));
-  const rows = everything.filter(matches(q));
+  const everything = within(data, range, q.get('cloud'));
+  const rows = filter(everything, q);
   const prev = { from: localDay(addDays(start, -range.days)), to: localDay(addDays(start, -1)), days: range.days };
 
-  const days = Map.groupBy(rows, (r) => r.day);
-  const daily = Array.from({ length: range.days }, (_, i) => {
-    const date = localDay(addDays(start, i));
-    const bySource = {};
-    let cost = 0, tokens = 0;
-    for (const r of days.get(date) || []) {
-      const t = r.input + r.cacheRead + r.cacheWrite + r.output;
-      const s = (bySource[r.source] ??= { cost: 0, tokens: 0 });
-      s.cost += r.cost; s.tokens += t; cost += r.cost; tokens += t;
-    }
-    return { date, bySource, cost, tokens };
-  });
-
-  const heat = new Map();
-  for (const r of rows) if (r.day && r.hour != null) heat.set(r.wd * 24 + r.hour, (heat.get(r.wd * 24 + r.hour) || 0) + r.cost);
+  const days = new Map(), heat = new Map();
+  for (const r of rows) {
+    if (!r.day) continue;
+    let d = days.get(r.day);
+    if (!d) days.set(r.day, d = { bySource: {}, cost: 0, tokens: 0 });
+    const t = r.input + r.cacheRead + r.cacheWrite + r.output, s = (d.bySource[r.source] ??= { cost: 0, tokens: 0 });
+    s.cost += r.cost; s.tokens += t; d.cost += r.cost; d.tokens += t;
+    if (r.hour != null) { const h = r.wd * 24 + r.hour; heat.set(h, (heat.get(h) || 0) + r.cost); }
+  }
+  const daily = Array.from({ length: range.days }, (_, i) => { const date = localDay(addDays(start, i)); return { date, ...(days.get(date) ?? { bySource: {}, cost: 0, tokens: 0 }) }; });
 
   // La rentabilité porte sur tout l'usage du fournisseur, quels que soient les filtres projet/modèle.
-  const others = (settings.others ?? []).map((o) => ({ ...o, provider: 'autre', readable: all.some((r) => OTHERS[o.id]?.includes(r.source)) }));
+  const others = (settings.others ?? []).map((o) => ({ ...o, provider: 'autre', readable: uses.some((r) => OTHERS[o.id]?.includes(r.source)) }));
   const subscriptions = [...settings.subscriptions, ...others].map((s) => {
     const covered = s.provider === 'autre' ? (r) => OTHERS[s.id]?.includes(r.source) : (r) => pays(s.provider, r);
     const spent = (test) => everything.reduce((n, r) => (covered(r) && test(r) ? n + r.cost : n), 0);
@@ -164,7 +245,7 @@ function compute(store, q, { settings, pricing, resolveModel }) {
     // Seulement des rapports sans dates : rien ne dit quand l'usage a commencé, la période entière compte.
     // Un abonnement dont l'usage n'est pas lisible ici suit la période, sans jamais donner de multiple.
     const blind = s.readable === false;
-    const first = all.reduce((d, r) => ((blind || covered(r)) && r.day && !(r.day >= d) ? r.day : d), undefined) ?? (undatedCost > 0 ? range.from : range.to);
+    const first = uses.reduce((d, r) => ((blind || covered(r)) && r.day && !(r.day >= d) ? r.day : d), undefined) ?? (undatedCost > 0 ? range.from : range.to);
     const days = first > range.from ? Math.round((parseDay(range.to) - parseDay(first)) / 864e5) + 1 : range.days;
     const periodUsd = set ? (s.monthlyUsd * days) / DAYS_PER_MONTH : null;
     return { ...s, days, periodUsd, apiCost, undatedCost, ratio: periodUsd && !blind ? apiCost / periodUsd : null, saved: set && !blind ? apiCost - periodUsd : null };
@@ -172,15 +253,11 @@ function compute(store, q, { settings, pricing, resolveModel }) {
 
   const sourceLabel = (k) => ({ label: SOURCES[k] || k });
   const modelLabel = (k) => ({ label: k.startsWith('cloud:') ? `Claude ${k.slice(6)} (cloud)` : resolveModel(pricing, k)?.label || k });
-  const choices = (col, label = () => ({})) => {
-    const cost = new Map();
-    for (const r of all) cost.set(r[col], (cost.get(r[col]) || 0) + r.cost);
-    return [...cost].sort((a, b) => b[1] - a[1]).map(([key]) => ({ key, label: key, ...label(key) }));
-  };
+  const choices = (col, label = () => ({})) => data.choices[col].map((key) => ({ key, label: key, ...label(key) }));
   return {
     range,
     totals: totals(rows),
-    previous: totals(all.filter((r) => inRange(r, prev, q.get('cloud') === '0' ? '0' : null) && matches(q)(r))),
+    previous: totals(filter(within(data, prev, q.get('cloud') === '0' ? '0' : null), q)),
     daily,
     bySource: grouped(rows, 'source', sourceLabel),
     byModel: grouped(rows, 'model', (k, g) => ({
@@ -190,32 +267,32 @@ function compute(store, q, { settings, pricing, resolveModel }) {
     heatmap: [...heat].map(([i, cost]) => [Math.floor(i / 24), i % 24, cost]),
     subscriptions,
     cloud: { included: withCloud, projects: reports.length, cost: reports.reduce((n, r) => n + r.cost, 0), costLow: reports.reduce((n, r) => n + r.costLow, 0),
-      skipped: range.days < 7 && all.some((r) => r.kind === 'cloud' && r.day !== null && inDays(r, range)),
-      undated: all.reduce((n, r) => (r.day === null ? n + r.cost : n), 0) },
+      skipped: range.days < 7 && cloud.some((r) => r.day !== null && inDays(r, range)),
+      undated: cloud.reduce((n, r) => (r.day === null ? n + r.cost : n), 0) },
     filters: { sources: choices('source', sourceLabel), projects: choices('project'), models: choices('model', modelLabel) },
   };
 }
 
 /** Total mesuré depuis le début, par fournisseur : sert à dire ce qui s'est ajouté entre deux actualisations. */
-export function measured(store, pricing) {
-  const sum = { openai: 0, anthropic: 0, google: 0, autre: 0 };
-  for (const r of rollup(store, pricing).rows) sum[r.provider] = (sum[r.provider] ?? 0) + r.cost - r.estimatedCost;
-  return sum;
-}
+export const measured = (store, pricing) => ({ ...rollup(store, pricing).measured });
 
 const fold = (s) => (s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 export function sessions(store, q, { pricing }) {
   const { start, ...range } = readRange(q);
-  const term = fold(q.get('q')).trim();
-  const match = matches(q);
-  const rows = rollup(store, pricing).rows.filter((r) => inRange(r, range, q.get('cloud')) && match(r)
-    && (!term || fold(r.title).includes(term) || fold(r.project).includes(term)));
+  const term = fold(q.get('q')).trim(), known = new Map();
+  // Un titre ou un projet revient sur beaucoup de lignes : il n'est comparé qu'une fois.
+  const hit = (text) => known.get(text) ?? known.set(text, fold(text).includes(term)).get(text);
+  let rows = filter(within(rollup(store, pricing), range, q.get('cloud')), q);
+  if (term) rows = rows.filter((r) => hit(r.session.title) || hit(r.project));
   const int = (k, d, max) => { const n = Number.parseInt(q.get(k), 10); return Number.isFinite(n) ? Math.min(Math.max(n, 0), max) : d; };
-  const list = [...Map.groupBy(rows, (r) => r.session).values()].map((g) => ({
-    id: g[0].sessionId, title: g[0].title, source: g[0].source, project: grouped(g, 'project')[0].key, models: uniq(g, 'model'),
-    start: Math.min(...g.map((r) => r.start)), end: Math.max(...g.map((r) => r.end)), ...totals(g),
-  })).sort(q.get('sort') === 'recent' ? (a, b) => b.end - a.end : (a, b) => byCost(a, b) || b.end - a.end);
+  // De quoi trier d'abord ; le détail, seulement pour les sessions rendues.
+  const found = [...Map.groupBy(rows, (r) => r.session)].map(([session, g]) => {
+    let cost = 0, output = 0, end = 0;
+    for (const r of g) { cost += r.cost; output += r.output; if (r.end > end) end = r.end; }
+    return { session, g, cost, output, end };
+  }).sort(q.get('sort') === 'recent' ? (a, b) => b.end - a.end : (a, b) => byCost(a, b) || b.end - a.end);
   const offset = int('offset', 0, 1e9);
-  return { total: list.length, items: list.slice(offset, offset + int('limit', 50, 500)) };
+  return { total: found.length, items: found.slice(offset, offset + int('limit', 50, 500)).map(({ session: { id, title, source }, g, end }) => ({
+    id, title, source, project: grouped(g, 'project')[0].key, models: uniq(g, 'model'), start: g.reduce((n, r) => Math.min(n, r.start), Infinity), end, ...totals(g) })) };
 }
