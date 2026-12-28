@@ -48,7 +48,7 @@ export function tokens(n) {
 }
 export const int = (n) => n0.format(Number(n) || 0);
 export const times = (r) => '×' + GAP + (r >= 10 ? n0 : n1).format(r);
-export const pct = (r) => (r > 0 && r < 0.01 ? '<' + GAP + '1' : n0.format(r * 100)) + GAP + '%';
+export const pct = (r) => (r > 0 && r < 0.01 ? (english ? '<1' : '< 1') : n0.format(r * 100)) + GAP + '%';
 const together = new Intl.ListFormat(english ? 'en-GB' : 'fr', { type: 'conjunction' });
 export const list = (names) => together.format(names);
 export const plural = (n, one, many = one + 's') => int(n) + SP + ((english ? Math.abs(n) === 1 : Math.abs(n) < 2) ? one : many);
