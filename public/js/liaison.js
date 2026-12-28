@@ -1,5 +1,5 @@
 // La liaison avec Promethee : son état, suivi tant qu'elle existe, et ce qui la fait naître, relire ou finir. L'onglet qui l'affiche est dans promethee.js ; ce qui part et ce qui est lu : docs/PROMETHEE.md.
-import { h, fill, link, safeUrl, watched } from './dom.js';
+import { h, fill, link, brief, safeUrl, watched } from './dom.js';
 import * as f from './format.js';
 import * as api from './api.js';
 import { flame, badge, withLogo } from './flamme.js';
@@ -112,11 +112,13 @@ export function inviteTile(ctx) {
 export const wanted = (ctx) => !!ctx.promethee && (ctx.promethee.status !== 'off' || linked(ctx.promethee) || ctx.settings?.focusInvite !== false);
 
 const summary = (p) => (p.status === 'expire' ? 'relier de nouveau' : reading(p) ? 'première lecture' : linked(p) ? f.plural(p.sessions, 'session') : p.status === 'attente' ? 'en attente' : 'relier');
-// Reliée pour de bon : un point vert coché. Le nombre de sessions reste au survol.
-const joined = (p) => p.status === 'on' && !reading(p) && h('span', { class: 'pied-relie', title: f.plural(p.sessions, 'session') },
-  h('svg', { viewBox: '0 0 14 14', width: 14, height: 14, 'aria-hidden': 'true' }, h('circle', { cx: 7, cy: 7, r: 7 }), h('path', { d: 'M4 7.3l2.1 2.1L10 5.2' })), 'relié');
-/** Une ligne en bas de la colonne : toujours là, reliée ou non. */
-export const footLine = (ctx) => ctx.promethee && h('button', { type: 'button', class: 'lien-pied', onclick: () => ctx.goto('promethee') }, h('span', { class: 'avec-logo' }, flame(), 'Promethee'), joined(ctx.promethee) || h('span', null, summary(ctx.promethee)));
+const check = () => h('svg', { class: 'coche', viewBox: '0 0 14 14', width: 14, height: 14, 'aria-hidden': 'true' }, h('circle', { cx: 7, cy: 7, r: 7 }), h('path', { d: 'M4 7.3l2.1 2.1L10 5.2' }));
+/** Au bas de la colonne : le logo, et un point vert coché quand le compte est relié pour de bon. Le reste se lit au survol. */
+export const footLine = (ctx) => {
+  const p = ctx.promethee; if (!p) return null;
+  const on = p.status === 'on' && !reading(p);
+  return brief([flame(), on ? check() : summary(p)], on ? 'Promethee relié' : 'Promethee', on ? f.plural(p.sessions, 'session') : summary(p), () => ctx.goto('promethee'));
+};
 
 /** Dans les réglages : juste le chemin, tout se règle dans l'onglet. */
 export function prometheeTile(ctx) {

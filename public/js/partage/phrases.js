@@ -33,7 +33,7 @@ const PHRASES = [
   ['multiple', ({ F, when, about }) => F.ratio >= 1 && F.amounts && `Mes abonnements IA : ${f.cost(F.paid)}. Ce que j’en ai sorti ${when} : ${about}${f.cost(F.covered)}. On est quittes.`],
   ['multiple', ({ F, about }) => F.ratio >= 1 && F.amounts && `J’ai payé ${f.cost(F.paid)}, j’ai consommé ${about}${f.cost(F.covered)}. Ne le dites à personne.`],
   ['multiple', ({ F }) => F.ratio >= 2 && `Abonnement IA, formule buffet à volonté. J’en suis à ${whole(F.ratio)} assiettes.`],
-  ['multiple', ({ F, when }) => F.ratio >= 1.05 && `Mes abonnements IA, remboursés ${f.times(F.ratio).replace(/^×\s/, '')} fois ${when}. Mon banquier ne comprend pas, moi non plus.`],
+  ['multiple', ({ F, when }) => F.ratio >= 1.05 && `Mes abonnements IA, remboursés ${f.fold(F.ratio)} fois ${when}. Mon banquier ne comprend pas, moi non plus.`],
   ['multiple', ({ F, when }) => F.ratio > 0 && F.ratio < 1 && `Mes abonnements IA sont remboursés à ${f.pct(F.ratio)} ${when}. Il me reste du boulot.`],
   ['multiple', ({ F }) => F.ratio > 0 && F.ratio < 1 && `${upper(f.pct(F.ratio))} de mes abonnements IA amortis. C’est déjà mieux que la salle de sport.`],
 
@@ -43,7 +43,7 @@ const PHRASES = [
   ['duel', ({ F, when }) => { const d = pair(F); return d && d.part > 50 && `${d.a.name} ${f.pct(d.part / 100)}, ${d.b.name} ${f.pct(1 - d.part / 100)} ${when}. Je ne prends pas parti, je paie les deux.`; }],
   ['duel', ({ F, when }) => { const d = pair(F); return d && `${d.a.name} contre ${d.b.name} ${when} : ${d.part} à ${100 - d.part}. L’arbitre, c’est ma carte bancaire.`; }],
 
-  ['cadran', ({ F }) => F.clock.some((c) => c.cost > 0) && `Mon heure de pointe avec mes agents : ${peak(F.clock).best.hour}\u00a0h. Prière de ne pas déranger.`],
+  ['cadran', ({ F }) => F.clock.some((c) => c.cost > 0) && `Mon heure de pointe avec mes agents : ${f.hour(peak(F.clock).best.hour).replace(' ', '\u00a0')}. Prière de ne pas déranger.`],
   ['cadran', ({ F }) => { const n = F.clock.some((c) => c.cost > 0) && peak(F.clock).night; return n >= 0.05 && `${f.pct(n)} de mes tokens partent entre 22 h et 6 h. Mes agents ne disent rien, mon réveil si.`; }],
 
   ['modeles', ({ F, when }) => { const [name, cost] = F.models[0] ?? []; return cost > 0 && F.models.length > 1 && `${name} fait ${f.pct(cost / F.total)} du travail ${when}. Les autres regardent.`; }],

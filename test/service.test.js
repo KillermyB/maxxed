@@ -15,7 +15,7 @@ import { WINDOWS } from './aide.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 let dir, app, github, base, tariffs;
-const web = { pricing: null, release: null, hits: [] }; // réponses du faux GitHub : une fonction (res), ou null pour un 404
+const web = { pricing: null, release: null, report: null, hits: [] }; // réponses du faux GitHub : une fonction (res), ou null pour un 404
 const running = [];
 const PORTRAIT = ['avatar-clair.png', 'avatar-sombre.png', ...['endort', 'dort', 'reveille'].flatMap((m) => [`${m}-clair.webp`, `${m}-sombre.webp`])];
 
@@ -30,6 +30,7 @@ before(async () => {
   await writeFile(join(app, 'data/pricing.json'), JSON.stringify(tariffs));
   github = createServer((req, res) => {
     web.hits.push({ url: req.url, headers: req.headers });
+    if (req.url === '/api/retour' && web.report) { let body = ''; req.on('data', (c) => { body += c; }); req.on('end', () => web.report(res, req, body)); return; }
     const answer = req.url === '/essai/maxxed/main/data/pricing.json' ? web.pricing : req.url === '/repos/essai/maxxed/releases/latest' ? web.release : null;
     if (answer) answer(res); else { res.statusCode = 404; res.end('404: Not Found'); }
   });
@@ -81,13 +82,26 @@ test('premier lancement : aucun agent, aucun journal, dossier de données absent
   for (const a of agents) assert.deepEqual([a.found, a.sessions, a.lastUsed, Object.keys(a).length, a.url.startsWith('https://')], [false, 0, null, 7, true], a.id);
   assert.deepEqual(await s.get('settings'), {
     subscriptions: [{ provider: 'anthropic', label: 'Claude', monthlyUsd: null }, { provider: 'openai', label: 'ChatGPT', monthlyUsd: null }, { provider: 'google', label: 'Gemini', monthlyUsd: null }],
-    displayCurrency: 'USD', fxRate: 1, welcomed: false, others: [], updates: true, focusInvite: true, menuBar: 'cout', quotaAntigravity: false, quotaChatgpt: false, quotaClaude: false, profile: { name: '', avatar: null, stamp: null, portrait: false, own: null },
+    displayCurrency: 'USD', fxRate: 1, welcomed: false, others: [], updates: true, focusInvite: true, menuBar: 'cout', language: 'fr', quotaAntigravity: false, quotaChatgpt: false, quotaClaude: false, profile: { name: '', avatar: null, stamp: null, portrait: false, own: null },
   });
   assert.equal((await s.get('overview')).totals.cost, 0);
   assert.equal((await s.get('sessions')).total, 0);
   assert.ok((await s.get('coverage')).items.length);
   assert.deepEqual(await s.get('limits'), []);
   assert.deepEqual(await s.get('total'), { openai: 0, anthropic: 0, google: 0, autre: 0, at: status.lastScan });
+});
+
+test('langue : une installation neuve suit l’ordinateur, une base déjà là garde la sienne, le choix passe devant', async () => {
+  const run = async (name, lang, choose) => {
+    const s = await start(name, { TMT_LANGUE: lang }), { language, welcomed } = await s.get('settings');
+    assert.equal(welcomed, false);
+    assert.match((await (await fetch(s.url)).text()).slice(0, 200), new RegExp(`<html lang="${language}"`));
+    if (choose) await s.call('PUT', 'settings', { language: choose });
+    await new Promise((r) => { s.child.once('exit', r); s.child.kill(); });
+    return language;
+  };
+  assert.deepEqual([await run('langue-en', 'en', 'fr'), await run('langue-en', 'en')], ['en', 'fr']);
+  assert.deepEqual([await run('langue-fr', 'fr'), await run('langue-fr', 'en')], ['fr', 'fr']);
 });
 
 test('réglages : une clé absente garde sa valeur, une valeur fausse est refusée', async () => {
@@ -180,7 +194,7 @@ test('port pris, ancien dossier de données et réglages d’avant', async () =>
   const s = await start('ancien', { TMT_DATA_DIR: '' });
   assert.deepEqual(await s.get('settings'), {
     subscriptions: [{ provider: 'anthropic', label: 'Claude Max', monthlyUsd: 100 }, { provider: 'openai', label: 'ChatGPT', monthlyUsd: null }, { provider: 'google', label: 'Gemini', monthlyUsd: null }],
-    displayCurrency: 'CHF', fxRate: 0.8, welcomed: true, others: [], updates: true, focusInvite: true, menuBar: 'cout', quotaAntigravity: false, quotaChatgpt: false, quotaClaude: false, profile: { name: '', avatar: 'portrait', stamp: null, portrait: true, own: null },
+    displayCurrency: 'CHF', fxRate: 0.8, welcomed: true, others: [], updates: true, focusInvite: true, menuBar: 'cout', language: 'fr', quotaAntigravity: false, quotaChatgpt: false, quotaClaude: false, profile: { name: '', avatar: 'portrait', stamp: null, portrait: true, own: null },
   });
   if (!WINDOWS) assert.ok(!existsSync(join(support, 'Maxxed')));
   for (let i = 0; existsSync(left) && i < 100; i++) await wait(10);
@@ -394,6 +408,30 @@ test('import : un export fautif reçoit une phrase utile, jamais « Erreur inter
   const whole = await readFile(await zip('entier'));
   for (const cut of [whole.subarray(0, -30), Buffer.concat([whole.subarray(0, 60), whole.subarray(75)]), Buffer.from('PK\x03\x04 rien')]) assert.match(await odd('coupe.zip', cut), /Archive abîmée/);
   assert.deepEqual((await readdir(join(s.home, 'donnees/pas/encore'))).filter((n) => n.startsWith('import-')), []);
+});
+
+test('signalement : rien ne part sans demande, et seulement ce qui est montré', async () => {
+  const s = await start('signalement'), got = [];
+  let reply = [200, { ok: true }];
+  web.report = (res, req, body) => { got.push({ body: JSON.parse(body), headers: req.headers }); res.statusCode = reply[0]; res.end(JSON.stringify(reply[1])); };
+  const send = async (o) => { const r = await fetch(`${s.url}/api/retour`, { method: 'POST', body: JSON.stringify(o) }); return [r.status, await r.json()]; };
+  try {
+    const shown = await (await fetch(`${s.url}/api/retour`)).json();
+    assert.deepEqual(Object.keys(shown), ['version', 'system']);
+    assert.equal(shown.version, '1.9.0');
+    assert.match(shown.system, WINDOWS ? /^Windows/ : /^(macOS [\d.]+|linux)$/);
+    for (const bad of [{}, null, { message: 'court' }, { message: 'x'.repeat(3001) }, { message: 'un vrai message', email: 'pas une adresse' }]) assert.equal((await send(bad))[0], 400);
+    assert.equal(got.length, 0);
+    assert.deepEqual(await send({ kind: 'idee', message: '  Une idée assez longue  ', email: '', lang: 'fr', projet: 'secret' }), [200, { ok: true }]);
+    assert.deepEqual(got[0].body, { kind: 'idee', message: 'Une idée assez longue', email: '', lang: 'fr', app: shown });
+    assert.equal(got[0].headers['user-agent'], 'Maxxed');
+    assert.equal(got[0].headers.origin, undefined);
+    reply = [429, { ok: false, code: 'trop' }];
+    assert.match((await send({ message: 'Encore un message' }))[1].error, /Trop de messages/);
+    reply = [403, { ok: false, code: 'origine' }];
+    const [status, { error }] = await send({ message: 'Encore un message' });
+    assert.equal(status, 502); assert.match(error, /n’est pas passé/);
+  } finally { web.report = null; }
 });
 
 test('numéros de version et adresse du dépôt', () => {

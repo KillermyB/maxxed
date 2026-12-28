@@ -46,6 +46,16 @@ export function showTip(x, y, content) {
   bulle.style.transform = `translate(${Math.max(8, left)}px, ${Math.max(8, Math.min(innerHeight - height - 8, y - height - 8))}px)`;
 }
 export const hideTip = () => { if (bulle) bulle.hidden = true; };
+/** Une bulle au survol comme au clavier, sur un bouton. */
+const telling = (content) => {
+  const tell = (e) => { const b = e.currentTarget.getBoundingClientRect(); showTip(b.left - 16, b.top, content().filter(Boolean)); };
+  return { onpointerenter: (e) => { if (e.pointerType === 'mouse') tell(e); }, onpointerleave: hideTip, onfocus: (e) => { if (e.currentTarget.matches(':focus-visible')) tell(e); }, onblur: hideTip };
+};
+/** Un mot du pied de colonne : l'essentiel à l'écran, le détail dans la bulle. */
+export const brief = (seen, title, detail, onclick) => h('button', { type: 'button', class: 'bref', 'data-fk': 'pied-' + title, 'aria-label': [title, detail].filter(Boolean).join(', '), onclick,
+  ...telling(() => [h('strong', null, title), detail && h('span', { class: 'bulle-date' }, detail)]) }, seen);
+/** Quelques mots dans une phrase, l'explication dans la bulle, et de quoi agir au clic. */
+export const hint = (seen, detail, onclick) => h('button', { type: 'button', class: 'lien', 'data-fk': 'mots-' + detail, 'aria-label': `${seen}. ${detail}`, onclick: () => { hideTip(); onclick(); }, ...telling(() => [h('span', null, detail)]) }, seen);
 
 // Largeur réelle du conteneur : le graphique est redessiné quand elle change.
 const sizes = new ResizeObserver((entries) => { for (const e of entries) e.target.redraw?.(e.contentRect.width); });

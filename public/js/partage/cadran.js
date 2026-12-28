@@ -47,9 +47,10 @@ export default {
     const q = t - born[P.best.hour] - 0.35;
     if (q > 0 && tip) { const k = spring(q), r = L.R + pitch * 0.12 + 50 * (1 - k) ** 2, mid = angle(P.best.hour + 0.5), half = slot / 2 - air / 2 / r; g.strokeStyle = PIC; g.lineWidth = Math.max(6, pitch * 0.34); g.lineCap = 'butt'; g.globalAlpha = clamp(q / 0.1); g.beginPath(); g.arc(L.cx, L.cy, r, mid - half, mid + half); g.stroke(); g.globalAlpha = 1; }
     if (hand > 0 && hand < 24) { const a = angle(hand); g.strokeStyle = C.encre; g.lineWidth = wide ? 4 : 6; g.lineCap = 'round'; g.globalAlpha = Math.min(1, hand * 2, (24 - hand) * 2); g.beginPath(); g.moveTo(L.cx, L.cy); g.lineTo(L.cx + (L.R + pitch * 0.5) * Math.cos(a), L.cy + (L.R + pitch * 0.5) * Math.sin(a)); g.stroke(); g.globalAlpha = 1; }
-    for (const [hr, dx, dy, align] of [[0, 0, -1, 'center'], [6, 1, 0, 'left'], [12, 0, 1, 'center'], [18, -1, 0, 'right']]) { const r = L.R + L.tag * (dx ? 0.9 : dy < 0 ? 0.8 : 1.5); s.text(`${hr} h`, L.cx + dx * r, L.cy + dy * r + (dx ? L.tag * 0.35 : 0), { size: L.tag, mono: true, color: C.sourd, align, alpha: out(seg(t, 0.1, 0.5)) }); }
+    for (const [hr, dx, dy, align] of [[0, 0, -1, 'center'], [6, 1, 0, 'left'], [12, 0, 1, 'center'], [18, -1, 0, 'right']]) { const r = L.R + L.tag * (dx ? 0.9 : dy < 0 ? 0.8 : 1.5); s.text(f.hour(hr), L.cx + dx * r, L.cy + dy * r + (dx ? L.tag * 0.35 : 0), { size: L.tag, mono: true, color: C.sourd, align, alpha: out(seg(t, 0.1, 0.5)) }); }
 
-    const hero = `${P.best.hour}\u00a0h`, o = { size: L.size, weight: 600, tight: -0.055 }, y1 = L.base + L.cap * 1.35;
+    const hero = f.hour(P.best.hour).replace(' ', '\u00a0'), o = { size: L.size, weight: 600, tight: -0.055 }, y1 = L.base + L.cap * 1.35;
+    if (f.english) o.size = s.fit(hero, L.room, o);
     s.count(hero, s.mx - L.size * 0.05, L.base, t - 0.03, o);
     s.text(F.oneDay ? 'l’heure de pointe' : 'mon heure de pointe', s.mx, y1, { size: L.cap, weight: 600, tight: -0.02, part: seg(t, 0.3, 0.8) });
     const lines = [`${f.pct(P.share)} de ${F.oneDay ? 'la journée' : 'mon usage'}${F.amounts ? `, ${f.cost(P.best.cost)}` : ''}`, P.night >= 0.01 && `${f.pct(P.night)} entre 22 h et 6 h`, F.cloud && 'hors cloud, sans heure'].filter(Boolean);

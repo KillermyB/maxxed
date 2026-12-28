@@ -68,18 +68,20 @@ namespace Maxxed
         public void Start()
         {
             var exe = Path.Combine(Program.Home, "node.exe");
-            if (!File.Exists(exe)) { Failed?.Invoke("Node est absent de l'app."); return; }
+            if (!File.Exists(exe)) { Failed?.Invoke(Words.Say("Node est absent de l'app.", "Node is missing from the app.")); return; }
             node.StartInfo = new ProcessStartInfo(exe, "\"" + Path.Combine(Program.Home, @"app\src\server.js") + "\"")
             {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
                 StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
             };
             node.StartInfo.EnvironmentVariables["TMT_PARENT"] = "1";
+            // Pour une installation neuve seulement : la langue de Windows.
+            node.StartInfo.EnvironmentVariables["TMT_LANGUE"] = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fr" ? "fr" : "en";
             node.EnableRaisingEvents = true;
             node.OutputDataReceived += (_, e) => { var m = Regex.Match(e.Data ?? "", @"http://127\.0\.0\.1:\d+$"); if (m.Success) Ready?.Invoke(new Uri(m.Value)); };
             node.ErrorDataReceived += (_, e) => { lock (trace) { trace.AppendLine(e.Data); if (trace.Length > 4000) trace.Remove(0, trace.Length - 4000); } };
-            node.Exited += async (_, __) => { if (stopping) return; await Task.Delay(300); Failed?.Invoke("Le moteur s'est arrêté."); };
-            try { node.Start(); } catch (Exception e) { Failed?.Invoke("Le moteur ne se lance pas : " + e.Message); return; }
+            node.Exited += async (_, __) => { if (stopping) return; await Task.Delay(300); Failed?.Invoke(Words.Say("Le moteur s'est arrêté.", "The engine stopped.")); };
+            try { node.Start(); } catch (Exception e) { Failed?.Invoke(Words.Say("Le moteur ne se lance pas : ", "The engine won't start: ") + e.Message); return; }
             job = Native.KillWithMe(node.Handle);
             node.BeginOutputReadLine();
             node.BeginErrorReadLine();
@@ -148,30 +150,32 @@ namespace Maxxed
             var info = new ProcessStartInfo(shell, "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + script + "\"") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetTempPath() };
             info.EnvironmentVariables["MAXXED_APP"] = "oui";
             info.EnvironmentVariables["MAXXED_FORCER"] = again ? "oui" : "non";
+            info.EnvironmentVariables["MAXXED_LANGUE"] = Words.Say("fr", "en");
             info.EnvironmentVariables["MAXXED_DEST"] = Program.Home;
             info.EnvironmentVariables["MAXXED_JOURNAL"] = Journal;
             var p = new Process { StartInfo = info, EnableRaisingEvents = true };
             p.Exited += (_, __) => later(() =>
             {
                 running = null;
-                if (p.ExitCode != 0) Missed = Read().error ?? "L'installation s'est arrêtée. Rien n'a changé, réessaie.";
+                if (p.ExitCode != 0) Missed = Read().error ?? Words.Say("L'installation s'est arrêtée. Rien n'a changé, réessaie.", "The installation stopped. Nothing changed, try again.");
                 Forget();
             });
             running = p;
             try { p.Start(); } catch { running = null; Forget(); throw; }
         }
 
+        /// <summary>install.ps1 parle la langue de l'app : ses repères se lisent dans les deux.</summary>
         public (string step, double part, string error) Read()
         {
             string text;
             try { using (var f = new FileStream(Journal, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) using (var r = new StreamReader(f, Encoding.UTF8)) text = r.ReadToEnd(); }
             catch (IOException) { return ("", 0, null); }
             var lines = text.Split('\r', '\n');
-            var error = lines.LastOrDefault(l => l.StartsWith("Maxxed : "))?.Substring(9);
+            var error = lines.Select(l => Regex.Match(l, "^Maxxed ?: (.*)")).LastOrDefault(m => m.Success)?.Groups[1].Value;
             if (!string.IsNullOrEmpty(error)) error = char.ToUpper(error[0]) + error.Substring(1);
-            var done = lines.Any(l => l.Contains("je lui demande de quitter"));
+            var done = lines.Any(l => l.Contains("je lui demande de quitter") || l.Contains("asking it to quit"));
             var percent = Regex.Match(lines.LastOrDefault(l => l.Contains("%")) ?? "", @"\d+(?= ?%)").Value;
-            return (done ? "pose" : lines.Any(l => l.StartsWith("Téléchargement")) ? "telechargement" : "recherche", done ? 1 : percent == "" ? 0 : int.Parse(percent) / 100.0, error);
+            return (done ? "pose" : lines.Any(l => l.StartsWith("Téléchargement") || l.StartsWith("Downloading")) ? "telechargement" : "recherche", done ? 1 : percent == "" ? 0 : int.Parse(percent) / 100.0, error);
         }
     }
 
@@ -306,6 +310,7 @@ namespace Maxxed
             DpiChanged += (_, e) => MinimumSize = new Size((int)(496 * e.DeviceDpiNew / 96.0), (int)(600 * e.DeviceDpiNew / 96.0));
             SystemEvents.UserPreferenceChanged += Repaint;
             SystemEvents.SessionEnding += Ending;
+            BuildMenu();
             BuildTray();
             engine.Ready += url => Later(() => { origin = url; Fill(); });
             engine.Failed += cause => Later(() => Fail(cause));
@@ -319,15 +324,15 @@ namespace Maxxed
         async void Begin()
         {
             engine.Start();
-            try { environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Data, "WebView2"), new CoreWebView2EnvironmentOptions { Language = "fr" }); }
+            try { environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Data, "WebView2"), new CoreWebView2EnvironmentOptions { Language = Words.Say("fr", "en") }); }
             catch (WebView2RuntimeNotFoundException)
             {
                 failed = true;
-                if (Notice.Ask(null, "Il manque WebView2", "Maxxed s'affiche avec ce composant gratuit de Microsoft, absent de ce PC. Installe-le, puis rouvre Maxxed.", Dark, "Ouvrir la page de Microsoft", "Quitter") == DialogResult.OK) External("https://go.microsoft.com/fwlink/p/?LinkId=2124703");
+                if (Notice.Ask(null, Words.Say("Il manque WebView2", "WebView2 is missing"), Words.Say("Maxxed s'affiche avec ce composant gratuit de Microsoft, absent de ce PC. Installe-le, puis rouvre Maxxed.", "Maxxed is displayed with this free Microsoft component, which isn't on this PC. Install it, then reopen Maxxed."), Dark, Words.Say("Ouvrir la page de Microsoft", "Open the Microsoft page"), Words.Say("Quitter", "Quit")) == DialogResult.OK) External("https://go.microsoft.com/fwlink/p/?LinkId=2124703");
                 Quit();
                 return;
             }
-            catch (Exception e) { Fail("WebView2 ne se lance pas : " + e.Message); return; }
+            catch (Exception e) { Fail(Words.Say("WebView2 ne se lance pas : ", "WebView2 won't start: ") + e.Message); return; }
             Fill();
         }
 
@@ -340,7 +345,7 @@ namespace Maxxed
             {
                 if (widget.Web.CoreWebView2 == null) { _ = widget.Handle; await Prepare(widget.Web); widget.Web.CoreWebView2.Navigate(new Uri(origin, "/widget.html").AbsoluteUri); Dress(); Refresh(null); minute.Start(); await Task.Delay(5000); Refresh(null); }
             }
-            catch (Exception e) { if (!leaving) Fail("Le widget ne s'ouvre pas : " + e.Message); }
+            catch (Exception e) { if (!leaving) Fail(Words.Say("Le widget ne s'ouvre pas : ", "The widget won't open: ") + e.Message); }
         }
         async void LoadPage()
         {
@@ -356,7 +361,7 @@ namespace Maxxed
                 Dress();
                 web.Focus();
             }
-            catch (Exception e) { if (!leaving) Fail("La fenêtre ne s'ouvre pas : " + e.Message); }
+            catch (Exception e) { if (!leaving) Fail(Words.Say("La fenêtre ne s'ouvre pas : ", "The window won't open: ") + e.Message); }
         }
 
         async Task Prepare(WebView2 view)
@@ -458,26 +463,39 @@ namespace Maxxed
             widget.Web.CoreWebView2.ExecuteScriptAsync("window.ouvre?.()");
             Refresh(null);
         }
-        void BuildTray()
+        void BuildMenu()
         {
             var menu = new ContextMenuStrip { ShowImageMargin = false };
             void Add(string label, Action what, string keys = null) => menu.Items.Add(new ToolStripMenuItem(label, null, (_, __) => what()) { ShortcutKeyDisplayString = keys });
-            Add("Ouvrir Maxxed", Reveal);
+            Add(Words.Say("Ouvrir Maxxed", "Open Maxxed"), Reveal);
             menu.Items[0].Font = new Font(menu.Font, FontStyle.Bold);
             Add("Widget", Toggle, "Ctrl+Alt+T");
-            Add("Analyse", () => Press("analyse"));
+            Add(Words.Say("Analyse", "Analysis"), () => Press("analyse"));
             menu.Items.Add("-");
-            Add("Réglages", () => Press("reglages"));
-            Add("Vérifier les mises à jour", () => Ask("window.verifieMaj?.()"));
-            Add("Maxxed sur GitHub", () => External("https://github.com/KillermyB/maxxed"));
+            Add(Words.Say("Réglages", "Settings"), () => Press("reglages"));
+            Add(Words.Say("Vérifier les mises à jour", "Check for updates"), () => Ask("window.verifieMaj?.()"));
+            Add(Words.Say("Maxxed sur GitHub", "Maxxed on GitHub"), () => External("https://github.com/KillermyB/maxxed"));
             menu.Items.Add("-");
-            Add("Quitter Maxxed", Quit);
+            Add(Words.Say("Quitter Maxxed", "Quit Maxxed"), Quit);
+            var old = tray.ContextMenuStrip;
             tray.ContextMenuStrip = menu;
+            old?.Dispose();
+        }
+        void BuildTray()
+        {
             tray.Text = "Maxxed";
             tray.Icon = Glyph();
             tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) Toggle(); };
             tray.BalloonTipClicked += (_, __) => Reveal();
             tray.Visible = true;
+        }
+        /// <summary>La langue a changé dans les réglages : le menu suit aussitôt, WebView2 à la prochaine ouverture.</summary>
+        void Speak(bool english)
+        {
+            if (english == Words.English) return;
+            Words.English = english;
+            BuildMenu();
+            Remember();
         }
         /// <summary>Le jeton rond du logo, réduit à cinq colonnes, clair ou foncé selon la barre des tâches.</summary>
         static Icon Glyph()
@@ -549,7 +567,7 @@ namespace Maxxed
         {
             var wait = e.GetDeferral();
             var text = e.Message;
-            Later(() => { try { if (Notice.Ask(this, text, "", Dark, "OK", "Annuler") == DialogResult.OK) e.Accept(); } finally { wait.Complete(); } });
+            Later(() => { try { if (Notice.Ask(this, text, "", Dark, "OK", Words.Say("Annuler", "Cancel")) == DialogResult.OK) e.Accept(); } finally { wait.Complete(); } });
         }
 
         // --- L'icône dit la journée ---
@@ -563,14 +581,15 @@ namespace Maxxed
             {
                 var day = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                 var settings = (Dictionary<string, object>)await Fetch("/api/settings");
+                Speak(settings.TryGetValue("language", out var spoken) && spoken as string == "en");
                 var totals = ((Dictionary<string, object>)await Fetch("/api/overview?from=" + day + "&to=" + day))["totals"];
                 var rate = Number(settings, "fxRate");
                 var line = Words.Amount(Number(totals, "cost") * (rate > 0 ? rate : 1), settings["displayCurrency"] as string) + ", " + Words.Tokens(Number(totals, "tokens")) + " tokens";
                 // Le quota le plus entamé : c'est lui qui bloque en premier.
                 var now = (DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
                 var top = ((object[])await Fetch("/api/limits")).Where(l => Number(l, "resetsAt") == 0 || Number(l, "resetsAt") > now).OrderByDescending(l => Number(l, "used")).FirstOrDefault() as Dictionary<string, object>;
-                if (top != null) line += "\nQuota " + (top["provider"] as string == "anthropic" ? "Claude" : top["provider"] as string == "openai" ? "ChatGPT" : "Gemini") + " à " + Math.Round(Number(top, "used")) + " %";
-                line = "Aujourd'hui : " + line;
+                if (top != null) line += "\nQuota " + (top["provider"] as string == "anthropic" ? "Claude" : top["provider"] as string == "openai" ? "ChatGPT" : "Gemini") + Words.Say(" à ", " at ") + Math.Round(Number(top, "used")) + Words.Say(" %", "%");
+                line = Words.Say("Aujourd'hui : ", "Today: ") + line;
                 tray.Text = line.Length > 63 ? line.Substring(0, 63) : line;
             }
             catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException || e is KeyNotFoundException) { /* le service redémarre : la minute suivante le dira */ }
@@ -586,7 +605,7 @@ namespace Maxxed
                 Remember();
                 Hide();
                 TellVisible();
-                if (!told) { told = true; Remember(); tray.ShowBalloonTip(6000, "Maxxed reste ouvert ici", "Clic pour le widget, clic droit pour quitter.", ToolTipIcon.None); }
+                if (!told) { told = true; Remember(); tray.ShowBalloonTip(6000, Words.Say("Maxxed reste ouvert ici", "Maxxed stays open here"), Words.Say("Clic pour le widget, clic droit pour quitter.", "Click for the widget, right-click to quit."), ToolTipIcon.None); }
                 return;
             }
             base.OnFormClosing(e);
@@ -613,18 +632,19 @@ namespace Maxxed
             failed = true;
             // Le moteur a parfois déjà la bonne phrase : « Maxxed n’a pas le droit d’écrire… »
             var known = Regex.Match(engine.Trace, @"(?<=Error: )Maxxed [^\r\n]+").Value;
-            var advice = (origin == null ? "Relance l'installation de Maxxed." : "Rouvre l'app.") + " Si ça recommence, copie le détail et ouvre un ticket sur GitHub. Tes données restent en place.";
-            var answer = Notice.Ask(Visible ? this : null, origin == null ? "Maxxed n'a pas pu démarrer" : "Maxxed s'est arrêté", known != "" ? known : advice, Dark, "Quitter", "Copier le détail et quitter", "Fermer");
+            var advice = (origin == null ? Words.Say("Relance l'installation de Maxxed.", "Run the Maxxed installer again.") : Words.Say("Rouvre l'app.", "Reopen the app.")) + Words.Say(" Si ça recommence, copie le détail et ouvre un ticket sur GitHub. Tes données restent en place.", " If it happens again, copy the details and open an issue on GitHub. Your data stays in place.");
+            var answer = Notice.Ask(Visible ? this : null, origin == null ? Words.Say("Maxxed n'a pas pu démarrer", "Maxxed couldn't start") : Words.Say("Maxxed s'est arrêté", "Maxxed stopped"), known != "" ? known : advice, Dark, Words.Say("Quitter", "Quit"), Words.Say("Copier le détail et quitter", "Copy the details and quit"), Words.Say("Fermer", "Close"));
             if (answer == DialogResult.Yes) Clipboard.SetText("Maxxed " + Program.Version + " (Windows " + Environment.OSVersion.Version + ")\r\n" + cause + "\r\n" + engine.Trace);
             Quit();
         }
 
-        // La place de la fenêtre, le thème et le mot déjà dit, d'une ouverture à l'autre.
+        // La place de la fenêtre, le thème, le mot déjà dit et la langue, d'une ouverture à l'autre.
         void Recall()
         {
             try
             {
                 var m = File.ReadAllLines(Memory);
+                Words.English = m.Length > 3 && m[3] == "en";
                 var n = m[0].Split(' ').Select(int.Parse).ToArray();
                 var r = new Rectangle(n[0], n[1], n[2], n[3]);
                 if (Screen.AllScreens.Any(s => { var i = Rectangle.Intersect(s.WorkingArea, r); return i.Width > 200 && i.Height > 100; })) { Bounds = r; if (n[4] == 1) WindowState = FormWindowState.Maximized; }
@@ -635,7 +655,7 @@ namespace Maxxed
         void Remember()
         {
             var r = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
-            try { File.WriteAllLines(Memory, new[] { r.X + " " + r.Y + " " + r.Width + " " + r.Height + " " + (WindowState == FormWindowState.Maximized ? 1 : 0), theme, told ? "dit" : "" }); } catch (IOException) { /* la fenêtre reprendra sa place d'origine */ }
+            try { File.WriteAllLines(Memory, new[] { r.X + " " + r.Y + " " + r.Width + " " + r.Height + " " + (WindowState == FormWindowState.Maximized ? 1 : 0), theme, told ? "dit" : "", Words.Say("fr", "en") }); } catch (IOException) { /* la fenêtre reprendra sa place d'origine */ }
         }
 
         protected override void WndProc(ref Message m)
@@ -647,18 +667,24 @@ namespace Maxxed
 
     static class Words
     {
-        static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
-        /// <summary>Un montant écrit comme dans la page : 4,59 $, 1 503 $, 25,4 M CHF.</summary>
+        static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR"), American = CultureInfo.GetCultureInfo("en-US");
+        static CultureInfo Culture => English ? American : French;
+        /// <summary>La langue choisie dans la page. Gardée d'une ouverture à l'autre : le menu et les pannes parlent avant que le service réponde.</summary>
+        public static bool English;
+        public static string Say(string french, string english) => English ? english : french;
+        /// <summary>Un montant écrit comme dans la page : 4,59 $, 1 503 $, 25,4 M CHF ; en anglais $4.59, $1,503, CHF 25.4M.</summary>
         public static string Amount(double value, string currency)
         {
-            var (div, unit) = value >= 999.5e6 ? (1e9, " Md") : value >= 1e7 ? (1e6, " M") : (1.0, "");
+            var (div, unit) = value >= 999.5e6 ? (1e9, Say(" Md", "B")) : value >= 1e7 ? (1e6, Say(" M", "M")) : (1.0, "");
             var v = value / div;
-            return v.ToString(v == 0 || v >= 100 ? "N0" : div == 1 ? "N2" : "0.#", French) + unit + " " + (currency == "EUR" ? "€" : currency == "USD" || currency == null ? "$" : currency);
+            var text = v.ToString(v == 0 || v >= 100 ? "N0" : div == 1 ? "N2" : "0.#", Culture) + unit;
+            var sign = currency == "EUR" ? "€" : currency == "USD" || currency == null ? "$" : null;
+            return English ? (sign ?? currency + " ") + text : text + " " + (sign ?? currency);
         }
         public static string Tokens(double value)
         {
-            var (div, unit) = value >= 999.5e6 ? (1e9, " Md") : value >= 999.5e3 ? (1e6, " M") : value >= 999.5 ? (1e3, " k") : (1.0, "");
-            return (value / div).ToString(value / div >= 100 ? "0" : "0.#", French) + unit;
+            var (div, unit) = value >= 999.5e6 ? (1e9, Say(" Md", "B")) : value >= 999.5e3 ? (1e6, Say(" M", "M")) : value >= 999.5 ? (1e3, Say(" k", "K")) : (1.0, "");
+            return (value / div).ToString(value / div >= 100 ? "0" : "0.#", Culture) + unit;
         }
     }
 

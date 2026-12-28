@@ -39,7 +39,7 @@ Relier un autre compte efface les sessions du précédent.
 ## Comment c'est compté
 
 - Sur ce Mac, chaque appel a son heure : le montant est mesuré. Les conversations importées ne comptent pas.
-- Dans le cloud, le rapport d'usage donne un cumul par fil, sans heure : le montant est estimé et toujours donné à part. Chaque fil est réparti à parts égales entre son début et sa fin, et la part qui tombe pendant une session de focus compte. Si seule sa semaine de création est connue, il est réparti sur cette semaine, jour et nuit, et ne compte qu'à partir de sept jours affichés. Sans date, il ne compte pas.
+- Dans le cloud, le rapport d'usage donne un cumul par fil, sans heure : le montant est estimé et toujours donné à part. Chaque fil est réparti à parts égales entre son début et sa fin, et la part qui tombe pendant une session de focus compte. Si seule sa semaine de création est connue, il est réparti sur cette semaine, jour et nuit, et ne compte qu'à partir de sept jours affichés. Un fil sans date suit la période de son projet ; si rien n'est daté dans le projet, il ne compte pas.
 - Le coût d'une session de focus reste celui mesuré sur ce Mac : réparti sur des heures, un fil cloud ne dit pas ce qui est parti pendant telle session.
 - Un appel compte pour la session pendant laquelle il part. Si deux sessions se chevauchent, il va à celle commencée en dernier, et le temps commun n'est compté qu'une fois.
 - Les pauses ne comptent pas dans la durée. Promethee ne dit pas quand elles ont eu lieu : elles sont étalées sur la session, et un appel fait pendant une pause compte.

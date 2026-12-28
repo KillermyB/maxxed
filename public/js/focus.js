@@ -2,6 +2,7 @@
 import { h, fill, onWidth, showTip, hideTip, $ } from './dom.js';
 import { climb, letters } from './gestes.js';
 import * as f from './format.js';
+import { cloudPart, cloudShort, dotted } from './cloud.js';
 import * as api from './api.js';
 import { state, set, range, filters, hasFilter, periodName } from './state.js';
 import { cell, cells, grid, niceStep } from './charts.js';
@@ -100,11 +101,11 @@ export const focusLine = (focus) => focus && ((b) => {
 export const guessed = (t, what) => `${f.cost(t.cost)} ${what}${t.estimated > 0.005 ? (t.cost - t.estimated > 0.005 ? `, dont ${f.cost(t.estimated)} estimés` : ', estimés') : ''}`;
 /** Le grand nombre : ce que coûte une heure de focus, ou le temps quand il est trop court pour un prix. */
 export function price(t, key) {
-  const big = (value, unit, ...text) => h('div', { class: `mot focus-prix${value.includes(',') ? ' decimale' : ''}` }, h('span', { class: 'mot-valeur' }, h('span', null, letters(key, value), unit && h('small', null, '\u00a0' + unit))), h('span', { class: 'mot-texte' }, text));
+  const big = ([before, value, after], ...text) => h('div', { class: `mot focus-prix${value.includes(',') ? ' decimale' : ''}` }, h('span', { class: 'mot-valeur' }, h('span', null, before && h('small', null, before), letters(key, value), after && h('small', null, after))), h('span', { class: 'mot-texte' }, text));
   const spent = t.tokens > 0 ? guessed(t, 'de tokens') : 'aucun token pendant ce temps';
   return t.perHour != null
-    ? big(hourly(t.perHour).replace(/\u00a0[^\u00a0]+$/, ''), f.symbol(), h('b', null, 'par heure de focus'), h('span', null, `${hours(t.seconds)} de focus, ${spent}`))
-    : big(hours(t.seconds), null, h('b', null, `de focus, ${spent}`), h('span', null, 'trop court pour un coût par heure'));
+    ? big(f.parts(hourly(t.perHour)), h('b', null, 'par heure de focus'), h('span', null, `${hours(t.seconds)} de focus, ${spent}`))
+    : big(['', hours(t.seconds), ''], h('b', null, `de focus, ${spent}`), h('span', null, 'trop court pour un coût par heure'));
 }
 /** Pourquoi il n'y a rien à montrer : pas encore lu, ou pas de focus. */
 export const nothing = (t, p) => [h('p', { class: 'focus-rien' }, reading(p) ? 'Première lecture de tes sessions de focus.' : p.lastSync ? `Aucun focus pour ${periodName()}.` : 'Tes sessions de focus n’ont pas encore pu être lues.'),
@@ -115,12 +116,11 @@ export const crest = (...tools) => h('div', { class: 'focus-tete' }, badge(), h(
 let arriving = false;
 /** Va à la liste complète des sessions de focus. */
 export const allSessions = (ctx) => { arriving = true; state.liste = 'focus'; ctx.goto('sessions'); };
-/** Ce qui est mesuré, ce qui est estimé pour le cloud, et comment. */
+/** Ce qui est mesuré et ce qui est estimé pour le cloud ; comment, au survol. */
 export function cloudNote(t, main) {
-  const c = main?.cloud, note = (...text) => h('p', { class: 'note' }, text);
-  if (!(t.estimated > 0.005)) return c?.skipped ? note('Mesuré sur ce Mac. Tes fils cloud datés à la semaine comptent à partir de 7 jours.') : null;
-  const where = c?.timed > 0.005 ? `entre son début et sa fin${c.weekly > 0.005 ? ', ou sur sa semaine de création' : ''}` : 'sur sa semaine de création';
-  return note(t.cost - t.estimated > 0.005 && `${f.cost(t.cost - t.estimated)} mesurés sur ce Mac. `, `${f.cost(t.estimated)} estimés pour le cloud : chaque fil est réparti ${where}, et seule la part tombée pendant ton focus compte.`);
+  const c = main?.cloud, own = t.cost - t.estimated;
+  const bits = c && (t.estimated > 0.005 ? [own > 0.005 && `${f.cost(own)} mesurés sur ce Mac`, cloudPart(t.estimated, c, 'Seule la part tombée pendant ton focus compte ici. ')] : [cloudShort(c)]).filter(Boolean);
+  return bits?.length ? h('p', { class: 'note' }, dotted(bits)) : null;
 }
 export function focusTile({ focus, main }, ctx) {
   const p = ctx.promethee;
@@ -153,7 +153,7 @@ const rateText = (s) => (!(s.tokens > 0) ? 'aucun token' : s.perHour != null ? p
 export function sessionList(items, when = span) {
   return h('ul', { class: 'sessions' }, items.map((s) => h('li', null, h('button', { type: 'button', class: 'session', 'data-fk': 'foc' + s.id, onclick: () => openFocus(s) },
     h('span', { class: 'session-titre' }, h('span', { class: 'surligne' }, taskName(s))), h('b', null, f.cost(s.cost)),
-    h('small', { class: 'focus-detail' }, h('span', null, `${when(s)} · ${hours(s.seconds)}`), s.sources.length > 0 && h('span', { class: 'focus-avec' }, h('span', { class: 'sources' }, s.sources.map((x) => h('i', { class: 'pastille ' + sourceClass(x.key) }))), h('span', { class: 'cache-visuel' }, s.sources.map((x) => x.label).join(', ')), h('span', null, s.projects.map((x) => x.label || 'Sans projet').join(', ')))),
+    h('small', { class: 'focus-detail' }, h('span', null, `${when(s)} · ${hours(s.seconds)}`), s.sources.length > 0 && h('span', { class: 'focus-avec' }, h('span', { class: 'sources' }, s.sources.map((x) => h('i', { class: 'pastille ' + sourceClass(x.key) }))), h('span', { class: 'cache-visuel' }, s.sources.map((x) => x.label).join(', ')), h('span', null, s.projects.map((x) => f.project(x.label) || 'Sans projet').join(', ')))),
     h('small', null, rateText(s))))));
 }
 
@@ -164,7 +164,7 @@ export function openFocus(s) {
     h('p', { class: 'fiche-prix' }, f.cost(s.cost)), h('h2', { id: 'fiche-titre' }, taskName(s)),
     h('dl', null, row('Session de focus', span(s)), row('Focus compté', hours(s.seconds)), row('Coût par heure', s.perHour != null ? hourly(s.perHour) : 'moins de cinq minutes'), row('Tokens', f.tokens(s.tokens))),
     s.sources.length > 0 && h('dl', null, s.sources.map((x) => row([h('i', { class: 'pastille ' + sourceClass(x.key) }), ' ', x.label], f.cost(x.cost)))),
-    s.projects.length > 0 && h('dl', null, s.projects.map((x) => row(x.label || 'Sans projet', f.cost(x.cost)))),
+    s.projects.length > 0 && h('dl', null, s.projects.map((x) => row(f.project(x.label) || 'Sans projet', f.cost(x.cost)))),
     h('p', { class: 'note' }, 'Sans les pauses. Seuls les tokens mesurés sur ce Mac pendant la session comptent.'),
     h('div', { class: 'actions' }, button('Copier une phrase à partager', async () => { const { copyText, focusPhrase } = await import('./partage/phrases.js'); told.textContent = await copyText(focusPhrase(s)); }), told)));
   d.showModal();

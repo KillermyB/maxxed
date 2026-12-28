@@ -139,8 +139,11 @@ i.g,i.c{display:inline-block;width:7px;height:7px;border-radius:50%;background:v
 .sun{opacity:0;transform:rotate(-35deg) scale(.88)}[data-theme=dark] .sun{opacity:1;transform:none}[data-theme=dark] .moon{opacity:0;transform:rotate(35deg) scale(.88)}
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 html.swap *,html.swap *::before,html.swap *::after{transition:none!important}
-html.swap::view-transition-new(root){animation:reveal 600ms cubic-bezier(.25,.1,.25,1) both}
-@keyframes reveal{from{clip-path:circle(0 at var(--tx) var(--ty))}94%,100%{clip-path:circle(var(--tr) at var(--tx) var(--ty))}}
+/* Le même passage que dans l’app : le nouveau thème se lève en fondu, et la lune tourne en soleil. Opacité et rotation seulement, confiées à la carte graphique. */
+html.swap::view-transition{pointer-events:none}html.swap[data-theme=light] #theme .moon,html.swap[data-theme=dark] #theme .sun{view-transition-name:astre}
+html.swap::view-transition-new(root){animation:leve 380ms cubic-bezier(.45,0,.4,1) both}
+html.swap::view-transition-old(astre){mix-blend-mode:normal;animation:couche 200ms ease-in both}html.swap::view-transition-new(astre){mix-blend-mode:normal;animation:monte 420ms 80ms cubic-bezier(.2,.8,.2,1) both}
+@keyframes leve{from{opacity:0}}@keyframes couche{to{opacity:0;transform:rotate(70deg) scale(.6)}}@keyframes monte{from{opacity:0;transform:rotate(-70deg) scale(.6)}}
 
 .dots{margin-top:30px}.dots-head{display:flex;justify-content:space-between;margin-bottom:6px;min-height:16px}
 #points{display:block;width:calc(100% + 16px);height:100px;margin:0 -8px;touch-action:pan-y}
@@ -304,6 +307,7 @@ html.swap::view-transition-new(root){animation:reveal 600ms cubic-bezier(.25,.1,
 .small{color:var(--muted);max-width:62ch;line-height:1.6;text-wrap:pretty}
 .caption a{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}.caption a:hover{color:var(--ink)}
 [data-machine=mac] .win,[data-machine=win] .mac{display:none!important}.machine{align-self:flex-start}
+.envoi{display:none}[data-tel] .envoi{display:flex;flex-direction:column;align-items:flex-start;gap:18px;padding-bottom:26px;border-bottom:1px solid var(--line)}.envoi p{font-size:16px;line-height:1.5;text-wrap:pretty}
 .faits{display:grid;gap:10px;color:var(--muted);font-size:16px;line-height:1.5}.faits li{position:relative;max-width:58ch;padding-left:20px;text-wrap:pretty}.faits li::before{content:"";position:absolute;left:0;top:.52em;width:8px;height:8px;border-radius:2px;background:var(--faint)}
 .seg.small{color:inherit;align-self:flex-start;max-width:none;line-height:inherit}
 
@@ -365,7 +369,7 @@ html.swap::view-transition-new(root){animation:reveal 600ms cubic-bezier(.25,.1,
   .article p{grid-column:span 6}.agir{grid-column:1/-1;align-items:flex-start}.article .fil{text-align:left}.vitrine{padding-bottom:44px}
 }
 @media(max-width:600px){
-  .tile{min-height:0}.app,.multiple{padding:18px 16px}.article p{grid-column:1/-1;padding:0}.barre-mots{gap:14px}.barre-mots span:last-child{display:none}.app .cols{min-height:220px}.gros{font-size:clamp(46px,15vw,64px)}.cote.haut{right:8.5%;top:-3%}.foot>p,.foot>p+p{grid-column:1/-1}.fin .foot{gap:12px}.signe{font-size:14px;gap:12px;flex-wrap:wrap}.langues{order:-1;width:100%;margin:0 0 10px}.lang{--case:40px;font:500 11px var(--data);letter-spacing:.06em}.lang .long{display:none}.lang .court{display:inline}.myrak{gap:7px}.myrak svg{width:92px;top:6.9px}.licence{display:none}.lancement{padding:4px 18px}.lancement li{grid-template-columns:26px minmax(0,1fr);padding:22px 0;gap:14px 8px}.l-c{grid-column:1/-1}.cols{--gap:3px}.formes{right:18px;top:22px;width:34%;height:30%}.method{padding:26px 18px;gap:26px;min-height:380px}.note{align-self:flex-start;min-height:84px}.index,.install{padding:26px 18px}
+  .tile{min-height:0}.app,.multiple{padding:18px 16px}.article p{grid-column:1/-1;padding:0}.barre-mots{gap:14px}.barre-mots span+span{display:none}.barre-mots{white-space:nowrap}.app .cols{min-height:220px}.gros{font-size:clamp(46px,15vw,64px)}.cote.haut{right:8.5%;top:-3%}.foot>p,.foot>p+p{grid-column:1/-1}.fin .foot{gap:12px}.signe{font-size:14px;gap:12px;flex-wrap:wrap}.langues{order:-1;width:100%;margin:0 0 10px}.lang{--case:40px;font:500 11px var(--data);letter-spacing:.06em}.lang .long{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.lang .court{display:inline}.myrak{gap:7px}.myrak svg{width:92px;top:6.9px}.licence{display:none}.lancement{padding:4px 18px}.lancement li{grid-template-columns:26px minmax(0,1fr);padding:22px 0;gap:14px 8px}.l-c{grid-column:1/-1}.cols{--gap:3px}.formes{right:18px;top:22px;width:34%;height:30%}.method{padding:26px 18px;gap:26px;min-height:380px}.note{align-self:flex-start;min-height:84px}.index,.install{padding:26px 18px}
   .pair{grid-template-columns:1fr}.pair .tile{padding:22px 18px;min-height:240px}.caption{flex-wrap:wrap;font-size:14px}.caption h2{font-size:20px}.index li{padding:7px 0;gap:9px}.index li>span{font-size:16px}.index em{font-size:12px;white-space:nowrap}.mul-grid i{height:14px;border-radius:2.5px}
   .bureau{padding-bottom:24px}.fenetre{display:none}.widget{align-self:center;margin-right:0}.term code{font-size:13px}.seg button{padding:0 14px}.chiffres{gap:10px 22px}
 }
@@ -373,4 +377,4 @@ html.swap::view-transition-new(root){animation:reveal 600ms cubic-bezier(.25,.1,
 @media(max-aspect-ratio:1/1){.hero{min-height:0}.une{margin-top:clamp(48px,11vw,110px)}.titre{font-size:10.3cqw}.affiche,.fin .affiche{margin-top:7cqw}.article{padding-bottom:36px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:1ms!important;animation-delay:0ms!important;animation-iteration-count:1!important;transition-duration:1ms!important;transition-delay:0ms!important}}
 @media(prefers-reduced-motion:reduce){.fin .affiche{padding-bottom:0}}
-@media(max-width:380px){.barre-mots span+span{display:none}.barre-mots{white-space:nowrap}.signe{font-size:13px;gap:8px}.signe p a{margin-left:10px}.myrak svg{width:80px;top:6px}}
+@media(max-width:380px){.signe{font-size:13px;gap:8px}.signe p a{margin-left:10px}.myrak svg{width:80px;top:6px}}

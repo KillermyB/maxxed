@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openStore } from '../src/store.js';
 import { cloudReports, group, listGroups, measured, overview, sessions, span, ungroup } from '../src/queries.js';
-import { checkDates, parseReports, saveReports } from '../src/cloud.js';
+import { checkDates, checkStart, parseReports, saveReports } from '../src/cloud.js';
 import { costOf, loadPricing, PRICING_FILE, resolveModel } from '../src/pricing.js';
 
 const pricing = loadPricing(PRICING_FILE), ctx = { pricing, resolveModel, settings: { subscriptions: [] } };
@@ -79,19 +79,21 @@ test('regrouper des projets additionne sans rien effacer', () => {
   assert.deepEqual(names(), ['Essai - Projet']);
 });
 
-test('fils datés : répartis par jour, comptés dans la période, le reste sans date', () => {
+test('fils datés : répartis par jour, comptés dans la période, le reste sur la période du projet', () => {
   const s = openStore(':memory:');
   saveReports(s, parseReports(report('2026-12-27T10:00:00Z', fable)));
   const before = overview(s, q({ cloud: '1' }), ctx).totals.cost;
   s.set('cloudDates', checkDates({ 'Essai - Projet': [{ name: 'Même titre', from: '2026-12-10', to: '2026-12-13' }, { name: 'Vu [sur Mac]', from: '2026-12-20' }] }));
   const all = overview(s, q({ cloud: '1' }), ctx), day = (d) => all.daily.find((x) => x.date === d).cost;
   assert.ok(Math.abs(all.totals.cost - before) < 1e-9);
-  assert.ok(Math.abs(day('2026-12-10') - 0.802 / 4) < 1e-9 && Math.abs(day('2026-12-20') - 2.2) < 1e-9);
-  // Le deuxième fil du même titre n'a pas de date : il reste hors des jours.
-  assert.ok(Math.abs(all.cloud.undated - 0.802) < 1e-9);
+  assert.ok(Math.abs(day('2026-12-10') - 0.802 / 4 - 0.802 / 11) < 1e-9 && Math.abs(day('2026-12-20') - 2.2 - 0.802 / 11) < 1e-9);
+  // Le deuxième fil du même titre n'a pas de date : il se répartit du premier au dernier jour connus du projet.
+  assert.ok(Math.abs(day('2026-12-15') - 0.802 / 11) < 1e-9);
+  assert.equal(all.cloud.undated, 0);
+  assert.ok(Math.abs(all.cloud.loose - 0.802) < 1e-9 && Math.abs(all.cloud.weekly - 3.002) < 1e-9);
   assert.equal(all.totals.sessions, 3);
   assert.equal(all.heatmap.length, 0);
-  assert.ok(Math.abs(overview(s, q(), ctx).totals.cost - 3.002) < 1e-9);
+  assert.ok(Math.abs(overview(s, q(), ctx).totals.cost - 3.804) < 1e-9);
   // Dates à la semaine près : rien sous sept jours, et cloud=0 écarte tout.
   const short = overview(s, q({ from: '2026-12-10', to: '2026-12-11' }), ctx);
   assert.equal(short.totals.cost, 0);
@@ -106,15 +108,18 @@ test('fils datés à la minute : étalés entre leurs deux heures, comptés mêm
   saveReports(s, parseReports(report('2026-12-27T10:00:00Z', fable)));
   // Le premier passe minuit, le deuxième a continué après le rapport : son montant s'arrête avec lui. Créé après le rapport, un fil de même titre n'est pas le sien.
   s.set('cloudDates', checkDates({ 'Essai - Projet': [{ name: 'Vu [sur Mac]', from: '2026-12-27T11:00:00Z', to: '2026-12-27T12:00:00Z' }, { name: 'Même titre', from: at(10, 18), to: at(11, 6) }, { name: 'Même titre', from: '2026-12-27T09:00:00Z', to: '2026-12-28T09:00:00Z' }] }));
-  const day = (d, more) => overview(s, q({ from: d, to: d, ...more }), ctx);
-  near(day('2026-12-10').totals.cost, 0.401); near(day('2026-12-11').totals.cost, 0.401);
-  assert.deepEqual([day('2026-12-10').cloud.skipped, day('2026-12-10').cloud.weekly], [false, 0]); near(day('2026-12-10').cloud.timed, 0.401);
+  const day = (d, more) => overview(s, q({ from: d, to: d, ...more }), ctx), hour = 36e5;
+  // Le fil « Vu », sans date retenue, couvre la vie du projet : du 10 à 18 h jusqu'au rapport.
+  const life = Date.parse('2026-12-27T10:00:00Z') - Date.parse(at(10, 18)), loose = (h) => (2.2 * h * hour) / life;
+  near(day('2026-12-10').totals.cost, 0.401 + loose(6)); near(day('2026-12-11').totals.cost, 0.401 + loose(24));
+  assert.deepEqual([day('2026-12-10').cloud.skipped, day('2026-12-10').cloud.weekly], [false, 0]); near(day('2026-12-10').cloud.timed, 0.401); near(day('2026-12-10').cloud.loose, loose(6));
   assert.deepEqual(day('2026-12-10').heatmap.map(([, h]) => h), [18, 19, 20, 21, 22, 23]);
   const all = overview(s, q({ cloud: '1' }), ctx);
-  near(all.cloud.undated, 2.2); near(all.totals.cost, 3.804); assert.equal(all.heatmap.length, 0);
-  assert.equal(all.daily.filter((d) => d.cost > 0).length, 3);
-  const [one] = sessions(s, q({ from: '2026-12-10', to: '2026-12-11' }), ctx).items;
-  assert.deepEqual([one.exact, one.start, one.end], [true, Date.parse(at(10, 18)), Date.parse(at(11, 6))]);
+  near(all.cloud.undated, 0); near(all.totals.cost, 3.804); assert.equal(all.heatmap.length, 0);
+  near(all.totals.cost, overview(s, q(), ctx).totals.cost); // plus rien à aller chercher dans « Tout »
+  const { items } = sessions(s, q({ from: '2026-12-10', to: '2026-12-11' }), ctx), one = items.find((x) => x.title === 'Même titre'), vague = items.find((x) => x.title !== 'Même titre');
+  assert.deepEqual([one.exact, one.loose, one.start, one.end], [true, undefined, Date.parse(at(10, 18)), Date.parse(at(11, 6))]);
+  assert.equal(vague.loose, true);
   for (const [from, to] of [['2026-12-10', '2026-12-11T10:00:00Z'], ['2026-12-11T10:00:00', '2026-12-11T11:00:00'], ['2026-12-11T10:00:00Z', '2026-12-11T09:00:00Z']]) assert.throws(() => checkDates({ P: [{ name: 'x', from, to }] }), /illisibles/);
 });
 
@@ -127,4 +132,24 @@ test('seulement des projets du cloud : l’app a de quoi s’ouvrir, et l’abon
   const [sub] = overview(store, q({ cloud: '1' }), { ...ctx, settings: { subscriptions: [{ provider: 'anthropic', monthlyUsd: 100 }] } }).subscriptions;
   assert.equal(sub.days, 27);
   assert.ok(sub.undatedCost > 0 && sub.undatedCost === sub.apiCost);
+});
+
+test('projet sans aucune date : le jour où il a commencé suffit à le placer', () => {
+  const s = openStore(':memory:'), near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} au lieu de ${b}`);
+  saveReports(s, parseReports(report('2026-12-27T10:00:00Z', fable)));
+  assert.equal(overview(s, q(), ctx).totals.cost, 0);
+  near(cloudReports(s, pricing)[0].undated, 3.804);
+  const start = (from) => { const x = checkStart({ project: 'Essai - Projet', from }, s.reports()); s.set('cloudStarts', x.from ? { [x.project]: x.from } : {}); };
+  start('2026-12-18');
+  const all = overview(s, q(), ctx);
+  near(all.totals.cost, 3.804); near(all.daily.find((d) => d.date === '2026-12-18').cost, 0.3804); near(all.cloud.loose, 3.804);
+  assert.equal(all.daily.filter((d) => d.cost > 0).length, 10);
+  assert.deepEqual([cloudReports(s, pricing)[0].undated, cloudReports(s, pricing)[0].start], [0, '2026-12-18']);
+  // Au jour près seulement : rien sous sept jours. Une vraie date de fil l'emporte.
+  assert.equal(overview(s, q({ from: '2026-12-20', to: '2026-12-21' }), ctx).totals.cost, 0);
+  s.set('cloudDates', checkDates({ 'Essai - Projet': [{ name: 'Vu [sur Mac]', from: '2026-12-24', to: '2026-12-25' }] }));
+  assert.equal(overview(s, q(), ctx).daily.filter((d) => d.cost > 0).length, 2);
+  s.set('cloudDates', {}); start('');
+  assert.equal(overview(s, q(), ctx).totals.cost, 0);
+  for (const bad of [{ project: 'Autre', from: '2026-12-18' }, { project: 'Essai - Projet', from: '2026-12-28' }, { project: 'Essai - Projet', from: '2026-02-31' }, { project: 'Essai - Projet', from: '1999-01-01' }, { project: 'Essai - Projet', from: 5 }, null]) assert.throws(() => checkStart(bad, s.reports()), { status: 400 });
 });

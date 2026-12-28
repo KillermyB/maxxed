@@ -9,7 +9,7 @@ import { cloudGuide } from './guides.js';
 const START = /Project usage report \(/g;
 const after = () => h('ul', { class: 'ensuite' }, [
   'Chaque projet s’ajoute à tes totaux au tarif API, marqué comme estimé. Ses fils lancés sur ce Mac ne sont pas comptés deux fois.',
-  'Le rapport ne donne pas de dates : un nouveau projet compte dans « Tout », pas dans les 30 derniers jours.',
+  'Le rapport ne donne pas de dates : dis quand le projet a commencé, et son montant se répartit sur ses jours.',
   'Il ne se met pas à jour tout seul. Pour des chiffres frais, copie-le et colle-le à nouveau : il remplace l’ancien.'].map((t) => h('li', null, t)));
 
 /** Le guide, le cadre où coller et les projets déjà importés. onSee : aller voir le résultat, quand l'app est ouverte derrière. */
@@ -23,11 +23,22 @@ export function cloudBox({ onImported, onSee, seeLabel = 'Les voir dans Tout', i
   const draw = ({ reports }) => {
     // Le guide s'ouvre tout seul tant que rien n'a été importé.
     if (!touched && !open) guide.open = !reports.length;
-    fill(list, reports.toSorted((a, b) => b.cost - a.cost).map((r) => h('li', null, h('i', { class: 'temoin estimated' }),
-      h('div', null, h('b', null, r.project), h('p', null, [f.plural(r.threads, 'fil'), f.tokens(r.tokens) + ' tokens', `relevé du ${f.stamp(r.ts)}`, r.onMac > 0 && `${r.onMac} déjà mesuré${r.onMac > 1 ? 's' : ''} sur ce Mac`, r.partial && 'rapport coupé, complété par ses totaux'].filter(Boolean).join(' · '))),
+    const fail = (e) => { msg.dataset.erreur = ''; msg.textContent = e.message; };
+    // Le jour où le projet a commencé : demandé seulement si rien d'autre ne le date. La liste n'est pas redessinée, la date peut être en cours de frappe.
+    const begun = (r) => {
+      if (!(r.undated > 0.005 || r.start)) return null;
+      let wait;
+      const save = async (input) => {
+        if (!input.validity.valid || (r.start ?? '') === input.value) return;
+        try { await api.startCloud(r.project, input.value || null); r.start = input.value || null; delete msg.dataset.erreur; msg.textContent = r.start ? `« ${r.project} » est réparti depuis le ${f.dayYear(r.start)}.` : `« ${r.project} » n’a plus de date.`; onImported(); } catch (e) { fail(e); }
+      };
+      return h('label', { class: 'rapport-debut' }, 'Commencé le', h('input', { class: 'champ', type: 'date', min: '2020-01-01', max: f.iso(new Date(r.ts)), value: r.start ?? '', onchange: (e) => { clearTimeout(wait); wait = setTimeout(save, 700, e.target); } }));
+    };
+    fill(list, reports.toSorted((a, b) => (b.undated > 0.005) - (a.undated > 0.005) || b.cost - a.cost).map((r) => h('li', null, h('i', { class: 'temoin estimated' }),
+      h('div', null, h('b', null, r.project), h('p', null, [f.plural(r.threads, 'fil'), f.tokens(r.tokens) + ' tokens', `relevé du ${f.stamp(r.ts)}`, r.onMac > 0 && `${r.onMac} déjà mesuré${r.onMac > 1 ? 's' : ''} sur ce Mac`, r.partial && 'rapport coupé, complété par ses totaux'].filter(Boolean).join(' · ')), begun(r)),
       h('div', { class: 'rapport-fin' }, h('b', null, f.cost(r.cost)), h('button', { type: 'button', class: 'pilule discrete', 'aria-label': `Retirer ${r.project}`, onclick: async () => {
         if (!confirm(`Retirer « ${r.project} » ? Pour le retrouver, il faudra recoller son rapport.`)) return;
-        try { draw(await api.deleteCloud(r.project)); onImported(); } catch (e) { msg.dataset.erreur = ''; msg.textContent = e.message; }
+        try { draw(await api.deleteCloud(r.project)); onImported(); } catch (e) { fail(e); }
       } }, 'Retirer')))));
   };
   // Reconnu dès le collage : on sait tout de suite si c'est le bon texte.

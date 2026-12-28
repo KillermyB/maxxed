@@ -283,10 +283,10 @@ test('cloud : la part d’un fil qui tombe pendant le focus, marquée estimée, 
   m.store.set('cloudDates', checkDates({ Nuage: [{ name: 'Semaine', from: '2026-10-19', to: '2026-10-22' }, { name: 'À la minute', from: '2026-10-20T19:00:00+02:00', to: '2026-10-20T21:00:00+02:00' }] }));
   const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what} : ${a} au lieu de ${b}`), wide = { from: '2026-10-18', to: '2026-10-26' };
   const all = m.app.focus(q(wide)), day = (d) => all.daily.find((x) => x.date === d);
-  // 0,50 $ par jour pour « Semaine », la moitié du 20 en focus ; « À la minute » y passe une heure sur deux.
-  near(day('2026-10-20').estimated, 0.25 + 1, 'le 20'); near(day('2026-10-20').cost, 3 + 1.25, 'le 20, mesuré compris'); near(day('2026-10-20').dayCost, 3 + 0.5 + 2, 'toute la journée');
-  near(day('2026-10-21').estimated, 0.5 / 24, 'le 21'); near(day('2026-10-22').estimated, 0, 'sans focus');
-  near(day('2026-10-20').bySource['claude-cloud'], 1.25, 'par outil'); near(all.totals.perHour, all.totals.cost / 13, 'par heure');
+  // 0,50 $ par jour pour « Semaine », la moitié du 20 en focus ; « À la minute » y passe une heure sur deux. « Sans date » suit les jours du projet, ceux de « Semaine ».
+  near(day('2026-10-20').estimated, 0.5 + 1, 'le 20'); near(day('2026-10-20').cost, 3 + 1.5, 'le 20, mesuré compris'); near(day('2026-10-20').dayCost, 3 + 1 + 2, 'toute la journée');
+  near(day('2026-10-21').estimated, 1 / 24, 'le 21'); near(day('2026-10-22').estimated, 0, 'sans focus');
+  near(day('2026-10-20').bySource['claude-cloud'], 1.5, 'par outil'); near(all.totals.perHour, all.totals.cost / 13, 'par heure');
   assert.deepEqual(all.sessions.map((s) => [s.task, s.cost, s.estimated]), [['Courte', 0, 0], ['Longue', 3, 0]]);
   // Une journée seule : l'heure du fil suffit, sa semaine non. Le bilan et `cloud=0` s'en tiennent au mesuré.
   near(m.app.focus(q({ from: '2026-10-20', to: '2026-10-20' })).totals.estimated, 1, 'une journée');

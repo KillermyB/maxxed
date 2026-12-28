@@ -37,7 +37,17 @@ export function focus(params) {
 export const sessions = (params) => call('sessions?' + qs(out(params))).then(anon.mask.sessions);
 export const coverage = () => call('coverage');
 export const pricing = () => call('pricing');
-export const settings = () => call('settings');
+export const settings = async () => {
+  const s = await call('settings');
+  // La langue a changé dans une autre fenêtre : celle-ci se recharge, une seule fois.
+  try {
+    if (!s.language || s.language === document.documentElement.lang) sessionStorage.removeItem('tmt.langue');
+    else if (sessionStorage.getItem('tmt.langue') !== s.language) { sessionStorage.setItem('tmt.langue', s.language); location.reload(); }
+  } catch { /* stockage indisponible : la langue suivra à la prochaine ouverture */ }
+  return s;
+};
+export const reportInfo = () => call('retour');
+export const sendReport = (o) => call('retour', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
 /** Les lectures automatiques ne se signalent pas. vue=1 : quelqu'un regarde, le service lit plus souvent. */
 export const status = () => call('status' + (watched() ? '?vue=1' : '')).then((s) => (s.quiet ? { ...s, scanning: false } : s));
 export const agents = () => call('agents');
@@ -52,6 +62,7 @@ export const addGroup = (from, to) => call('groups', { method: 'POST', headers: 
 export const removeGroup = (from) => call('groups?' + qs({ from: anon.real(from) }), { method: 'DELETE' }).then(anon.mask.groups);
 export const cloud = () => call('cloud').then(anon.mask.cloud);
 export const importCloud = (text) => call('cloud', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) }).then(anon.mask.cloud);
+export const startCloud = (project, from) => call('cloud/start', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project: anon.real(project), from }) }).then(anon.mask.cloud);
 export const deleteCloud = (project) => call('cloud?' + qs({ project: anon.real(project) }), { method: 'DELETE' }).then(anon.mask.cloud);
 export const importFile = (file) => call('import', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
 export const promethee = () => call('promethee');

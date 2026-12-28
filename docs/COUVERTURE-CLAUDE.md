@@ -78,7 +78,7 @@ Le rapport d'un projet donne, par fil, les tokens d'entrée, de sortie, de cache
 
 - **Prix** : version actuelle de chaque famille. Cache écrit au tarif 1 h, celui des conversations principales de Claude Code ; au tarif 5 min, on obtient la borne basse affichée.
 - **Doublons** : un fil lancé sur ce Mac figure aussi dans le rapport. Il est retiré si son titre et son volume, à la date du rapport, correspondent à une session locale, ou si ses trois compteurs sont égaux à 0,6 % près.
-- **Limites** : pas de date par fil dans le rapport. Quand ses heures de début et de fin sont connues par ailleurs, le fil est réparti entre elles ; à défaut, sur sa semaine de création ; sans date, il ne compte que dans « Tout ». Rien sous sept jours. Le rapport ne se met pas à jour seul, il faut en recoller un.
+- **Limites** : pas de date par fil dans le rapport. Quand ses heures de début et de fin sont connues par ailleurs, le fil est réparti entre elles ; à défaut, sur sa semaine de création ; à défaut encore, sur la période connue de son projet, ou depuis le jour donné par la personne dans les réglages. Si rien n'est daté dans le projet, il ne compte que dans « Tout ». Au jour près, rien sous sept jours. Le rapport ne se met pas à jour seul, il faut en recoller un.
 
 ## Relevé demandé à Claude Code
 

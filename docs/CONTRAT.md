@@ -111,7 +111,7 @@ Un fichier reçu est contrôlé par `checkPricing()` (`src/pricing.js`), qui n'e
 
 ## Requêtes vers Internet
 
-Chez GitHub, et chez Promethee si la personne y relie son compte. Nulle part ailleurs.
+Chez GitHub, chez Promethee si la personne y relie son compte, et sur le site de Maxxed si elle écrit un message. Nulle part ailleurs.
 
 ### GitHub
 
@@ -125,9 +125,16 @@ Deux lectures (`GET`), faites par `src/updates.js` si `package.json` a un champ 
 - **Limites** : dix secondes et 1 Mo par réponse. Un tarif refusé, une panne ou l'absence de réseau laissent les tarifs en place. Un 404 (dépôt privé, aucune version publiée) n'est pas une erreur.
 - **Couper** : le réglage `updates: false`. Plus aucune requête ne part sans un clic ; les tarifs déjà reçus restent.
 - **Installer** : dans l'app Mac, le bouton lance `install.sh`, livré dans l'app, le même que la commande du Terminal. Il lit `SHA256SUMS` et l'archive sur GitHub, vérifie la somme et la signature, ferme l'app, l'échange et la rouvre ; en cas d'échec, l'ancienne revient. Le journal est dans le dossier temporaire du Mac (`maxxed-maj.log`), effacé ensuite. L'app Mac répond à la page par `webkit.messageHandlers.mac` (`public/js/mac.js`), seulement à la page de son propre service.
-- **Tests et démos** : `TMT_UPDATE_BASE` remplace les deux hôtes, `TMT_UPDATE_TIMEOUT` le délai en ms. `TMT_UPDATE_BASE=http://127.0.0.1:9` lance l'app comme hors ligne.
+- **Tests et démos** : `TMT_UPDATE_BASE` remplace les deux hôtes et celui du site, `TMT_UPDATE_TIMEOUT` le délai en ms. `TMT_UPDATE_BASE=http://127.0.0.1:9` lance l'app comme hors ligne.
 
 De nouveaux tarifs sont écrits d'un coup dans le dossier de données, puis l'analyse suivante recalcule les coûts qui changent, sans relancer l'app.
+
+### Site de Maxxed
+
+`GET /api/retour` → `{ version, system }`, ce qui accompagnera le message ; rien ne part. `POST /api/retour` avec `{ kind /* probleme, idee ou autre */, message /* 10 à 3000 caractères */, email /* facultatif */, lang }` → `{ ok: true }`, 400 si un champ est faux, 502 si l'envoi a échoué (`src/retour.js`).
+
+- **Quand** : seulement au clic sur « Envoyer », dans la fenêtre ouverte par l'insecte au bas de la colonne.
+- **Ce qui part** : le message, l'e-mail s'il est rempli, la langue, la version de Maxxed et celle du système, affichées dans la fenêtre avant l'envoi. Aucun chiffre, projet ni journal. `site/api/retour.mjs` en fait un mail et ne garde rien.
 
 ### Promethee
 
@@ -189,6 +196,7 @@ T = { cost, input, cacheRead, cacheWrite, output, reasoning, tokens, calls, sess
   displayCurrency: 'USD'|'CHF'|'EUR', fxRate: 1,    // unités affichées pour 1 USD, saisi à la main
   welcomed: false, // accueil terminé ; vrai d'office si un abonnement était réglé avant que l'accueil existe
   updates: true,   // voir « Requêtes vers Internet »
+  language: 'fr'|'en', // 'fr' au départ, ou la langue de l'ordinateur sur une installation neuve (`TMT_LANGUE`, donné par les apps) ; en anglais, la page et les textes des réponses sont traduits (docs/INTERFACE.md, « Langue »)
   menuBar: 'cout'|'tokens'|'quota'|'icone', // ce que montre la barre des menus
   focusInvite: true, // proposer de relier Promethee dans l'aperçu ; false après « Ne plus proposer »
   quotaAntigravity: false, // true : la personne accepte que l'app lance « agy usage », qui interroge Google avec sa propre connexion
@@ -209,17 +217,18 @@ T = { cost, input, cacheRead, cacheWrite, output, reasoning, tokens, calls, sess
 ```
 `latest` ignore les brouillons, les préversions et les étiquettes qui ne sont pas un numéro (`v1.10.0`). `pricing.error` ne parle que des tarifs et sert à informer dans les réglages, pas à alerter.
 `GET /api/status` (`?vue=1` : une fenêtre est à l'écran, le service lit les journaux toutes les 10 s au lieu d'une fois par minute) → `{ scanning, quiet, progress: 0..1, lastScan: ms, error, version, firstEvent }` (`error` : phrase à afficher ou null, qui sert aussi à dire une fois qu'une base abîmée a été réparée, pendant dix minutes à partir du premier `?vue=1` ; `quiet` : lecture automatique, à ne pas signaler ; `version` ne change que si les données ont changé, et jamais pendant une analyse : la page ne se redessine pas sinon) ; `POST /api/rescan`
-`GET /api/cloud` → `{ reports: [{ project, ts, threads, onMac, partial, tokens, cost, costLow }] }`
+`GET /api/cloud` → `{ reports: [{ project, ts, threads, onMac, partial, tokens, cost, costLow, undated /* part sans aucune date */, start /* jour donné par la personne, ou null */ }] }`
 `POST /api/cloud` : `{ text }`, un ou plusieurs rapports d'usage de projets Claude collés tels quels → `{ imported: [...] }`. Le plus récent de chaque projet remplace l'ancien.
 `DELETE /api/cloud?project=` → `{ reports }`
 `PUT /api/cloud/dates` : `{ dates: { projet: [{ name, from, to }] } }` → `{ reports }`. Remplace les dates connues par fil, gardées dans la base et jamais dans le dépôt. `from` et `to` sont deux jours (`2026-12-20`), ou deux heures avec leur fuseau (`2026-12-20T14:03:00Z`), jamais un mélange. Le coût d'un fil est réparti à parts égales entre ses deux jours, ou entre ses deux heures sans dépasser celle du rapport. Les titres sont comparés aux espaces près.
+`PUT /api/cloud/start` : `{ project, from }` → `{ reports }`. Le jour où un projet sans aucune date a commencé (`from` vide pour l'oublier) : ses fils sont répartis de ce jour à celui du rapport. Une date de fil connue l'emporte.
 `GET /api/total` → `{ openai, anthropic, google, autre, at }`, coût mesuré depuis le début, sans rien d'estimé.
 
 `GET /api/groups` → `{ groups: [{ from, to }] }` : projets rangés sous un autre nom, à la lecture seulement.
 `POST /api/groups` : `{ from, to }` ; `DELETE /api/groups?from=` les sépare.
 
-Ces rapports n'ont pas de date. Sans date connue par ailleurs, leurs fils (source `claude-cloud`, modèle `cloud:<famille>`) n'entrent dans `overview` et `sessions` qu'avec `cloud=1`, que l'interface ajoute pour « Tout ». `overview.cloud` vaut `{ included, projects, cost, costLow }` et `subscriptions[].undatedCost` donne leur part.
-Les fils datés entrent dans les jours. Datés au jour, ils ne valent qu'à la semaine près : ils sont écartés des périodes de moins de sept jours (`cloud.skipped`). Datés à l'heure, ils comptent dans toutes les périodes, et `sessions[]` les marque `exact: true`, avec `start` et `end` pour leurs deux heures dans la période. Aucun n'entre dans `heatmap`, sauf ceux datés à l'heure quand la période est une seule journée. `cloud.weekly` et `cloud.timed` donnent le coût affiché de chaque sorte, `cloud.undated` celui des fils sans date ; `cloud=0` écarte tout le cloud.
+Ces rapports n'ont pas de date. Un fil sans date connue est réparti sur la période de son projet, du premier fil daté à la dernière activité connue ; `sessions[]` le marque `loose: true`. Si rien n'est daté dans le projet, ses fils (source `claude-cloud`, modèle `cloud:<famille>`) n'entrent dans `overview` et `sessions` qu'avec `cloud=1`, que l'interface ajoute pour « Tout ». `overview.cloud` vaut `{ included, projects, cost, costLow }` et `subscriptions[].undatedCost` donne leur part.
+Les fils datés entrent dans les jours. Datés au jour, ils ne valent qu'à la semaine près : ils sont écartés des périodes de moins de sept jours (`cloud.skipped`). Datés à l'heure, ils comptent dans toutes les périodes, et `sessions[]` les marque `exact: true`, avec `start` et `end` pour leurs deux heures dans la période. Aucun n'entre dans `heatmap`, sauf ceux datés à l'heure quand la période est une seule journée. `cloud.weekly`, `cloud.timed` et `cloud.loose` donnent le coût affiché de chaque sorte, `cloud.undated` celui des projets sans aucune date ; `cloud=0` écarte tout le cloud.
 
 `POST /api/import` : `{ path }`, un `conversations.json` déjà décompressé (export ChatGPT ou claude.ai) → `{ imported, source }`. 500 Mo au plus par fichier ; un export coupé, trop gros, protégé par un mot de passe ou d'un autre format reçoit un 400 qui le dit
 

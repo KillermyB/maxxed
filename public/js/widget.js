@@ -9,7 +9,7 @@ import { liveGain, takeGain, gainText, playGain } from './gain.js';
 const native = window.webkit?.messageHandlers?.widget;
 if (native) { document.documentElement.dataset.natif = ''; window.regarde = false; }
 const say = (action) => { if (native) native.postMessage(action); else if (action === 'ouvrir') location.href = '/'; else if (action === 'analyse') location.href = '/?vue=analyse'; else if (action === 'partager') location.href = '/#partager'; };
-const DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+const DAYS = f.english ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 let note = null, scanning = false, rise = null;
 
 function drawState(s) {
@@ -48,14 +48,15 @@ async function draw() {
   f.setCurrency(settings); learn(agents);
   // Les fournisseurs du mois, même à zéro aujourd'hui : la ligne ne change pas de place dans la journée.
   const now = Object.fromEntries(sides(day.bySource).map((s) => [s.id, s.cost])), who = sides(month.bySource).map((s) => ({ ...s, cost: now[s.id] ?? 0 })), sum = who.reduce((n, s) => n + s.cost, 0);
-  fill($('jour'), h('span', null, letters('jour', f.amount(day.totals.cost)), h('small', null, ' ' + f.symbol())));
+  const [before, value, after] = f.parts(f.cost(day.totals.cost));
+  fill($('jour'), h('span', null, before && h('small', null, before), letters('jour', value), after && h('small', null, after)));
   const bar = $('parts').querySelector('.parts-barre') ?? h('div', { class: 'parts-barre', 'aria-hidden': 'true' });
   fill(bar, who.filter((s) => s.cost > 0).map((s, i) => grow(h('i', { class: s.cls, vars: { 'flex-grow': s.cost } }), s.id, s.cost / sum, i)));
   fill($('parts'), who.length > 0 && bar, h('p', null, who.length ? who.map((s) => h('span', null, h('i', { class: 'pastille ' + s.cls }), `${s.name} `, h('b', null, f.cost(s.cost)))) : 'Rien de compté ce mois-ci'));
   drawWeek(week.daily);
   const { ratio, paying } = balance(month.subscriptions);
   const row = (k, v) => h('div', null, h('dt', null, k), h('dd', null, v)), quotas = limits.filter((l) => l.minutes === 10080 && !l.model && !(l.resetsAt && l.resetsAt <= Date.now())).sort((a, b) => b.provider.localeCompare(a.provider)), top = day.byProject[0];
-  fill($('lignes'), row(month.bySource.some((s) => s.key === 'claude-cloud') ? 'Ce mois, cloud compris' : 'Ce mois', f.cost(month.totals.cost)), ratio != null && row(paying.length > 1 ? 'Tes abonnements' : 'Ton abonnement', `${f.times(ratio)} ${paying.length > 1 ? 'leur' : 'son'} prix`), quotas.length > 0 && row('Quotas de la semaine', quotas.map((l) => [h('i', { class: 'pastille ' + providerClass(l.provider) }), h('span', { class: 'cache-visuel' }, providerName(l.provider) + ' '), f.pct(l.used / 100), ' '])), focus?.linked && focus.totals.seconds > 0 && row('Focus', [f.duration(focus.totals.seconds * 1000), focus.totals.perHour != null && `, ${f.axisCost(focus.totals.perHour)}/h`]), top && row('Surtout sur', top.label || 'Sans projet'));
+  fill($('lignes'), row(month.bySource.some((s) => s.key === 'claude-cloud') ? 'Ce mois, cloud compris' : 'Ce mois', f.cost(month.totals.cost)), ratio != null && row(paying.length > 1 ? 'Tes abonnements' : 'Ton abonnement', `${f.times(ratio)} ${paying.length > 1 ? 'leur' : 'son'} prix`), quotas.length > 0 && row('Quotas de la semaine', quotas.map((l) => [h('i', { class: 'pastille ' + providerClass(l.provider) }), h('span', { class: 'cache-visuel' }, providerName(l.provider) + ' '), f.pct(l.used / 100), ' '])), focus?.linked && focus.totals.seconds > 0 && row('Focus', [f.duration(focus.totals.seconds * 1000), focus.totals.perHour != null && `, ${f.axisCost(focus.totals.perHour)}/h`]), top && row('Surtout sur', f.project(top.label) || 'Sans projet'));
   native?.postMessage({ hauteur: Math.ceil($('widget').getBoundingClientRect().height) });
 }
 

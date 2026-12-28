@@ -120,6 +120,8 @@ Tes journaux, ta base et ta photo restent sur ton ordinateur. Pas de compte à c
 
 Au lancement puis une fois par jour, Maxxed lit deux fichiers publics sur GitHub : les tarifs et le numéro de la dernière version. Rien sur toi ni sur ton usage n'est envoyé ; GitHub voit ton adresse IP, comme pour n'importe quelle page. Pour arrêter ces lectures : Réglages > Mises à jour, puis éteins « Vérifier tout seul, une fois par jour ». Ensuite, seul un clic sur « Vérifier les mises à jour » les relance. Une nouvelle version ne se télécharge que si tu cliques sur « Installer ».
 
+L'insecte au bas de la colonne sert à écrire un problème ou une idée. Au clic sur « Envoyer », et jamais avant, ton message part par le site de Maxxed avec ton e-mail si tu le laisses, la version de l'app et celle de ton système.
+
 Tes données sont dans `~/Library/Application Support/Maxxed` sur Mac, et dans `%LOCALAPPDATA%\Maxxed` sur Windows.
 
 ### Promethee, si tu l'utilises
@@ -170,7 +172,7 @@ La dernière ligne demande les outils de développement d'Apple (`xcode-select -
 
 ## Proposer un tarif ou un agent
 
-- **Une idée ou un problème** : écris-le [sur le site](https://maxxed-app.vercel.app/#retour), ou [ouvre un ticket](https://github.com/KillermyB/maxxed/issues).
+- **Une idée ou un problème** : écris-le dans l'app, avec l'insecte au bas de la colonne, [sur le site](https://maxxed-app.vercel.app/#retour), ou [ouvre un ticket](https://github.com/KillermyB/maxxed/issues).
 - **Un tarif** : modifie `data/pricing.json`, avec la page officielle dans `source` et la date dans `checkedAt`. Une fois accepté, il arrive chez tout le monde en un jour. Les règles de calcul sont dans [docs/TARIFS.md](docs/TARIFS.md).
 - **Un agent** : ajoute un lecteur dans `src/readers/`, puis inscris-le dans `src/readers/index.js`. Le contrat tient en une page, [docs/CONTRAT.md](docs/CONTRAT.md). Dans les tests, n'utilise que des journaux inventés.
 
@@ -184,8 +186,8 @@ Maxxed n'est lié ni à Anthropic, ni à OpenAI, ni à Google.
 
 **How much do you get out of your AI plan?** There is an [English page](https://maxxed-app.vercel.app/en) with the details.
 
-Maxxed is a small app for Mac and Windows that counts the tokens your coding agents use (Claude Code and Codex, plus eighteen newer ones tested only on made-up logs) and compares what they would cost at public API prices with what you pay for your Claude and ChatGPT subscriptions. The interface is in French.
+Maxxed is a small app for Mac and Windows that counts the tokens your coding agents use (Claude Code and Codex, plus eighteen newer ones tested only on made-up logs) and compares what they would cost at public API prices with what you pay for your Claude and ChatGPT subscriptions. A new install follows your system language, French or English. To change it, open Settings, then Language (Réglages, then Langue).
 
-It reads local logs, never changes them, and keeps your data on your computer, unless you choose to link a Promethee account and turn on its daily note. At launch and then once a day, it fetches two public files from GitHub, the price list and the latest version number. Amounts are an API equivalent, not a bill, and Claude cloud usage has to be pasted in by hand.
+It reads local logs, never changes them, and keeps your data on your computer, unless you choose to link a Promethee account and turn on its daily note. At launch and then once a day, it fetches two public files from GitHub, the price list and the latest version number. The bug icon at the bottom of the side column sends us a problem or an idea: only when you click Send, with your email if you leave it, the app version and your system version. Amounts are an API equivalent, not a bill, and Claude cloud usage has to be pasted in by hand.
 
-Install it with the `curl` line on Mac or the `irm` line on Windows, both [above](#installer). The app then updates itself in one click. It needs macOS 13.5 or later, on Apple silicon or Intel, or Windows 10 (1809) or later. The Windows app isn't signed, and hasn't been tried on a personal PC yet.
+Install it with the `curl` line on Mac or the `irm` line on Windows, both [above](#installer). For an installer that speaks English, run `export MAXXED_LANGUE=en` first on Mac, or `$env:MAXXED_LANGUE = 'en'` on Windows. The app then updates itself in one click. It needs macOS 13.5 or later, on Apple silicon or Intel, or Windows 10 (1809) or later. The Windows app isn't signed, and hasn't been tried on a personal PC yet.

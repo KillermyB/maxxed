@@ -1,6 +1,7 @@
 import { h, fill, showTip, hideTip } from './dom.js';
 import { band, levels, shares, swing } from './bandes.js';
 import * as f from './format.js';
+import { cloudUndated } from './cloud.js';
 import { state, set, hasFilter } from './state.js';
 import { tile, empty, toggle, delta } from './views.js';
 import { providerClass, providerOf, sides } from './sources.js';
@@ -32,7 +33,7 @@ export function movers(now, prior) {
   return [...old].map(([key, was]) => ({ key, was, now: cur.get(key) ?? 0, diff: (cur.get(key) ?? 0) - was })).filter((m) => Math.abs(m.diff) >= 0.01).sort((a, b) => b.diff - a.diff);
 }
 
-export function renderAnalysis(host, { main, base, past, prior }) {
+export function renderAnalysis(host, { main, base, past, prior }, ctx) {
   const t = main.totals, days = main.range.days;
   if (!t.tokens) return fill(host, empty('Rien à analyser sur cette sélection.', h('button', { type: 'button', class: 'pilule', onclick: () => set({ periode: 'tout', source: '', projet: '', modele: '' }) }, 'Voir tout l’historique')));
   const subs = (base.subscriptions ?? []).filter((s) => s.monthlyUsd > 0 && s.provider !== 'autre'), months = monthly(past.daily, subs);
@@ -61,9 +62,9 @@ export function renderAnalysis(host, { main, base, past, prior }) {
     : dated > 0 && h('div', { class: 'constat-un' }, h('div', null, h('strong', { class: 'cle-constat' }, f.cost(dated / Math.max(1, active))), h('p', null, 'par jour actif en moyenne', cloudIn > 0.005 && ', hors projets cloud')),
       h('div', { class: 'face' }, h('div', { class: 'seul' }, band(shares([{ value: active }], days, 48), 'face-un'), h('b', null, `${f.plural(active, 'jour')} sur ${f.int(days)}`)), change && h('p', null, `${change}.`)));
   const takeaways = [
-    main.byProject.length > 1 && constat(f.pct(share), shaded(top.map((x) => x.cost), t.cost, 'c-projets'), `du coût vient de ${f.plural(top.length, 'projet')} : `, strong(top.map((x) => x.label || 'Sans projet').join(', ')), '.'),
+    main.byProject.length > 1 && constat(f.pct(share), shaded(top.map((x) => x.cost), t.cost, 'c-projets'), `du coût vient de ${f.plural(top.length, 'projet')} : `, strong(top.map((x) => f.project(x.label) || 'Sans projet').join(', ')), '.'),
     dated > 0 && days > 1 && constat(f.cost(peak.cost), band(levels(strip, Math.floor(byDay.indexOf(peak) / span)), 'c-pic'), `le jour le plus cher, ${f.pct(peak.cost / dated)} de l’usage${cloudIn > 0.005 ? ' hors cloud' : ''}. `, h('button', { type: 'button', class: 'lien', 'data-fk': 'pic', onclick: () => set({ vue: 'apercu', periode: 'dates', du: peak.date, au: peak.date }) }, f.dayFull(peak.date))),
-    hour[2] > 0 && constat(`${hour[1]} h`, band(levels(clock, hour[1]), 'c-heure'), 'le ', strong(f.WEEKDAYS[hour[0]]), ` est ton créneau le plus chargé, ${f.cost(hour[2])} en tout.`),
+    hour[2] > 0 && constat(f.hour(hour[1]), band(levels(clock, hour[1]), 'c-heure'), 'le ', strong(f.WEEKDAYS[hour[0]]), ` est ton créneau le plus chargé, ${f.cost(hour[2])} en tout.`),
     constat(f.pct(partCost / (t.cost || 1)), shaded(posts.map(([, c]) => c), t.cost, 'c-postes'), 'du coût vient de ', strong(partName), partCost === p.cacheRead ? '. Repartir d’un fil neuf quand le sujet change réduit ce poste.' : '.'),
     model && constat(f.pct(model.cost / (t.cost || 1)), band(shares([{ value: model.cost, cls: providerClass(model.provider) }], t.cost, 36), 'c-modele'), 'du coût passe par ', strong(model.label), ', ton modèle principal en valeur.'),
     month && constat(f.cost((month.cost / month.days) * daysIn(month.ym)), band(Array.from({ length: daysIn(month.ym) }, (_, i) => (i < month.days ? {} : null)), 'c-mois'), 'à la fin du mois au rythme actuel. Déjà ', strong(f.cost(month.cost)), ` en ${f.plural(month.days, 'jour')}${hasFilter() ? ', avec ce filtre' : ''}.`),
@@ -80,14 +81,14 @@ export function renderAnalysis(host, { main, base, past, prior }) {
   };
   const profit = tile('large', 'Mois par mois', paying ? 'Valeur API face à tes abonnements' : 'Valeur au tarif API', paying ? 'au prix actuel des abonnements' : null,
     h('ul', { class: 'mois' }, months.toReversed().map(monthRow)),
-    main.cloud.undated > 0.005 && h('p', { class: 'note' }, `${f.cost(main.cloud.undated)} de projets cloud ne sont dans aucun mois : leurs rapports n’ont pas de date.`));
+    main.cloud.undated > 0.005 && h('p', { class: 'note' }, cloudUndated(main.cloud, ctx, 'Absents de ces mois. ')));
 
   // Hausses et baisses sur un seul axe : les plus grands écarts d'abord choisis, puis rangés de la plus forte hausse à la plus forte baisse.
   const all = prior ? movers(main.byProject, prior.byProject) : [], moves = all.toSorted((a, b) => Math.abs(b.diff) - Math.abs(a.diff)).slice(0, 8).sort((a, b) => b.diff - a.diff), reach = Math.max(...moves.map((m) => Math.abs(m.diff)), 0), left = all.filter((m) => !moves.includes(m));
   const signed = (v) => `${v < 0 ? '−' : '+'}${f.cost(Math.abs(v))}`;
   const movesTile = tile('large', 'Ce qui bouge', `Face ${days === 1 ? 'à la veille' : `aux ${days} jours d’avant`}`, all.length > 0 && `${signed(all.reduce((n, m) => n + m.diff, 0))} en tout`,
     moves.length ? h('ul', { class: 'ecarts' }, moves.map((m) => h('li', null, h('button', { type: 'button', class: 'ecart', 'data-fk': 'ecart' + m.key, 'aria-pressed': String(state.projet === m.key), onclick: () => toggle('projet', m.key) },
-      h('span', { class: 'surligne' }, m.key || 'Sans projet'), band(swing(m.diff, reach, 16), 'ecart' + m.key, 'balance'), h('b', null, signed(m.diff)), h('small', null, !(m.was > 0) ? 'nouveau' : !(m.now > 0) ? `${f.cost(m.was)}, puis rien` : `${f.cost(m.was)}, puis ${f.cost(m.now)}`))))) : h('p', { class: 'note' }, 'Aucun projet n’a changé.'),
+      h('span', { class: 'surligne' }, f.project(m.key) || 'Sans projet'), band(swing(m.diff, reach, 16), 'ecart' + m.key, 'balance'), h('b', null, signed(m.diff)), h('small', null, !(m.was > 0) ? 'nouveau' : !(m.now > 0) ? `${f.cost(m.was)}, puis rien` : `${f.cost(m.was)}, puis ${f.cost(m.now)}`))))) : h('p', { class: 'note' }, 'Aucun projet n’a changé.'),
     left.length > 0 && h('p', { class: 'note' }, `Et ${f.plural(left.length, 'autre projet', 'autres projets')}, ${signed(left.reduce((n, m) => n + m.diff, 0))}.`));
 
   const head = ['Modèle', 'Coût', 'Par million de tokens', 'Pour 100 appels', 'Entrée relue du cache'];

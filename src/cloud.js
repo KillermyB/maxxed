@@ -75,6 +75,23 @@ export function checkDates(dates) {
     })];
   }));
 }
+/** Le jour où un projet a commencé, dit par la personne : { projet, jour }, ou un jour vide pour l'oublier. */
+export function checkStart(input, reports) {
+  const project = input?.project, from = input?.from || null, report = reports.find((r) => r.project === project);
+  if (!report) throw bad('Projet inconnu.');
+  if (from && !(typeof from === 'string' && MOMENT.test(from) && !timed(from) && from >= '2020-01-01' && localDay(new Date(`${from}T12:00:00`)) === from)) throw bad('Date illisible.');
+  if (from && from > localDay(new Date(report.ts))) throw bad('Ce jour est après le relevé du projet.');
+  return { project, from };
+}
+/** La période d'un projet, pour ses fils sans date : de son premier fil daté à sa dernière activité, sinon depuis le jour donné par la personne. */
+function lifetime(known, start, ts) {
+  const seen = known.filter((d) => Date.parse(d.from) <= ts), rough = seen.some((d) => !timed(d.from)), last = localDay(new Date(ts));
+  if (!seen.length) return start && start <= last ? { from: start, to: last } : null;
+  // Une seule date au jour, et toute la période se compte en jours.
+  const cut = (d) => (rough && timed(d) ? localDay(new Date(d)) : d), edge = (k, later) => seen.map((d) => cut(d[k])).reduce((a, b) => (Date.parse(b) > Date.parse(a) === later ? b : a));
+  const from = edge('from', false), to = edge('to', true);
+  return { from, to: rough && to > last && from <= last ? last : to };
+}
 const SPREAD = ['cost', 'input', 'cacheRead', 'cacheWrite', 'output', 'pInput', 'pRead', 'pWrite', 'pOutput', 'cacheSavings', 'estimatedCost', 'unpricedTokens'];
 // Un titre recopié change volontiers d'espaces : insécables, doubles, en bout de ligne.
 const same = (title) => title.normalize('NFC').replace(/\s+/g, ' ').trim();
@@ -96,9 +113,9 @@ function spread(row, span) {
   return days.map(([day, ts]) => part(row, day, ts, ts, 1 / days.length));
 }
 
-/** Lignes au format du résumé de queries.js, sans jour quand la date du fil est inconnue : le rapport n'en donne pas. */
-export function cloudRows(reports, localsAt, pricing, ttl = '1h', dates = {}) {
-  return reports.flatMap((r) => { const locals = localsAt(r.ts), known = [...(Object.hasOwn(dates, r.project) ? dates[r.project] : [])]; return r.threads.flatMap((t, i) => {
+/** Lignes au format du résumé de queries.js. Le rapport ne donne pas de dates : un fil inconnu de `dates` est réparti sur la période de son projet (`loose`), et reste sans jour si elle est inconnue aussi. */
+export function cloudRows(reports, localsAt, pricing, ttl = '1h', dates = {}, starts = {}) {
+  return reports.flatMap((r) => { const locals = localsAt(r.ts), known = [...(Object.hasOwn(dates, r.project) ? dates[r.project] : [])], life = lifetime(known, Object.hasOwn(starts, r.project) ? starts[r.project] : null, r.ts); return r.threads.flatMap((t, i) => {
     // Deux fils peuvent porter le même titre : chaque date ne sert qu'une fois.
     const at = t.name ? known.findIndex((d) => same(d.name) === same(t.name) && !(timed(d.from) && Date.parse(d.from) > r.ts)) : -1, span = at < 0 ? null : known.splice(at, 1)[0];
     const twin = localTwin(t, locals);
@@ -113,6 +130,7 @@ export function cloudRows(reports, localsAt, pricing, ttl = '1h', dates = {}) {
       cacheSavings: c.noCacheCost - c.cost, estimatedCost: c.cost, unpricedTokens: c.priced ? 0 : t.input + t.cacheRead + t.cacheWrite + t.output,
       approx: 0, priced: c.priced ? 1 : 0,
     };
-    return span && !twin ? spread(row, span) : [row];
+    if (twin || !(span ?? life)) return [row];
+    return span ? spread(row, span) : spread({ ...row, loose: true }, life);
   }); });
 }

@@ -90,6 +90,10 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
 .pilule.nue { padding: 0 12px; background: none; color: var(--sourdine); }
 :is(.pilule, .onglets > button, .segment > button):active:not(:disabled) { transform: scale(.97); }
 .rond:active:not(:disabled) { transform: scale(.94); }
+/* Actualiser : un demi-tour au survol, et l'icône tourne tant que les journaux se lisent. Le dessin est le même à l'endroit et à l'envers. */
+#relancer svg { transition: transform 520ms var(--sortie); } #relancer:disabled { opacity: 1; } #relancer:disabled svg { animation: relance 700ms linear infinite; }
+@keyframes relance { to { transform: rotate(180deg); } }
+@media (hover: hover) { #relancer:hover:not(:disabled) svg { transform: rotate(180deg); } }
 .lien { color: inherit; font-size: 13px; text-decoration: underline; text-decoration-color: var(--pale); text-underline-offset: 3px; }
 
 /* Interrupteurs : la piste et le curseur des onglets du site */
@@ -161,7 +165,10 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
 .pied { border-top: 1px solid var(--filet); }
 .lien-pied + .lien-pied { padding-top: 6px; } .lien-pied.neuf { color: var(--encre); font-weight: 500; } .lien-pied.neuf span:last-child { text-decoration: underline; text-underline-offset: 3px; }
 .lien-pied { display: flex; justify-content: space-between; gap: 16px; width: 100%; padding: 14px 0 4px; color: var(--sourdine); font: 400 12px var(--donnees); }
-.pied-relie { display: inline-flex; align-items: center; gap: 6px; } .pied-relie circle { fill: var(--vert); } .pied-relie path { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.brefs { display: flex; justify-content: space-between; gap: 4px 16px; margin: 6px -8px 0; } .brefs > :only-child { margin-left: auto; }
+.bref { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 8px; border-radius: 4px; color: var(--sourdine); font: 400 12px var(--donnees); text-align: left; } .bref .flamme { width: 14px; height: 14px; flex: none; }
+.insecte { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.coche { flex: none; } .coche circle { fill: var(--vert); } .coche path { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Colonne de droite */
 .barre { position: sticky; z-index: 10; top: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: 0 calc(var(--marge) * -1); padding: calc(var(--marge) + var(--haut) - 4px) var(--marge) 14px; background: var(--fond); }
@@ -337,6 +344,10 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 .note { color: var(--sourdine); font-size: 13px; }
 .fiche .note { margin-top: 14px; }
 
+.signal-forme { margin-top: 18px; gap: 14px; } .signal-forme .segment { justify-self: start; } .signal-forme .zone { font: 400 15px/1.5 var(--texte); resize: none; } .signal-forme .pilule, .signal-forme .note { margin: 0; }
+.signal-mail { display: grid; gap: 7px; color: var(--sourdine); font-size: 13px; } .signal-mail .champ { width: 100%; }
+.mots { display: flex; gap: 3px; } .mots span { flex: 1; display: flex; flex-direction: column-reverse; gap: 2px; } .mots i { height: 4px; border-radius: 1.5px; background: var(--puce); transition: background-color 180ms ease; } .mots i[data-plein] { background: var(--encre); }
+
 /* Couverture et réglages */
 .couverture li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; padding: 12px 0; }
 .couverture li:first-child, .sessions li:first-child .session { padding-top: 0; }
@@ -368,6 +379,7 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 .autres-prix { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .autres-prix .libre { margin: 0 0 0 auto; white-space: nowrap; } .autres-lignes .rond { width: 32px; height: 32px; } .autres-lignes .champ { min-width: 0; }
 .zone { width: 100%; padding: 12px 16px; border-radius: 14px; font: 400 12px/1.5 var(--donnees); resize: vertical; }
 .rapports:empty { display: none; }
+.rapport-debut { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; color: var(--sourdine); font-size: 13px; } .rapport-debut .champ { width: auto; }
 /* Les étapes d'un guide. Les schémas et la mise en page des guides sont dans guide.css. */
 .nuage-cadre { container-type: inline-size; }
 .nuage, .coller { align-content: start; } .coller { display: grid; gap: 14px; min-width: 0; } .coller .message:empty { display: none; }
@@ -489,7 +501,7 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
   .pilule:hover, .rond:hover:not(:disabled) { background: var(--puce-forte); }
   :is(button.index-ligne, .session, .cle, .mois-ligne, .ecart):not([aria-pressed="true"]):hover .surligne { background: var(--survol); }
   .choix-bouton:hover, .prix-connu:not([aria-pressed="true"]):hover, .choix input:not(:checked) + span:hover { background: var(--puce-forte); }
-  .onglets > button:hover, .segment > button:not([aria-pressed="true"]):hover, .lien-pied:hover { color: var(--encre); }
+  .onglets > button:hover, .segment > button:not([aria-pressed="true"]):hover, .lien-pied:hover, .bref:hover { color: var(--encre); }
   .onglets > button[aria-selected="true"]:hover { color: var(--fond); }
 }
 
@@ -580,12 +592,17 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 .bulle { animation: bulle 220ms cubic-bezier(.16, 1, .3, 1); }
 @keyframes bulle { from { opacity: 0; filter: blur(9px); translate: 0 6px; scale: .96; } }
 
-/* Les couleurs basculent d'un coup : c'est le cercle qui fait la transition. */
+/* Les couleurs basculent d'un coup : c'est le fondu qui fait la transition. */
 :root[data-bascule] *, :root[data-bascule] ::before, :root[data-bascule] ::after { transition: none !important; }
+:root[data-bascule] #theme svg { view-transition-name: astre; }
 :root[data-bascule]::view-transition { pointer-events: none; }
 :root[data-bascule]::view-transition-old(root) { z-index: 1; animation: none; mix-blend-mode: normal; }
-:root[data-bascule]::view-transition-new(root) { z-index: 2; mix-blend-mode: normal; animation: bascule 600ms ease both; }
-@keyframes bascule { from { clip-path: circle(0 at var(--tx) var(--ty)); } 94%, to { clip-path: circle(var(--tr) at var(--tx) var(--ty)); } }
+:root[data-bascule]::view-transition-new(root) { z-index: 2; mix-blend-mode: normal; animation: leve 380ms cubic-bezier(.45, 0, .4, 1) both; }
+:root[data-bascule]::view-transition-old(astre) { mix-blend-mode: normal; animation: couche 200ms ease-in both; }
+:root[data-bascule]::view-transition-new(astre) { mix-blend-mode: normal; animation: monte 420ms 80ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes leve { from { opacity: 0; } }
+@keyframes couche { to { opacity: 0; transform: rotate(70deg) scale(.6); } }
+@keyframes monte { from { opacity: 0; transform: rotate(-70deg) scale(.6); } }
 
 @media (hover: hover) and (pointer: fine) {
   .portrait:hover img { transform: scale(1.035); }

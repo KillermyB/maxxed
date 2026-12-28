@@ -25,9 +25,10 @@ HTML, CSS et modules ES servis tels quels depuis `public/`, sans build ni dépen
 | `js/focus.js` | ce que l'aperçu et l'onglet Sessions montrent du focus, et les briques partagées avec l'onglet |
 | `js/liaison.js`, `js/flamme.js` | état de la liaison, bilan, invitation ; le logo de Promethee |
 | `js/guide.js`, `js/guides.js`, `css/guide.css` | les guides animés : la mécanique, puis les étapes et leurs dessins (projets Claude du cloud, Promethee) |
+| `js/signaler.js` | signaler un problème ou proposer une idée ; chargé au premier clic |
 | `js/forms.js` | abonnements, devise, import, tarifs, mises à jour |
 | `js/topo.js` | carte de la première analyse |
-| `js/format.js` | montants, tokens, dates en français |
+| `js/format.js` | montants, tokens, dates, en français ou en anglais |
 | `js/dom.js` | création d'éléments : tout texte passe par des nœuds texte |
 
 ## Règles
@@ -50,7 +51,7 @@ Le langage visuel vient de killermy.ch : tuiles à légende basse, mots surlign�
 
 ## Gestes
 
-`public/js/gestes.js` et la fin de `public/css/app.css` portent les interactions : thème qui s'ouvre en cercle depuis le bouton, sections qui entrent et sortent dans le flou, chiffres lettre à lettre quand ils changent, fond qui s'ouvre sous la souris, onde au clic, points qui s'écartent. Aucune boucle JavaScript ne tourne au repos, et tout s'arrête avec « Réduire les animations ».
+`public/js/gestes.js` et la fin de `public/css/app.css` portent les interactions : thème qui se lève en fondu (opacité seulement, pour rester fluide dans WebKit), sections qui entrent et sortent dans le flou, chiffres lettre à lettre quand ils changent, fond qui s'ouvre sous la souris, onde au clic, points qui s'écartent. Aucune boucle JavaScript ne tourne au repos, et tout s'arrête avec « Réduire les animations ».
 
 ## Premier lancement
 
@@ -84,6 +85,15 @@ Le poids compte : un fichier léger part vite et reste net une fois recompressé
 
 La tuile des réglages montre la version, la date des tarifs et la ligne d'installation à copier. Une nouvelle version ajoute une ligne au pied de la synthèse, rien de plus. `pricing.error` est une information, jamais une alerte : les tarifs déjà là continuent de servir.
 
+## Langue
+
+Le code et ses textes restent en français. Quand le réglage `language` vaut `en`, le service traduit les fichiers `.js` et `.html` au moment de les servir (`src/traduire.js`), avec le dictionnaire de `src/anglais.js`. La page se recharge après le choix, dans « Réglages », tuile « Langue » ; `<html lang>` dit la langue à `format.js` (`f.english`), qui écrit alors `$1,415`, `2.3B`, `×11` et `Dec 28`.
+
+- **Un nouveau texte** : écris-le en français, puis ajoute sa version anglaise dans `src/anglais.js`. `test/anglais.test.js` échoue et le nomme s'il en manque une, si une traduction ne sert plus ou si une valeur `{0}` se perd.
+- **Un mot court qui change de sens d'un écran à l'autre** : `EN.fichiers['js/views.js']`, ou `plural>jour` pour ce que reçoit `f.plural`.
+- **Un message du service** : une clé par phrase dans `EN.service`. Le service garde tout en français, y compris dans la base ; seuls les champs de texte de ses réponses sont traduits. Un nom de projet ou de session n'est jamais touché.
+- **Hors de la page** : `tr("français", "anglais")` dans `macos/main.swift`, `Words.Say` dans `windows/Maxxed.cs`, les deux phrases côte à côte dans `install.sh` et `install.ps1`. Les deux apps retiennent la langue pour leurs menus et leurs pannes. `windows/textes.mjs` remplace le Mac par le PC dans les deux langues.
+
 ## Jamais de flèche
 
 Ni dans un bouton, ni après un lien, ni dans un guide : un lien se souligne et dit « S'ouvre dans ton navigateur » au survol, un jour se change avec « Avant » et « Après », le guide montre un rond. Le contour d'une tuile se devine au repos et se marque au survol ou au clavier.
@@ -108,7 +118,7 @@ Changer de pas (jour, semaine, mois) empile les colonnes de départ dans celle q
 
 - **Analyse.** Un constat principal, puis six autres, chacun avec sa rangée de cases. « Ce qui bouge » est une seule liste autour d'un axe : les hausses à droite, les baisses à gauche. Un mois se choisit d'un clic, et un second clic revient à 30 jours.
 - **Couverture.** La première tuile dit quelle part du montant est lue et quelle part est estimée ; elle n'affiche jamais 100 % s'il reste une estimation. Les sources se rangent en quatre groupes : mesuré, estimé, à ajouter (il y a un bouton pour le compter), non couvert.
-- **Colonne de gauche.** Les cases du calendrier grandissent avec la hauteur libre, de 13 à 30 px. Quand la colonne déborde, son bas s'efface pour dire qu'elle continue.
+- **Colonne de gauche.** Les cases du calendrier grandissent avec la hauteur libre, de 13 à 30 px. Quand la colonne déborde, son bas s'efface pour dire qu'elle continue. Le pied tient en une ligne (version, sources, Promethee, signalement) : `brief()` dans `dom.js` met le détail dans la bulle, au survol comme au clavier. Seule une nouvelle version y ajoute une ligne entière.
 
 ## Clavier et lecteur d'écran
 

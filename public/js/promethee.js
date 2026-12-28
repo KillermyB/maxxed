@@ -102,7 +102,7 @@ function timeline(host, { main, hours: heat, focus, jour }, fresh) {
     const svg = h('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' },
       h('text', { class: 'etage', x: 0, y: 11 }, 'Sessions de focus'), h('rect', { class: 'eteinte', x: 0, y: band, width: W, height: tall, rx: 6 }), blocks,
       h('text', { class: 'etage', x: 0, y: top - 11 }, most > 0 ? `Tokens, une case = ${f.axisCost(unit)}` : 'Aucun token mesuré ce jour-là'), grid(columns.map((_, i) => slot * i + gap / 2), rows, floor, pitch, pitch - ch, bw, r), columns,
-      Array.from({ length: z - a + 1 }, (_, i) => (i % every || (i === z - a && i % every) ? null : h('text', { class: 'gradue', x: i === 0 ? 0 : i === z - a ? W : slot * i, y: H - 5, 'text-anchor': i === 0 ? 'start' : i === z - a ? 'end' : 'middle' }, `${a + i} h`))));
+      Array.from({ length: z - a + 1 }, (_, i) => (i % every || (i === z - a && i % every) ? null : h('text', { class: 'gradue', x: i === 0 ? 0 : i === z - a ? W : slot * i, y: H - 5, 'text-anchor': i === 0 ? 'start' : i === z - a ? 'end' : 'middle' }, f.hour(a + i)))));
     fill(host, svg);
     host.toggleAttribute('data-entree', fresh && !calm()); fresh = false;
 
@@ -111,7 +111,7 @@ function timeline(host, { main, hours: heat, focus, jour }, fresh) {
     const point = (i, px, py) => {
       if (i !== current) { near(false); current = i; host.dataset.lecture = ''; near(true); }
       const at = svg.getBoundingClientRect(), hr = a + i, { by, cost } = slots[hr], here = during(hr), row = (k, v) => h('span', { class: 'bulle-ligne' }, k, h('b', null, v));
-      showTip(px ?? at.left + slot * (i + 0.5), py ?? at.top + top, [h('strong', null, f.cost(cost)), h('span', { class: 'bulle-date' }, `de ${hr} h à ${hr + 1} h`),
+      showTip(px ?? at.left + slot * (i + 0.5), py ?? at.top + top, [h('strong', null, f.cost(cost)), h('span', { class: 'bulle-date' }, `de ${f.hourSpan(hr)}`),
         Object.entries(by).sort(([p], [q]) => sourceRank(p) - sourceRank(q)).map(([key, v]) => row([h('i', { class: 'pastille ' + sourceClass(key) }), ' ', label[key] ?? key], f.cost(v.cost))),
         here.map((s, n) => h('span', { class: 'bulle-ligne' + (n ? '' : ' bulle-cumul') }, taskName(s), h('b', null, hours(s.seconds))))].flat());
     };

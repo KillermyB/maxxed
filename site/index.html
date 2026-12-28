@@ -67,9 +67,9 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
  "@type": "VideoObject",
  "name": "Maxxed en 30 secondes",
  "description": "De la ligne à copier jusqu’à l’image à partager : l’app Mac et Windows qui chiffre ton usage de Claude Code et de Codex au tarif API.",
- "thumbnailUrl": "https://maxxed-app.vercel.app/assets/film-v6.webp",
- "contentUrl": "https://maxxed-app.vercel.app/assets/film-v7.mp4",
- "uploadDate": "2026-12-28T02:00:00+01:00",
+ "thumbnailUrl": "https://maxxed-app.vercel.app/assets/film-v8.webp",
+ "contentUrl": "https://maxxed-app.vercel.app/assets/film-v8.mp4",
+ "uploadDate": "2026-12-28T05:05:00+01:00",
  "duration": "PT30S",
  "inLanguage": "fr"
 }
@@ -83,8 +83,8 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
       <button class="theme son" id="son" type="button" aria-pressed="false" aria-label="Activer le son"><span class="theme-face son-face" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
       <div class="lang" role="group" aria-label="Langue / Language">
         <span class="lang-thumb" aria-hidden="true"></span>
-        <button type="button" lang="fr" aria-label="Français" data-lang-set="fr" aria-pressed="true"><span class="long">Français</span><span class="court">FR</span></button>
-        <button type="button" lang="en" aria-label="English" data-lang-set="en" aria-pressed="false"><span class="long">English</span><span class="court">EN</span></button>
+        <button type="button" lang="fr" data-lang-set="fr" aria-pressed="true"><span class="long">Français</span><span class="court" aria-hidden="true">FR</span></button>
+        <button type="button" lang="en" data-lang-set="en" aria-pressed="false"><span class="long">English</span><span class="court" aria-hidden="true">EN</span></button>
       </div>
       <button class="theme" id="theme" type="button" aria-label="Changer de thème">
         <span class="theme-face" aria-hidden="true">
@@ -144,7 +144,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
 
 <section class="vitrine" id="film">
   <div class="tile film">
-    <video id="film-v" src="assets/film-v7.mp4" width="1600" height="900" muted playsinline preload="none" aria-describedby="film-mot"></video>
+    <video id="film-v" src="assets/film-v8.mp4" width="1600" height="900" muted playsinline preload="none" aria-describedby="film-mot"></video>
     <div class="film-barre">
       <button class="theme" id="film-go" type="button" aria-label="Lire la vidéo"><span class="theme-face" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="lire" d="M8.5 5.8v12.4L18.6 12Z"/><path class="pause" d="M7.5 6h3v12h-3zM13.5 6h3v12h-3z"/></svg></span></button>
       <div class="film-temps"><div class="film-cells" id="film-cells" aria-hidden="true"></div><input type="range" id="film-range" min="0" max="29" step="1" value="0" aria-label="Position dans la vidéo"></div>
@@ -290,9 +290,9 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
       <div class="focus-bas">
         <div><h3 data-t="pf2">Le coût de chaque session</h3>
           <ul class="focus-liste">
-            <li><span data-t="pf3">Refaire la page d’accueil</span><b data-usd="76"></b><small data-t="pf3m">1 h 20</small></li>
-            <li><span data-t="pf4">Corriger le paiement</span><b data-usd="41"></b><small data-t="pf4m">1 h 05</small></li>
-            <li><span data-t="pf5">Écrire les tests</span><b data-usd="25"></b><small data-t="pf5m">45 min</small></li>
+            <li><span data-t="pf3">Refaire la page d’accueil</span><b data-usd="51"></b><small data-t="pf3m">1 h 20</small></li>
+            <li><span data-t="pf4">Corriger le paiement</span><b data-usd="27"></b><small data-t="pf4m">1 h 05</small></li>
+            <li><span data-t="pf5">Écrire les tests</span><b data-usd="17"></b><small data-t="pf5m">45 min</small></li>
           </ul></div>
         <div><h3 data-t="pf6">Un bilan dans ta note du jour</h3>
           <button class="switch" id="focus-note" type="button" role="switch" aria-checked="false"><span class="knob"></span><span data-t="pf7">Ajouter le bilan</span></button>
@@ -329,6 +329,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
       <div class="seg deux machine" id="machine" role="group" aria-label="Ton ordinateur"><span class="seg-mark" aria-hidden="true"></span><button type="button" aria-pressed="true" data-m="mac">Mac</button><button type="button" aria-pressed="false" data-m="win">Windows</button></div>
       <p class="big mac" data-t="i1">Une ligne dans le Terminal, et c’est installé.</p>
       <p class="big win" data-t="i1w">Une ligne dans PowerShell, et c’est installé.</p>
+      <div class="envoi"><p data-t="tel">Maxxed s’installe sur un ordinateur. Envoie-toi le lien, la ligne à copier t’y attend.</p><button class="xb" id="envoyer" type="button" data-t="telb">M’envoyer le lien</button></div>
       <div class="term"><div class="term-haut"><span class="mono mac">Terminal</span><span class="mono win">PowerShell</span><button class="chipbtn" id="copier" type="button" data-t="copy">Copier</button></div><code class="mac">curl -fsSL https://raw.githubusercontent.com/KillermyB/maxxed/main/install.sh | bash</code><code class="win">irm https://raw.githubusercontent.com/KillermyB/maxxed/main/install.ps1 | iex</code></div>
       <ul class="faits">
         <li data-t="i2">Rien d’autre à préparer : tout est dans l’app.</li>
@@ -351,7 +352,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
     <details name="faq"><summary data-t="f8">Qu’est-ce qui n’est pas compté ?</summary><p data-t="f8a">Les sessions Codex dans le cloud, faute de rapport à copier. Pour claude.ai et ChatGPT, Maxxed fait une estimation à partir de leur export officiel, toujours affichée comme telle.</p></details>
     <details name="faq"><summary data-t="f5">D’où viennent les quotas ?</summary><p data-t="f5a">Celui de Claude demande l’app de bureau Claude, installée sur ton ordinateur. Celui de ChatGPT date de ton dernier usage de Codex. Maxxed les lit sur place, sans requête internet. Celui d’Antigravity se lit sur Mac, si tu l’actives : Maxxed lance alors la commande officielle de Google, sans lire de jeton.</p></details>
     <details name="faq"><summary data-t="f4">Qu’est-ce qui sort de mon ordinateur ?</summary><p data-t="f4a">Rien sur ton usage, ton nom ou tes projets. Tes journaux, ta base et ta photo de profil restent sur ton ordinateur. Au lancement puis une fois par jour, Maxxed lit deux fichiers publics sur GitHub : les tarifs et le numéro de la dernière version. GitHub voit alors ton adresse IP, comme pour toute visite. Tu peux couper ça dans les réglages. Une nouvelle version ne se télécharge que si tu cliques sur « Installer ». Si tu relies toi-même ton compte Promethee, Maxxed y lit tes sessions de focus. Si tu actives en plus le bilan Promethee, éteint par défaut, il écrit dans ta propre note du jour ton temps de focus et des montants. Maxxed n’est pas un produit officiel de Promethee.</p></details>
-    <details name="faq"><summary data-t="f3">Et sur Windows, sur Linux ou en anglais ?</summary><p data-t="f3a">Sur Windows, oui, depuis la version 1.16 : c’est la même app. Elle n’est pas signée, et n’a pas encore été essayée sur un PC personnel. Pas de version pour Linux. L’interface est en français.</p></details>
+    <details name="faq"><summary data-t="f3">Sur quels ordinateurs ça marche ?</summary><p data-t="f3a">Sur Mac, à partir de macOS 13.5, et sur Windows 10 et 11. C’est la même app. Celle pour Windows n’est pas signée, et n’a pas encore été essayée sur un PC personnel. Il n’y a pas de version pour Linux. L’interface est en français.</p></details>
   </section>
 
   <section class="card" id="retour" data-enter>

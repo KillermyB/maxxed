@@ -35,7 +35,7 @@ const whole = (b) => b.from.slice(8) === '01' && f.addDays(b.to, 1).slice(8) ===
 export const spanLabel = (b) => (b.from === b.to ? f.dayFull(b.from) : whole(b) && b.from.slice(0, 7) === b.to.slice(0, 7) ? f.monthFull(b.from) : `${f.dayShort(b.from)} au ${f.dayYear(b.to)}`);
 export const tickLabel = (b, list, days) => (list.step === 'mois' || (list.step !== 'jour' && days > 200) ? f.monthYear(b.from) : f.dayShort(b.from));
 /** « par jour », « par semaine », « par mois ». */
-export const stepName = (list) => (list.months > 1 ? `par tranche de ${list.months} mois` : `par ${list.step}`);
+export const stepName = (list) => (list.months > 1 ? `par tranche de ${list.months} mois` : { jour: 'par jour', semaine: 'par semaine', mois: 'par mois' }[list.step]);
 
 /** Le choix du pas. Il vaut pour tous les graphiques : leurs colonnes restent alignées. */
 export function stepper(daily, id) {

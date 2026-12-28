@@ -1,4 +1,4 @@
-import { h, fill, link, $, hideTip, watched } from './dom.js';
+import { h, fill, link, $, brief, hideTip, watched } from './dom.js';
 import * as f from './format.js';
 import * as api from './api.js';
 import { state, set, onChange, readUrl, range, filters, hasFilter, periodName, VIEWS, PERIODS } from './state.js';
@@ -44,7 +44,7 @@ function showApp() {
 }
 
 function firstScan(s) {
-  const pct = f.pct(s.progress ?? 0).replace('< 1', '0');
+  const pct = f.pct(s.progress ?? 0).replace(/<\s?1/, '0');
   full('ascension', () => {
     climb = { ...topo(), value: h('p', { class: 'ascension-valeur' }), bar: h('div', { class: 'cache-visuel', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': 'Première analyse' }) };
     return h('div', { class: 'ascension' }, h('div', { class: 'plaque' }, climb.svg, climb.bar), h('div', { class: 'ascension-texte' }, climb.value, h('div', null, h('h1', null, 'Première lecture des journaux'), h('p', null, `Tout l’historique ${ofAgents(ctx.agents)} est lu sur ce Mac, sans rien envoyer. Compte quelques minutes, les suivantes seront rapides.`))));
@@ -115,7 +115,7 @@ $('onglets').addEventListener('keydown', (e) => {
 new ResizeObserver(slide).observe($('onglets'));
 
 function renderFilters() {
-  const chips = [['source', ctx.sourceLabels[state.source]], ['projet', state.projet], ['modele', ctx.modelLabels[state.modele]]].filter(([k]) => state[k]);
+  const chips = [['source', ctx.sourceLabels[state.source]], ['projet', f.project(state.projet)], ['modele', ctx.modelLabels[state.modele]]].filter(([k]) => state[k]);
   fill($('filtres'), chips.map(([k, label]) => h('button', { type: 'button', class: 'jeton signal filtre', 'data-fk': 'f' + k, 'aria-label': `Retirer le filtre ${label || state[k]}`, title: label || state[k], onclick: () => set({ [k]: '' }) }, h('span', null, label || state[k]), h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: 'M7 7l10 10M17 7L7 17' })))));
 }
 
@@ -149,7 +149,7 @@ async function load({ fresh = false } = {}) {
     for (const m of main.filters.models ?? []) ctx.modelLabels[m.key] = m.label;
     for (const s of main.filters.sources ?? []) ctx.sourceLabels[s.key] = s.label;
     delete $('cadre').dataset.perime;
-    alertError(ctx.status?.error ? (/^[\w-]+ : /.test(ctx.status.error) ? 'Dernière analyse incomplète. ' : '') + ctx.status.error : null, 'Relancer l’analyse', rescan);
+    alertError(ctx.status?.error ? (/^[\w-]+ ?: /.test(ctx.status.error) ? 'Dernière analyse incomplète. ' : '') + ctx.status.error : null, 'Relancer l’analyse', rescan);
     showApp(); renderFilters(); renderVerdict(data, ctx);
     dotCalendar($('points'), { daily: past.daily.map((d) => { const c = d.bySource['claude-cloud']; return c ? { ...d, cost: d.cost - c.cost, tokens: d.tokens - c.tokens } : d; }), range: main.range, onPick: (du, au) => set({ periode: 'dates', du, au }) });
     renderView(fresh); tellSelection();
@@ -158,7 +158,7 @@ async function load({ fresh = false } = {}) {
     if (me !== run) return;
     delete $('vue').dataset.sortie;
     // Les chiffres encore visibles sont ceux de la sélection précédente : ils sont estompés.
-    if (booted) { if (e.offline && !offline) { offline = true; renderStatus(); clearTimeout(timer); timer = setTimeout(poll, 5000); } $('cadre').dataset.perime = ''; alertError(`${e.message} Les chiffres affichés ne correspondent pas à la sélection.`.replace(/([^.!?]) Les/, '$1. Les')); }
+    if (booted) { if (e.offline && !offline) { offline = true; renderStatus(); clearTimeout(timer); timer = setTimeout(poll, 5000); } $('cadre').dataset.perime = ''; alertError(`${e.message} Les chiffres affichés ne correspondent pas à la sélection.`.replace(/([^.!?]) (?=Les chiffres|The figures)/, '$1. ')); }
     else message('erreur', 'Impossible de lire les données', e.message, button('Réessayer', boot, true));
   } finally { clearTimeout(busy); if (me === run) delete $('cadre').dataset.charge; }
 }
@@ -180,7 +180,7 @@ function renderView(fresh) {
   if (changed) renderFoot();
   if (state.vue !== 'sessions') sessionsView = null;
   if (state.vue === 'apercu') renderOverview(host, data, ctx);
-  else if (state.vue === 'analyse') renderAnalysis(host, data);
+  else if (state.vue === 'analyse') renderAnalysis(host, data, ctx);
   else if (state.vue === 'sessions') { if (sessionsView) fresh ? sessionsView.refresh() : sessionsView.sync(); else sessionsView = (state.liste && linked(ctx.promethee) ? renderFocusSessions : renderSessions)(host, ctx); }
   else if (state.vue === 'promethee') renderPromethee(host, data, ctx, changed);
   else if (state.vue === 'couverture') renderCoverage(host, ctx.coverage, ctx, data.main);
@@ -216,9 +216,15 @@ async function lookNow() {
   setTimeout(() => { if (looking !== 'vérification') say(null); }, 6000);
 }
 window.verifieMaj = () => { if (booted && !welcoming) { goto('reglages', 'maj'); ask('verifier'); } }; // menu Maxxed de l'app Mac
+const bug = () => h('svg', { class: 'insecte', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: 'M8 11.5a4 4 0 0 1 8 0v4a4 4 0 0 1-8 0zM9.4 8a2.7 2.7 0 0 1 5.2 0M12 11v8M8 13.5H4M16 13.5h4M8.4 10L5.5 7.8M15.6 10l2.9-2.2M8.6 17.3l-2.8 2.4M15.4 17.3l2.8 2.4' }));
 function renderFoot() {
   const u = ctx.updates, line = (label, value, onclick, cls = '') => h('button', { type: 'button', class: 'lien-pied' + cls, onclick }, h('span', null, label), h('span', null, value));
-  fill($('pied'), u?.newer ? line(`Maxxed ${u.latest} est sorti`, inApp ? 'Installer' : 'Mettre à jour', toInstall, ' neuf') : u?.repo && line(`Maxxed ${u.version}`, looking ?? 'vérifier', lookNow), ctx.coverage && line('Sources', coverageCounts(covered(ctx)), () => goto('couverture')), footLine(ctx));
+  if ($('pied').contains(document.activeElement) || $('pied').matches(':hover')) hideTip();
+  const cov = ctx.coverage && covered(ctx), read = cov && cov.filter((c) => c.status !== 'uncovered').length;
+  fill($('pied'), u?.newer && line(`Maxxed ${u.latest} est sorti`, inApp ? 'Installer' : 'Mettre à jour', toInstall, ' neuf'), h('div', { class: 'brefs' },
+    !u?.newer && u?.repo && brief(looking ?? u.version, `Maxxed ${u.version}`, looking ?? 'Vérifier les mises à jour', lookNow),
+    cov && brief(f.plural(read, 'source'), 'Sources', coverageCounts(cov), () => goto('couverture')), footLine(ctx),
+    brief(bug(), 'Un problème, une idée ?', 'L’écrire à l’auteur de Maxxed', () => import('./signaler.js').then((m) => { hideTip(); m.openReport(); }, () => {}))));
   // Une nouvelle version, ou celle qui vient d'arriver, se dit une fois en haut de la page.
   const news = (text, ...actions) => h('div', { class: 'bandeau' }, h('p', null, text), actions), quiet = (label, onclick) => h('button', { type: 'button', class: 'pilule nue', onclick: () => { onclick(); renderFoot(); } }, label);
   const dismiss = () => { ctx.missed = ''; mac('vu').catch(() => {}); };
@@ -383,7 +389,7 @@ async function share({ design = null, jour = null } = {}) {
 }
 $('partager').addEventListener('click', () => share({ design: state.vue === 'promethee' ? 'focus' : null }));
 const drawTheme = () => { const label = window.theme.dark ? 'Passer en mode clair' : 'Passer en mode sombre'; $('theme').setAttribute('aria-label', label); $('theme').title = label; };
-$('theme').addEventListener('click', () => changeTheme(window.theme.dark ? 'clair' : 'sombre', $('theme')));
+$('theme').addEventListener('click', () => changeTheme(window.theme.dark ? 'clair' : 'sombre'));
 addEventListener('theme', drawTheme);
 drawTheme();
 drawAnon();

@@ -1,4 +1,5 @@
-import { h, fill, link, safeUrl, showTip, hideTip, $ } from './dom.js';
+import { h, fill, link, safeUrl, showTip, hideTip, hint, $ } from './dom.js';
+import { cloudPart, cloudShort, cloudUndated, dotted } from './cloud.js';
 import { calm, grow, letters } from './gestes.js';
 import { band, shares } from './bandes.js';
 import * as f from './format.js';
@@ -10,7 +11,7 @@ import { balance, ofAgents, present, providerClass, providerName, sides, sourceC
 import { isOn } from './anon.js';
 import { focusLine, focusTile, listSwitch } from './focus.js';
 import { prometheeTile } from './liaison.js';
-import { themeForm, groupBox, subscriptionForm, currencyForm, importBox, priceTable } from './forms.js';
+import { languageForm, themeForm, groupBox, subscriptionForm, currencyForm, importBox, priceTable } from './forms.js';
 import { macForm, updateBox } from './maj.js';
 import { inApp } from './mac.js';
 import { cloudBox, openCloud } from './nuage.js';
@@ -43,7 +44,7 @@ export function index(kind, items, stateKey, { extra = () => null, limit = 8 } =
     fill(host, h('ul', null, shown.map((it, i) => {
       const on = stateKey && state[stateKey] === it.key;
       const inner = [
-        h('span', { class: 'index-nom' }, h('span', { class: 'surligne', title: it.label }, it.label || 'Sans nom'), extra(it)),
+        h('span', { class: 'index-nom' }, h('span', { class: 'surligne', title: f.project(it.label) }, f.project(it.label) || 'Sans nom'), extra(it)),
         h('span', { class: 'index-trait', 'aria-hidden': 'true' }, it.cost > 0 && grow(h('i', { vars: { width: `max(3px, ${(it.cost / max) * 100}%)` } }), kind + it.key, it.cost / max, i)),
         h('span', { class: 'index-prix' }, it.unpriced ? 'sans tarif' : f.cost(it.cost)),
         h('span', { class: 'index-tokens' }, f.tokens(it.tokens)),
@@ -115,7 +116,7 @@ export function renderOverview(host, data, ctx) {
   const drawBody = () => {
     if (table) { const list = dayTable(main.daily, dated); told(list.rows); return fill(body, list); }
     fill(body, plot);
-    const hours = one && bySrc ? Array.from({ length: 24 }, (_, hr) => ({ label: `${hr} h à ${hr + 1} h`, tick: hr + ' h', by: Object.fromEntries(bySrc.map(([key, cells]) => [key, { cost: cells.filter((c) => c[1] === hr).reduce((s, c) => s + c[2], 0), tokens: 0 }])) })) : null;
+    const hours = one && bySrc ? Array.from({ length: 24 }, (_, hr) => ({ label: f.hourSpan(hr), tick: f.hour(hr), by: Object.fromEntries(bySrc.map(([key, cells]) => [key, { cost: cells.filter((c) => c[1] === hr).reduce((s, c) => s + c[2], 0), tokens: 0 }])) })) : null;
     wave(plot, { daily: main.daily, hours, undated, measure: one ? 'cout' : state.mesure, labels, extra: focusLine(data.focus), onPick: (from, to) => set({ periode: 'dates', du: from, au: to }),
       onSize: told });
   };
@@ -142,7 +143,7 @@ export function renderOverview(host, data, ctx) {
 
   const heat = h('div', { class: 'heures', tabindex: 0, role: 'group', 'data-fk': 'heures' });
   const peak = hourDots(heat, main.heatmap), pd = Math.floor(peak[0] / 24), ph = peak[0] % 24;
-  heat.setAttribute('aria-label', `Coût par heure de la semaine. Maximum le ${f.WEEKDAYS[pd]} à ${ph} h. Flèches pour parcourir.`);
+  heat.setAttribute('aria-label', `Coût par heure de la semaine. Maximum le ${f.WEEKDAYS[pd]} à ${f.hour(ph)}. Flèches pour parcourir.`);
 
   if (dated.length || undated) drawBody();
   const focus = focusTile(data, ctx);
@@ -151,22 +152,23 @@ export function renderOverview(host, data, ctx) {
     tile('large', 'Projets', 'Où part l’usage', f.plural(projects.length, 'projet'), index('projet', projects, 'projet', { extra: (it) => sourceDots(it.sources ?? []) })),
     tile('large', 'Modèles', 'Au tarif de chacun', f.plural(models.length, 'modèle'), index('modele', models, 'modele', { limit: 6, extra: (it) => [h('i', { class: 'pastille ' + providerClass(it.provider) }), it.approx && chip('tarif approx.', 'Pas de tarif publié : tarif d’un modèle voisin')] })),
     partTile, kindTile,
-    main.heatmap.length > 0 && tile('large', 'Heures', 'Semaine type de la période', main.heatmap.length ? `Pic le ${f.WEEKDAYS[pd]} vers ${ph} h` : null, heat),
+    main.heatmap.length > 0 && tile('large', 'Heures', 'Semaine type de la période', main.heatmap.length ? `Pic le ${f.WEEKDAYS[pd]} vers ${f.hour(ph)}` : null, heat),
     tile('large', 'Sessions', 'Les plus chères', f.plural(top.total, 'session'), sessionList(top.items, ctx), h('button', { type: 'button', class: 'pilule discrete', onclick: () => set({ vue: 'sessions' }) }, 'Toutes les sessions'))));
 }
 
 /* Sessions */
 const sessionTitle = (s) => s.title || 'Session sans titre';
-/** Un fil cloud dit ce qu'on sait de ses dates : ses deux heures, sa semaine de création, ou le jour du relevé. */
+/** Un fil cloud dit ce qu'on sait de ses dates : ses deux heures, sa semaine de création, la période de son projet, ou le jour du relevé. */
 function threadDates(s) {
   const from = f.dayShort(f.iso(new Date(s.start))), to = f.dayShort(f.iso(new Date(s.end)));
+  if (s.loose) return 'date inconnue';
   return s.calls || (s.exact && from === to) ? from : s.exact ? `du ${from} au ${to}` : (s.end > s.start ? 'semaine du ' : 'relevé du ') + from;
 }
 function sessionList(items, ctx) {
   return h('ul', { class: 'sessions' }, items.map((s) => h('li', null, h('button', { type: 'button', class: 'session', 'data-fk': 'ses' + s.id, onclick: () => openSession(s, ctx) },
     h('span', { class: 'session-titre' }, h('span', { class: 'surligne' }, sessionTitle(s))),
     h('b', { title: s.estimatedCost > 0 && 'Montant estimé' }, s.estimatedCost > 0 && [h('span', { class: 'cache-visuel' }, 'environ '), h('span', { class: 'environ', 'aria-hidden': 'true' }, '≈')], f.cost(s.cost)),
-    h('small', null, h('i', { class: 'pastille ' + sourceClass(s.source) }), h('span', null, s.project ?? 'Sans projet')),
+    h('small', null, h('i', { class: 'pastille ' + sourceClass(s.source) }), h('span', null, f.project(s.project) ?? 'Sans projet')),
     h('small', null, `${threadDates(s)} · ${f.tokens(s.tokens)}`)))));
 }
 
@@ -176,9 +178,9 @@ function openSession(s, ctx) {
   fill(d, h('div', { class: 'fiche-corps' },
     h('button', { type: 'button', class: 'rond', 'aria-label': 'Fermer', onclick: () => d.close() }, h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: 'M6 6l12 12M18 6L6 18' }))),
     h('p', { class: 'fiche-prix' }, f.cost(s.cost)), h('h2', { id: 'fiche-titre' }, sessionTitle(s)),
-    h('dl', null, row('Projet', s.project ?? 'Sans projet'), row('Source', src), row(s.models.length > 1 ? 'Modèles' : 'Modèle', s.models.map(model).join(', ')), ...(s.calls ? [row('Début', f.stamp(s.start)), row('Durée', f.duration(s.end - s.start)), row('Appels', f.int(s.calls))] : s.exact ? [row('Début', f.stamp(s.start)), row('Dernière activité', f.stamp(s.end))] : [s.end > s.start ? row('Semaine de création', `${f.dayShort(f.iso(new Date(s.start)))} au ${f.dayShort(f.iso(new Date(s.end)))}`) : row('Cumul relevé', f.stamp(s.start))])),
+    h('dl', null, row('Projet', f.project(s.project) ?? 'Sans projet'), row('Source', src), row(s.models.length > 1 ? 'Modèles' : 'Modèle', s.models.map(model).join(', ')), ...(s.calls ? [row('Début', f.stamp(s.start)), row('Durée', f.duration(s.end - s.start)), row('Appels', f.int(s.calls))] : s.loose ? [row('Date', `Inconnue, réparti du ${f.dayShort(f.iso(new Date(s.start)))} au ${f.dayShort(f.iso(new Date(s.end)))} comme son projet`)] : s.exact ? [row('Début', f.stamp(s.start)), row('Dernière activité', f.stamp(s.end))] : [s.end > s.start ? row('Semaine de création', `${f.dayShort(f.iso(new Date(s.start)))} au ${f.dayShort(f.iso(new Date(s.end)))}`) : row('Cumul relevé', f.stamp(s.start))])),
     h('dl', null, row('Cache relu', `${f.tokens(s.cacheRead)} · ${f.cost(s.costParts.cacheRead)}`), row('Cache écrit', `${f.tokens(s.cacheWrite)} · ${f.cost(s.costParts.cacheWrite)}`), row('Entrée', `${f.tokens(s.input)} · ${f.cost(s.costParts.input)}`), row('Sortie', `${f.tokens(s.output)} · ${f.cost(s.costParts.output)}`), s.reasoning > 0 && row('dont raisonnement', f.tokens(s.reasoning)), s.costParts.other > 0 && row('Recherches web et autres', f.cost(s.costParts.other))),
-    s.estimatedCost > 0 && h('p', { class: 'note' }, s.calls ? `${f.cost(s.estimatedCost)} estimés d’après la longueur des textes.` : `Montant estimé : le rapport arrondit les tokens et ne dit ni la version exacte du modèle ni la durée du cache.${s.exact ? ' Il ne dit pas non plus à quelle heure ils sont partis : le montant est réparti entre ces deux moments.' : ''}`),
+    s.estimatedCost > 0 && h('p', { class: 'note' }, s.calls ? `${f.cost(s.estimatedCost)} estimés d’après la longueur des textes.` : `Montant estimé : le rapport arrondit les tokens et ne dit ni la version exacte du modèle ni la durée du cache.${s.exact && !s.loose ? ' Il ne dit pas non plus à quelle heure ils sont partis : le montant est réparti entre ces deux moments.' : ''}`),
     s.unpricedTokens > 0 && h('p', { class: 'note' }, `${f.tokens(s.unpricedTokens)} tokens sans tarif connu, absents du montant.`),
     s.project && h('button', { type: 'button', class: 'pilule', onclick: () => { d.close(); set({ projet: s.project, vue: 'apercu' }); } }, 'Voir ce projet')));
   d.showModal();
@@ -277,6 +279,7 @@ export function renderSettings(host, ctx) {
     tileId('profil', tile('large', 'Profil', 'Ton avatar et ton prénom', null, profileForm({ ctx, id: 'profil' }))),
     tileId('abonnements', tile('large', 'Abonnements', 'Ce que tu paies chaque mois', 'prix publiés en $', subscriptionForm({ ctx, id: 'reg', onSaved: ctx.onSettings }))),
     tileId('apparence', tile('large', 'Apparence', 'Couleur de l’app', null, themeForm())),
+    tileId('langue', tile('large', 'Langue', 'Français, English', null, languageForm({ ctx }))),
     tileId('quotas', tile('large', 'Quotas', 'Relevés demandés aux outils', 'facultatif', quotaForm({ ctx }))),
     inApp && tileId('mac', tile('large', 'Sur ce Mac', 'Barre des menus et ouverture', null, macForm({ ctx }))),
     tileId('devise', tile('large', 'Devise', 'Taux saisi à la main', null, currencyForm({ ctx, onSaved: ctx.onSettings }))),
@@ -303,25 +306,24 @@ export function renderVerdict({ main, base }, ctx) {
   const guessed = t.estimatedCost - (hasFilter() ? 0 : cloudIn);
   const outside = !hasFilter() && paid > 0 ? f.gap(t.cost, covered) : 0;
   const notes = [outside > 0.5 && `dont ${f.cost(outside)} hors abonnement`, guessed > 0.01 && `dont ${f.cost(guessed)} estimés`, main.byModel.some((m) => m.approx && m.cost > 0) && `dont ${f.cost(main.byModel.filter((m) => m.approx).reduce((s, m) => s + m.cost, 0))} au tarif approché`, t.unpricedTokens > 0 && `${f.tokens(t.unpricedTokens)} tokens sans tarif, non comptés`].filter(Boolean);
-  const line = (cls, value, unit, ...text) => h('div', { class: `mot ${cls}${value.includes(',') ? ' decimale' : ''}${value.length + (unit?.length ?? 0) > 8 ? ' long' : ''}` }, h('span', { class: 'mot-valeur' }, h('span', null, letters(cls, value), unit && h('small', null, '\u00a0' + unit))), h('span', { class: 'mot-texte' }, text));
+  const line = (cls, [before, value, after], ...text) => h('div', { class: `mot ${cls}${value.includes(',') ? ' decimale' : ''}${(before + value + after).replace(/\s/g, '').length > 8 ? ' long' : ''}` }, h('span', { class: 'mot-valeur' }, h('span', null, before && h('small', null, before), letters(cls, value), after && h('small', null, after))), h('span', { class: 'mot-texte' }, text));
   fill($('verdict'),
-    line('valeur', f.amount(t.cost), f.symbol(), h('b', null, 'au tarif API'), h('span', null, `${f.tokens(t.tokens)} tokens`)),
+    line('valeur', f.parts(f.cost(t.cost)), h('b', null, 'au tarif API'), h('span', null, `${f.tokens(t.tokens)} tokens`)),
     hasFilter()
-      ? h('p', { class: 'phrase' }, 'Ce filtre pèse ', h('span', { class: 'jeton signal' }, base.totals.cost ? f.pct(t.cost / base.totals.cost) : '0 %'), ` de l’usage de la période, qui vaut ${f.cost(base.totals.cost)}. `, ratio != null && `Tous usages confondus, tes abonnements sont remboursés ${f.times(ratio).replace(/^×./, '')}\u00a0fois.`)
+      ? h('p', { class: 'phrase' }, 'Ce filtre pèse ', h('span', { class: 'jeton signal' }, base.totals.cost ? f.pct(t.cost / base.totals.cost) : '0 %'), ` de l’usage de la période, qui vaut ${f.cost(base.totals.cost)}. `, ratio != null && `Tous usages confondus, tes abonnements sont remboursés ${f.fold(ratio)}\u00a0fois.`)
       : (paying.length > 0 || apart > 0) && [
-        line('paye', f.amount(paid + apart), f.symbol(), h('b', null, 'd’abonnements'), h('span', null, apart > 0 ? `dont ${f.cost(apart)} pour des services non lus` : days === 1 ? 'pour la journée' : paying.some((x) => x.days !== days) ? 'au prorata des jours suivis' : `au prorata de ${days} jours`)),
-        ratio != null && line(won ? 'gagne' : 'perdu', f.times(ratio), null, h('b', null, won ? 'rentabilisés' : 'pas encore rentables'), h('span', null, (won ? `${f.cost(f.gap(covered, paid))} économisés` : `il manque ${f.cost(f.gap(paid, covered))}`) + (apart > 0 ? `, sur ${f.cost(paid)} payés pour ${f.list(paying.map((s) => s.provider === 'autre' ? s.label : providerName(s.provider)))}` : ''))),
+        line('paye', f.parts(f.cost(paid + apart)), h('b', null, 'd’abonnements'), h('span', null, apart > 0 ? `dont ${f.cost(apart)} pour des services non lus` : days === 1 ? 'pour la journée' : paying.some((x) => x.days !== days) ? 'au prorata des jours suivis' : `au prorata de ${days} jours`)),
+        ratio != null && line(won ? 'gagne' : 'perdu', ['', f.times(ratio), ''], h('b', null, won ? 'rentabilisés' : 'pas encore rentables'), h('span', null, (won ? `${f.cost(f.gap(covered, paid))} économisés` : `il manque ${f.cost(f.gap(paid, covered))}`) + (apart > 0 ? `, sur ${f.cost(paid)} payés pour ${f.list(paying.map((s) => s.provider === 'autre' ? s.label : providerName(s.provider)))}` : ''))),
       ],
     (change || notes.length > 0) && h('p', { class: 'nota' }, [change, ...notes].filter(Boolean).join(' · ')));
-  const button = (label, onclick) => h('button', { type: 'button', class: 'lien', onclick }, label), here = present({ agents: ctx.agents, sources: main.filters.sources.map((s) => s.key), settings: ctx.settings });
-  const first = undated && f.dayYear(f.addDays(main.range.to, 1 - undated.days));
-  if (!hasFilter() && here.includes('anthropic')) $('verdict').append(h('p', { class: 'nota' }, !cloud.projects
-    ? ['Ce Mac seulement : tes projets Claude dans le cloud s’ajoutent en collant leur rapport d’usage. ', button('Les ajouter', () => openCloud({ onImported: ctx.onImported, onSee: seeAll }))]
-    : [cloudIn > 0.005 && `${f.cost(cloudIn)} viennent du cloud : montant estimé${cloud.timed > 0.005 ? `, réparti entre le début et la fin de chaque fil${cloud.weekly > 0.005 ? ', ou sur sa semaine de création' : ''}` : cloud.weekly > 0.005 ? ', placé dans la semaine de création de chaque fil' : ''}. `,
-      cloud.skipped && 'Les fils cloud datés à la semaine comptent à partir de 7 jours. ',
-      cloud.undated > 0.005 && !cloud.included && [`Il manque ${f.cost(cloud.undated)} de projets cloud sans date. `, button('Les compter avec Tout', () => set({ periode: 'tout' })), ' '],
-      cloud.included && cloud.undated > 0.005 && `${f.cost(cloud.undated)} n’ont pas de date${undated?.monthlyUsd > 0 && undated.undatedCost > undated.apiCost * 0.05 ? ` : si ces fils datent d’avant le ${first}, le multiple réel est plus bas` : ''}. `,
-      cloudIn > 0.005 && button('Voir chaque fil', () => set({ source: 'claude-cloud', vue: 'sessions', liste: '', tri: 'cost' }))]));
+  const here = present({ agents: ctx.agents, sources: main.filters.sources.map((s) => s.key), settings: ctx.settings });
+  // Un gros montant sans date peut dater d'avant le premier jour compté : le multiple serait alors trop beau.
+  const doubt = cloud.included && undated?.monthlyUsd > 0 && undated.undatedCost > undated.apiCost * 0.05 && `S’ils datent d’avant le ${f.dayYear(f.addDays(main.range.to, 1 - undated.days))}, le multiple réel est plus bas. `;
+  if (!hasFilter() && here.includes('anthropic')) {
+    const bits = cloud.projects ? dotted([cloudIn > 0.005 && cloudPart(cloudIn, cloud), cloudShort(cloud), cloudUndated(cloud, ctx, doubt || '')])
+      : [hint('Ajouter tes projets Claude du cloud', 'Ils tournent chez Anthropic, sans rien laisser sur ce Mac : il suffit de coller leur rapport d’usage.', () => openCloud({ onImported: ctx.onImported, onSee: seeAll }))];
+    if (bits.length) $('verdict').append(h('p', { class: 'nota' }, bits));
+  }
 
   const host = $('abos');
   // Un fournisseur dont rien n'est lu et rien n'est payé ne prend pas de place.
@@ -331,7 +333,7 @@ export function renderVerdict({ main, base }, ctx) {
     return;
   }
   fill(host, h('ul', null, shown.map((s) => h('li', null, h('i', { class: 'pastille ' + providerClass(s.provider) }),
-    h('span', { class: 'abo-nom', title: s.label || null }, s.monthlyUsd > 0 && s.label ? s.label : providerName(s.provider), s.provider === 'anthropic' && cloud.projects > 0 && !(cloudIn > 0.005) && !hasFilter() && ', hors cloud'), h('i', { class: 'conduite' }),
+    h('span', { class: 'abo-nom', title: (s.monthlyUsd !== 0 && s.label) || null }, s.monthlyUsd > 0 && s.label ? s.label : providerName(s.provider), s.provider === 'anthropic' && cloud.projects > 0 && !(cloudIn > 0.005) && !hasFilter() && ', hors cloud'), h('i', { class: 'conduite' }),
     s.monthlyUsd == null ? [h('span', { class: 'mono' }, f.cost(s.apiCost)), h('button', { type: 'button', class: 'lien', onclick: () => ctx.goto('reglages', 'abonnements') }, 'saisir le prix')]
       : s.readable === false ? h('span', { class: 'mono', title: 'Maxxed ne sait pas lire l’usage de ce service : il compte dans ce que tu paies, pas dans le multiple.' }, `${f.cost(s.periodUsd)}, usage non lu`)
       : [h('span', { class: 'mono' }, s.periodUsd > 0 ? `${f.cost(s.apiCost)} pour ${f.cost(s.periodUsd)}` : `${f.cost(s.apiCost)}, sans abonnement`), s.ratio != null && h('b', null, f.times(s.ratio))]))));

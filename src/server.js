@@ -1,20 +1,22 @@
 import { createServer } from 'node:http';
-import { createReadStream, createWriteStream } from 'node:fs';
+import { createReadStream, createWriteStream, existsSync } from 'node:fs';
 import { mkdtemp, open, readdir, readFile, realpath, rm, stat } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 import { Worker } from 'node:worker_threads';
-import { extname, join, sep } from 'node:path';
+import { extname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { entries, extract } from './archive.js';
 import { dataDir, explain, PHRASES } from './store.js';
 import { copyDue, openSafely } from './rescue.js';
 import { cloudReports, group, listGroups, measured, overview, sessions, span, ungroup } from './queries.js';
-import { checkDates, parseReports, saveReports } from './cloud.js';
+import { checkDates, checkStart, parseReports, saveReports } from './cloud.js';
 import { costOf, loadPricing, resolveModel } from './pricing.js';
 import { changeSettings, deletePhoto, imageType, MAX_PHOTO, readPhoto, readPortrait, readSettings, savePhoto } from './settings.js';
 import { checkDue, checkUpdates, updatesState } from './updates.js';
 import { openPromethee } from './promethee.js';
+import { traduireHtml, traduireJs, traduireReponse } from './traduire.js';
+import { joined, sendReport } from './retour.js';
 import { readers } from './readers/index.js';
 import { importFile as importClaude } from './readers/claude-export.js';
 import { importFile as importChatgpt } from './readers/chatgpt-export.js';
@@ -25,9 +27,22 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=
   '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf', '.ico': 'image/x-icon' };
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
+// Une installation neuve prend la langue de l'ordinateur, que l'app donne dans TMT_LANGUE. Une base déjà là garde la sienne.
+const isNew = !['data.db', 'data.db.secours'].some((f) => existsSync(join(dataDir(), f)));
 const store = openSafely();
+if (isNew && process.env.TMT_LANGUE === 'en') try { store.set('settings', { language: 'en' }); } catch (e) { console.error(e); }
 let pricing = loadPricing();
 const settings = () => readSettings(store);
+const english = () => { try { return settings().language === 'en'; } catch { return false; } };
+/** La page en anglais : chaque fichier est traduit une fois, puis gardé tant qu'il ne change pas. */
+const said = new Map();
+async function inEnglish(path, name, mtimeMs) {
+  if (said.get(path)?.mtimeMs !== mtimeMs) {
+    const text = await readFile(path, 'utf8');
+    said.set(path, { mtimeMs, text: extname(path) === '.js' ? traduireJs(text, name) : traduireHtml(text, name) });
+  }
+  return said.get(path).text;
+}
 
 const status = { scanning: false, progress: 0, lastScan: store.get('lastScan'), error: null };
 const promethee = openPromethee({ store, settings, pricing: () => pricing, scan: () => status });
@@ -209,6 +224,8 @@ const api = {
   'DELETE /api/avatar': () => deletePhoto(store),
   'GET /api/updates': updates,
   'POST /api/updates': lookForUpdates,
+  'GET /api/retour': joined,
+  'POST /api/retour': async (req) => sendReport(await readJson(req)),
   'GET /api/status': (_, q) => { if (q.get('vue')) watched = Date.now(); return status.scanning && !status.lastScan ? status : { ...state(), error: tell(q.get('vue')) }; },
   'POST /api/rescan': () => { rescan(); return status; },
   'GET /api/promethee': promethee.state,
@@ -228,7 +245,12 @@ const api = {
     return { imported: cloudReports(store, pricing).filter((r) => names.has(r.project)) };
   },
   'PUT /api/cloud/dates': async (req) => { store.set('cloudDates', checkDates((await readJson(req, 5e6)).dates)); return { reports: cloudReports(store, pricing) }; },
-  'DELETE /api/cloud': (_, q) => { store.deleteReport(q.get('project') ?? ''); return { reports: cloudReports(store, pricing) }; },
+  'PUT /api/cloud/start': async (req) => {
+    const { project, from } = checkStart(await readJson(req), store.reports()), { [project]: _, ...rest } = store.get('cloudStarts', {});
+    store.set('cloudStarts', from ? { ...rest, [project]: from } : rest);
+    return { reports: cloudReports(store, pricing) };
+  },
+  'DELETE /api/cloud': (_, q) => { const { [q.get('project')]: gone, ...rest } = store.get('cloudStarts', {}); if (gone) store.set('cloudStarts', rest); store.deleteReport(q.get('project') ?? ''); return { reports: cloudReports(store, pricing) }; },
 };
 
 const server = createServer(async (req, res) => {
@@ -236,7 +258,7 @@ const server = createServer(async (req, res) => {
     'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'",
     'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store', 'Cross-Origin-Resource-Policy': 'same-origin',
   };
-  const json = (code, body) => { res.writeHead(code, { ...headers, 'Content-Type': TYPES['.json'] }); res.end(JSON.stringify(body)); };
+  const json = (code, body, path) => { res.writeHead(code, { ...headers, 'Content-Type': TYPES['.json'] }); res.end(JSON.stringify(english() ? traduireReponse(path, body) : body)); };
   try {
     // Un site web ouvert dans le navigateur ne doit pouvoir ni lire ni modifier ces données (DNS rebinding, CSRF).
     const port = server.address().port;
@@ -246,7 +268,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && req.url.startsWith('/promethee/retour?') && ['navigate', undefined].includes(req.headers['sec-fetch-mode']) && ['document', undefined].includes(req.headers['sec-fetch-dest'])) {
       const { code, html } = await promethee.land(new URL(req.url, `http://${hosts[0]}`).searchParams);
       res.writeHead(code, { ...headers, 'Content-Type': TYPES['.html'] });
-      return res.end(html);
+      return res.end(english() ? traduireHtml(html) : html);
     }
     if (req.headers.origin && !hosts.some((h) => req.headers.origin === `http://${h}`)) throw fail(403, 'Accès refusé.');
     if (req.headers['sec-fetch-site'] && !['same-origin', 'none'].includes(req.headers['sec-fetch-site'])) throw fail(403, 'Accès refusé.');
@@ -256,7 +278,7 @@ const server = createServer(async (req, res) => {
       const h = portrait ? () => readPortrait(portrait) : api[`${req.method} ${url.pathname}`];
       if (!h) throw fail(404, 'Adresse inconnue.');
       const out = await h(req, url.searchParams);
-      if (!Buffer.isBuffer(out)) return json(200, out);
+      if (!Buffer.isBuffer(out)) return json(200, out, url.pathname);
       const type = imageType(out);
       if (!type) throw fail(404, 'Image introuvable.');
       res.writeHead(200, { ...headers, 'Content-Type': type });
@@ -265,9 +287,11 @@ const server = createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') throw fail(405, 'Méthode refusée.');
     const root = await realpath(PUBLIC);
     const path = await realpath(join(root, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname))).catch(() => null);
-    if (!path || !path.startsWith(root + sep) || !(await stat(path)).isFile()) throw fail(404, 'Page introuvable.');
+    const info = path?.startsWith(root + sep) && await stat(path);
+    if (!info || !info.isFile()) throw fail(404, 'Page introuvable.');
+    const body = req.method === 'HEAD' ? undefined : /\.(js|html)$/.test(path) && english() ? await inEnglish(path, relative(root, path).split(sep).join('/'), info.mtimeMs) : await readFile(path);
     res.writeHead(200, { ...headers, 'Content-Type': TYPES[extname(path)] || 'application/octet-stream' });
-    res.end(req.method === 'HEAD' ? undefined : await readFile(path));
+    res.end(body);
   } catch (err) {
     const e = explain(err), code = e.status || (e instanceof RangeError || e instanceof URIError || e.code === 'ERR_INVALID_URL' ? 400 : 500);
     if (code === 500) console.error(e);

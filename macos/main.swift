@@ -22,20 +22,25 @@ final class WidgetPanel: NSPanel {
     }
 }
 
-/// Un montant écrit comme dans la page : 4,59 $, 1 503 $, 25,4 M CHF.
+/// La langue choisie dans la page. Gardée ici : le menu et les pannes doivent parler avant que le service réponde.
+var english = UserDefaults.standard.string(forKey: "langue") == "en"
+func tr(_ french: String, _ inEnglish: String) -> String { english ? inEnglish : french }
+
+/// Un montant écrit comme dans la page : 4,59 $, 1 503 $, 25,4 M CHF ; en anglais $4.59, $1,503, CHF 25.4M.
 func menuAmount(_ value: Double, _ currency: String) -> String {
-    let n = NumberFormatter(), (div, unit) = value >= 999.5e6 ? (1e9, "\u{a0}Md") : value >= 1e7 ? (1e6, "\u{a0}M") : (1, ""), v = value / div
-    n.locale = Locale(identifier: "fr_FR")
+    let n = NumberFormatter(), (div, unit) = value >= 999.5e6 ? (1e9, tr("\u{a0}Md", "B")) : value >= 1e7 ? (1e6, tr("\u{a0}M", "M")) : (1, ""), v = value / div
+    n.locale = Locale(identifier: tr("fr_FR", "en_US"))
     n.numberStyle = .decimal
     n.minimumFractionDigits = v == 0 || v >= 100 ? 0 : div == 1 ? 2 : 0
     n.maximumFractionDigits = v == 0 || v >= 100 ? 0 : div == 1 ? 2 : 1
-    return (n.string(from: NSNumber(value: v)) ?? "0") + unit + "\u{a0}" + (["USD": "$", "EUR": "€"][currency] ?? currency)
+    let text = (n.string(from: NSNumber(value: v)) ?? "0") + unit, sign = ["USD": "$", "EUR": "€"][currency]
+    return english ? (sign ?? currency + "\u{a0}") + text : text + "\u{a0}" + (sign ?? currency)
 }
 
-/// Des tokens écrits comme dans la page : 4,2 M, 840 k.
+/// Des tokens écrits comme dans la page : 4,2 M, 840 k ; en anglais 4.2M, 840K.
 func menuTokens(_ value: Double) -> String {
-    let n = NumberFormatter(), (div, unit) = [(1e9, "\u{a0}Md"), (1e6, "\u{a0}M"), (1e3, "\u{a0}k")].first { value >= $0.0 * 0.9995 } ?? (1, "")
-    n.locale = Locale(identifier: "fr_FR")
+    let n = NumberFormatter(), (div, unit) = [(1e9, tr("\u{a0}Md", "B")), (1e6, tr("\u{a0}M", "M")), (1e3, tr("\u{a0}k", "K"))].first { value >= $0.0 * 0.9995 } ?? (1, "")
+    n.locale = Locale(identifier: tr("fr_FR", "en_US"))
     n.numberStyle = .decimal
     n.maximumFractionDigits = value / div >= 100 ? 0 : 1
     return (n.string(from: NSNumber(value: value / div)) ?? "0") + unit
@@ -43,8 +48,9 @@ func menuTokens(_ value: Double) -> String {
 
 /// Ce que la personne lit si le moteur ne tourne plus : une phrase, et quoi faire.
 func failureText(started: Bool) -> (String, String) {
-    started ? ("Maxxed s'est arrêté", "Rouvre l'app. Si ça recommence, copie le détail et ouvre un ticket sur GitHub. Tes données restent en place.")
-            : ("Maxxed n'a pas pu démarrer", "Relance l'installation de Maxxed. Si ça recommence, copie le détail et ouvre un ticket sur GitHub. Tes données restent en place.")
+    let then = tr("Si ça recommence, copie le détail et ouvre un ticket sur GitHub. Tes données restent en place.", "If it happens again, copy the details and open an issue on GitHub. Your data stays in place.")
+    return started ? (tr("Maxxed s'est arrêté", "Maxxed stopped"), tr("Rouvre l'app. ", "Reopen the app. ") + then)
+                   : (tr("Maxxed n'a pas pu démarrer", "Maxxed couldn't start"), tr("Relance l'installation de Maxxed. ", "Run the Maxxed installer again. ") + then)
 }
 
 /// Fenêtre locale et élément de barre des menus autour du serveur Node embarqué.
@@ -96,7 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
 
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.title = "Maxxed"
-        item.button?.toolTip = "Maxxed : équivalent API d'aujourd'hui (⌃⌥T)"
+        item.button?.toolTip = tr("Maxxed : équivalent API d'aujourd'hui (⌃⌥T)", "Maxxed: today at API rates (⌃⌥T)")
         item.button?.image = Self.glyph()
         item.button?.imagePosition = .imageLeading
         item.button?.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .medium)
@@ -223,7 +229,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     /// Seule la page de Maxxed est écoutée. La réponse est toujours l'état complet : la page ne devine rien.
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
         let from = m.frameInfo.securityOrigin
-        guard m.frameInfo.isMainFrame, from.host == base?.host, from.port == base?.port, let ask = m.body as? [String: Any] else { return replyHandler(nil, "Demande refusée.") }
+        guard m.frameInfo.isMainFrame, from.host == base?.host, from.port == base?.port, let ask = m.body as? [String: Any] else { return replyHandler(nil, tr("Demande refusée.", "Request refused.")) }
         do {
             switch ask["action"] as? String {
             case "installer": try install(again: ask["encore"] as? Bool ?? false)
@@ -259,7 +265,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         let out = try FileHandle(forWritingTo: Self.journal), p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/bash")
         p.arguments = ["-c", text]
-        p.environment = ProcessInfo.processInfo.environment.merging(["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "MAXXED_APP": "oui", "MAXXED_FORCER": again ? "oui" : "non",
+        p.environment = ProcessInfo.processInfo.environment.merging(["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "MAXXED_APP": "oui", "MAXXED_FORCER": again ? "oui" : "non", "MAXXED_LANGUE": tr("fr", "en"),
                                                                     "MAXXED_DEST": Bundle.main.bundleURL.deletingLastPathComponent().path]) { $1 }
         p.standardInput = FileHandle.nullDevice
         p.standardOutput = out
@@ -268,21 +274,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.installing = nil
-                if p.terminationStatus != 0 { self.missed = self.readJournal().error ?? "L'installation s'est arrêtée. Rien n'a changé, réessaie." }
+                if p.terminationStatus != 0 { self.missed = self.readJournal().error ?? tr("L'installation s'est arrêtée. Rien n'a changé, réessaie.", "The installation stopped. Nothing changed, try again.") }
                 try? FileManager.default.removeItem(at: Self.journal)
             }
         }
         try p.run()
         installing = p
     }
+    /// install.sh parle la langue de l'app : ses repères se lisent dans les deux.
     private func readJournal() -> (step: String, part: Double, error: String?) {
         guard let data = try? Data(contentsOf: Self.journal) else { return ("", 0, nil) }
         let lines = String(decoding: data, as: UTF8.self).components(separatedBy: CharacterSet(charactersIn: "\r\n"))
-        let error = lines.last { $0.hasPrefix("Maxxed : ") }.map { String($0.dropFirst(9)) }.map { $0.hasPrefix("macOS") ? $0 : $0.prefix(1).uppercased() + $0.dropFirst() }
-        let done = lines.contains { $0.contains("je lui demande de quitter") }
+        let error = lines.last { $0.hasPrefix("Maxxed : ") || $0.hasPrefix("Maxxed: ") }.map { String($0.drop { $0 != ":" }.dropFirst(2)) }.map { $0.hasPrefix("macOS") ? $0 : $0.prefix(1).uppercased() + $0.dropFirst() }
+        let done = lines.contains { $0.contains("je lui demande de quitter") || $0.contains("asking it to quit") }
         let percent = lines.last { $0.contains("%") }?.range(of: #"\d+([.,]\d+)?(?=%)"#, options: .regularExpression).flatMap { r in lines.last { $0.contains("%") }.map { String($0[r]) } }
         let part = done ? 1 : (Double((percent ?? "0").replacingOccurrences(of: ",", with: ".")) ?? 0) / 100
-        return (done ? "pose" : lines.contains { $0.hasPrefix("Téléchargement") } ? "telechargement" : "recherche", part, error)
+        return (done ? "pose" : lines.contains { $0.hasPrefix("Téléchargement") || $0.hasPrefix("Downloading") } ? "telechargement" : "recherche", part, error)
     }
 
     private func startServer() {
@@ -291,11 +298,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         let own = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/node").path
         let candidates = [own, env["TMT_NODE"], "/opt/homebrew/bin/node", "/usr/local/bin/node"].compactMap { $0 }
         guard let node = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else {
-            return fail("Node est absent de l'app.")
+            return fail(tr("Node est absent de l'app.", "Node is missing from the app."))
         }
         server.executableURL = URL(fileURLWithPath: node)
         server.arguments = [Bundle.main.resourceURL!.appendingPathComponent("app/src/server.js").path]
-        server.environment = env.merging(["TMT_PARENT": "1"]) { $1 }
+        // Pour une installation neuve seulement : la première langue du Mac, lue hors des réglages de l'app, qui imposent la sienne.
+        let spoken = (UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["AppleLanguages"] as? [String])?.first
+        server.environment = env.merging(["TMT_PARENT": "1", "TMT_LANGUE": spoken?.hasPrefix("fr") ?? true ? "fr" : "en"]) { $1 }
         server.standardInput = stdinPipe
         let out = Pipe()
         server.standardOutput = out
@@ -315,10 +324,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         server.terminationHandler = { [weak self] _ in
             // Un instant pour recevoir les dernières lignes d'erreur.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                self?.fail("Le moteur s'est arrêté.")
+                self?.fail(tr("Le moteur s'est arrêté.", "The engine stopped."))
             }
         }
-        do { try server.run() } catch { fail("Le moteur ne se lance pas : \(error.localizedDescription)") }
+        do { try server.run() } catch { fail(tr("Le moteur ne se lance pas : ", "The engine won't start: ") + error.localizedDescription) }
     }
 
     private func received(_ text: String) {
@@ -354,29 +363,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         f.dateFormat = "yyyy-MM-dd"
         let day = f.string(from: Date())
         fetch("/api/settings") { s in
+            self.speak(s["language"] as? String == "en")
             self.fetch("/api/overview?from=\(day)&to=\(day)") { o in
                 guard let cost = (o["totals"] as? [String: Any])?["cost"] as? Double else { return }
                 let cur = s["displayCurrency"] as? String ?? "USD"
                 let money = menuAmount(cost * (s["fxRate"] as? Double ?? 1), cur), set = { (title: String, tip: String) in
                     self.item.button?.title = title
-                    self.item.button?.toolTip = "Maxxed : \(tip) (⌃⌥T)"
+                    self.item.button?.toolTip = tr("Maxxed : ", "Maxxed: ") + "\(tip) (⌃⌥T)"
                 }
                 switch s["menuBar"] as? String {
-                case "tokens": set(menuTokens((o["totals"] as? [String: Any])?["tokens"] as? Double ?? 0), "tokens d'aujourd'hui")
-                case "icone": set("", "\(money) aujourd'hui")
+                case "tokens": set(menuTokens((o["totals"] as? [String: Any])?["tokens"] as? Double ?? 0), tr("tokens d'aujourd'hui", "tokens today"))
+                case "icone": set("", "\(money) " + tr("aujourd'hui", "today"))
                 case "quota":
                     self.fetchList("/api/limits") { list in
                         // Le quota le plus entamé : c'est lui qui bloque en premier.
                         let now = Date().timeIntervalSince1970 * 1000
                         let top = list.filter { ($0["resetsAt"] as? Double ?? .infinity) > now }.max { ($0["used"] as? Double ?? 0) < ($1["used"] as? Double ?? 0) }
-                        guard let top, let used = top["used"] as? Double else { return set(money, "équivalent API d'aujourd'hui") }
+                        guard let top, let used = top["used"] as? Double else { return set(money, tr("équivalent API d'aujourd'hui", "today at API rates")) }
                         let name = top["label"] as? String ?? ["anthropic": "Claude", "openai": "ChatGPT", "google": "Gemini"][top["provider"] as? String ?? ""] ?? "Quota"
-                        set("\(name) \(Int(used.rounded()))\u{a0}%", "ton quota le plus entamé")
+                        set("\(name) \(Int(used.rounded()))" + tr("\u{a0}%", "%"), tr("ton quota le plus entamé", "your most used quota"))
                     }
-                default: set(money, "équivalent API d'aujourd'hui")
+                default: set(money, tr("équivalent API d'aujourd'hui", "today at API rates"))
                 }
             }
         }
+    }
+
+    /// La langue a changé dans les réglages : les menus suivent aussitôt, les panneaux de macOS à la prochaine ouverture.
+    private func speak(_ inEnglish: Bool) {
+        guard inEnglish != english else { return }
+        english = inEnglish
+        UserDefaults.standard.set(tr("fr", "en"), forKey: "langue")
+        UserDefaults.standard.set([tr("fr", "en")], forKey: "AppleLanguages")
+        buildMenu()
     }
 
     /// La cause ne sort que par le bouton, pour un rapport de problème.
@@ -385,8 +404,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         (a.messageText, a.informativeText) = failureText(started: base != nil)
         // Le moteur a parfois déjà la bonne phrase : « Maxxed n’a pas le droit d’écrire… »
         if let r = trace.range(of: #"(?<=Error: )Maxxed [^\n]+"#, options: .regularExpression) { a.informativeText = String(trace[r]) }
-        a.addButton(withTitle: "Quitter")
-        a.addButton(withTitle: "Copier le détail et quitter")
+        a.addButton(withTitle: tr("Quitter", "Quit"))
+        a.addButton(withTitle: tr("Copier le détail et quitter", "Copy the details and quit"))
         if a.runModal() == .alertSecondButtonReturn {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString("Maxxed \(Self.version)\n\(cause)\n\(trace)", forType: .string)
@@ -435,7 +454,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         let a = NSAlert()
         a.messageText = m
         a.addButton(withTitle: "OK")
-        a.addButton(withTitle: "Annuler")
+        a.addButton(withTitle: tr("Annuler", "Cancel"))
         a.beginSheetModal(for: window) { completionHandler($0 == .alertFirstButtonReturn) }
     }
     func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction,
@@ -489,22 +508,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
             i.submenu = m
             bar.addItem(i)
         }
-        add("Maxxed", [("À propos de Maxxed", #selector(about), ""), ("Vérifier les mises à jour…", #selector(lookForUpdate), ""), ("-", nil, ""),
-                             ("Réglages…", #selector(showSettings), ","), ("-", nil, ""), ("Masquer", #selector(NSApplication.hide(_:)), "h"), ("-", nil, ""),
-                             ("Quitter", #selector(NSApplication.terminate(_:)), "q")])
-        add("Édition", [("Annuler", Selector(("undo:")), "z"), ("Couper", #selector(NSText.cut(_:)), "x"),
-                        ("Copier", #selector(NSText.copy(_:)), "c"), ("Coller", #selector(NSText.paste(_:)), "v"),
-                        ("Tout sélectionner", #selector(NSText.selectAll(_:)), "a")])
-        add("Fenêtre", [("Analyse", #selector(showAnalysis), "2"), ("Widget (⌃⌥T partout)", #selector(toggleWidget), "3"), ("Recharger", #selector(reload), "r"), ("Réduire", #selector(NSWindow.performMiniaturize(_:)), "m"),
-                        ("Fermer", #selector(NSWindow.performClose(_:)), "w")])
+        add("Maxxed", [(tr("À propos de Maxxed", "About Maxxed"), #selector(about), ""), (tr("Vérifier les mises à jour…", "Check for Updates…"), #selector(lookForUpdate), ""), ("-", nil, ""),
+                             (tr("Réglages…", "Settings…"), #selector(showSettings), ","), ("-", nil, ""), (tr("Masquer", "Hide Maxxed"), #selector(NSApplication.hide(_:)), "h"), ("-", nil, ""),
+                             (tr("Quitter", "Quit Maxxed"), #selector(NSApplication.terminate(_:)), "q")])
+        add(tr("Édition", "Edit"), [(tr("Annuler", "Undo"), Selector(("undo:")), "z"), (tr("Couper", "Cut"), #selector(NSText.cut(_:)), "x"),
+                        (tr("Copier", "Copy"), #selector(NSText.copy(_:)), "c"), (tr("Coller", "Paste"), #selector(NSText.paste(_:)), "v"),
+                        (tr("Tout sélectionner", "Select All"), #selector(NSText.selectAll(_:)), "a")])
+        add(tr("Fenêtre", "Window"), [(tr("Analyse", "Analysis"), #selector(showAnalysis), "2"), (tr("Widget (⌃⌥T partout)", "Widget (⌃⌥T anywhere)"), #selector(toggleWidget), "3"), (tr("Recharger", "Reload"), #selector(reload), "r"), (tr("Réduire", "Minimize"), #selector(NSWindow.performMiniaturize(_:)), "m"),
+                        (tr("Fermer", "Close"), #selector(NSWindow.performClose(_:)), "w")])
         if Self.repo != nil {
-            add("Aide", [("Maxxed sur GitHub", #selector(openRepo), "?")])
+            add(tr("Aide", "Help"), [(tr("Maxxed sur GitHub", "Maxxed on GitHub"), #selector(openRepo), "?")])
             NSApp.helpMenu = bar.items.last?.submenu
         }
         NSApp.mainMenu = bar
     }
 }
 
+// Les panneaux de macOS parlent la langue de l'app, pas celle du Mac.
+UserDefaults.standard.set([tr("fr", "en")], forKey: "AppleLanguages")
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
