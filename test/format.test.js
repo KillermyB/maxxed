@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { axisCost, cost, setCurrency, tokens } from '../public/js/format.js';
+import { axisCost, cost, dayFull, dayShort, dayYear, setCurrency, tokens } from '../public/js/format.js';
 
 const flat = (s) => s.replace(/[\u00a0\u202f]/g, ' ');
 
@@ -16,4 +16,9 @@ test('montants : le seuil d’arrondi suit la devise affichée', () => {
   setCurrency({ displayCurrency: 'CHF', fxRate: 0.8 });
   assert.deepEqual([11e6, 13e6].map(cost).map(flat), ['8 800 000 CHF', '10,4 M CHF']);
   setCurrency({ displayCurrency: 'USD' });
+});
+
+test('dates : le premier du mois s’écrit « 1er », les autres jours restent des nombres', () => {
+  assert.deepEqual([dayFull('2027-01-01'), dayShort('2026-12-01'), dayYear('2026-02-01'), dayYear('2026-12-11'), dayShort('2026-12-21')].map(flat),
+    ['vendredi, 1er janvier 2027', '1er déc.', '1er févr. 2026', '11 déc. 2026', '21 déc.']);
 });

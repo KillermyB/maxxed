@@ -58,3 +58,9 @@ test('partage d’une journée : l’heure est celle du mur, même le jour du ch
     assert.deepEqual(focus.spans, [[14, 15.5], [0, 1], [23, 24]], `${zone} ${day}`);
   });
 });
+
+test('étiquettes : l’annonce du bilan ne donne pas sa mise en page aux étiquettes « jeton signal »', async () => {
+  const { readFileSync } = await import('node:fs'), css = readFileSync(new URL('../public/css/app.css', import.meta.url), 'utf8');
+  assert.match(css, /\.signal-place > \.signal \{ display: flex/);
+  assert.doesNotMatch(css, /(^|[},]\s*)\.signal \{/m, 'une règle .signal seule étirerait le pourcentage du filtre sur toute la largeur');
+});

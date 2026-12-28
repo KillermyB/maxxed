@@ -106,3 +106,9 @@ test('les deux pages en anglais', () => {
     assert.deepEqual(said.filter((s) => /[à-ÿ]|’a|(^| )(de|la|le|du) /.test(s)), [], file);
   }
 });
+
+test('réponses : les deux échecs d’une vérification sont traduits, pas seulement le premier', () => {
+  const both = { error: 'Pas de connexion à GitHub.', pricing: { error: 'Pas de connexion à GitHub.', checkedAt: '2026-01-01' } };
+  assert.deepEqual(traduireReponse('/api/updates', both), { error: 'No connection to GitHub.', pricing: { error: 'No connection to GitHub.', checkedAt: '2026-01-01' } });
+  assert.deepEqual(traduireReponse('/api/coverage', { error: 'GitHub ne répond pas.' }), { error: 'GitHub isn’t responding.' }, 'un refus garde sa forme');
+});

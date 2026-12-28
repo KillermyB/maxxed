@@ -159,6 +159,6 @@ export async function openShare(data) {
     // La fiche garde sa largeur pendant qu'elle s'efface, sauf si une autre s'ouvre entre-temps.
     Promise.allSettled(d.getAnimations().map((a) => a.finished)).then(() => { if (!d.open || !d.querySelector('.partage')) d.classList.remove('large-fiche', 'fiche-partage'); });
   }, { once: true });
-  d.showModal();
+  d.showModal(); d.scrollTop = 0; // le dessin choisi prend le clavier, l'aperçu reste en haut
   refresh({ all: true }); onWidth(stage, fit);
 }

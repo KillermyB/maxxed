@@ -60,9 +60,11 @@ const time = D({ hour: english ? 'numeric' : '2-digit', minute: '2-digit' });
 export const parseDay = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const addDays = (s, n) => { const d = parseDay(s); d.setDate(d.getDate() + n); return iso(d); };
-export const dayShort = (s) => short.format(parseDay(s));
-export const dayFull = (s) => full.format(parseDay(s));
-export const dayYear = (s) => withYear.format(parseDay(s));
+/** « 1er janvier » : Intl écrit « 1 janvier » en français. */
+const first = (text) => (english ? text : text.replace(/(^|\D)1(?=[ \u00a0]\p{L})/u, '$11er'));
+export const dayShort = (s) => first(short.format(parseDay(s)));
+export const dayFull = (s) => first(full.format(parseDay(s)));
+export const dayYear = (s) => first(withYear.format(parseDay(s)));
 export const monthShort = (s) => monthOnly.format(parseDay(s));
 export const monthYear = (s) => month.format(parseDay(s));
 export const monthFull = (s) => monthLong.format(parseDay(s));
@@ -75,7 +77,7 @@ export const fold = (r) => times(r).replace(/^×\u00a0?/, '');
 export const hour = (n) => (english ? `${n % 12 || 12} ${n % 24 < 12 ? 'AM' : 'PM'}` : `${n} h`);
 /** « 14 h à 15 h ». */
 export const hourSpan = (n) => `${hour(n)} à ${hour(n + 1)}`;
-export const stamp = (ms) => `${withYear.format(new Date(ms))}, ${clock(ms)}`;
+export const stamp = (ms) => `${first(withYear.format(new Date(ms)))}, ${clock(ms)}`;
 export function duration(ms) {
   const m = Math.round(ms / 60000);
   if (m < 1) return 'moins d’une minute';
