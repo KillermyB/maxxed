@@ -227,7 +227,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
             switch ask["action"] as? String {
             case "installer": try install(again: ask["encore"] as? Bool ?? false)
             case "ouverture": if ask["oui"] as? Bool == true { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            case "reglages" where ask["page"] as? String == "apps": NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles")!)
             case "reglages": SMAppService.openSystemSettingsLoginItems()
+            case "vu": missed = nil
             case "barre": refreshStatus()
             default: break
             }
@@ -275,7 +277,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     private func readJournal() -> (step: String, part: Double, error: String?) {
         guard let data = try? Data(contentsOf: Self.journal) else { return ("", 0, nil) }
         let lines = String(decoding: data, as: UTF8.self).components(separatedBy: CharacterSet(charactersIn: "\r\n"))
-        let error = lines.last { $0.hasPrefix("Maxxed : ") }.map { String($0.dropFirst(9)) }.map { $0.prefix(1).uppercased() + $0.dropFirst() }
+        let error = lines.last { $0.hasPrefix("Maxxed : ") }.map { String($0.dropFirst(9)) }.map { $0.hasPrefix("macOS") ? $0 : $0.prefix(1).uppercased() + $0.dropFirst() }
         let done = lines.contains { $0.contains("je lui demande de quitter") }
         let percent = lines.last { $0.contains("%") }?.range(of: #"\d+([.,]\d+)?(?=%)"#, options: .regularExpression).flatMap { r in lines.last { $0.contains("%") }.map { String($0[r]) } }
         let part = done ? 1 : (Double((percent ?? "0").replacingOccurrences(of: ",", with: ".")) ?? 0) / 100

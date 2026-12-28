@@ -16,7 +16,7 @@ import { learn, ofAgents } from './sources.js';
 import { logo } from './logo.js';
 import { renderFocusSessions, restartFocus } from './focus.js';
 import { ask, justUpdated, later, seenUpdate } from './maj.js';
-import { inApp } from './mac.js';
+import { inApp, mac, needsConsent, openConsent } from './mac.js';
 import { followPromethee, footLine, linked } from './liaison.js';
 import { topo } from './topo.js';
 import { renderOverview, renderSessions, renderCoverage, renderSettings, renderVerdict, covered, coverageCounts, quotaTile } from './views.js';
@@ -194,15 +194,21 @@ function renderFoot() {
   fill($('pied'), u?.newer ? line(`Maxxed ${u.latest} est sorti`, inApp ? 'Installer' : 'Mettre à jour', toInstall, ' neuf') : u?.repo && line(`Maxxed ${u.version}`, looking ?? 'vérifier', lookNow), ctx.coverage && line('Sources', coverageCounts(covered(ctx)), () => goto('couverture')), footLine(ctx));
   // Une nouvelle version, ou celle qui vient d'arriver, se dit une fois en haut de la page.
   const news = (text, ...actions) => h('div', { class: 'bandeau' }, h('p', null, text), actions), quiet = (label, onclick) => h('button', { type: 'button', class: 'pilule nue', onclick: () => { onclick(); renderFoot(); } }, label);
-  fill($('annonce'), u?.newer && state.vue !== 'reglages' && !later(u.latest) ? news(`Maxxed ${u.latest} est sorti.`, h('button', { type: 'button', class: 'pilule pleine', onclick: toInstall }, inApp ? 'Installer' : 'Mettre à jour'), quiet('Plus tard', () => later(u.latest, true)))
+  const dismiss = () => { ctx.missed = ''; mac('vu').catch(() => {}); };
+  fill($('annonce'), ctx.missed && state.vue !== 'reglages' ? news(`La mise à jour n’est pas passée. ${ctx.missed}`, needsConsent(ctx.missed) && h('button', { type: 'button', class: 'pilule', onclick: openConsent }, 'Ouvrir les réglages du Mac'), u?.newer && h('button', { type: 'button', class: 'pilule pleine', onclick: () => { ctx.missed = ''; toInstall(); } }, 'Réessayer'), quiet('Fermer', dismiss)) : u?.newer && state.vue !== 'reglages' && !later(u.latest) ? news(`Maxxed ${u.latest} est sorti.`, h('button', { type: 'button', class: 'pilule pleine', onclick: toInstall }, inApp ? 'Installer' : 'Mettre à jour'), quiet('Plus tard', () => later(u.latest, true)))
     : fresh && news(`Maxxed ${u.version} est installé.`, link(`https://github.com/${u.repo}/releases/tag/v${u.version}`, 'Voir les nouveautés'), quiet('Fermer', () => { seenUpdate(u.version); fresh = false; })));
 }
 const toInstall = () => { goto('reglages', 'maj'); ask('installer'); };
 
 function reach(anchor) {
   const target = $(anchor);
-  target?.scrollIntoView({ block: 'start' });
-  target?.querySelector('textarea, input, button')?.focus({ preventScroll: true });
+  if (!target) return;
+  const top = () => $(anchor)?.scrollIntoView({ block: 'start' });
+  top(); target.querySelector('textarea, input, button')?.focus({ preventScroll: true });
+  // Ce qui se remplit encore au-dessus ne doit pas pousser la tuile hors de l'écran ; dès que la personne bouge, on la laisse faire.
+  const watch = new ResizeObserver(top), hands = ['wheel', 'pointerdown', 'touchstart', 'keydown'], stop = () => { watch.disconnect(); for (const t of hands) removeEventListener(t, stop, true); };
+  watch.observe($('vue')); for (const t of hands) addEventListener(t, stop, true);
+  setTimeout(stop, 2500);
 }
 function goto(vue, anchor) {
   const barTop = $('contenu').offsetTop;
@@ -314,7 +320,7 @@ async function boot() {
   clearTimeout(timer);
   const wait = setTimeout(() => full('attente', h('div', { class: 'attente' }, logo('anime'), h('p', null, 'Ouverture de la base'))), 200);
   try {
-    [ctx.settings, ctx.pricing, ctx.status, ctx.limits, ctx.promethee, ctx.agents, ctx.updates] = await Promise.all([api.settings(), api.pricing(), api.status(), api.limits().catch(() => []), api.promethee().catch(() => null), api.agents().catch(() => []), api.updates().catch(() => null)]);
+    [ctx.settings, ctx.pricing, ctx.status, ctx.limits, ctx.promethee, ctx.agents, ctx.updates, ctx.missed] = await Promise.all([api.settings(), api.pricing(), api.status(), api.limits().catch(() => []), api.promethee().catch(() => null), api.agents().catch(() => []), api.updates().catch(() => null), mac().then((m) => m?.echec ?? '', () => '')]);
     if (ctx.updates) fresh ||= justUpdated(ctx.updates.version);
     learn(ctx.agents); drawProfile();
     followPromethee(ctx, () => booted && !welcoming && load({ fresh: true }), () => booted && renderFoot());

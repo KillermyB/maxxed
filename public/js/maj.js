@@ -2,7 +2,7 @@
 import { h, fill, link } from './dom.js';
 import * as f from './format.js';
 import * as api from './api.js';
-import { mac } from './mac.js';
+import { mac, needsConsent, openConsent } from './mac.js';
 
 const CASES = 32, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const DOING = { recherche: 'Recherche de la dernière version', pose: 'Fichier vérifié. Maxxed se ferme et se rouvre tout seul.' };
@@ -71,7 +71,7 @@ export function updateBox({ ctx }) {
     fill(host,
       u.newer && h('div', { class: 'nouveaute' },
         h('p', null, h('b', null, `Maxxed ${u.latest} est sorti.`), able ? ' Le fichier vient de GitHub et il est vérifié avant d’être posé. L’app se ferme et se rouvre toute seule, tes données restent.' : ' Colle cette ligne dans le Terminal : l’app est remplacée, tes données restent.'),
-        able && h('div', { class: 'actions' }, h('button', { type: 'button', class: 'pilule pleine', 'data-fk': 'installer', onclick: () => install() }, `Installer la ${u.latest}`), u.url && link(u.url, 'Voir les nouveautés')),
+        able && h('div', { class: 'actions' }, h('button', { type: 'button', class: 'pilule pleine', 'data-fk': 'installer', onclick: () => install() }, `Installer la ${u.latest}`), stuck && needsConsent(shell.echec) && h('button', { type: 'button', class: 'pilule', onclick: openConsent }, 'Ouvrir les réglages du Mac'), u.url && link(u.url, 'Voir les nouveautés')),
         able && stuck && h('p', { class: 'note' }, 'Tu peux aussi coller cette ligne dans le Terminal.'),
         (!able || stuck) && command, !able && u.url && link(u.url, 'Voir les nouveautés')),
       u.repo && h('div', { class: 'actions' },

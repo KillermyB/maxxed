@@ -173,7 +173,7 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
 .vide { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 48px 0; }
 .vide p { flex-basis: 100%; font-size: 17px; font-weight: 500; text-wrap: balance; }
 .bandeau { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 20px; padding: 10px 10px 10px 18px; border-radius: 4px; background: var(--puce); }
-.bandeau p { flex: 1 1 auto; font-weight: 500; } .bandeau .pilule { min-height: 34px; padding: 0 16px; font-size: 13px; }
+.bandeau p { flex: 1 1 auto; font-weight: 500; text-wrap: pretty; } .bandeau .pilule:not(.pleine, .nue) { background: var(--fond); } .bandeau .pilule { min-height: 34px; padding: 0 16px; font-size: 13px; }
 .alerte { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; padding: 10px 10px 10px 18px; border: 1px solid var(--ambre); border-radius: 4px; }
 
 /* Onde */
