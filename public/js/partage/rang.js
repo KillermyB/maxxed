@@ -97,7 +97,7 @@ export default {
         const glow = embers.reduce((n, [a, b, k]) => (a === c.c ? Math.max(n, k * (1 - Math.abs(b - c.r) / 0.55)) : n), 0) * c.free, z = fine * Math.max(Math.sqrt(clamp(heat)), glow * 0.95);
         if (z > fine * 0.22) (glow > 0.35 || heat <= 0 ? hot : lit).push([c.x - z / 2, c.y - z / 2, z, z]);
       }
-      grow(() => { s.cells(s.ink[plan.lead], lit, fine * 0.2); s.cells(PIC, hot, fine * 0.2); });
+      grow(() => { g.save(); g.globalAlpha *= 0.62; s.cells(s.ink[plan.lead], lit, fine * 0.2); g.restore(); s.cells(PIC, hot, fine * 0.2); });
     }
 
     // Chaque jour se remplit à son tour ; un carreau parti laisse sa place, puis revient. Le choc passe dans les boîtes, et le meilleur jour finit par un petit saut.
