@@ -29,7 +29,10 @@ const EN = {
   c6: "Weekly quotas", c6b: "The line marks time elapsed. Go past it and you’re burning faster than the week.", c7: "Share without telling all", c7b: "One switch, and your project names disappear.", anon: "Anonymous mode",
   pr1: "Online store", pr2: "Recipe app", pr3: "Club website",
   a1: "Most expensive day", a1v: "Wednesday 14", a2: "Busiest slot", a2v: "Sunday, 9 pm", a3: "Cache reads", a3v: "44% of cost", a4: "Heaviest project", a4v: "Online store", a5: "Month end, at this pace",
-  c8: "Where your tokens go",
+  c8: "Where your tokens go", s10: "With Promethee", c12: "The price of an hour of focus", c12b: "Connect Promethee over MCP, and Maxxed counts the tokens spent while you concentrate.",
+  pf0: "New", pf1: "per hour of focus", pf2: "The cost of each session", pf3: "Redo the home page", pf4: "Fix the payment flow", pf5: "Write the tests", pf3m: "1h 20m", pf4m: "1h 05m", pf5m: "45m", pf6: "A recap in your daily note", pf7: "Add the recap",
+  pf8: "Optional. You link your account in Maxxed’s settings, and you sign in from your browser, through Promethee’s MCP server.", pf9: "The sessions it reads stay on your Mac. Unlink your account whenever you like: they get deleted.",
+  pf10: "This connection is brand new and hasn’t been checked with a real account yet. If something’s off, <a href=\"#retour\">tell us here</a>.", pf11: "Maxxed isn’t an official Promethee product.",
   i1: "One line in the Terminal and it’s installed.", copy: "Copy",
   i2: "Nothing else to set up: everything is in the app.",
   i3: "Maxxed isn’t notarized by Apple, which is why it installs from the Terminal. The code is open, so you can read it first.",
@@ -57,8 +60,8 @@ const FR = { cta: "Installer" };
 const readFR = (page) => page.querySelectorAll("[data-t]").forEach((el) => { FR[el.dataset.t] ??= el.innerHTML; });
 if (root.lang !== "en") readFR(document);
 const UI = {
-  fr: { day: "Activité par jour", ok: "À jour", now: "à l’instant", copied: "Copié", at: "au tarif API", plan: "d’abonnement", theme: ["Passer au thème sombre", "Passer au thème clair"], days: ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"], ini: "LMMJVSD", w: "semaine", s: "S", d: "Jour", ds: "J", by: ["Par semaine · ChatGPT en bas, Claude au-dessus", "Par jour · ChatGPT en bas, Claude au-dessus"], sub: "Abonnements", anon: "Projet", son: ["Activer le son", "Couper le son"], ask: { idee: "J’aimerais que Maxxed…", probleme: "Ce qui s’est passé, et ce que tu attendais…", autre: "Dis-nous tout…" }, wordsOf: (n) => `${n} mot${n > 1 ? "s" : ""}`, sending: "Envoi…", why: { court: "Écris encore quelques mots, qu’on comprenne bien.", email: "Cette adresse e-mail semble incomplète.", trop: "Tu as déjà envoyé plusieurs messages. Ton texte reste ici, réessaie dans dix minutes.", reseau: "Pas de connexion. Ton texte reste ici, réessaie quand elle revient.", envoi: "L’envoi n’a pas marché. Ton texte reste ici : réessaie, ou <a href=\"https://github.com/KillermyB/maxxed/issues/new\" target=\"_blank\" rel=\"noopener\">ouvre un ticket public sur GitHub</a>." }, film: ["Lire la vidéo", "Mettre la vidéo en pause", "Revoir la vidéo"], mul: (n) => `${n} fois le prix de l’abonnement` },
-  en: { day: "Activity by day", ok: "Up to date", now: "just now", copied: "Copied", at: "at API rates", plan: "plan", theme: ["Switch to dark theme", "Switch to light theme"], days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], ini: "MTWTFSS", w: "week", s: "W", d: "Day", ds: "D", by: ["By week · ChatGPT below, Claude on top", "By day · ChatGPT below, Claude on top"], sub: "Plans", anon: "Project", son: ["Turn sound on", "Turn sound off"], ask: { idee: "I’d like Maxxed to…", probleme: "What happened, and what you expected…", autre: "Tell us everything…" }, wordsOf: (n) => `${n} word${n === 1 ? "" : "s"}`, sending: "Sending…", why: { court: "Write a few more words so we get it right.", email: "That email address looks incomplete.", trop: "You’ve already sent several messages. Your text stays here, try again in ten minutes.", reseau: "No connection. Your text stays here, try again when it’s back.", envoi: "It didn’t go through. Your text stays here: try again, or <a href=\"https://github.com/KillermyB/maxxed/issues/new\" target=\"_blank\" rel=\"noopener\">open a public issue on GitHub</a>." }, film: ["Play the video", "Pause the video", "Watch again"], mul: (n) => `${n} times the price of the plan` },
+  fr: { day: "Activité par jour", ok: "À jour", now: "à l’instant", copied: "Copié", at: "au tarif API", plan: "d’abonnement", theme: ["Passer au thème sombre", "Passer au thème clair"], days: ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"], ini: "LMMJVSD", w: "semaine", s: "S", d: "Jour", ds: "J", by: ["Par semaine · ChatGPT en bas, Claude au-dessus", "Par jour · ChatGPT en bas, Claude au-dessus"], sub: "Abonnements", anon: "Projet", son: ["Activer le son", "Couper le son"], ask: { idee: "J’aimerais que Maxxed…", probleme: "Ce qui s’est passé, et ce que tu attendais…", autre: "Dis-nous tout…" }, wordsOf: (n) => `${n} mot${n > 1 ? "s" : ""}`, sending: "Envoi…", why: { court: "Écris encore quelques mots, qu’on comprenne bien.", email: "Cette adresse e-mail semble incomplète.", trop: "Tu as déjà envoyé plusieurs messages. Ton texte reste ici, réessaie dans dix minutes.", reseau: "Pas de connexion. Ton texte reste ici, réessaie quand elle revient.", envoi: "L’envoi n’a pas marché. Ton texte reste ici : réessaie, ou <a href=\"https://github.com/KillermyB/maxxed/issues/new\" target=\"_blank\" rel=\"noopener\">ouvre un ticket public sur GitHub</a>." }, focus: (h, c) => `${h} de focus, ${c} de tokens`, noFocus: "pas de focus", recapOff: "Éteint par défaut : Maxxed n’écrit rien dans Promethee.", recap: (h, c, r, all) => `Maxxed : ${h} de focus, ${c} de tokens pendant ce temps (${r}/h), ${all} sur la journée.`, film: ["Lire la vidéo", "Mettre la vidéo en pause", "Revoir la vidéo"], mul: (n) => `${n} fois le prix de l’abonnement` },
+  en: { day: "Activity by day", ok: "Up to date", now: "just now", copied: "Copied", at: "at API rates", plan: "plan", theme: ["Switch to dark theme", "Switch to light theme"], days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], ini: "MTWTFSS", w: "week", s: "W", d: "Day", ds: "D", by: ["By week · ChatGPT below, Claude on top", "By day · ChatGPT below, Claude on top"], sub: "Plans", anon: "Project", son: ["Turn sound on", "Turn sound off"], ask: { idee: "I’d like Maxxed to…", probleme: "What happened, and what you expected…", autre: "Tell us everything…" }, wordsOf: (n) => `${n} word${n === 1 ? "" : "s"}`, sending: "Sending…", why: { court: "Write a few more words so we get it right.", email: "That email address looks incomplete.", trop: "You’ve already sent several messages. Your text stays here, try again in ten minutes.", reseau: "No connection. Your text stays here, try again when it’s back.", envoi: "It didn’t go through. Your text stays here: try again, or <a href=\"https://github.com/KillermyB/maxxed/issues/new\" target=\"_blank\" rel=\"noopener\">open a public issue on GitHub</a>." }, focus: (h, c) => `${h} of focus, ${c} of tokens`, noFocus: "no focus", recapOff: "Off by default: Maxxed writes nothing in Promethee.", recap: (h, c, r, all) => `Maxxed: ${h} of focus, ${c} of tokens during that time (${r}/h), ${all} over the day.`, film: ["Play the video", "Pause the video", "Watch again"], mul: (n) => `${n} times the price of the plan` },
 };
 let lang = root.lang === "en" ? "en" : "fr";
 const t = () => UI[lang];
@@ -390,6 +393,47 @@ const rows = $$(".index li");
 const heat = (li, quiet) => { if (!quiet && !li.classList.contains("hot")) play("row", rows.indexOf(li), hidden); rows.forEach((r) => r.classList.toggle("hot", r === li)); };
 rows.forEach((li) => { li.addEventListener("pointerenter", () => heat(li)); li.addEventListener("click", () => heat(li)); });
 once($(".index"), () => heat(rows[0], true));
+
+/* ---------------------------------------------------------------- Promethee : ce que coûte une heure de focus */
+/* Exemple sur 28 jours, 26 h et 1 170 $ en tout : [minutes de focus, dollars]. Une case vaut 30 minutes. Le dernier jour est celui des trois sessions. */
+const FOCUS = [[60, 38], [0, 0], [90, 71], [30, 19], [120, 66], [0, 0], [0, 0], [60, 52], [120, 104], [30, 17], [0, 0], [90, 58], [0, 0], [0, 0], [50, 44], [60, 31], [150, 128], [60, 49], [90, 80], [0, 0], [0, 0], [120, 77], [90, 62], [0, 0], [150, 132], [0, 0], [0, 0], [190, 142]];
+const focusDays = $("#focus-jours"), focusRange = $("#focus-range"), FOCUS_ROWS = 7;
+const FOCUS_ALL = FOCUS.reduce(([m, c], d) => [m + d[0], c + d[1]], [0, 0]);
+const drawFocus = runner((v) => { $("#focus-h").innerHTML = big(Math.round(v)); }, 420);
+const span = (m) => (lang === "en" ? `${m >= 60 ? `${Math.floor(m / 60)}h` : ""}${m % 60 ? `\u00a0${m % 60}m` : ""}`.trim() : m < 60 ? `${m}\u00a0min` : `${Math.floor(m / 60)}\u00a0h${m % 60 ? `\u00a0${String(m % 60).padStart(2, "0")}` : ""}`);
+let focusDay = -1, recap = false;
+focusDays.append(...FOCUS.map(([m], k) => {
+  const col = document.createElement("div");
+  for (let r = 0; r < FOCUS_ROWS; r++) { const c = document.createElement("i"); if (r < Math.round(m / 30)) c.dataset.f = ""; c.style.setProperty("--d", k * 14 + r * 26); col.append(c); }
+  return col;
+}));
+function focusSay(instant) {
+  const [m, c] = FOCUS[focusDay] ?? FOCUS_ALL, when = focusDay < 0 ? "" : `${t().d} ${focusDay + 1} · `;
+  $("#focus-dit").textContent = when + (m ? t().focus(span(m), usd(c)) : t().noFocus);
+  focusRange.setAttribute("aria-valuetext", $("#focus-dit").textContent);
+  if (m) drawFocus(c / (m / 60), instant);
+}
+function focusOn(i, pan) {
+  if (i === focusDay) return;
+  focusDay = i; focusDays.classList.toggle("vise", i >= 0);
+  [...focusDays.children].forEach((c, k) => c.classList.toggle("ici", k === i));
+  if (i >= 0) { focusRange.value = i + 1; play("value", FOCUS[i][0] / 190, pan); }
+  focusSay();
+}
+const focusAt = (e) => { const b = focusDays.getBoundingClientRect(); focusOn(Math.max(0, Math.min(FOCUS.length - 1, Math.floor(((e.clientX - b.left) / b.width) * FOCUS.length))), side(e.clientX)); };
+for (const n of ["pointermove", "pointerdown"]) focusDays.addEventListener(n, focusAt);
+focusDays.addEventListener("pointerleave", () => focusOn(-1));
+focusRange.addEventListener("input", () => focusOn(focusRange.value - 1, middle(focusDays.children[focusRange.value - 1])));
+focusRange.addEventListener("blur", () => focusOn(-1));
+/** Le bilan tel que l'app l'écrit, mot après mot ; éteint, rien ne part. */
+function recapSay(quiet) {
+  const box = $("#focus-bilan"), text = recap ? t().recap(span(190), usd(142), usd(45), usd(180)) : t().recapOff;
+  box.classList.toggle("ecrit", recap);
+  box.replaceChildren(...text.split(" ").flatMap((w, i) => { const s = document.createElement("span"); s.textContent = w; s.style.setProperty("--i", quiet || !recap ? 0 : i); return [s, " "]; }));
+}
+$("#focus-note").addEventListener("click", (e) => { recap = !recap; e.currentTarget.setAttribute("aria-checked", recap); play("veil", !recap); recapSay(); });
+drawFocus(0, true);
+once($("#promethee"), () => { $("#promethee").classList.add("in"); focusSay(); play("chart", FOCUS.map(([m]) => m / 190)); }, 0.25);
 
 /* ---------------------------------------------------------------- 7. Installer */
 $("#copier").addEventListener("click", async (e) => {
@@ -854,13 +898,13 @@ function speak(next, first) {
   $(".lang").style.setProperty("--on", next === "fr" ? 0 : 1);
   $$("[data-lang-set]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.langSet === next));
   if (!first) { document.body.classList.remove("lang-fade"); void document.body.offsetWidth; document.body.classList.add("lang-fade"); }
-  [drawApi, drawAbo, drawX, drawMul, drawDay].forEach((r) => r.redraw()); drawQ.forEach(([r]) => r.redraw());
+  [drawApi, drawAbo, drawX, drawMul, drawDay, drawFocus].forEach((r) => r.redraw()); drawQ.forEach(([r]) => r.redraw());
   $$("#prix button, #lancement .seg button").forEach((b) => { b.textContent = usd(+b.dataset.p); });
   $$("[data-usd]").forEach((b) => { b.textContent = usd(+b.dataset.usd); });
   $("#a5v").textContent = usd(1180);
   $$(".nom").forEach((el, i) => { el.textContent = project(el, i); });
   $("#w-live").textContent = last ? `+${usd(last, 2)} ${t().now}` : t().ok;
-  multiple(mult, true); paintDay(true); log(); axis(); plans(); unpoint(); dotsRest(); roll(); hug(); clock(); readTheme(); say(step); hear(); filmState(); filmFrame(); noteLabels(); tally();
+  multiple(mult, true); paintDay(true); log(); axis(); plans(); unpoint(); dotsRest(); roll(); hug(); clock(); readTheme(); say(step); hear(); filmState(); filmFrame(); noteLabels(); tally(); focusSay(!$("#promethee").classList.contains("in")); recapSay(true);
 }
 /* Une page par langue, pour les liens et les moteurs de recherche. Ici, le changement se fait sur place et l'adresse suit. */
 const TITLE = { fr: "Maxxed · Ton abonnement IA, tu en tires combien\u00a0?", en: "Maxxed · How much do you get out of your AI plan?" };

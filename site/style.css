@@ -254,6 +254,25 @@ html.swap::view-transition-new(root){animation:reveal 600ms cubic-bezier(.25,.1,
 .index em{font:400 14px var(--data);color:var(--muted);text-align:right;transition:color 200ms ease}
 .index li.hot>span{background-size:100% 100%;color:#171714}.index li.hot em{color:var(--ink)}
 
+/* Promethee */
+.focus{padding:32px 36px 34px;display:flex;flex-direction:column;gap:26px;min-height:0}
+.focus-haut{display:flex;align-items:center;gap:12px}.focus-nom{font-size:22px;font-weight:600;letter-spacing:-.03em}
+.flamme{display:grid;place-items:center;width:48px;height:48px;flex:none;border-radius:13px;background:#171714;color:#f2f0e9;box-shadow:inset 0 0 0 1px rgb(255 255 255/.09)}.flamme svg{width:29px;height:29px;fill:currentColor}
+.focus-neuf{padding:2px 9px;border-radius:6px;background:var(--signal);color:#171714;font-size:14px;font-weight:500}
+.focus-prix{display:flex;align-items:flex-end;gap:10px 18px;flex-wrap:wrap}.focus-prix .gros{min-width:1.8em}.focus-prix b{font-weight:600}.focus-prix div p{color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+.focus-jours{display:flex;gap:.9cqw;cursor:crosshair;touch-action:pan-y;user-select:none}
+.focus-jours div{flex:1;display:flex;flex-direction:column-reverse;gap:4px;transition:opacity 160ms ease}
+.focus-jours i{display:block;height:13px;border-radius:3px;background:var(--cell);transition:background-color 220ms ease calc(var(--d)*1ms)}
+.focus.in .focus-jours i[data-f]{background:var(--ink)}.focus.in .focus-jours .ici i[data-f]{background:var(--signal);box-shadow:inset 0 0 0 1px rgb(23 23 20/.2)}
+.focus-jours.vise i{transition-delay:0ms}.focus-jours.vise div:not(.ici){opacity:.45}
+.focus:has(.sr-range:focus-visible) .focus-jours{outline:2px solid var(--ink);outline-offset:8px;border-radius:2px}
+.focus-bas{display:grid;grid-template-columns:1fr 1fr;gap:26px 36px;padding-top:26px;border-top:1px solid var(--line)}.focus-bas h3{font-size:17px;font-weight:600;letter-spacing:-.02em;margin:0 0 8px}
+.focus-liste li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;padding:9px 0}.focus-liste li+li{border-top:1px solid var(--line)}.focus-liste b{font-weight:500;font-variant-numeric:tabular-nums}.focus-liste small{color:var(--muted);font-size:14px}
+.focus-bilan{margin-top:8px;color:var(--muted);line-height:1.5;text-wrap:pretty;min-height:6em}.focus-bilan.ecrit{color:var(--ink)}
+.focus-bilan span{display:inline-block;animation:mot 260ms calc(var(--i)*45ms) var(--ease) both}@keyframes mot{from{opacity:0;filter:blur(4px);transform:translateY(4px)}}
+.focus .faits{padding-top:26px;border-top:1px solid var(--line)}.focus .faits a{color:var(--ink);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+@media(max-width:600px){.focus{padding:22px 18px}.focus-bas{grid-template-columns:1fr}.focus-bilan{min-height:4.5em}.focus-jours{gap:3px}.focus-jours i{border-radius:2px}}
+
 /* Premier lancement */
 .lancement{padding:12px 46px;min-height:0}.lancement ol,.lancement h3{margin:0;padding:0;list-style:none}.lancement .badge{font-size:clamp(38px,8cqw,52px);font-weight:600;letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums}
 .lancement li{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,1.35fr);gap:12px;align-items:start;padding:28px 0}.lancement li+li{border-top:1px solid var(--line)}
@@ -316,6 +335,7 @@ html.swap::view-transition-new(root){animation:reveal 600ms cubic-bezier(.25,.1,
 @media(min-width:901px) and (max-height:760px){.icon-tile{width:104px;height:104px;border-radius:20px}.jeton-svg{width:74px;height:74px}.sommaire{margin-top:18px}.sommaire a{min-height:31px}.sommaire span{font-size:19px}.dots{margin-top:18px}}
 @media(min-width:901px) and (max-height:620px){.dots{display:none}}
 /* La vidéo : l'image, puis une seconde par cellule */
+@media(min-width:901px) and (max-height:700px){.sommaire a{min-height:28px}.sommaire span{font-size:18px}}
 /* La vidéo, sa barre (61 px) et son titre tiennent dans une seule hauteur de fenêtre. */
 #film>*{width:min(100%,max(480px,calc((100vh - 172px)*16/9)));width:min(100%,max(480px,calc((100svh - 172px)*16/9)));margin-inline:auto}
 .film{min-height:0;overflow:clip}.film video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#f3f2ed;cursor:pointer}
