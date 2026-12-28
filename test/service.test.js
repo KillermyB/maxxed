@@ -92,6 +92,19 @@ test('premier lancement : aucun agent, aucun journal, dossier de données absent
   assert.deepEqual(await s.get('total'), { openai: 0, anthropic: 0, google: 0, autre: 0, at: status.lastScan });
 });
 
+test('les agents ne sont pas recherchés à chaque demande, sauf quand la personne relance la lecture', async () => {
+  const s = await start('agents'), found = async () => (await s.get('agents'))[0].sessions;
+  await s.idle();
+  await s.until('coverage', (c) => c.items.length);
+  assert.equal(await found(), 0);
+  const day = join(s.home, '.claude/projects/p');
+  await mkdir(day, { recursive: true });
+  await writeFile(join(day, 'a.jsonl'), '');
+  assert.equal(await found(), 0);
+  await s.call('POST', 'rescan');
+  assert.equal(await found(), 1);
+});
+
 test('alertes de quota : dites à l’app, confirmées une fois, coupées par le réglage, gardées après une relance', async () => {
   const s = await start('alertes'), row = (used) => ({ timestamp: new Date().toISOString(), type: 'event_msg', payload: { type: 'token_count', rate_limits: { limit_id: 'codex', primary: { used_percent: used, window_minutes: 10080, resets_at: Math.floor(Date.now() / 1000) + 2 * 86400 } } } });
   await s.idle();
