@@ -37,7 +37,7 @@ const WAVE = 0.34; // le temps que la vague traverse l'image
 const crest = (i, goal, rows) => Math.min(rows, Math.max(goal * 1.12, rows * (0.3 + 0.5 * chance(i))));
 
 export default {
-  id: 'egaliseur', name: 'Égaliseur', pitch: 'Jour par jour, comme de la musique', length: 7.5, ready: 4.2,
+  id: 'egaliseur', theme: 'rythme', name: 'Égaliseur', pitch: 'Jour par jour, comme de la musique', length: 7.5, ready: 4.2,
   draw(s, F, t) {
     const { w, h, C, wide, format } = s, big = { large: 164, carre: 196, haut: 230 }[format];
     const y0 = { large: 312, carre: 480, haut: 760 }[format], y1 = { large: 604, carre: 890, haut: 1630 }[format], rows = { large: 22, carre: 26, haut: 40 }[format];

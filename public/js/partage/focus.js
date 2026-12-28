@@ -25,7 +25,7 @@ export function slices(F, max) {
 }
 
 export default {
-  id: 'focus', name: 'Focus', pitch: 'Mes heures de focus et mes tokens, ensemble', length: 7, ready: 3.4,
+  id: 'focus', theme: 'rythme', name: 'Focus', pitch: 'Mes heures de focus et mes tokens, ensemble', length: 7, ready: 3.4,
   fits: (F) => !!F.focus,
   draw(s, F, t) {
     const { w, h, C, wide, format, g } = s, { focus } = F, L = {
@@ -36,13 +36,13 @@ export default {
     s.head(F.period, t);
 
     // Les deux nombres : le temps, puis tous les tokens de la période, le même total que dans l'app. Ce qui est parti pendant le focus est dit à part.
-    const time = spell(focus.seconds), o = { size: L.size, weight: 600, tight: -0.055 }, room = w - 2 * s.mx, during = F.amounts ? f.cost(focus.cost) : f.tokens(focus.tokens);
+    const time = spell(focus.seconds), o = { size: L.size, weight: 600, tight: -0.055 }, room = w - 2 * s.mx, about = focus.guessed ? 'environ ' : '', during = (focus.guessed ? '≈\u00a0' : '') + (F.amounts ? f.cost(focus.cost) : f.tokens(focus.tokens));
     const rate = focus.perHour > 0 && (F.amounts ? `${f.axisCost(focus.perHour)} l’heure` : `${f.tokens(focus.tokens / (focus.seconds / 3600))} tokens l’heure`);
     const stacked = !wide, half = stacked ? room : room / 2 - 20, size = Math.min(s.fit(time, half, o), s.fit(F.hero, half, o)), second = stacked ? L.base + size * (format === 'haut' ? 1.42 : 1.36) : L.base, x2 = stacked ? s.mx : w - s.mx, side = stacked ? 'left' : 'right';
     // Une virgule descend sous la ligne : les deux légendes côte à côte s'alignent sur la plus basse.
     const dip = stacked ? null : Math.max(s.dip(time, size), s.dip(F.hero, size));
     s.count(time, s.mx - size * 0.05, L.base, t - 0.03, { ...o, size });
-    s.text(rate ? `de focus, à ${rate}` : 'de focus', s.mx, L.base + (dip ?? s.dip(time, size)) + L.cap * 1.6, { size: L.cap, color: C.sourd, part: seg(t, 0.35, 0.8) });
+    s.text(rate ? `de focus, à ${about}${rate}` : 'de focus', s.mx, L.base + (dip ?? s.dip(time, size)) + L.cap * 1.6, { size: L.cap, color: C.sourd, part: seg(t, 0.35, 0.8) });
     s.count(F.hero, x2 - (stacked ? size * 0.05 : 0), second, t - 0.4, { ...o, size, align: side });
     s.text(`${F.amounts ? 'de tokens' : 'tokens'} en tout${F.filtered ? ', sélection filtrée' : F.cloud ? ', cloud compris' : ''}`, x2, second + (dip ?? s.dip(F.hero, size)) + L.cap * 1.6, { size: L.cap, color: C.sourd, align: side, part: seg(t, 0.75, 1.25) });
 

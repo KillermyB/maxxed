@@ -62,31 +62,45 @@ export function localTwin(thread, locals) {
     || (thread.output > 1000 && ['output', 'cacheRead', 'cacheWrite'].every((k) => near(l[k], thread[k], 0.006)))) ?? null;
 }
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-/** Dates par fil, connues à part des rapports : { projet: [{ name, from, to }] }. */
+// Un jour, ou une heure avec son fuseau : « 2026-12-20 », « 2026-12-20T14:03:00Z ».
+const MOMENT = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2}))?$/, timed = (d) => d.includes('T');
+/** Dates par fil, connues à part des rapports : { projet: [{ name, from, to }] }, au jour ou à l'heure près. */
 export function checkDates(dates) {
   if (!dates || typeof dates !== 'object' || Array.isArray(dates)) throw bad('Dates des fils manquantes.');
   return Object.fromEntries(Object.entries(dates).map(([project, list]) => {
     if (!Array.isArray(list)) throw bad(`Dates illisibles pour « ${project} ».`);
     return [project, list.map(({ name, from, to = from }) => {
-      if (typeof name !== 'string' || !DAY.test(from) || !DAY.test(to) || Number.isNaN(Date.parse(from)) || Number.isNaN(Date.parse(to)) || from > to) throw bad(`Dates illisibles pour « ${name} ».`);
+      if (typeof name !== 'string' || !MOMENT.test(from) || !MOMENT.test(to) || timed(from) !== timed(to) || !(Date.parse(from) <= Date.parse(to))) throw bad(`Dates illisibles pour « ${name} ».`);
       return { name: name.trim(), from, to };
     })];
   }));
 }
 const SPREAD = ['cost', 'input', 'cacheRead', 'cacheWrite', 'output', 'pInput', 'pRead', 'pWrite', 'pOutput', 'cacheSavings', 'estimatedCost', 'unpricedTokens'];
-/** Un fil daté est réparti à parts égales entre son premier et son dernier jour. */
+// Un titre recopié change volontiers d'espaces : insécables, doubles, en bout de ligne.
+const same = (title) => title.normalize('NFC').replace(/\s+/g, ' ').trim();
+const part = (row, day, start, end, share) => ({ ...row, day, start, end, ...Object.fromEntries(SPREAD.map((k) => [k, row[k] * share])) });
+/** Un fil daté est réparti à parts égales entre son premier et son dernier jour ; à la minute, entre ses deux heures, sans dépasser le rapport. `exact` : ses heures sont connues. */
 function spread(row, span) {
+  if (timed(span.from)) {
+    const from = Date.parse(span.from), to = Math.max(from, Math.min(row.end, Date.parse(span.to))), out = [];
+    for (let a = from; out.length < 3660;) {
+      const d = new Date(a), b = Math.min(to, +new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1));
+      if (b > a || to === from) out.push({ ...part(row, localDay(d), a, b, to > from ? (b - a) / (to - from) : 1), exact: true });
+      if (b >= to) break;
+      a = b;
+    }
+    return out;
+  }
   const days = [];
   for (let d = new Date(`${span.from}T12:00:00`); localDay(d) <= span.to && days.length < 3660; d.setDate(d.getDate() + 1)) days.push([localDay(d), +d]);
-  return days.map(([day, ts]) => ({ ...row, day, start: ts, end: ts, ...Object.fromEntries(SPREAD.map((k) => [k, row[k] / days.length])) }));
+  return days.map(([day, ts]) => part(row, day, ts, ts, 1 / days.length));
 }
 
 /** Lignes au format du résumé de queries.js, sans jour quand la date du fil est inconnue : le rapport n'en donne pas. */
 export function cloudRows(reports, localsAt, pricing, ttl = '1h', dates = {}) {
   return reports.flatMap((r) => { const locals = localsAt(r.ts), known = [...(Object.hasOwn(dates, r.project) ? dates[r.project] : [])]; return r.threads.flatMap((t, i) => {
     // Deux fils peuvent porter le même titre : chaque date ne sert qu'une fois.
-    const at = t.name ? known.findIndex((d) => d.name === t.name.trim()) : -1, span = at < 0 ? null : known.splice(at, 1)[0];
+    const at = t.name ? known.findIndex((d) => same(d.name) === same(t.name) && !(timed(d.from) && Date.parse(d.from) > r.ts)) : -1, span = at < 0 ? null : known.splice(at, 1)[0];
     const twin = localTwin(t, locals);
     const family = t.model.toLowerCase().split(/[\s-]/)[0];
     const c = costOf(pricing, { aggregate: true, model: FAMILY[family] ?? t.model, ts: r.ts, input: t.input, cacheRead: t.cacheRead, output: t.output,

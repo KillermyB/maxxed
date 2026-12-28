@@ -45,9 +45,9 @@ export function mentions(node, day, date = null) {
   return Object.values(node).some((v) => mentions(v, day, date));
 }
 
-/** `scan()` : { scanning, lastScan } de la lecture des journaux. `now` : horloge, avancée par les tests. */
-export function openPromethee({ store, settings, scan, now = Date.now }) {
-  const { db } = store, focus = openFocus(store, () => scan().scanning);
+/** `pricing()` : les tarifs du moment. `scan()` : { scanning, lastScan } de la lecture des journaux. `now` : horloge, avancée par les tests. */
+export function openPromethee({ store, settings, pricing, scan, now = Date.now }) {
+  const { db } = store, focus = openFocus(store, pricing, () => scan().scanning);
   db.exec('PRAGMA secure_delete=ON'); // un titre corrigé ou effacé ne reste pas lisible dans les pages libres de la base
   db.exec('CREATE TABLE IF NOT EXISTS focus_notes (day TEXT PRIMARY KEY, state TEXT, at INTEGER) WITHOUT ROWID');
   const st = {
@@ -129,7 +129,8 @@ export function openPromethee({ store, settings, scan, now = Date.now }) {
   }
   const sync = () => (syncing ??= run().finally(() => { syncing = null; }));
 
-  const day = (date) => focus.read(new URLSearchParams({ from: date, to: date }), new Date(now())).totals;
+  // Ce qui part dans une note est mesuré : rien du cloud, dont le montant et l'heure sont estimés.
+  const day = (date) => focus.read(new URLSearchParams({ from: date, to: date, cloud: 0 }), new Date(now())).totals;
 
   /** Le bilan de la veille : une seule tentative par jour. Une réponse perdue ne se renvoie pas, mieux vaut un bilan en moins qu'en double. */
   async function daily(still) {

@@ -66,7 +66,7 @@ Le langage visuel vient de killermy.ch : tuiles à légende basse, mots surlign�
 
 `openShare({ main, base, hours?, focus?, design?, jour? })` est le seul point d'entrée : `design` choisit le dessin montré d'abord, `jour` annonce une seule journée, quelle que soit la période affichée. Un dessin avec `fits(F)` n'est proposé que si ces données le permettent : `focus` demande un compte Promethee relié et du temps de focus, `duel` deux outils, `modeles` deux modèles, `cadran` trois heures d'usage, `romans` au moins dix romans de tokens. `partage/phrases.js` écrit la phrase qui accompagne le fichier : courte, une seule idée, et une autre à chaque ouverture. `partage/faits.js` prépare tout ce qu'un dessin a le droit de montrer : les projets y sont toujours anonymes, les montants deviennent des parts s'ils sont masqués. **Un dessin ne lit jamais la réponse du service directement.**
 
-Un dessin (`multiple`, `romans`, `duel`, `cadran`, `modeles`, `ticket`, `egaliseur`, `jours`, `resume`, `focus`) est `{ id, name, pitch, length, ready, draw(s, F, t) }`, où `draw` ne dépend que de l'instant `t` : aperçu, vidéo, GIF et image viennent du même code. Pour en ajouter un, l'écrire puis l'inscrire dans `partage/dessins.js`. Le chiffre principal est lisible à 1 s, l'instant que beaucoup de réseaux prennent comme vignette.
+Un dessin (`multiple`, `romans`, `duel`, `cadran`, `modeles`, `ticket`, `egaliseur`, `jours`, `resume`, `focus`) est `{ id, theme, name, pitch, length, ready, draw(s, F, t) }`, où `draw` ne dépend que de l'instant `t` : aperçu, vidéo, GIF et image viennent du même code. Pour en ajouter un, l'écrire puis l'inscrire dans `partage/dessins.js`. La fenêtre les range en trois thèmes (`THEMES` : Total, Outils, Rythme) et n'en montre qu'un à la fois, quatre vignettes au plus, sans défilement ; changer de thème reprend le dernier dessin choisi dedans. Le chiffre principal est lisible à 1 s, l'instant que beaucoup de réseaux prennent comme vignette.
 
 | Fichier | Taille | Fabrication |
 | --- | --- | --- |
@@ -108,7 +108,7 @@ Changer de pas (jour, semaine, mois) empile les colonnes de départ dans celle q
 
 - **Analyse.** Un constat principal, puis six autres, chacun avec sa rangée de cases. « Ce qui bouge » est une seule liste autour d'un axe : les hausses à droite, les baisses à gauche. Un mois se choisit d'un clic, et un second clic revient à 30 jours.
 - **Couverture.** La première tuile dit quelle part du montant est lue et quelle part est estimée ; elle n'affiche jamais 100 % s'il reste une estimation. Les sources se rangent en quatre groupes : mesuré, estimé, à ajouter (il y a un bouton pour le compter), non couvert.
-- **Colonne de gauche.** Les cases du calendrier grandissent avec la hauteur libre, de 13 à 30 px. Quand la colonne déborde, son bas s'efface pour dire qu'elle continue.
+- **Colonne de gauche.** Les cases du calendrier grandissent avec la hauteur libre, de 13 à 30 px. Quand la colonne déborde, son bas s'efface pour dire qu'elle continue. Le pied tient en une ligne (version, sources, Promethee) : `brief()` dans `dom.js` met le détail dans la bulle, au survol comme au clavier. Seule une nouvelle version y ajoute une ligne entière.
 
 ## Clavier et lecteur d'écran
 

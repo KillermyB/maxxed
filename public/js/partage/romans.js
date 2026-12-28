@@ -19,7 +19,7 @@ export function shelve(n, shelves, room) {
 }
 
 export default {
-  id: 'romans', name: 'Romans', pitch: 'Tout ce que mes agents ont lu, en livres', length: 7.5, ready: 3.8,
+  id: 'romans', theme: 'total', name: 'Romans', pitch: 'Tout ce que mes agents ont lu, en livres', length: 7.5, ready: 3.8,
   fits: (F) => F.rawTokens >= 10 * ROMAN,
   draw(s, F, t) {
     const { w, h, C, wide, format, g } = s, R = { large: { x: 640, y: 116, w: 584, h: 488, shelves: 3 }, carre: { x: 72, y: 560, w: 936, h: 356, shelves: 2 }, haut: { x: 72, y: 860, w: 936, h: 830, shelves: 3 } }[format];

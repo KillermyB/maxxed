@@ -14,7 +14,7 @@ export function duel(F, max) {
 }
 
 export default {
-  id: 'duel', name: 'Duel', pitch: 'Mes deux outils, face à face', length: 7.5, ready: 3.8,
+  id: 'duel', theme: 'outils', name: 'Duel', pitch: 'Mes deux outils, face à face', length: 7.5, ready: 3.8,
   fits: (F) => F.who.length > 1,
   draw(s, F, t) {
     const { w, h, C, wide, format, g } = s, L = {

@@ -1,4 +1,4 @@
-import { h, fill, link, $, hideTip, watched } from './dom.js';
+import { h, fill, link, $, brief, hideTip, watched } from './dom.js';
 import * as f from './format.js';
 import * as api from './api.js';
 import { state, set, onChange, readUrl, range, filters, hasFilter, periodName, VIEWS, PERIODS } from './state.js';
@@ -218,7 +218,11 @@ async function lookNow() {
 window.verifieMaj = () => { if (booted && !welcoming) { goto('reglages', 'maj'); ask('verifier'); } }; // menu Maxxed de l'app Mac
 function renderFoot() {
   const u = ctx.updates, line = (label, value, onclick, cls = '') => h('button', { type: 'button', class: 'lien-pied' + cls, onclick }, h('span', null, label), h('span', null, value));
-  fill($('pied'), u?.newer ? line(`Maxxed ${u.latest} est sorti`, inApp ? 'Installer' : 'Mettre à jour', toInstall, ' neuf') : u?.repo && line(`Maxxed ${u.version}`, looking ?? 'vérifier', lookNow), ctx.coverage && line('Sources', coverageCounts(covered(ctx)), () => goto('couverture')), footLine(ctx));
+  if ($('pied').contains(document.activeElement) || $('pied').matches(':hover')) hideTip();
+  const cov = ctx.coverage && covered(ctx), read = cov && cov.filter((c) => c.status !== 'uncovered').length;
+  fill($('pied'), u?.newer && line(`Maxxed ${u.latest} est sorti`, inApp ? 'Installer' : 'Mettre à jour', toInstall, ' neuf'), h('div', { class: 'brefs' },
+    !u?.newer && u?.repo && brief(looking ?? u.version, `Maxxed ${u.version}`, looking ?? 'Vérifier les mises à jour', lookNow),
+    cov && brief(f.plural(read, 'source'), 'Sources', coverageCounts(cov), () => goto('couverture')), footLine(ctx)));
   // Une nouvelle version, ou celle qui vient d'arriver, se dit une fois en haut de la page.
   const news = (text, ...actions) => h('div', { class: 'bandeau' }, h('p', null, text), actions), quiet = (label, onclick) => h('button', { type: 'button', class: 'pilule nue', onclick: () => { onclick(); renderFoot(); } }, label);
   const dismiss = () => { ctx.missed = ''; mac('vu').catch(() => {}); };

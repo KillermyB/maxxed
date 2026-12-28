@@ -161,6 +161,9 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
 .pied { border-top: 1px solid var(--filet); }
 .lien-pied + .lien-pied { padding-top: 6px; } .lien-pied.neuf { color: var(--encre); font-weight: 500; } .lien-pied.neuf span:last-child { text-decoration: underline; text-underline-offset: 3px; }
 .lien-pied { display: flex; justify-content: space-between; gap: 16px; width: 100%; padding: 14px 0 4px; color: var(--sourdine); font: 400 12px var(--donnees); }
+.brefs { display: flex; justify-content: space-between; gap: 4px 16px; margin: 6px -8px 0; } .brefs > :only-child { margin-left: auto; }
+.bref { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 8px; border-radius: 4px; color: var(--sourdine); font: 400 12px var(--donnees); text-align: left; } .bref .flamme { width: 14px; height: 14px; flex: none; }
+.coche { flex: none; } .coche circle { fill: var(--vert); } .coche path { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Colonne de droite */
 .barre { position: sticky; z-index: 10; top: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: 0 calc(var(--marge) * -1); padding: calc(var(--marge) + var(--haut) - 4px) var(--marge) 14px; background: var(--fond); }
@@ -488,7 +491,7 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
   .pilule:hover, .rond:hover:not(:disabled) { background: var(--puce-forte); }
   :is(button.index-ligne, .session, .cle, .mois-ligne, .ecart):not([aria-pressed="true"]):hover .surligne { background: var(--survol); }
   .choix-bouton:hover, .prix-connu:not([aria-pressed="true"]):hover, .choix input:not(:checked) + span:hover { background: var(--puce-forte); }
-  .onglets > button:hover, .segment > button:not([aria-pressed="true"]):hover, .lien-pied:hover { color: var(--encre); }
+  .onglets > button:hover, .segment > button:not([aria-pressed="true"]):hover, .lien-pied:hover, .bref:hover { color: var(--encre); }
   .onglets > button[aria-selected="true"]:hover { color: var(--fond); }
 }
 

@@ -2,7 +2,7 @@
 import { h, fill, $, onWidth, watched } from '../dom.js';
 import { currentProfile, prepareAvatar } from '../avatar.js';
 import { calm } from '../gestes.js';
-import { designs, loopLength, loopTime, scene, START } from './dessins.js';
+import { designs, loopLength, loopTime, scene, START, THEMES } from './dessins.js';
 import { FABRIQUES, SIZES, videoWay } from './fabrique.js';
 import { facts as gather, fileName } from './faits.js';
 import { copyText, phrases } from './phrases.js';
@@ -80,12 +80,23 @@ export async function openShare(data) {
     // Chaque ouverture commence par une autre phrase du même dessin.
     if (!said.own) { said.at = turn % (said.list.mine || 1); words.value = said.list[said.at] ?? ''; }
   };
-  const thumbs = DESSINS.map((x) => h('canvas', { width: 320, height: 180, 'aria-hidden': 'true' }));
-  /** La rangée défile : le dessin choisi y reste entier, avec un bout du suivant. */
-  const show = (i, behavior = calm() ? 'auto' : 'smooth') => thumbs[i].parentElement.scrollIntoView({ behavior, block: 'nearest', inline: 'center' });
+  // Un thème à la fois, quatre vignettes au plus. Changer de thème montre tout de suite un de ses dessins, le dernier choisi s'il y en a un.
+  const themes = THEMES.filter(([k]) => DESSINS.some((x) => x.theme === k)), kept = {};
+  const cards = DESSINS.map((x) => {
+    const thumb = h('canvas', { width: 400, height: 225, 'aria-hidden': 'true' });
+    return { x, thumb, label: h('label', null, h('input', { type: 'radio', name: 'partage-dessin', value: x.id, checked: x.id === choice.design, autofocus: x.id === choice.design, onchange: () => pick({ design: x.id }) }), thumb, h('span', null, x.name)) };
+  });
+  const shelf = () => {
+    const { theme } = design();
+    for (const { x, thumb, label } of cards) {
+      label.hidden = x.theme !== theme; label.firstChild.checked = x.id === choice.design;
+      if (!label.hidden) scene(x, data, { ...options(), format: 'large' }).paint(thumb.getContext('2d'), x.length, thumb.width / 1280);
+    }
+  };
+  const turnTo = (theme) => pick({ design: kept[theme] ?? DESSINS.find((x) => x.theme === theme).id }, { all: true });
   const refresh = ({ all = false } = {}) => {
     film = scene(design(), data, options()); msg.textContent = '';
-    if (all) DESSINS.forEach((x, i) => scene(x, data, { ...options(), format: 'large' }).paint(thumbs[i].getContext('2d'), x.length, 0.25));
+    kept[design().theme] = choice.design; if (all) shelf();
     describe(); fit(); run(); speak(choice.design + choice.amounts);
   };
   const pick = (patch, o) => { Object.assign(choice, patch); for (const k in memory) memory[k] = choice[k]; if (patch.design || patch.kind) at = playing ? 0 : null; refresh(o); };
@@ -116,13 +127,14 @@ export async function openShare(data) {
     catch { msg.textContent = 'La copie est refusée ici, enregistre plutôt l’image.'; }
   }
 
-  const radios = (legend, name, list, value, apply, off) => h('fieldset', null, h('legend', null, legend), h('div', { class: 'segment' }, list.map(([k, label]) => h('label', null, h('input', { type: 'radio', name, value: k, checked: k === value, disabled: k === off, onchange: () => apply(k) }), h('span', null, label)))));
+  const radios = (legend, name, list, value, apply, off, cls = null) => h('fieldset', null, h('legend', { class: cls }, legend), h('div', { class: 'segment' }, list.map(([k, label]) => h('label', null, h('input', { type: 'radio', name, value: k, checked: k === value, disabled: k === off, onchange: () => apply(k) }), h('span', null, label)))));
   const check = (label, on, apply) => h('label', { class: 'choix' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => pick(apply(e.target.checked), { all: true }) }), h('span', null, label));
   const actions = h('div', { class: 'actions' }, save, copy, bar, stop);
   fill(d, h('div', { class: 'fiche-corps partage' }, close, h('h2', { id: 'fiche-titre' }, 'Partager'), h('p', { class: 'note' }, 'Tes projets y sont toujours anonymes. Tout se fabrique sur ce Mac.'),
     h('div', { class: 'partage-corps' },
       h('div', { class: 'partage-vue' }, stage, h('div', { class: 'partage-legende' }, facts, play),
-        h('fieldset', { class: 'partage-dessins', }, h('legend', { class: 'cache-visuel' }, 'Dessin'), DESSINS.map((x, i) => h('label', null, h('input', { type: 'radio', name: 'partage-dessin', value: x.id, checked: x.id === choice.design, autofocus: x.id === choice.design, onchange: () => { pick({ design: x.id }); show(i); } }), thumbs[i], h('span', null, x.name)))), pitch),
+        h('div', { class: 'partage-themes' }, themes.length > 1 && radios('Thème', 'partage-theme', themes, design().theme, turnTo, null, 'cache-visuel'), pitch),
+        h('fieldset', { class: 'partage-dessins' }, h('legend', { class: 'cache-visuel' }, 'Dessin'), cards.map((c) => c.label))),
       h('div', { class: 'partage-reglages' },
         radios('Fichier', 'partage-fichier', KINDS, choice.kind, (kind) => pick({ kind }), way ? null : 'video'),
         radios('Format', 'partage-format', FORMATS, choice.format, (format) => pick({ format })),
@@ -137,5 +149,5 @@ export async function openShare(data) {
     Promise.allSettled(d.getAnimations().map((a) => a.finished)).then(() => { if (!d.open || !d.querySelector('.partage')) d.classList.remove('large-fiche', 'fiche-partage'); });
   }, { once: true });
   d.showModal();
-  refresh({ all: true }); onWidth(stage, fit); show(DESSINS.findIndex((x) => x.id === choice.design), 'auto');
+  refresh({ all: true }); onWidth(stage, fit);
 }

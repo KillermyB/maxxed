@@ -24,9 +24,9 @@ function span(F, days) {
 /** Chaque phrase dit pour quel dessin elle est faite. Courte, une seule idée, sans accord qui suppose un genre. Une phrase sans matière rend null : elle n'est pas proposée. */
 const PHRASES = [
   ['focus', ({ F, focus, about }) => focus?.cost > 0 && F.amounts && `${hours(focus.seconds)} de focus, ${about}${f.cost(F.total)} de tokens. Ma concentration a un prix.`],
-  ['focus', ({ F, focus }) => focus?.cost > 0 && F.amounts && `Je me concentre, mes agents dépensent : ${f.cost(focus.cost)} en ${hours(focus.seconds)}.`],
-  ['focus', ({ F, focus }) => focus?.cost > 0 && F.amounts && focus.perHour >= 1 && `À ${f.axisCost(focus.perHour)} l’heure de focus, j’évite de regarder mon téléphone.`],
-  ['focus', ({ F, focus }) => focus?.cost > 0 && F.amounts && `${upper(hours(focus.seconds))} sans regarder mon téléphone. Mes agents en ont profité pour brûler ${f.cost(focus.cost)}.`],
+  ['focus', ({ F, focus, near }) => focus?.cost > 0 && F.amounts && `Je me concentre, mes agents dépensent : ${near}${f.cost(focus.cost)} en ${hours(focus.seconds)}.`],
+  ['focus', ({ F, focus, near }) => focus?.cost > 0 && F.amounts && focus.perHour >= 1 && `À ${near}${f.axisCost(focus.perHour)} l’heure de focus, j’évite de regarder mon téléphone.`],
+  ['focus', ({ F, focus, near }) => focus?.cost > 0 && F.amounts && `${upper(hours(focus.seconds))} sans regarder mon téléphone. Mes agents en ont profité pour brûler ${near}${f.cost(focus.cost)}.`],
   ['focus', ({ F, focus }) => focus?.tokens > 0 && `${upper(hours(focus.seconds))} de focus, ${tokens(F.rawTokens)}. On ne sait plus qui aide qui.`],
   ['focus', ({ focus }) => focus?.tokens > 0 && `Moi : ${hours(focus.seconds)} de focus. Mes agents : ${tokens(focus.tokens)}. Travail d’équipe.`],
 
@@ -74,7 +74,7 @@ const whole = (n) => f.int(Math.floor(n));
 
 /** Toutes les phrases possibles, celles du dessin choisi d'abord, puis le focus quand Promethee est relié. mine : combien sont faites pour ce dessin. */
 export function phrases(F, { design, focus = null, days }) {
-  const t = focus?.totals, seen = { F, days, when: span(F, days), about: F.guessed ? 'environ ' : '', focus: !F.filtered && t?.seconds >= 300 ? t : null };
+  const t = focus?.totals, seen = { F, days, when: span(F, days), about: F.guessed ? 'environ ' : '', focus: !F.filtered && t?.seconds >= 300 ? t : null, near: t?.estimated > 0.5 ? 'environ ' : '' };
   const rank = (k) => (k === design ? 0 : k === 'focus' ? 1 : 2);
   const list = PHRASES.map(([k, write]) => [rank(k), write(seen)]).filter(([, text]) => text).sort((a, b) => a[0] - b[0]);
   return Object.assign(list.map(([, text]) => `${text.replace('..', '.')}\n\n${SIGNE}`), { mine: list.filter(([r]) => !r).length }); // « le 2 déc. » finit déjà par un point

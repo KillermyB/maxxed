@@ -46,6 +46,11 @@ export function showTip(x, y, content) {
   bulle.style.transform = `translate(${Math.max(8, left)}px, ${Math.max(8, Math.min(innerHeight - height - 8, y - height - 8))}px)`;
 }
 export const hideTip = () => { if (bulle) bulle.hidden = true; };
+/** Un mot du pied de colonne : l'essentiel à l'écran, le détail dans la bulle, au survol comme au clavier. */
+export function brief(seen, title, detail, onclick) {
+  const tell = (e) => { const b = e.currentTarget.getBoundingClientRect(); showTip(b.left - 16, b.top, [h('strong', null, title), detail && h('span', { class: 'bulle-date' }, detail)].filter(Boolean)); };
+  return h('button', { type: 'button', class: 'bref', 'data-fk': 'pied-' + title, 'aria-label': [title, detail].filter(Boolean).join(', '), onclick, onpointerenter: (e) => { if (e.pointerType === 'mouse') tell(e); }, onpointerleave: hideTip, onfocus: (e) => { if (e.currentTarget.matches(':focus-visible')) tell(e); }, onblur: hideTip }, seen);
+}
 
 // Largeur réelle du conteneur : le graphique est redessiné quand elle change.
 const sizes = new ResizeObserver((entries) => { for (const e of entries) e.target.redraw?.(e.contentRect.width); });

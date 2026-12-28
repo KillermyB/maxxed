@@ -5,7 +5,7 @@
 .partage fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .partage legend:not(.cache-visuel) { margin-bottom: 8px; padding: 0; color: var(--sourdine); font-size: 12px; }
 
-.partage-scene { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100dvh - 392px); min-height: 180px; overflow: hidden; border-radius: 12px; background: var(--puce); box-shadow: 0 0 0 1px var(--filet); }
+.partage-scene { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100dvh - 436px); min-height: 180px; overflow: hidden; border-radius: 12px; background: var(--puce); box-shadow: 0 0 0 1px var(--filet); }
 .partage-scene canvas { display: block; }
 .partage-legende { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 32px; margin-top: 10px; }
 .fiche .partage-lire { position: relative; inset: auto; width: 32px; height: 32px; }
@@ -13,10 +13,11 @@
 .partage-lire[hidden] { display: none; }
 .partage-fichier { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--sourdine); font: 400 12px/18px var(--donnees); }
 
-/* Une seule rangée qui défile : le bout de la septième vignette dit qu'il y en a d'autres. La marge laisse la place du contour choisi. */
-.partage-dessins { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 6 * 10px) / 6.4); gap: 10px; overflow-x: auto; scroll-padding-inline: 5px; scrollbar-width: none; }
-.partage-dessins::-webkit-scrollbar { display: none; }
-.partage .partage-dessins { margin: 7px -5px 0; padding: 5px 5px 2px; }
+/* Un thème, puis ses dessins : quatre vignettes au plus, toutes visibles, à la même taille d'un thème à l'autre. */
+.partage-themes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 14px; }
+.partage .partage-themes .note { margin: 0; }
+.partage-dessins { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.partage .partage-dessins { margin-top: 14px; }
 .partage-dessins label { position: relative; cursor: pointer; }
 .partage-dessins input { position: absolute; opacity: 0; pointer-events: none; }
 .partage-dessins canvas { display: block; width: 100%; height: auto; border-radius: 7px; box-shadow: 0 0 0 1px var(--filet); transition: box-shadow 180ms ease, transform 140ms var(--sortie); }
@@ -61,6 +62,6 @@
 }
 @media (max-width: 560px) {
   .partage.fiche-corps { padding: 22px 18px 18px; }
-  .partage-dessins { grid-auto-columns: calc((100% - 3 * 10px) / 3.3); }
+  .partage-dessins { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .partage-fin { margin: 0 -18px -18px; padding-inline: 18px; }
 }
