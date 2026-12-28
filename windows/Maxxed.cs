@@ -288,7 +288,7 @@ namespace Maxxed
     {
         public readonly WebView2 Web = new WebView2 { Dock = DockStyle.Fill };
         double height = 462;
-        DateTime closed;
+        readonly Stopwatch closed = new Stopwatch(); // pas l'heure du PC : elle recule parfois, au réveil ou à la main
         public Widget()
         {
             (FormBorderStyle, ShowInTaskbar, TopMost, StartPosition, AutoScaleMode, Text) = (FormBorderStyle.None, false, true, FormStartPosition.Manual, AutoScaleMode.None, "Maxxed, widget");
@@ -302,7 +302,7 @@ namespace Maxxed
         public void Replace() { if (Visible) Place(); }
         protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x80; p.ClassStyle |= 0x20000; return p; } } // hors d'Alt+Tab, avec une ombre
         /// <summary>Le clic sur l'icône retire d'abord le focus au widget : sans ce délai il se rouvrirait aussitôt.</summary>
-        public bool JustClosed => (DateTime.UtcNow - closed).TotalMilliseconds < 300;
+        public bool JustClosed => closed.IsRunning && closed.ElapsedMilliseconds < 300;
         public void Tall(double css) { height = css; Replace(); }
         void Place()
         {
@@ -325,7 +325,7 @@ namespace Maxxed
         public void Dismiss()
         {
             if (!Visible) return;
-            closed = DateTime.UtcNow;
+            closed.Restart();
             Hide();
             Web.CoreWebView2?.ExecuteScriptAsync("window.regarde = false; document.activeElement?.blur()");
         }
