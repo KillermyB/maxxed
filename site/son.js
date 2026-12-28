@@ -134,6 +134,8 @@ export function kit(ctx) {
 
     /* Le mot est un xylophone : m a x x e d. Les notes trop proches se suivent au lieu de s'empiler. */
     letter(i, pan, v = 0.6) { const now = ctx.currentTime, wait = Math.max(0, queue - now); if (wait > 0.4) return; queue = now + wait + 0.055; cell([3, 5, 6, 8, 10, 12][i], { wait, pan, v }); },
+    /* Le mot du bas fond : une goutte touche la tablette, une bulle qui monte. */
+    drip(n, pan, v) { if (!free("drip", 0.05)) return; const at = ctx.currentTime + 0.004, to = out(pan), f = pitch(5 + (n % 6)), o = sine(f, at, 0.07 * (0.6 + v * 0.5), 0.13, to, 0.004); o.frequency.setValueAtTime(f * 0.72, at); o.frequency.exponentialRampToValueAtTime(f * 1.5, at + 0.08); setTimeout(() => to.disconnect(), 400); },
     /* Le d s'étire : un élastique qui ne sonne que pendant le geste, avec un cran par degré de la gamme. */
     pull(p, pan) {
       const now = ctx.currentTime;
