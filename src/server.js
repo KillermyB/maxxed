@@ -22,6 +22,7 @@ import { openReasons } from './raisons.js';
 import { traduireHtml, traduireJs, traduireReponse } from './traduire.js';
 import { joined, sendReport } from './retour.js';
 import { readers } from './readers/index.js';
+import { whileAsleep, wslAsleep } from './wsl.js';
 import { importFile as importClaude } from './readers/claude-export.js';
 import { importFile as importChatgpt } from './readers/chatgpt-export.js';
 
@@ -192,8 +193,20 @@ async function clearImports() {
 // L'inventaire des sources relit des journaux : il est refait en tâche de fond après chaque analyse, jamais pendant une requête.
 // Il attend que la page ait redemandé ses chiffres.
 let inventory = null, pending = null;
+/** WSL arrêté, ses journaux ne se lisent plus : sans cela, l'app dirait qu'il n'y en a pas, et le quota de Codex disparaîtrait. */
+async function answer(r, job, more) {
+  // Le quota de Claude vient de l'app, pas de WSL. Un relevé demandé à Codex n'est jamais gardé : sans l'accord de la personne, il doit être oublié.
+  const held = whileAsleep[job] && (job !== 'limits' || (r.id === 'codex' && !more.settings.quotaChatgpt));
+  const paths = held ? store.wslFiles(r.id) : [], asleep = paths.length > 0 && await wslAsleep(paths);
+  const now = await r[job]?.(more) ?? [];
+  if (!paths.length) return now;
+  const kept = store.get('wsl', {}), was = kept[r.id]?.[job];
+  if (asleep) return was ? whileAsleep[job](was, now) : now;
+  try { store.set('wsl', { ...kept, [r.id]: { ...kept[r.id], [job]: now } }); } catch { /* disque plein : l'analyse le dit déjà */ }
+  return now;
+}
 const ask = (job, broken = () => [], more = {}) => Promise.all(readers.map(async (r) => {
-  try { return await r[job]?.({ settings: readSettings(store), ...more }) ?? []; } catch (e) { console.error(e); return broken(r); }
+  try { return await answer(r, job, { settings: readSettings(store), ...more }); } catch (e) { console.error(e); return broken(r); }
 })).then((l) => l.flat());
 const chosen = () => Object.fromEntries(settings().subscriptions.map((s) => [s.provider, planOf(pricing.plans, s)?.id ?? null]));
 /** Les relevés de quota gardés pour le conseil. La première fois, ceux du dernier mois encore sur l'ordinateur ; ensuite, ce qui est nouveau. */
@@ -222,8 +235,8 @@ function takeInventory() {
 const sources = () => inventory ?? takeInventory();
 /** Les agents trouvés, relus avec l'inventaire et pas à chaque demande : la page les redemande après chaque lecture, toutes les 10 s, et WSL ne dormirait jamais. */
 let present = null;
-const lookForAgents = () => (present = Promise.all(readers.map(async ({ id, agent: { label, provider, url }, detect }) => {
-  const d = await detect().catch((e) => { console.error(e); return {}; });
+const lookForAgents = () => (present = Promise.all(readers.map(async (r) => {
+  const { id, agent: { label, provider, url } } = r, d = await answer(r, 'detect').catch((e) => { console.error(e); return {}; });
   return { id, label, provider, url, found: Boolean(d.found), sessions: d.sessions ?? 0, lastUsed: d.lastUsed ?? null };
 })));
 
