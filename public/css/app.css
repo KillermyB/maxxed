@@ -24,6 +24,9 @@
   --lisere: transparent;
   --ombre: 0 0 0 1px var(--filet), 0 12px 28px -14px rgb(0 0 0 / .7);
 }
+/* En sombre, une ombre ne se voit pas : ce qui passe devant la page s'éclaircit d'un cran. */
+:root[data-theme="sombre"] :is(.fiche, .bulle) { --fond: #131313; --puce: #222; --puce-forte: #313131; --survol: #313131; --filet: #2e2e2e; }
+:root[data-theme="sombre"] .fiche::backdrop { background: rgb(0 0 0 / .6); }
 :root[data-app] { --haut: 28px; }
 
 *, ::before, ::after { box-sizing: border-box; }
@@ -160,6 +163,9 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
 .points-plan { min-height: 108px; cursor: pointer; border-radius: 4px; }
 .points-plan svg, .onde svg, .heures svg { display: block; overflow: visible; }
 .point { transition: opacity 200ms ease; } .point.hors { opacity: .35; }
+/* Le corail pâli sur du noir vire au marron. Dans la période, les quatre crans restent donc plus vifs ; en dehors, les jours passent au gris et retrouvent leur couleur sous la souris. */
+:root[data-theme="sombre"] .point.hors:not(.eteinte, .choisi) { fill: var(--sourdine); opacity: .48; }
+:root[data-theme="sombre"] .point:not(.hors)[fill-opacity="0.3"] { fill-opacity: .54; } :root[data-theme="sombre"] .point:not(.hors)[fill-opacity="0.52"] { fill-opacity: .7; } :root[data-theme="sombre"] .point:not(.hors)[fill-opacity="0.76"] { fill-opacity: .85; }
 .point.choisi { opacity: 1; fill-opacity: 1; stroke: var(--encre); stroke-width: 1.6; }
 .points-tete b .pastille { width: 7px; height: 7px; margin-right: 5px; }
 .pied { border-top: 1px solid var(--filet); }
@@ -324,7 +330,7 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 .dates .champ { padding: 0 10px; font: 400 12px var(--donnees); }
 
 .fiche { width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 72px); padding: 0; border: 1px solid var(--filet); border-radius: 22px; background: var(--fond); color: var(--encre); overflow-y: auto; box-shadow: 0 24px 100px rgb(0 0 0 / .2); }
-.fiche::backdrop { background: rgb(0 0 0 / .42); }
+.fiche::backdrop { background: rgb(18 19 15 / .38); }
 /* Barres de défilement toujours visibles (souris branchée) : celle du système couvrirait les coins arrondis. */
 [data-barres] .fiche::-webkit-scrollbar { width: 14px; } [data-barres] .fiche::-webkit-scrollbar-track { margin: 18px 0; background: none; }
 [data-barres] .fiche::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 999px; background: var(--pale) content-box; }
