@@ -296,8 +296,8 @@ html.swap::view-transition-new(root){animation:reveal 600ms cubic-bezier(.25,.1,
 @media(min-width:901px) and (max-height:760px){.icon-tile{width:104px;height:104px;border-radius:20px}.jeton-svg{width:74px;height:74px}.sommaire{margin-top:18px}.sommaire a{min-height:31px}.sommaire span{font-size:19px}.dots{margin-top:18px}}
 @media(min-width:901px) and (max-height:620px){.dots{display:none}}
 /* La vidéo : l'image, puis une seconde par cellule */
-.film{min-height:0}.film video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#f3f2ed;cursor:pointer}
-.film-barre{display:flex;align-items:center;gap:14px;padding:8px 14px 8px 10px;border-top:1px solid var(--line)}
+.film{min-height:0;overflow:clip}.film video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#f3f2ed;cursor:pointer}
+.film-barre{position:sticky;bottom:0;z-index:2;background:var(--bg);display:flex;align-items:center;gap:14px;padding:8px 14px 8px 10px;border-top:1px solid var(--line)}
 .film-barre .theme{flex:none}.film-barre svg{position:absolute;inset:0;margin:auto;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .film-barre .lire,.film-barre .pause{fill:currentColor;stroke:none;transition:opacity 160ms ease,transform 200ms var(--ease);transform-origin:50% 50%}
 #film-go .pause,#film-go.joue .lire{opacity:0;transform:scale(.8)}#film-go.joue .pause{opacity:1;transform:none}
