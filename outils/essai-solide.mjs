@@ -11,8 +11,11 @@ const [V0, V1] = VERSIONS;
 const fiche = (name) => ps(`(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Maxxed' -ErrorAction SilentlyContinue).${name}`);
 const ready = (p) => until(async () => /au tarif API|at API rates/.test(await text(p)), 60_000);
 const settled = () => wait(3000); // Windows et la page suivent un changement d'écran
+/** Le bilan de la semaine s'ouvre seul le lundi, par-dessus les boutons : il est marqué comme vu. */
+const quiet = (p) => p.js(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{"semaineVue":"${new Date().toLocaleDateString('sv')}"}' }).then((r) => r.status)`);
+const noWsl = () => ps("Stop-Process -Name wsl, wslhost, wslsettings -Force -ErrorAction SilentlyContinue; exit 0"); // la machine ARM ouvre d'elle-même une console par-dessus tout
 /** Ouvre l'app et rend sa page, tableau affiché. */
-async function start(it, ...a) { it.open(...a); const w = await until(main, 40_000); const p = await until(() => page('/'), 40_000); if (p) await ready(p); await wait(800); return { w: main() ?? w, p }; }
+async function start(it, ...a) { it.open(...a); const w = await until(main, 40_000); const p = await until(() => page('/'), 40_000); if (p) { await quiet(p); await ready(p); } await wait(800); return { w: main() ?? w, p }; }
 const front = async () => { if (!main()?.front) { const w = main(); hand('clic', w.x + Math.round(200 * w.k), w.y + Math.round(12 * w.k)); await wait(500); } };
 const hide = async () => { const w = main(); hand('clic', w.x + w.w - Math.round(24 * w.k), w.y + Math.round(16 * w.k)); return until(() => !main(), 5000); };
 const show = async () => { app(EXE).open(); return until(main, 8000); };
@@ -26,7 +29,7 @@ async function look(p, name, d, small = false) {
   check(`${name} : la page est nette et remplit la fenêtre`, Math.abs(m.k * 100 - d.scale) < 1 && Math.abs(m.w * m.k - w.cw) <= 2 && Math.abs(m.h * m.k - w.ch) <= 2, `${m.w}×${m.h} à ${m.k}, fenêtre ${w.cw}×${w.ch}`);
   check(`${name} : rien ne déborde`, m.over <= 0, String(m.over));
   shot(`${name}-fenetre`.replaceAll(/[ ,:%]+/g, '-'));
-  if (small) return;
+  if (small) return; noWsl();
   await front(); await p.js("void setTimeout(() => confirm('Supprimer cet abonnement de ta liste ? Son prix ne comptera plus dans le multiple.'), 50)");
   const ask = await until(() => { const m0 = main(); return windows().find((x) => x.title === 'Maxxed' && x.id !== m0.id && x.cls.startsWith('WindowsForms')); }, 5000);
   await wait(500); shot(`${name}-question`.replaceAll(/[ ,:%]+/g, '-'));
@@ -34,8 +37,7 @@ async function look(p, name, d, small = false) {
   hand('touches', 'echap'); await wait(500);
 }
 async function small(name) {
-  ps("Stop-Process -Name wsl, wslhost, wslsettings -Force -ErrorAction SilentlyContinue; exit 0"); // la machine ARM ouvre d'elle-même une console par-dessus tout
-  let ok; for (let i = 0; i < 2 && !ok; i++) { if (i) { shot(`${name}-widget-absent`.replaceAll(/[ ,:%]+/g, '-')); console.log('   deuxième appui'); } hand('touches', 'ctrl', 'alt', 't'); ok = await until(widget, 5000); } await wait(1500);
+  noWsl(); let ok; for (let i = 0; i < 2 && !ok; i++) { if (i) { shot(`${name}-widget-absent`.replaceAll(/[ ,:%]+/g, '-')); console.log('   deuxième appui'); } hand('touches', 'ctrl', 'alt', 't'); ok = await until(widget, 5000); } await wait(1500);
   const w = widget(), v = await page('/widget.html'), d = displays().find((x) => x.x === 0 && x.y === 0);
   const m = v && await v.js("({ k: devicePixelRatio, w: innerWidth, h: document.getElementById('widget').getBoundingClientRect().height })");
   shot(`${name}-widget`.replaceAll(/[ ,:%]+/g, '-'));
@@ -98,8 +100,8 @@ const PARTS = {
     plug(); await until(() => displays().length > 1, 40_000); two = await arrange(150); hand('place', main().id, two.ax + 200, 90, 1200, 940); await settled(); await it.quit(); unplug(); await until(() => displays().length === 1, 20_000); await settled();
     again = await start(it); await look(again.p, 'débranché, app fermée', displays()[0], true); await it.quit();
     console.log('— Deuxième écran à gauche, moins agrandi que le principal');
-    plug(); await until(() => displays().length > 1, 40_000); two = await arrange(100, -1920); screen('echelle', 1, 150); await settled(); again = await start(it);
-    hand('place', main().id, -1500, 100, 560, 640); await settled(); const tiny = main(); await look(again.p, 'écran de gauche', displays().find((d) => d.x < 0)); await small('principal à 150 %'); await it.quit();
+    plug(); await until(() => displays().length > 1, 40_000); two = await arrange(100, -1920); screen('echelle', 1, 125); await settled(); again = await start(it);
+    hand('place', main().id, -1500, 100, 560, 640); await settled(); const tiny = main(); await look(again.p, 'écran de gauche', displays().find((d) => d.x < 0)); await small('principal à 125 %'); await it.quit();
     again = await start(it); check('la petite fenêtre garde sa taille', Math.abs(again.w.w - tiny.w) < 3 && Math.abs(again.w.h - tiny.h) < 3 && again.w.x === tiny.x, `${says(tiny)} puis ${says(again.w)}`); shot('petite-rouverte');
     await it.quit();
   },

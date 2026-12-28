@@ -98,7 +98,7 @@ try {
   check('le widget est prêt', await until(() => page('/widget.html'), 20_000));
   await until(() => p.js("document.readyState === 'complete' && Boolean(document.body?.innerText.trim())"), 30_000);
   check('une base déjà là garde sa langue', await lang(p) === 'fr', await lang(p));
-  const speak = (l) => p.js(`void fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{"language":"${l}"}' }).then(() => location.reload())`);
+  const speak = (l) => p.js(`void fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{"language":"${l}","semaineVue":"${new Date().toLocaleDateString('sv')}"}' }).then(() => location.reload())`);
   await speak('en'); check('passage en anglais', await until(async () => await lang(p).catch(() => '') === 'en' && (await text(p)).includes('API rates'), 40_000)); await wait(1500); shot('en-anglais');
   check('l’anglais ne dit ni « Mac » ni ⌘', !/\bMac\b|macOS|⌘/.test(await text(p)), (await text(p)).slice(0, 160).replaceAll('\n', ' / '));
   await speak('fr'); check('puis en français', await until(async () => await lang(p).catch(() => '') === 'fr', 15_000)); await wait(1500);
