@@ -30,6 +30,8 @@ Les seules requêtes vers Internet sont décrites dans « Requêtes vers Interne
 
 `src/readers/index.js` exporte `readers`, la liste des lecteurs dans l'ordre d'affichage. Ajouter un agent, c'est écrire son module et l'inscrire là ; son libellé et son fournisseur suivent partout. S'il est payé par un abonnement, l'ajouter aussi à `COVERED` dans `src/queries.js`.
 
+Le plus court est de partir de `src/readers/lecteur.js` : il suffit de dire où sont les journaux et ce qu'une ligne, une base ou un cumul contient. `src/readers/copilot-cli.js`, `goose.js` et `cumuls.js` en sont des exemples. Un agent absent vaut mieux qu'un total faux : chaque compteur (entrée, cache lu, cache écrit, sortie) ne doit être compté qu'une fois.
+
 ```js
 export const id = 'claude-code';
 export const agent = { label: 'Claude Code', provider: 'anthropic', url: 'https://…' }; // url : où l'obtenir
