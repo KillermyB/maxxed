@@ -216,7 +216,7 @@ try {
 
   console.log('— Mise à jour en un clic');
   await offer(V1); p = await until(() => page('/'), 20_000); await ready(); await wait(1500);
-  const look = async (v = V1) => { hand('touches', 'ctrl', 'virgule'); await wait(1200); await press(p, main, 'Mises à jour'); await wait(900); await press(p, main, 'Vérifier les mises à jour'); return until(async () => (await text(p)).includes(`Installer la ${v}`), 12_000); };
+  const look = async (v = V1) => { hand('touches', 'ctrl', 'virgule'); await wait(1200); for (let turn = 1; turn <= 3; turn++) { await press(p, main, 'Mises à jour'); if (await until(() => p.js("/^Mises à jour/.test(document.querySelector('#rubriques [aria-selected=true]')?.textContent.trim() ?? '')"), 1500)) break; console.log(`   rubrique des mises à jour : clic ${turn} sans effet`); await wait(800); } await wait(500); await press(p, main, 'Vérifier les mises à jour'); return until(async () => (await text(p)).includes(`Installer la ${v}`), 12_000); };
   check('nouvelle version vue', await look()); await wait(500); shot('maj-trouvee');
   const held = openSync(join(DEST, 'app', 'package.json'), 'r'); // un programme tient un fichier du dossier : Windows refuse de le renommer
   let pid = main().pid; await press(p, main, `Installer la ${V1}`); await wait(700); shot('maj-refusee-1');
