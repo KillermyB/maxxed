@@ -4,7 +4,7 @@ import { ask, fail } from './auth.js';
 
 const MODERN = '2026-07-28', LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'];
 const clientInfo = { name: 'Maxxed', version: '1' };
-const odd = () => fail(502, 'Réponse inattendue de Prométhée.');
+const odd = () => fail(502, 'Réponse inattendue de Promethee.');
 const parse = (text) => { try { return JSON.parse(text); } catch { return null; } };
 const isStream = (r) => /^text\/event-stream/i.test(r.headers.get('content-type') ?? '');
 
@@ -37,8 +37,8 @@ export function openMcp({ mcp, token, refuse }) {
     let r = await post(await token());
     if (r.status === 401) r = await post(await token(r.bearer)); // une seule fois : si le jeton neuf est refusé aussi, la connexion est à refaire
     if (r.status === 401) refuse(r.bearer);
-    if (r.status === 403) throw fail(502, 'Prométhée refuse l’accès à Maxxed.', { refused: true });
-    if (r.status === 429 || r.status >= 500) throw fail(502, 'Prométhée est momentanément indisponible.');
+    if (r.status === 403) throw fail(502, 'Promethee refuse l’accès à Maxxed.', { refused: true });
+    if (r.status === 429 || r.status >= 500) throw fail(502, 'Promethee est momentanément indisponible.');
     return r;
   }
 
@@ -46,7 +46,7 @@ export function openMcp({ mcp, token, refuse }) {
     const { message } = await send('server/discover', {}, { modern: true });
     const known = message?.result?.supportedVersions ?? (message?.error?.code === -32022 ? message.error.data?.supported : null);
     if (known?.includes(MODERN)) return { modern: true };
-    if (known && !known.some((v) => LEGACY.includes(v))) throw fail(502, 'Prométhée a changé de version. Mets Maxxed à jour.');
+    if (known && !known.some((v) => LEGACY.includes(v))) throw fail(502, 'Promethee a changé de version. Mets Maxxed à jour.');
     const r = await send('initialize', { protocolVersion: LEGACY[0], capabilities: {}, clientInfo }), version = r.message?.result?.protocolVersion;
     if (!LEGACY.includes(version)) throw odd();
     const open = { version, session: r.headers.get('mcp-session-id') };
@@ -54,13 +54,13 @@ export function openMcp({ mcp, token, refuse }) {
     return open;
   }
 
-  /** Les données rendues par un outil. `refused` sur l'erreur : Prométhée a dit non, donc rien n'a été fait. */
+  /** Les données rendues par un outil. `refused` sur l'erreur : Promethee a dit non, donc rien n'a été fait. */
   return async function call(name, args) {
     const go = async () => send('tools/call', { name, arguments: args }, server ??= await greet());
     let r = await go();
     if (r.status === 404 && server?.session) { server = null; r = await go(); } // session MCP oubliée par le serveur, demande non traitée
     const { result, error } = r.message ?? {};
-    if (error || result?.isError) throw fail(502, 'Prométhée a refusé cette demande.', { refused: true });
+    if (error || result?.isError) throw fail(502, 'Promethee a refusé cette demande.', { refused: true });
     if (r.status !== 200 || !result || (result.resultType ?? 'complete') !== 'complete') { server = null; throw odd(); }
     const data = result.structuredContent ?? parse(result.content?.find((c) => c?.type === 'text')?.text);
     if (data === null || typeof data !== 'object') throw odd();

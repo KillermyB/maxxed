@@ -1,6 +1,6 @@
 // Maxxed sur des données inventées : un faux dossier personnel, trois mois de journaux, puis le vrai service dessus.
 //   node outils/demo.mjs [dossier] [--port 4755] [--neuf | --vide] [--promethee] [--graine mot] [--jours 92] [--fin 2026-12-27T17:40] [--fichiers]
-// --neuf : premier lancement (journaux trouvés, rien de réglé). --vide : aucun agent. --promethee : relié à un faux Prométhée.
+// --neuf : premier lancement (journaux trouvés, rien de réglé). --vide : aucun agent. --promethee : relié à un faux Promethee.
 // --fichiers : écrit les journaux sans lancer le service.
 // Même graine et même fin, même usage.
 import { spawn } from 'node:child_process';
@@ -241,7 +241,7 @@ if (!opt.fichiers) {
     profile: { name: 'Camille', avatar: 'jeton:2', stamp: 0 } });
   store.close();
   // Environnement refait de zéro : aucune variable d'ici (CODEX_HOME, XDG…) ne ramène vers les vrais dossiers.
-  // GitHub et Prométhée sont remplacés par une adresse où personne ne répond : la démo n'envoie rien dehors, même si on l'y invite.
+  // GitHub et Promethee sont remplacés par une adresse où personne ne répond : la démo n'envoie rien dehors, même si on l'y invite.
   const nobody = 'http://127.0.0.1:9';
   const focus = opt.promethee && await (await import('./faux-promethee.mjs')).fakePromethee({ seed: opt.graine, days: Number(opt.jours), end });
   const env = { HOME: home, PATH: '/usr/bin:/bin', TMPDIR: tmpdir(), LANG: process.env.LANG ?? 'fr_FR.UTF-8', TMT_DATA_DIR: data, TMT_PORT: opt.port, TMT_PARENT: '1', TMT_UPDATE_BASE: nobody, TMT_PROMETHEE: focus ? focus.url : nobody, ...(process.env.TZ && { TZ: process.env.TZ }) };

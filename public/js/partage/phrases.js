@@ -37,7 +37,7 @@ const PHRASES = [
   ['resume', ({ F, when }) => F.names && `Mon équipe ${when} : ${F.names}. ${upper(tokens(F.rawTokens))}, zéro réunion.`],
 ];
 
-/** Toutes les phrases possibles, celles du dessin choisi d'abord, le focus avant tout quand Prométhée est relié. */
+/** Toutes les phrases possibles, celles du dessin choisi d'abord, le focus avant tout quand Promethee est relié. */
 export function phrases(F, { design, focus = null, days }) {
   const t = focus?.totals, seen = { F, days, when: span(F, days), about: F.guessed ? 'environ ' : '', focus: !F.filtered && t?.seconds >= 300 ? t : null };
   const rank = (k) => (k === 'focus' ? 0 : k === design ? 1 : 2);

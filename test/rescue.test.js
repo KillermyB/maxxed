@@ -48,7 +48,7 @@ test('base abîmée, sans copie : ce qui se lit est gardé, l’ancienne reste �
   assert.equal(aside(dir).length, 1);
   assert.deepEqual(readFileSync(join(dir, aside(dir)[0])), old);
   assert.match(s.get('avis'), new RegExp(`^Ta base était abîmée\\. .*${aside(dir)[0]}\\.$`));
-  // Repris à moitié, l'historique de Prométhée garderait un trou : il se relit chez lui.
+  // Repris à moitié, l'historique de Promethee garderait un trou : il se relit chez lui.
   assert.equal(s.get('promethee'), null);
   assert.deepEqual(readdirSync(dir).filter((n) => /brouillon/.test(n)), []);
   s.close();
@@ -79,7 +79,7 @@ test('base abîmée, avec copie : tout revient, plus ce qui a changé depuis', (
   empty.close();
 });
 
-test('la copie de secours ne garde rien de Prométhée, et une base abîmée ne la remplace pas', (t) => {
+test('la copie de secours ne garde rien de Promethee, et une base abîmée ne la remplace pas', (t) => {
   const { dir, path } = place(t), copy = `${path}.secours`, s = fill(path, 6000);
   keepCopy(s, path);
   assert.equal(readFileSync(copy).includes('Titre très privé'), false);

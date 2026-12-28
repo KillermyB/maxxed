@@ -1,4 +1,4 @@
-// Prométhée, facultatif : ce que coûte une heure de focus et le coût de chaque session. La liaison elle-même est dans liaison.js.
+// Promethee, facultatif : ce que coûte une heure de focus et le coût de chaque session. La liaison elle-même est dans liaison.js.
 import { h, fill, onWidth, showTip, hideTip, $ } from './dom.js';
 import { climb, letters } from './gestes.js';
 import * as f from './format.js';
@@ -103,11 +103,11 @@ export function focusTile({ focus }, ctx) {
   const p = ctx.promethee;
   if (!linked(p)) return inviteTile(ctx);
   const big = (value, unit, ...text) => h('div', { class: `mot focus-prix${value.includes(',') ? ' decimale' : ''}` }, h('span', { class: 'mot-valeur' }, h('span', null, letters('focus', value), unit && h('small', null, '\u00a0' + unit))), h('span', { class: 'mot-texte' }, text));
-  const late = p.status !== 'on' && h('p', { class: 'note' }, `Connexion à Prométhée expirée${p.lastSync ? ` : rien de neuf depuis le ${f.stamp(p.lastSync)}` : ''}. `, h('button', { type: 'button', class: 'lien', onclick: () => ctx.goto('reglages', 'promethee') }, 'Relier de nouveau'));
-  if (!focus) return tile('large focus', 'Focus', 'Avec Prométhée', null, h('p', { class: 'phrase' }, 'Tes sessions de focus n’ont pas pu être lues.'));
+  const late = p.status !== 'on' && h('p', { class: 'note' }, `Connexion à Promethee expirée${p.lastSync ? ` : rien de neuf depuis le ${f.stamp(p.lastSync)}` : ''}. `, h('button', { type: 'button', class: 'lien', onclick: () => ctx.goto('reglages', 'promethee') }, 'Relier de nouveau'));
+  if (!focus) return tile('large focus', 'Focus', 'Avec Promethee', null, h('p', { class: 'phrase' }, 'Tes sessions de focus n’ont pas pu être lues.'));
   const t = focus.totals, one = focus.daily.length === 1;
   if (!t.seconds) {
-    return tile('large focus', 'Focus', 'Avec Prométhée', null, h('p', { class: 'focus-rien' }, reading(p) ? 'Première lecture de tes sessions de focus.' : p.lastSync ? `Aucun focus pour ${periodName()}.` : 'Tes sessions de focus n’ont pas encore pu être lues.'),
+    return tile('large focus', 'Focus', 'Avec Promethee', null, h('p', { class: 'focus-rien' }, reading(p) ? 'Première lecture de tes sessions de focus.' : p.lastSync ? `Aucun focus pour ${periodName()}.` : 'Tes sessions de focus n’ont pas encore pu être lues.'),
       h('p', { class: 'phrase' }, reading(p) ? 'Le coût par heure s’affiche ici dès qu’elle est finie.' : !p.lastSync ? p.error : t.dayCost > 0 ? `${f.cost(t.dayCost)} de tokens sont partis sans session de focus.` : 'Aucun token mesuré non plus.'), late);
   }
   const spent = t.tokens > 0 ? `${f.cost(t.cost)} de tokens` : 'aucun token pendant ce temps';
@@ -152,7 +152,7 @@ function openFocus(s) {
   d.showModal();
 }
 
-/** Deux listes sous le même onglet : les fils des agents et les sessions de focus. Le choix n'existe que si Prométhée est relié. */
+/** Deux listes sous le même onglet : les fils des agents et les sessions de focus. Le choix n'existe que si Promethee est relié. */
 export const listSwitch = (ctx) => linked(ctx.promethee) && h('div', { class: 'segment', role: 'group', 'aria-label': 'Quelles sessions' }, [['', 'Agents'], ['focus', 'Focus']].map(([k, label]) => h('button', { type: 'button', 'data-fk': 'liste' + k, 'aria-pressed': String(state.liste === k), onclick: () => set({ liste: k }) }, label)));
 
 let run = 0;

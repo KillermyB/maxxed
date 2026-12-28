@@ -4,7 +4,7 @@ import { mp4, undate } from './mp4.js';
 import { TAILLES } from './toile.js';
 
 const FPS = 60, GIF_FPS = 25;
-// Prométhée reprend sans conversion un H.264 jusqu'à 1280 × 720 et 4 Mb/s : la vidéo large reste dessous.
+// Promethee reprend sans conversion un H.264 jusqu'à 1280 × 720 et 4 Mb/s : la vidéo large reste dessous.
 const RATE = { large: 3.6e6, carre: 5e6, haut: 8e6 }, LEVEL = { large: '20', carre: '2a', haut: '2a' }, GIF_SCALE = { large: 0.625, carre: 5 / 9, haut: 0.45 };
 const sizes = (k) => Object.fromEntries(Object.entries(TAILLES).map(([f, [w, h]]) => [f, [Math.round(w * k(f)), Math.round(h * k(f))]]));
 /** Dimensions de chaque fichier, par format. */
@@ -39,15 +39,20 @@ export async function image(design, data, o) {
   return { blob: bare(new Uint8Array(await blob.arrayBuffer())), ext: 'png', width: c.width, height: c.height, F: s.F };
 }
 
-export async function video(design, data, o, { onProgress = () => {}, signal } = {}) {
-  const s = scene(design, data, o), c = canvasOf(s.w, s.h), g = c.getContext('2d'), n = Math.round(s.length * FPS), about = { ext: 'mp4', width: s.w, height: s.h, seconds: s.length, F: s.F };
-  const settings = await codec(o.format, s.w, s.h);
-  if (!settings) { if (!recordable()) throw new Error('Ce Mac ne sait pas fabriquer de vidéo MP4.'); return { ...about, blob: await record(c, g, s, o.format, onProgress, signal) }; }
-  const samples = []; let head = null, failed = null;
+/** Un encodeur qui ne rend plus rien pendant ce temps-là est tenu pour bloqué : vu sur un Mac sans carte graphique, où la fabrication restait à 2 %. */
+const STALLED = 12000;
+class Stalled extends Error {}
+
+/** Tout le film dans un encodeur. Lance Stalled s'il se bloque. */
+async function encode(c, g, s, settings, onProgress, signal) {
+  const n = Math.round(s.length * FPS), samples = []; let head = null, failed = null, alive = performance.now(), wake = () => {};
   const encoder = new VideoEncoder({
-    output(chunk, meta) { if (meta?.decoderConfig?.description) head ??= meta.decoderConfig; const bytes = new Uint8Array(chunk.byteLength); chunk.copyTo(bytes); samples.push({ data: bytes, key: chunk.type === 'key', frame: Math.round((chunk.timestamp * FPS) / 1e6) }); },
-    error(e) { failed = e; },
+    output(chunk, meta) { alive = performance.now(); if (meta?.decoderConfig?.description) head ??= meta.decoderConfig; const bytes = new Uint8Array(chunk.byteLength); chunk.copyTo(bytes); samples.push({ data: bytes, key: chunk.type === 'key', frame: Math.round((chunk.timestamp * FPS) / 1e6) }); wake(); },
+    error(e) { failed = e; wake(); },
   });
+  const check = () => { stopped(signal); if (failed) throw failed; if (performance.now() - alive > STALLED) throw new Stalled(); };
+  /** Attend la prochaine image rendue, sans dépasser une demi-seconde pour rester annulable. */
+  const next = () => new Promise((r) => { const t = setTimeout(r, 500); wake = () => { clearTimeout(t); r(); }; });
   try {
     encoder.configure(settings);
     let slice = performance.now();
@@ -55,13 +60,27 @@ export async function video(design, data, o, { onProgress = () => {}, signal } =
       s.paint(g, START + i / FPS);
       const frame = new VideoFrame(c, { timestamp: Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS), alpha: 'discard' });
       encoder.encode(frame, { keyFrame: i % FPS === 0 }); frame.close();
-      if (encoder.encodeQueueSize > 8 || performance.now() - slice > 14) { do await breathe(); while (encoder.encodeQueueSize > 8 && !failed && !signal?.aborted); slice = performance.now(); onProgress((i + 1) / n); }
-      stopped(signal); if (failed) throw failed;
+      if (encoder.encodeQueueSize > 8 || performance.now() - slice > 14) { await breathe(); while (encoder.encodeQueueSize > 8) { await next(); check(); } slice = performance.now(); onProgress((i + 1) / n); }
+      check();
     }
-    await encoder.flush(); stopped(signal); if (failed) throw failed;
+    let flushed = false; const end = encoder.flush().then(() => { flushed = true; wake(); }, (e) => { failed ??= e; wake(); });
+    while (!flushed) { await Promise.race([end, next()]); check(); }
+    if (!head) throw new Stalled();
   } finally { if (encoder.state !== 'closed') encoder.close(); }
   const view = head.description, avcC = ArrayBuffer.isView(view) ? new Uint8Array(view.buffer, view.byteOffset, view.byteLength) : new Uint8Array(view);
-  return { ...about, blob: new Blob(mp4({ width: s.w, height: s.h, fps: FPS, avcC, color: head.colorSpace, samples }), { type: 'video/mp4' }) };
+  return new Blob(mp4({ width: s.w, height: s.h, fps: FPS, avcC, color: head.colorSpace, samples }), { type: 'video/mp4' });
+}
+
+export async function video(design, data, o, { onProgress = () => {}, signal } = {}) {
+  const s = scene(design, data, o), c = canvasOf(s.w, s.h), g = c.getContext('2d'), about = { ext: 'mp4', width: s.w, height: s.h, seconds: s.length, F: s.F };
+  const settings = await codec(o.format, s.w, s.h);
+  // Trois chemins : l'encodeur du Mac, le même sans la carte graphique, puis l'enregistrement pendant que le dessin joue.
+  for (const extra of settings ? [{}, { hardwareAcceleration: 'prefer-software' }] : []) {
+    try { return { ...about, blob: await encode(c, g, s, { ...settings, ...extra }, onProgress, signal) }; }
+    catch (e) { if (signal?.aborted) throw e; if (!(e instanceof Stalled) && extra.hardwareAcceleration) break; onProgress(0); }
+  }
+  if (!recordable()) throw new Error('Ce Mac ne sait pas fabriquer de vidéo MP4. Le GIF et l’image marchent quand même.');
+  return { ...about, blob: await record(c, g, s, o.format, onProgress, signal) };
 }
 
 /** Sans WebCodecs : le dessin joue une fois, en vrai temps, et le navigateur l'enregistre. */

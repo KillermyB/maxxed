@@ -1,4 +1,4 @@
-// Maxxed relié à Prométhée, si la personne le veut : ses sessions de focus, gardées sur ce Mac, et un bilan du jour dans sa note si elle l'active.
+// Maxxed relié à Promethee, si la personne le veut : ses sessions de focus, gardées sur ce Mac, et un bilan du jour dans sa note si elle l'active.
 // Ce qui part, quand et comment couper : docs/PROMETHEE.md. Sans connexion, ce fichier ne fait aucune requête.
 import { localDay } from './store.js';
 import { addDays } from './queries.js';
@@ -7,7 +7,7 @@ import { openFocus } from './promethee/focus.js';
 import { openMcp } from './promethee/mcp.js';
 
 const MIN = 60_000, DAY = 864e5;
-const SPAN = 92 * DAY, PAGES = 100, SLICES = 45; // plage permise par Prométhée ; bornes des boucles de lecture, dix ans en une fois
+const SPAN = 92 * DAY, PAGES = 100, SLICES = 45; // plage permise par Promethee ; bornes des boucles de lecture, dix ans en une fois
 const MORNING = 4; // heure à partir de laquelle la veille est finie : une session peut passer minuit
 const SYMBOL = { USD: '$', CHF: 'CHF', EUR: '€' }, SP = '\u00a0';
 
@@ -60,7 +60,7 @@ export function openPromethee({ store, settings, scan, now = Date.now }) {
   };
   let error = null, tried = kept().lastSync ?? 0, syncing = null;
 
-  /** Efface tout ce qui vient de Prométhée, jusque dans le journal de la base. Si une analyse le tient à cet instant, `tick` finit le travail. */
+  /** Efface tout ce qui vient de Promethee, jusque dans le journal de la base. Si une analyse le tient à cet instant, `tick` finit le travail. */
   let traces = false;
   function scrub() {
     db.exec('PRAGMA busy_timeout=0');
@@ -74,14 +74,14 @@ export function openPromethee({ store, settings, scan, now = Date.now }) {
   }
   const auth = openAuth({ onNewAccount: wipe }), call = openMcp(auth);
 
-  /** Relit [from, to] et rend true si Prométhée ne donne rien de plus ancien. Une session qui n'y est plus disparaît ici, sauf hors de la fenêtre qu'il ouvre. */
+  /** Relit [from, to] et rend true si Promethee ne donne rien de plus ancien. Une session qui n'y est plus disparaît ici, sauf hors de la fenêtre qu'il ouvre. */
   async function slice(from, to, still) {
     const seen = new Map();
     let opens = from, locked = false;
     for (let page = 0, cursor; page < PAGES; page++) {
       const r = await call('list_sessions', { from_ms: from, to_ms: to, limit: 100, ...(cursor && { cursor }) });
       still();
-      if (!Array.isArray(r.sessions)) throw fail(502, 'Réponse inattendue de Prométhée.');
+      if (!Array.isArray(r.sessions)) throw fail(502, 'Réponse inattendue de Promethee.');
       for (const s of r.sessions.map(clean)) if (s) seen.set(s.id, s);
       if (Number.isFinite(r.window_start_ms)) opens = Math.max(opens, r.window_start_ms);
       locked ||= r.locked_before_window === true;
@@ -94,13 +94,13 @@ export function openPromethee({ store, settings, scan, now = Date.now }) {
       if (r.next_cursor === cursor) break;
       cursor = r.next_cursor;
     }
-    throw fail(502, 'Prométhée renvoie trop de sessions. Réessaie plus tard.');
+    throw fail(502, 'Promethee renvoie trop de sessions. Réessaie plus tard.');
   }
 
   async function run() {
     const mine = auth.link()?.since, to = now();
     // Déconnecté ou relié à un autre compte pendant une requête : ce qu'elle rapporte n'a plus sa place ici.
-    const still = () => { if (auth.link()?.since !== mine) throw fail(409, 'La connexion à Prométhée a changé.'); };
+    const still = () => { if (auth.link()?.since !== mine) throw fail(409, 'La connexion à Promethee a changé.'); };
     tried = to;
     try {
       // D'abord le récent : trois jours avant la dernière lecture, pour les corrections et les Mac restés éteints.
@@ -148,7 +148,7 @@ export function openPromethee({ store, settings, scan, now = Date.now }) {
       st.mark.run('écrit', now(), date);
     } catch (e) {
       st.mark.run(e.refused ? 'refusé' : 'perdu', now(), date);
-      throw fail(502, e.refused ? 'Prométhée a refusé le bilan. Vérifie que les notes y sont activées et que Maxxed a le droit d’en ajouter.' : 'Le bilan d’hier n’a pas pu être confirmé. Il ne sera pas renvoyé.');
+      throw fail(502, e.refused ? 'Promethee a refusé le bilan. Vérifie que les notes y sont activées et que Maxxed a le droit d’en ajouter.' : 'Le bilan d’hier n’a pas pu être confirmé. Il ne sera pas renvoyé.');
     }
   }
 
@@ -177,13 +177,13 @@ export function openPromethee({ store, settings, scan, now = Date.now }) {
       return { code: 200, html: page('C’est relié.', 'Tu peux revenir dans Maxxed.') };
     },
     async refresh() {
-      if (!auth.link()?.access) throw fail(409, 'Relie d’abord Prométhée.');
+      if (!auth.link()?.access) throw fail(409, 'Relie d’abord Promethee.');
       await sync();
       return state();
     },
     setNote(on) {
       if (typeof on !== 'boolean') throw fail(400, 'Réglage « note » illisible.');
-      if (on && !auth.link()) throw fail(409, 'Relie d’abord Prométhée.');
+      if (on && !auth.link()) throw fail(409, 'Relie d’abord Promethee.');
       // Le bilan commence le jour où il est activé : rien n'est écrit pour les jours d'avant.
       if (on !== (kept().note === true)) keep({ note: on, ...(on && { noteFrom: localDay(new Date(now())) }) });
       return state();
@@ -196,7 +196,7 @@ export function openPromethee({ store, settings, scan, now = Date.now }) {
     tick(watching) {
       if (traces) scrub();
       const c = auth.link();
-      // Sans connexion, rien de Prométhée ne reste ici : l'app a pu s'arrêter au milieu d'une déconnexion.
+      // Sans connexion, rien de Promethee ne reste ici : l'app a pu s'arrêter au milieu d'une déconnexion.
       if (!c && (st.count.get().n || Object.keys(kept()).length)) wipe();
       if (syncing || !c?.access) return;
       if (now() - tried >= (watching ? 10 : 60) * MIN || (!error && !scan().scanning && kept().oldest > goal())) return sync();

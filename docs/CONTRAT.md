@@ -10,21 +10,21 @@ Les seules requêtes vers Internet sont décrites dans « Requêtes vers Interne
 | Fichier | Contenu |
 | --- | --- |
 | `data.db` | appels, résumé par jour, réglages, rapports cloud |
-| `data.db.secours` | copie de `data.db`, refaite une fois par jour au plus, sans rien de Prométhée |
+| `data.db.secours` | copie de `data.db`, refaite une fois par jour au plus, sans rien de Promethee |
 | `data.db.abimee-<date>-<heure>` | base abîmée mise de côté, avec ses `-wal` et `-shm`. Maxxed ne l'efface jamais |
 | `avatar` | photo de profil choisie, sans extension : son type se lit dans ses octets |
 | `portrait/` | portrait animé, facultatif : `avatar-{clair,sombre}.png`, `{endort,dort,reveille}-{clair,sombre}.webp`. Il ne compte que complet |
 | `pricing.json` | tarifs reçus du dépôt, après contrôle |
-| `promethee.json` | connexion à Prométhée, si la personne l'a reliée : jetons compris, droits 0600, jamais recopiée ailleurs |
+| `promethee.json` | connexion à Promethee, si la personne l'a reliée : jetons compris, droits 0600, jamais recopiée ailleurs |
 | `import-*/` | copie de travail pendant un import, effacée à la fin, ou au lancement si elle a plus d'un jour |
 
 ### Quand la base va mal (`src/rescue.js`)
 
-- **Abîmée** : contrôlée à chaque ouverture (`PRAGMA quick_check`, environ 50 ms pour 50 Mo). Seuls les codes SQLite 11 et 26 comptent. Une base neuve est écrite à côté : la copie de secours si elle est saine, plus tout ce que la base abîmée laisse encore lire (réglages, rapports cloud, titres, appels). Puis les deux sont échangées et les journaux relus. Prométhée n'est pas repris : ses sessions se relisent chez lui, mais le bilan du jour est à réactiver.
+- **Abîmée** : contrôlée à chaque ouverture (`PRAGMA quick_check`, environ 50 ms pour 50 Mo). Seuls les codes SQLite 11 et 26 comptent. Une base neuve est écrite à côté : la copie de secours si elle est saine, plus tout ce que la base abîmée laisse encore lire (réglages, rapports cloud, titres, appels). Puis les deux sont échangées et les journaux relus. Promethee n'est pas repris : ses sessions se relisent chez lui, mais le bilan du jour est à réactiver.
 - **Occupée** par un autre programme : attente de dix secondes, puis nouvel essai à l'analyse suivante. **Droits refusés** : le service s'arrête avec une phrase. Dans ces deux cas, rien n'est renommé.
 - **Disque plein** : les chiffres déjà enregistrés restent lisibles et rien d'autre n'est écrit. App ouverte, le suivi reprend seul quand la place revient. Au lancement, la base est ouverte en verrou exclusif, sans fichier de travail : il faut relancer l'app une fois la place libérée.
 - La copie de secours n'est pas faite s'il reste moins de trois fois la taille de la base plus 500 Mo.
-- « Délier » Prométhée ne nettoie pas les bases `data.db.abimee-…` : elles peuvent contenir des titres de sessions jusqu'à ce que la personne les jette.
+- « Délier » Promethee ne nettoie pas les bases `data.db.abimee-…` : elles peuvent contenir des titres de sessions jusqu'à ce que la personne les jette.
 
 ## Lecteur (`src/readers/<id>.js`)
 
@@ -108,7 +108,7 @@ Un fichier reçu est contrôlé par `checkPricing()` (`src/pricing.js`), qui n'e
 
 ## Requêtes vers Internet
 
-Chez GitHub, et chez Prométhée si la personne y relie son compte. Nulle part ailleurs.
+Chez GitHub, et chez Promethee si la personne y relie son compte. Nulle part ailleurs.
 
 ### GitHub
 
@@ -125,9 +125,9 @@ Deux lectures (`GET`), faites par `src/updates.js` si `package.json` a un champ 
 
 De nouveaux tarifs sont écrits d'un coup dans le dossier de données, puis l'analyse suivante recalcule les coûts qui changent, sans relancer l'app.
 
-### Prométhée
+### Promethee
 
-Rien tant que la personne n'a pas cliqué sur « Relier » : aucune requête. Ensuite, `src/promethee.js` et `src/promethee/` parlent à `https://mcp.promethee.io` et au serveur de connexion de Prométhée (`https://qnnqnfitlaffcadtunuk.supabase.co` ou `https://auth.promethee.io`). Ces adresses sont fixées dans le code ; une autre, ou une redirection, arrête tout.
+Rien tant que la personne n'a pas cliqué sur « Relier » : aucune requête. Ensuite, `src/promethee.js` et `src/promethee/` parlent à `https://mcp.promethee.io` et au serveur de connexion de Promethee (`https://qnnqnfitlaffcadtunuk.supabase.co` ou `https://auth.promethee.io`). Ces adresses sont fixées dans le code ; une autre, ou une redirection, arrête tout.
 
 - **Quand** : à la connexion, puis toutes les 10 min si une fenêtre est à l'écran, toutes les heures sinon, et à la demande (`POST /api/promethee/sync`). Une lecture de plus si le premier usage connu recule.
 - **Ce qui part** : le jeton de la personne, `User-Agent: Maxxed`, les dates à lire. Si elle active le bilan, une ligne par jour avec un temps et des montants, ajoutée à la note de la veille. Ni projet, ni titre, ni modèle.
@@ -140,8 +140,8 @@ Détail : [PROMETHEE.md](PROMETHEE.md).
 ## Sécurité
 
 Le service écoute sur 127.0.0.1 et refuse (403) toute requête dont l'hôte, l'origine ou `Sec-Fetch-Site` n'est pas le sien : un site ouvert dans le navigateur ne peut ni lire ni modifier les données.
-Une seule adresse échappe aux contrôles d'origine et de `Sec-Fetch-Site`, car on y arrive depuis la page de Prométhée : `GET /promethee/retour`. L'hôte y est contrôlé comme ailleurs, il faut une vraie navigation (ni image, ni cadre, ni script), et rien ne se passe sans le `state` à usage unique de la demande en cours, valable 10 minutes. La page rendue ne reprend aucun texte de l'adresse.
-Les jetons de Prométhée ne sont jamais rendus par l'API, ni écrits dans la base ou un journal. Le titre d'une tâche est du texte libre : à afficher comme texte, jamais comme HTML.
+Une seule adresse échappe aux contrôles d'origine et de `Sec-Fetch-Site`, car on y arrive depuis la page de Promethee : `GET /promethee/retour`. L'hôte y est contrôlé comme ailleurs, il faut une vraie navigation (ni image, ni cadre, ni script), et rien ne se passe sans le `state` à usage unique de la demande en cours, valable 10 minutes. La page rendue ne reprend aucun texte de l'adresse.
+Les jetons de Promethee ne sont jamais rendus par l'API, ni écrits dans la base ou un journal. Le titre d'une tâche est du texte libre : à afficher comme texte, jamais comme HTML.
 Il n'y a pas de mot de passe : une autre session ouverte sur le même Mac pourrait lire l'API.
 Les corps sont bornés. Une image n'est acceptée et servie que d'après ses octets (PNG, JPEG, WebP ; jamais de SVG), et les fichiers du portrait viennent d'une liste fermée.
 
@@ -175,7 +175,7 @@ T = { cost, input, cacheRead, cacheWrite, output, reasoning, tokens, calls, sess
   displayCurrency: 'USD'|'CHF'|'EUR', fxRate: 1,    // unités affichées pour 1 USD, saisi à la main
   welcomed: false, // accueil terminé ; vrai d'office si un abonnement était réglé avant que l'accueil existe
   updates: true,   // voir « Requêtes vers Internet »
-  focusInvite: true, // proposer de relier Prométhée dans l'aperçu ; false après « Ne plus proposer »
+  focusInvite: true, // proposer de relier Promethee dans l'aperçu ; false après « Ne plus proposer »
   profile: { name /* 40 caractères au plus, '' possible */, avatar /* 'photo' | 'jeton:0'…'jeton:7' | 'portrait' | null */,
     stamp /* change avec la photo, null sans photo */, portrait /* portrait animé présent sur ce Mac */ } }
 ```
@@ -209,7 +209,7 @@ Les fils datés entrent dans les jours, à la semaine près : ils sont donc éca
 { status: 'off'|'attente'|'on'|'expire', since /* ms ou null */, lastSync /* ms ou null */, sessions /* gardées sur ce Mac */,
   error /* phrase courte ou null */, note: false, apercu /* bilan d'aujourd'hui si la journée s'arrêtait là, ou null */, lastNote /* 'AAAA-MM-JJ' du dernier bilan écrit, ou null */ }
 ```
-`POST /api/promethee/connect` → `{ url }`, la page de Prométhée à ouvrir dans le navigateur, valable 10 minutes. Sans connexion, `sync` et `note: true` répondent 409.
+`POST /api/promethee/connect` → `{ url }`, la page de Promethee à ouvrir dans le navigateur, valable 10 minutes. Sans connexion, `sync` et `note: true` répondent 409.
 `GET /api/focus?…mêmes filtres que overview` →
 ```js
 { linked, range: {from, to, days}, totals: F, daily: [{ date, ...F }], // tous les jours, zéros compris

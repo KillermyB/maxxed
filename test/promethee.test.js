@@ -1,4 +1,4 @@
-// Maxxed relié à un faux Prométhée lancé sur ce Mac (outils/faux-promethee.mjs). Aucune requête n'en sort.
+// Maxxed relié à un faux Promethee lancé sur ce Mac (outils/faux-promethee.mjs). Aucune requête n'en sort.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -27,7 +27,7 @@ const event = (ts, cost, more = {}) => ({ id: `e${++n}`, ts: at(ts), source: 'co
 const price = (e) => ({ cost: e.output / 100, parts: { input: 0, cacheRead: 0, cacheWrite: 0, output: e.output / 100, other: 0 }, noCacheCost: 0, priced: true, approx: false });
 const q = (o = {}) => new URLSearchParams(o);
 
-/** Maxxed sans son serveur HTTP, face à un faux Prométhée. L'horloge s'avance à la main. */
+/** Maxxed sans son serveur HTTP, face à un faux Promethee. L'horloge s'avance à la main. */
 async function maxxed({ now = '2026-06-10T12:00', events = [], linked = true, ...fake } = {}) {
   const promethee = await fakePromethee({ end: at(now), sessions: [], ...fake });
   process.env.TMT_PROMETHEE = promethee.url;
@@ -105,7 +105,7 @@ test('connexion complète par le vrai service, et ce qu’un site ouvert dans le
   assert.equal(noise, '');
 });
 
-test('refus sur la page de Prométhée, demande périmée', async () => {
+test('refus sur la page de Promethee, demande périmée', async () => {
   const m = await maxxed({ linked: false });
   const r = await m.link(false);
   assert.equal(r.code, 403);
@@ -209,7 +209,7 @@ test('lecture par pages et par tranches, sessions corrigées, disparues ou hors 
   assert.equal(m.app.state().sessions, 249);
   assert.equal(m.app.focus(q({ to: '2026-06-10' })).sessions[0].task, 'Nouveau titre');
   assert.ok(m.store.writes() > version);
-  m.state.windowDays = 1; m.state.sessions = []; // Prométhée n'ouvre plus qu'un jour : le reste n'a pas disparu
+  m.state.windowDays = 1; m.state.sessions = []; // Promethee n'ouvre plus qu'un jour : le reste n'a pas disparu
   m.now += HOUR; await m.app.sync();
   assert.ok(m.app.state().sessions >= 244);
   // Curseur qui tourne en rond : une erreur, pas une boucle.
@@ -357,7 +357,7 @@ test('bilan : la veille, une fois, dans la devise affichée, et jamais deux', as
   const other = await start();
   other.state.notes.set('2026-06-09', text.replace('142', '12'));
   await next(other, '2026-06-10T08:00'); assert.deepEqual(sent(other), []);
-  // Notes refusées par Prométhée : un essai, une explication.
+  // Notes refusées par Promethee : un essai, une explication.
   const no = await start({ rights: { readNotes: false, writeNotes: false } });
   await next(no, '2026-06-10T08:00'); assert.match(no.app.state().error, /refusé le bilan/);
   await next(no, '2026-06-10T10:00'); assert.equal(sent(no).length, 1);

@@ -10,7 +10,7 @@ const copyOf = (path) => `${path}.secours`, draftOf = (path) => `${path}.brouill
 const info = (path) => statSync(path, { throwIfNoEntry: false });
 const remove = (path) => { for (const x of ['', '-wal', '-shm', '-journal']) rmSync(path + x, { force: true }); };
 const sound = (db) => db.prepare('PRAGMA quick_check(1)').get().quick_check === 'ok';
-// Refaits à l'ouverture ou à l'analyse suivante. Prométhée se relit chez lui : repris à moitié, son historique garderait un trou.
+// Refaits à l'ouverture ou à l'analyse suivante. Promethee se relit chez lui : repris à moitié, son historique garderait un trou.
 const SKIP = new Set(['summary', 'pricingHash', 'lastScan', 'promethee', 'avis']);
 
 export function openSafely(path = FILE()) {
@@ -105,7 +105,7 @@ function salvage(path, store) {
   } finally { old.close(); }
 }
 
-/** Une copie au plus par jour, une seule gardée. Sans rien de Prométhée : « Délier » promet de tout effacer du disque. */
+/** Une copie au plus par jour, une seule gardée. Sans rien de Promethee : « Délier » promet de tout effacer du disque. */
 export function keepCopy(store, path = FILE()) {
   if (Math.abs(Date.now() - (info(copyOf(path))?.mtimeMs ?? 0)) < DAY) return false;
   const { bavail, bsize } = statfsSync(dirname(path));

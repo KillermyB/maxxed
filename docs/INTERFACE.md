@@ -18,7 +18,7 @@ HTML, CSS et modules ES servis tels quels depuis `public/`, sans build ni dépen
 | `js/avatar.js` | le même avatar dessiné dans un canvas, pour le partage |
 | `js/profil.js` | choix de l'avatar, recadrage de la photo, prénom |
 | `js/charts.js` | égaliseur par jour, calendrier de points, heures |
-| `js/focus.js` | avec Prométhée : coût d'une heure de focus, sessions de focus, liaison dans les réglages |
+| `js/focus.js` | avec Promethee : coût d'une heure de focus, sessions de focus, liaison dans les réglages |
 | `js/forms.js` | abonnements, devise, import, tarifs, mises à jour |
 | `js/topo.js` | carte de la première analyse |
 | `js/format.js` | montants, tokens, dates en français |
@@ -102,12 +102,12 @@ La tuile « Quotas » montre la part déjà utilisée de chaque abonnement, sans
 
 Fenêtre ou widget à l'écran, le service lit les journaux toutes les 10 s (`/api/status?vue=1`), sans l'annoncer. Ce qui s'ajoute s'affiche en pastille ; les pièces ne tombent qu'à partir d'un dollar. Une bulle du graphique ouverte retient le redessin.
 
-## Focus, avec Prométhée
+## Focus, avec Promethee
 
 Facultatif : sans liaison, il n'y a qu'une tuile dans les réglages, et la page ne redemande jamais l'état. Ce qui est lu, écrit et gardé : `docs/PROMETHEE.md`. L'écran est dans `public/js/focus.js` et `public/css/focus.css`.
 
 - **Aperçu.** Le grand chiffre est le coût total divisé par les heures de la période, pas la moyenne des jours ; la ligne pointillée le reprend. Deux étages sur les mêmes jours : le coût d'une heure en points, les heures de focus en cases. Un jour sans focus garde sa colonne éteinte, et sa bulle dit ce qu'il a coûté. Sous cinq minutes, pas de coût par heure.
-- **Sessions.** « Agents » et « Focus » sont deux listes du même onglet : une session de focus peut couvrir plusieurs fils. Un filtre porte sur le coût, jamais sur le temps de focus, que Prométhée ne relie à aucun outil.
+- **Sessions.** « Agents » et « Focus » sont deux listes du même onglet : une session de focus peut couvrir plusieurs fils. Un filtre porte sur le coût, jamais sur le temps de focus, que Promethee ne relie à aucun outil.
 - **Encre seulement.** Le focus n'a pas de couleur à lui ; les pastilles restent celles des outils.
 - **Liaison.** L'état est relu toutes les 2 s pendant l'attente et la première lecture, toutes les 30 s ensuite. Expirée, elle laisse affiché ce qui a déjà été lu. Aucun bouton n'est désactivé pendant une action : il perdrait le focus du clavier.
 - **Mode anonyme.** Les titres de tâches deviennent « Tâche 1 », « Tâche 2 », dans `js/anon.js` comme les projets.

@@ -101,7 +101,7 @@ export function openFocus(store, busy) {
   const add = (map, key, n) => map.set(key, (map.get(key) ?? 0) + n);
   const ranked = (map) => [...map].sort((a, b) => b[1] - a[1]);
 
-  /** Mêmes filtres que l'aperçu. Ils portent sur le coût : Prométhée ne sait pas quel outil a servi, le temps de focus reste entier. */
+  /** Mêmes filtres que l'aperçu. Ils portent sur le coût : Promethee ne sait pas quel outil a servi, le temps de focus reste entier. */
   function read(q, now = new Date()) {
     const { start, ...range } = readRange(q, now), data = load(), groups = store.get('groups', {});
     const project = (p) => (Object.hasOwn(groups, p) ? groups[p] : p), want = ['source', 'project', 'model'].map((k) => q.get(k));

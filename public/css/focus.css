@@ -1,4 +1,4 @@
-/* Focus, avec Prométhée : tout est en encre, la couleur reste aux fournisseurs. */
+/* Focus, avec Promethee : tout est en encre, la couleur reste aux fournisseurs. */
 .focus .onde-tete { margin-bottom: 22px; }
 .focus-prix .mot-valeur { font-size: 56px; }
 .focus-corps .sessions { margin-top: -4px; }
@@ -38,7 +38,7 @@
 .bilan figcaption { color: var(--sourdine); font-size: 13px; }
 .bilan blockquote { margin: 8px 0 0; padding: 12px 16px; border-radius: 4px; background: var(--puce); overflow-wrap: anywhere; }
 
-/* Le bouton avec le logo de Prométhée, et la proposition dans l'aperçu */
+/* Le bouton avec le logo de Promethee, et la proposition dans l'aperçu */
 .flamme { width: 18px; height: 18px; flex: none; fill: currentColor; stroke: none; }
 .pilule:has(> .flamme) { gap: 9px; padding-left: 14px; }
 .avec-logo { display: inline-flex; align-items: center; gap: 7px; } .avec-logo .flamme { width: 14px; height: 14px; }

@@ -1,4 +1,4 @@
-// Un faux Prométhée sur ce Mac, pour les tests et la démo : connexion, jetons qui expirent et tournent, outils MCP, sessions inventées.
+// Un faux Promethee sur ce Mac, pour les tests et la démo : connexion, jetons qui expirent et tournent, outils MCP, sessions inventées.
 //   node outils/faux-promethee.mjs [--port 4766] [--graine mot] [--jours 120] [--fin 2026-12-27T17:40] [--duree 3600]
 //                                  [--epoque double|ancienne|moderne] [--fenetre jours] [--sans-notes]
 // Puis Maxxed avec TMT_PROMETHEE=http://127.0.0.1:4766. Même graine, mêmes sessions : le tirage d'un jour ne dépend que d'elle et de sa date.
@@ -114,11 +114,11 @@ export async function fakePromethee({ port = 0, seed, days, end, sessions, lifet
     if (!state.asked.has(id)) return json(res, 404, { error: 'Demande inconnue.' });
     const droits = ['Voir tes sessions de focus', state.rights.readNotes && 'Lire tes notes', state.rights.writeNotes && 'Ajouter à tes notes'].filter(Boolean);
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(`<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Faux Prométhée</title>
+    res.end(`<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Faux Promethee</title>
 <style>body{font:16px/1.5 system-ui;max-width:26rem;margin:15vh auto;padding:0 1.5rem;color-scheme:light dark}button{font:inherit;padding:.6rem 1.2rem;margin-right:.5rem}small{opacity:.6}</style>
 <h1>Relier Maxxed ?</h1><p>Maxxed pourra :</p><ul>${droits.map((d) => `<li>${d}</li>`).join('')}</ul>
 <form method="post" action="/accord"><input type="hidden" name="authorization_id" value="${id}"><button name="choix" value="oui">Autoriser</button><button name="choix" value="non">Refuser</button></form>
-<p><small>Faux Prométhée, sur ce Mac, pour les essais. Aucun mot de passe à donner.</small></p></html>`);
+<p><small>Faux Promethee, sur ce Mac, pour les essais. Aucun mot de passe à donner.</small></p></html>`);
   }
   function decide(res, form) {
     const asked = state.asked.get(form.get('authorization_id'));
@@ -209,7 +209,7 @@ export async function fakePromethee({ port = 0, seed, days, end, sessions, lifet
       state.requests.push(`${req.method} ${path}`);
       if (await state.hook?.(req, res, path, text)) return;
       if (path === '/mcp') return await mcp(req, res, text);
-      if (path === '/.well-known/oauth-protected-resource') return json(res, 200, { resource: `${base}/mcp`, authorization_servers: [`${base}/auth/v1`], bearer_methods_supported: ['header'], resource_name: 'Faux Prométhée' });
+      if (path === '/.well-known/oauth-protected-resource') return json(res, 200, { resource: `${base}/mcp`, authorization_servers: [`${base}/auth/v1`], bearer_methods_supported: ['header'], resource_name: 'Faux Promethee' });
       if (path === '/.well-known/oauth-authorization-server/auth/v1') return json(res, 200, { issuer: `${base}/auth/v1`, authorization_endpoint: `${base}/auth/v1/oauth/authorize`,
         token_endpoint: `${base}/auth/v1/oauth/token`, registration_endpoint: `${base}/auth/v1/oauth/clients/register`, scopes_supported: ['openid', 'profile', 'email', 'phone', 'offline_access'],
         response_types_supported: ['code'], grant_types_supported: ['authorization_code', 'refresh_token'], token_endpoint_auth_methods_supported: ['client_secret_basic', 'client_secret_post', 'none'], code_challenge_methods_supported: ['S256', 'plain'] });
@@ -254,5 +254,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (end !== undefined && !Number.isFinite(end)) throw new Error('--fin attend une date comme 2026-12-27T17:40.');
   const { url, state } = await fakePromethee({ port: Number(o.port), seed: o.graine, days: Number(o.jours), end, lifetime: Number(o.duree), era: o.epoque,
     windowDays: o.fenetre ? Number(o.fenetre) : null, rights: { readNotes: !o['sans-notes'], writeNotes: !o['sans-notes'] } });
-  console.log(`Faux Prométhée : ${state.sessions.length} sessions inventées. Lance Maxxed avec TMT_PROMETHEE=${url}`);
+  console.log(`Faux Promethee : ${state.sessions.length} sessions inventées. Lance Maxxed avec TMT_PROMETHEE=${url}`);
 }

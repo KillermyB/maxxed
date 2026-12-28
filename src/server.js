@@ -235,7 +235,7 @@ const server = createServer(async (req, res) => {
     const port = server.address().port;
     const hosts = [`127.0.0.1:${port}`, `localhost:${port}`];
     if (!hosts.includes(req.headers.host)) throw fail(403, 'Accès refusé.');
-    // Seule exception aux deux contrôles suivants : la page de connexion de Prométhée renvoie ici le navigateur. Sans demande en cours et son `state`, rien ne se passe.
+    // Seule exception aux deux contrôles suivants : la page de connexion de Promethee renvoie ici le navigateur. Sans demande en cours et son `state`, rien ne se passe.
     if (req.method === 'GET' && req.url.startsWith('/promethee/retour?') && ['navigate', undefined].includes(req.headers['sec-fetch-mode']) && ['document', undefined].includes(req.headers['sec-fetch-dest'])) {
       const { code, html } = await promethee.land(new URL(req.url, `http://${hosts[0]}`).searchParams);
       res.writeHead(code, { ...headers, 'Content-Type': TYPES['.html'] });
