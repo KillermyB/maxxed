@@ -11,6 +11,10 @@ Formats relevés en décembre 2026 avec l'app Claude Desktop et Claude Code 2.1.
 | Autres sessions dans le cloud | **non couvert** | rien en local |
 | Conversations claude.ai | **non couvert**, estimable par import | export `conversations.json` |
 
+## Claude Code et Codex dans WSL
+
+Sous Windows, Maxxed lit aussi `.claude`, `.config/claude` et `.codex` dans `/home/*` et `/root` de chaque distribution WSL, par `\\wsl$`. Seules les distributions déjà démarrées sont lues (`wsl.exe --list --running`) : les ouvrir les démarrerait. Une distribution arrêtée garde ses chiffres déjà lus, et sera relue quand elle tournera. Les projets sont cherchés dans WSL : un sous-dossier est rattaché à sa racine git comme ailleurs. Si `CODEX_HOME` est défini, il remplace seulement le `.codex` de Windows. Les autres agents ne sont pas encore lus dans WSL.
+
 ## Lire les journaux sans se tromper
 
 - Une réponse occupe une ligne par bloc de contenu, avec le même `usage` : on compte par `message.id`. Une session forkée est dédoublonnée par l'identifiant `cc:<message.id>`.

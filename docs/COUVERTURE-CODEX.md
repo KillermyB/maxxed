@@ -7,6 +7,7 @@ Formats relevés en décembre 2026 avec ChatGPT.app 26 (l'app réunit ChatGPT, W
 - `~/.codex/sessions/AAAA/MM/JJ/rollout-*.jsonl` et `~/.codex/archived_sessions/` : un journal par session, sous-agent ou revue. Codex compresse les anciens en `.jsonl.zst`.
 - `~/.codex/state_5.sqlite`, table `threads` : titres, et `tokens_used` comme contrôle. `session_index.jsonl` : noms des sessions. Quand Codex est fermé, sa base est ouverte comme un fichier figé : rien n'est créé à côté.
 - `~/.codex/sqlite/codex.db`, table `local_thread_catalog` : liste des conversations ChatGPT, titres et dates seulement.
+- Sous Windows, le `.codex` de chaque distribution WSL en marche est lu aussi : voir [COUVERTURE-CLAUDE.md](COUVERTURE-CLAUDE.md#claude-code-et-codex-dans-wsl).
 
 ## Comment un appel est compté
 
