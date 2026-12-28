@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { coverage, detect, scan } from '../src/readers/gemini-cli.js';
+import { reopen, shut } from './aide.js';
 
 const HOME = '/tmp/tmt-faux-home';
 const at = (min) => new Date(Date.parse('2026-05-04T08:00:00Z') + min * 60000).toISOString();
@@ -121,8 +122,8 @@ test('un dossier fermé ne cache pas les autres sessions', async (t) => {
   const s = sandbox(t);
   s.put('tmp/a/chats/session-a.jsonl', '');
   const locked = dirname(s.put('tmp/b/chats/session-b.jsonl', ''));
-  chmodSync(locked, 0);
+  shut(locked);
   const [{ detail }] = await coverage({ roots: s.roots });
-  chmodSync(locked, 0o755);
+  reopen(locked);
   assert.match(detail, /^1 session, .* Il manque 1 dossier illisible\.$/);
 });

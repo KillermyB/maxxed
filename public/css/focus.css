@@ -10,13 +10,8 @@
 .focus .plaque > .note { margin-top: 14px; }
 
 .temps { fill: var(--encre); }
-.taux-heure line { stroke: var(--pale); stroke-width: 1.5; }
-.taux-heure circle { fill: var(--encre); }
-.taux-heure text { fill: var(--encre); font: 500 12px var(--donnees); }
-.taux-heure text, .duree { paint-order: stroke; stroke: var(--fond); stroke-width: 5px; stroke-linejoin: round; }
+.duree { fill: var(--encre); paint-order: stroke; stroke: var(--fond); stroke-width: 5px; stroke-linejoin: round; }
 .etage { fill: var(--encre); font: 500 12px var(--texte); }
-.sol { stroke: var(--filet); }
-.onde[data-entree] .taux-heure { animation: pose 420ms var(--sortie) 380ms backwards; }
 .bulle-focus { margin-top: 4px; }
 
 /* Sessions de focus */
@@ -27,14 +22,14 @@
 .session .focus-avec { display: flex; align-items: center; gap: 7px; flex: 0 1 auto; min-width: 0; }
 
 /* L'onglet Promethee */
-.focus-tarif { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 0 24px; } .focus-tarif .segment { margin: 8px 0 18px; }
+.focus-tarif { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 0 24px; } .focus-tarif .outils { margin: 8px 0 18px; }
 .relier .promethee { margin-bottom: 26px; } .relier .ensuite { margin-top: 24px; }
 .calendrier, .ligne-jour { outline-offset: 8px; }
 .colonne.prise .temps { fill: var(--pic); stroke: var(--lisere); stroke-width: .75; }
 .jour-tete { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; margin-bottom: 20px; } .jour-tete .outils { margin-left: auto; }
 .jour-titre h3, .visite-tete h3 { margin: 0; }
 .jour-titre h3 { font-size: 20px; font-weight: 600; letter-spacing: -.03em; } .jour-titre p { margin-top: 2px; color: var(--sourdine); font-variant-numeric: tabular-nums; }
-.jour-tete .rond { width: 34px; height: 34px; } .jour-tete .rond:disabled { opacity: .35; cursor: default; }
+.jour-pas { display: flex; gap: 4px; } .jour-pas .pilule:disabled { opacity: .35; cursor: default; }
 .jour-corps { min-height: 214px; }
 .bloc rect { fill: var(--encre); } .bloc text { fill: var(--fond); font: 500 11.5px var(--donnees); }
 
@@ -50,6 +45,12 @@
 .liaison { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; }
 .liaison b { font-size: 15px; } .liaison p { max-width: 52ch; color: var(--sourdine); text-wrap: pretty; }
 .liaison .actions { gap: 6px; }
+/* Une fois relié : une ligne, le reste derrière « Gérer ». */
+.relie > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 12px; border-radius: 4px; list-style: none; font-size: 13px; cursor: pointer; transition: background-color 180ms ease; }
+.relie b { font-weight: 500; } .relie-etat { color: var(--sourdine); font-variant-numeric: tabular-nums; }
+.relie-gerer { margin-left: auto; color: var(--sourdine); text-decoration: underline; text-decoration-color: var(--pale); text-underline-offset: 3px; }
+.relie-corps { padding: 18px 12px 6px; } .relie .temoin { width: 8px; height: 8px; }
+@media (hover: hover) { .relie > summary:hover { background: var(--puce); } .relie > summary:hover .relie-gerer { color: var(--encre); } }
 .bilan-choix { display: grid; gap: 6px; }
 .temoin.attend { border-color: var(--encre); animation: attend 1.2s ease-in-out infinite alternate; }
 @keyframes attend { from { opacity: .25; } }

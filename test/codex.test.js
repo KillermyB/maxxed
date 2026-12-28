@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, chmodSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { zstdCompressSync } from 'node:zlib';
@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { scan, coverage, detect, limits } from '../src/readers/codex.js';
 import { importFile } from '../src/readers/chatgpt-export.js';
 import { resolveModel } from '../src/pricing.js';
+import { reopen, shut } from './aide.js';
 
 const T0 = Date.parse('2026-10-01T10:00:00Z');
 const uuid = (ms, n) => {
@@ -246,15 +247,15 @@ test('dossier fermé, journal fermé ou tronqué : le reste est lu, et la couver
   h.put(uuid(T0, 3), packed.subarray(0, packed.length >> 1), undefined, '.jsonl.zst');
   const locked = dirname(h.put(...one(4), 'sessions/2026/10/02'));
   h.put(...one(5), 'archived_sessions');
-  chmodSync(closed, 0);
-  chmodSync(locked, 0);
+  shut(closed);
+  shut(locked);
   let skipped = 0;
   const { events } = await h.run(() => { skipped++; });
   assert.deepEqual([events.map((e) => e.output).sort(), skipped], [[1, 5], 2]);
   assert.match((await coverage({ roots: h.codex, skipped }))[0].detail, / Il manque 2 journaux illisibles et 1 dossier illisible\.$/);
   assert.deepEqual(await limits({ roots: h.codex }), []); // un journal fermé n'empêche pas de chercher les quotas
-  chmodSync(closed, 0o644);
-  chmodSync(locked, 0o755);
+  reopen(closed);
+  reopen(locked);
   assert.deepEqual((await h.run()).events.map((e) => e.output).sort(), [2, 4]);
 });
 

@@ -1,0 +1,712 @@
+// L'app Windows : une fenêtre, une icône près de l'horloge et un widget, autour du même service que l'app Mac.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+using Microsoft.Win32;
+
+namespace Maxxed
+{
+    static class Program
+    {
+        public static readonly string Home = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
+        public static readonly string Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Maxxed");
+        public static readonly string Version = Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
+        public static bool Again;
+
+        [STAThread]
+        static void Main(string[] args)
+        {
+            using (var open = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Maxxed-ouvrir"))
+            using (var quit = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Maxxed-quitter"))
+            using (var one = new Mutex(true, @"Local\Maxxed", out var first))
+            {
+                // Une seule app à la fois : la deuxième montre la fenêtre de la première.
+                if (!first) { Native.AllowSetForegroundWindow(-1); open.Set(); return; }
+                quit.Reset();
+                // Pas dans le dossier de l'app : une mise à jour doit pouvoir le renommer.
+                Directory.SetCurrentDirectory(Environment.SystemDirectory);
+                Directory.CreateDirectory(Data);
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                var shell = new Shell(args.Contains("--discret"));
+                ThreadPool.RegisterWaitForSingleObject(open, (_, __) => shell.Later(shell.Reveal), null, -1, false);
+                ThreadPool.RegisterWaitForSingleObject(quit, (_, __) => shell.Later(shell.Quit), null, -1, false);
+                Application.Run();
+                one.ReleaseMutex();
+            }
+            if (Again) Process.Start(new ProcessStartInfo(Application.ExecutablePath) { UseShellExecute = true });
+        }
+    }
+
+    /// <summary>Le service Node livré avec l'app. Il s'arrête avec elle, même si elle plante.</summary>
+    sealed class Engine
+    {
+        readonly Process node = new Process();
+        readonly StringBuilder trace = new StringBuilder();
+        IntPtr job;
+        bool stopping;
+        public event Action<Uri> Ready;
+        public event Action<string> Failed;
+        public string Trace { get { lock (trace) return trace.ToString(); } }
+
+        public void Start()
+        {
+            var exe = Path.Combine(Program.Home, "node.exe");
+            if (!File.Exists(exe)) { Failed?.Invoke("Node est absent de l'app."); return; }
+            node.StartInfo = new ProcessStartInfo(exe, "\"" + Path.Combine(Program.Home, @"app\src\server.js") + "\"")
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
+            };
+            node.StartInfo.EnvironmentVariables["TMT_PARENT"] = "1";
+            node.EnableRaisingEvents = true;
+            node.OutputDataReceived += (_, e) => { var m = Regex.Match(e.Data ?? "", @"http://127\.0\.0\.1:\d+$"); if (m.Success) Ready?.Invoke(new Uri(m.Value)); };
+            node.ErrorDataReceived += (_, e) => { lock (trace) { trace.AppendLine(e.Data); if (trace.Length > 4000) trace.Remove(0, trace.Length - 4000); } };
+            node.Exited += async (_, __) => { if (stopping) return; await Task.Delay(300); Failed?.Invoke("Le moteur s'est arrêté."); };
+            try { node.Start(); } catch (Exception e) { Failed?.Invoke("Le moteur ne se lance pas : " + e.Message); return; }
+            job = Native.KillWithMe(node.Handle);
+            node.BeginOutputReadLine();
+            node.BeginErrorReadLine();
+        }
+
+        public void Stop()
+        {
+            stopping = true;
+            try { node.StandardInput.Close(); if (!node.WaitForExit(1500)) node.Kill(); } catch (InvalidOperationException) { /* jamais lancé, ou déjà fini */ }
+        }
+    }
+
+    /// <summary>L'ouverture avec Windows, au même endroit que toutes les apps : la personne la retrouve dans Applications, Démarrage.</summary>
+    static class Startup
+    {
+        const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run", Approved = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+        static string Command => "\"" + Application.ExecutablePath + "\" --discret";
+        public static string State
+        {
+            get
+            {
+                using (var run = Registry.CurrentUser.OpenSubKey(Run))
+                using (var approved = Registry.CurrentUser.OpenSubKey(Approved))
+                {
+                    if ((run?.GetValue("Maxxed") as string) != Command) return "non";
+                    // Un premier octet impair : coupé depuis les réglages de Windows.
+                    return approved?.GetValue("Maxxed") is byte[] b && b.Length > 0 && (b[0] & 1) == 1 ? "attente" : "oui";
+                }
+            }
+        }
+        public static void Set(bool on)
+        {
+            using (var run = Registry.CurrentUser.CreateSubKey(Run)) { if (on) run.SetValue("Maxxed", Command); else run.DeleteValue("Maxxed", false); }
+        }
+    }
+
+    /// <summary>L'installation lancée par le bouton « Installer » : install.ps1, celui de la commande de PowerShell.</summary>
+    sealed class Updater
+    {
+        // Un fichier et pas un tuyau : l'app se ferme au milieu, et le script doit pouvoir continuer d'écrire.
+        static readonly string Journal = Path.Combine(Path.GetTempPath(), "maxxed-maj.log");
+        Process running;
+        public string Missed = "";
+        public bool Busy => running != null;
+        public static readonly bool Able = CanReplace();
+
+        public Updater() { Missed = Read().error ?? ""; Forget(); }
+
+        static bool CanReplace()
+        {
+            if (!File.Exists(Path.Combine(Program.Home, "install.ps1"))) return false;
+            var trial = Path.Combine(Path.GetDirectoryName(Program.Home) ?? "", ".maxxed-" + Process.GetCurrentProcess().Id);
+            try { Directory.CreateDirectory(trial); Directory.Delete(trial); return true; } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return false; }
+        }
+        static void Forget() { try { File.Delete(Journal); } catch (IOException) { /* encore tenu : il sera réécrit */ } }
+
+        public void Start(bool again, Action<Action> later)
+        {
+            if (Busy || !Able) return;
+            Missed = "";
+            // Le script est copié avant de partir : son dossier disparaît avec l'ancienne app.
+            var script = Path.Combine(Path.GetTempPath(), "maxxed-maj.ps1");
+            File.Copy(Path.Combine(Program.Home, "install.ps1"), script, true);
+            File.WriteAllText(Journal, "");
+            var shell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+            var info = new ProcessStartInfo(shell, "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + script + "\"") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetTempPath() };
+            info.EnvironmentVariables["MAXXED_APP"] = "oui";
+            info.EnvironmentVariables["MAXXED_FORCER"] = again ? "oui" : "non";
+            info.EnvironmentVariables["MAXXED_DEST"] = Program.Home;
+            info.EnvironmentVariables["MAXXED_JOURNAL"] = Journal;
+            var p = new Process { StartInfo = info, EnableRaisingEvents = true };
+            p.Exited += (_, __) => later(() =>
+            {
+                running = null;
+                if (p.ExitCode != 0) Missed = Read().error ?? "L'installation s'est arrêtée. Rien n'a changé, réessaie.";
+                Forget();
+            });
+            running = p;
+            try { p.Start(); } catch { running = null; Forget(); throw; }
+        }
+
+        public (string step, double part, string error) Read()
+        {
+            string text;
+            try { using (var f = new FileStream(Journal, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) using (var r = new StreamReader(f, Encoding.UTF8)) text = r.ReadToEnd(); }
+            catch (IOException) { return ("", 0, null); }
+            var lines = text.Split('\r', '\n');
+            var error = lines.LastOrDefault(l => l.StartsWith("Maxxed : "))?.Substring(9);
+            if (!string.IsNullOrEmpty(error)) error = char.ToUpper(error[0]) + error.Substring(1);
+            var done = lines.Any(l => l.Contains("je lui demande de quitter"));
+            var percent = Regex.Match(lines.LastOrDefault(l => l.Contains("%")) ?? "", @"\d+(?= ?%)").Value;
+            return (done ? "pose" : lines.Any(l => l.StartsWith("Téléchargement")) ? "telechargement" : "recherche", done ? 1 : percent == "" ? 0 : int.Parse(percent) / 100.0, error);
+        }
+    }
+
+    /// <summary>Une question ou une panne, aux couleurs de l'app.</summary>
+    sealed class Notice : Form
+    {
+        Notice(string title, string text, string[] buttons, bool dark)
+        {
+            var k = DeviceDpi / 96f;
+            Font = SystemFonts.MessageBoxFont;
+            (Text, FormBorderStyle, MaximizeBox, MinimizeBox, ShowInTaskbar, StartPosition) = ("Maxxed", FormBorderStyle.FixedDialog, false, false, false, FormStartPosition.CenterParent);
+            (BackColor, ForeColor) = (Theme.Paper(dark), Theme.Ink(dark));
+            (AutoSize, AutoSizeMode, Padding) = (true, AutoSizeMode.GrowAndShrink, new Padding((int)(22 * k)));
+            var stack = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 1 };
+            var width = new Size((int)(420 * k), 0);
+            stack.Controls.Add(new Label { Text = title, AutoSize = true, MaximumSize = width, Font = new Font(Font.FontFamily, Font.Size * 1.25f, FontStyle.Bold), Margin = new Padding(0, 0, 0, (int)(8 * k)), UseMnemonic = false });
+            if (text != "") stack.Controls.Add(new Label { Text = text, AutoSize = true, MaximumSize = width, UseMnemonic = false });
+            var row = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Anchor = AnchorStyles.Right, Margin = new Padding(0, (int)(18 * k), 0, 0), WrapContents = false };
+            for (var i = 0; i < buttons.Length; i++)
+            {
+                var b = new Button { Text = buttons[i], AutoSize = true, DialogResult = i == 0 ? DialogResult.OK : i == buttons.Length - 1 ? DialogResult.Cancel : DialogResult.Yes, FlatStyle = FlatStyle.Flat, Padding = new Padding((int)(10 * k), (int)(4 * k), (int)(10 * k), (int)(4 * k)), Margin = new Padding((int)(8 * k), 0, 0, 0), UseMnemonic = false };
+                (b.BackColor, b.ForeColor) = i == 0 ? (Theme.Ink(dark), Theme.Paper(dark)) : (Theme.Chip(dark), Theme.Ink(dark));
+                b.FlatAppearance.BorderSize = 0;
+                row.Controls.Add(b);
+                if (i == 0) AcceptButton = b;
+                if (i == buttons.Length - 1) CancelButton = b;
+            }
+            stack.Controls.Add(row);
+            Controls.Add(stack);
+            HandleCreated += (_, __) => Native.Dress(Handle, dark, Theme.Paper(dark), null);
+        }
+        public static DialogResult Ask(IWin32Window owner, string title, string text, bool dark, params string[] buttons)
+        {
+            using (var n = new Notice(title, text, buttons, dark))
+            {
+                if (owner == null) { n.StartPosition = FormStartPosition.CenterScreen; n.ShowInTaskbar = true; n.TopMost = true; }
+                return n.ShowDialog(owner);
+            }
+        }
+    }
+
+    static class Theme
+    {
+        public static Color Paper(bool dark) => dark ? Color.FromArgb(0x13, 0x13, 0x11) : Color.White;
+        public static Color Line(bool dark) => dark ? Color.FromArgb(0x35, 0x34, 0x2e) : Color.FromArgb(0xde, 0xdc, 0xd4);
+        public static Color Ink(bool dark) => dark ? Color.FromArgb(0xf2, 0xf0, 0xe9) : Color.FromArgb(0x17, 0x17, 0x14);
+        public static Color Chip(bool dark) => dark ? Color.FromArgb(0x35, 0x34, 0x2e) : Color.FromArgb(0xe6, 0xe5, 0xe1);
+        static bool Light(string name) { using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")) return !(k?.GetValue(name) is int v) || v != 0; }
+        public static bool SystemDark => !Light("AppsUseLightTheme");
+        public static bool TaskbarDark => !Light("SystemUsesLightTheme");
+    }
+
+    /// <summary>Le widget : une petite fenêtre sans cadre, au coin de l'horloge. Un clic ailleurs la ferme.</summary>
+    sealed class Widget : Form
+    {
+        public readonly WebView2 Web = new WebView2 { Dock = DockStyle.Fill };
+        double height = 462;
+        DateTime closed;
+        public Widget()
+        {
+            (FormBorderStyle, ShowInTaskbar, TopMost, StartPosition, AutoScaleMode, Text) = (FormBorderStyle.None, false, true, FormStartPosition.Manual, AutoScaleMode.None, "Maxxed, widget");
+            Padding = new Padding(1); // le contour : la couleur du fond de la fenêtre, autour de la page
+            Controls.Add(Web);
+            ActiveControl = Web; // sinon Windows cherche un premier bouton à cercler
+            Deactivate += (_, __) => Dismiss();
+        }
+        protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x80; p.ClassStyle |= 0x20000; return p; } } // hors d'Alt+Tab, avec une ombre
+        /// <summary>Le clic sur l'icône retire d'abord le focus au widget : sans ce délai il se rouvrirait aussitôt.</summary>
+        public bool JustClosed => (DateTime.UtcNow - closed).TotalMilliseconds < 300;
+        public void Tall(double css) { height = css; if (Visible) Place(); }
+        void Place()
+        {
+            var screen = Screen.PrimaryScreen;
+            var area = screen.WorkingArea;
+            double k = Native.Scale(screen, this), gap = 12 * k;
+            var size = new Size((int)Math.Round(320 * k) + 2, Math.Min((int)Math.Round(height * k) + 2, area.Height - (int)(2 * gap)));
+            var top = area.Top > screen.Bounds.Top ? area.Top + (int)gap : area.Bottom - size.Height - (int)gap;
+            Bounds = new Rectangle(new Point(area.Left > screen.Bounds.Left ? area.Left + (int)gap : area.Right - size.Width - (int)gap, top), size);
+        }
+        public void Present()
+        {
+            Place();
+            Show();
+            Place();
+            Native.SetForegroundWindow(Handle);
+            Activate();
+            Web.Focus();
+        }
+        public void Dismiss()
+        {
+            if (!Visible) return;
+            closed = DateTime.UtcNow;
+            Hide();
+            Web.CoreWebView2?.ExecuteScriptAsync("window.regarde = false; document.activeElement?.blur()");
+        }
+    }
+
+    sealed class Shell : Form
+    {
+        static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+        static readonly string Bridge = ReadBridge(), Memory = Path.Combine(Program.Data, "fenetre.txt");
+        readonly WebView2 web = new WebView2 { Dock = DockStyle.Fill };
+        readonly Widget widget = new Widget();
+        readonly NotifyIcon tray = new NotifyIcon();
+        readonly Engine engine = new Engine();
+        readonly Updater updater = new Updater();
+        readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+        readonly System.Windows.Forms.Timer minute = new System.Windows.Forms.Timer { Interval = 60_000 };
+        readonly List<string> pending = new List<string>();
+        CoreWebView2Environment environment;
+        Uri origin;
+        string theme = "clair";
+        bool loading, loaded, told, leaving, gone, failed;
+
+        bool Dark => theme == "sombre" || theme == "auto" && Theme.SystemDark;
+
+        public Shell(bool quiet)
+        {
+            var k = DeviceDpi / 96.0;
+            (Text, AutoScaleMode, KeyPreview, StartPosition) = ("Maxxed", AutoScaleMode.None, true, FormStartPosition.Manual);
+            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Maxxed.ico")) Icon = new Icon(s);
+            MinimumSize = new Size((int)(496 * k), (int)(600 * k));
+            var area = Screen.PrimaryScreen.WorkingArea;
+            var size = new Size(Math.Min((int)(1296 * k), area.Width), Math.Min((int)(900 * k), area.Height));
+            Bounds = new Rectangle(area.Left + (area.Width - size.Width) / 2, area.Top + (area.Height - size.Height) / 2, size.Width, size.Height);
+            Recall();
+            Controls.Add(web);
+            Dress();
+            _ = Handle; // la fenêtre existe sans se montrer : le raccourci et les messages ont besoin d'elle
+            Native.RegisterHotKey(Handle, 1, 0x4003, 'T'); // Ctrl+Alt+T, sans répétition
+            Resize += (_, __) => TellVisible();
+            DpiChanged += (_, e) => MinimumSize = new Size((int)(496 * e.DeviceDpiNew / 96.0), (int)(600 * e.DeviceDpiNew / 96.0));
+            SystemEvents.UserPreferenceChanged += Repaint;
+            SystemEvents.SessionEnding += Ending;
+            BuildTray();
+            engine.Ready += url => Later(() => { origin = url; Fill(); });
+            engine.Failed += cause => Later(() => Fail(cause));
+            minute.Tick += (_, __) => Refresh(null);
+            if (!quiet) Reveal();
+            Begin();
+        }
+
+        public void Later(Action what) { try { BeginInvoke(what); } catch (InvalidOperationException) { /* l'app se ferme */ } }
+
+        async void Begin()
+        {
+            engine.Start();
+            try { environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Data, "WebView2"), new CoreWebView2EnvironmentOptions { Language = "fr" }); }
+            catch (WebView2RuntimeNotFoundException)
+            {
+                failed = true;
+                if (Notice.Ask(null, "Il manque WebView2", "Maxxed s'affiche avec ce composant gratuit de Microsoft, absent de ce PC. Installe-le, puis rouvre Maxxed.", Dark, "Ouvrir la page de Microsoft", "Quitter") == DialogResult.OK) External("https://go.microsoft.com/fwlink/p/?LinkId=2124703");
+                Quit();
+                return;
+            }
+            catch (Exception e) { Fail("WebView2 ne se lance pas : " + e.Message); return; }
+            Fill();
+        }
+
+        /// <summary>La page et le widget se chargent quand le service et WebView2 sont prêts tous les deux.</summary>
+        async void Fill()
+        {
+            if (origin == null || environment == null) return;
+            if (Visible) LoadPage();
+            try
+            {
+                if (widget.Web.CoreWebView2 == null) { _ = widget.Handle; await Prepare(widget.Web); widget.Web.CoreWebView2.Navigate(new Uri(origin, "/widget.html").AbsoluteUri); Dress(); Refresh(null); minute.Start(); await Task.Delay(5000); Refresh(null); }
+            }
+            catch (Exception e) { if (!leaving) Fail("Le widget ne s'ouvre pas : " + e.Message); }
+        }
+        async void LoadPage()
+        {
+            if (loading || origin == null || environment == null) return;
+            loading = true;
+            try
+            {
+                await Prepare(web);
+                web.CoreWebView2.DownloadStarting += Save;
+                web.CoreWebView2.ScriptDialogOpening += Confirm;
+                web.CoreWebView2.NavigationCompleted += (_, __) => { loaded = true; TellVisible(); foreach (var s in pending) web.CoreWebView2.ExecuteScriptAsync(s); pending.Clear(); };
+                web.CoreWebView2.Navigate(origin.AbsoluteUri);
+                Dress();
+                web.Focus();
+            }
+            catch (Exception e) { if (!leaving) Fail("La fenêtre ne s'ouvre pas : " + e.Message); }
+        }
+
+        async Task Prepare(WebView2 view)
+        {
+            await view.EnsureCoreWebView2Async(environment);
+            var core = view.CoreWebView2;
+            var s = core.Settings;
+            (s.AreDevToolsEnabled, s.AreBrowserAcceleratorKeysEnabled, s.IsStatusBarEnabled, s.IsZoomControlEnabled, s.IsSwipeNavigationEnabled, s.IsPasswordAutosaveEnabled, s.IsGeneralAutofillEnabled, s.AreDefaultScriptDialogsEnabled) = (false, false, false, false, false, false, false, false);
+            await core.AddScriptToExecuteOnDocumentCreatedAsync(Bridge);
+            core.WebMessageReceived += (_, e) => { if (Ours(e.Source)) Heard(core, (Dictionary<string, object>)Json.DeserializeObject(e.WebMessageAsJson)); };
+            core.NavigationStarting += (_, e) => { if (!Ours(e.Uri) && e.Uri != "about:blank") { e.Cancel = true; External(e.Uri); } };
+            core.NewWindowRequested += (_, e) => { e.Handled = true; External(e.Uri); };
+            core.PermissionRequested += (_, e) => e.State = Ours(e.Uri) && e.PermissionKind == CoreWebView2PermissionKind.ClipboardRead ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
+            // Une page arrêtée resterait blanche ; sans le navigateur entier, seule une relance la ramène.
+            core.ProcessFailed += (_, e) =>
+            {
+                if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited || e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) core.Reload();
+                else if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited && !leaving) { Program.Again = true; Quit(); }
+            };
+        }
+        bool Ours(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && origin != null && u.GetLeftPart(UriPartial.Authority) == origin.GetLeftPart(UriPartial.Authority);
+        static void External(string url) { if (Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == "https") Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); }
+        static string ReadBridge() { using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("pont.js")) using (var r = new StreamReader(s, Encoding.UTF8)) return r.ReadToEnd(); }
+
+        // --- Ce que disent les pages ---
+
+        void Heard(CoreWebView2 from, Dictionary<string, object> said)
+        {
+            var body = said["body"];
+            switch (said["to"] as string)
+            {
+                case "theme": theme = body as string ?? "clair"; Dress(); break;
+                case "touche": Press(body as string); break;
+                case "widget":
+                    if (body is Dictionary<string, object> d && d.TryGetValue("hauteur", out var tall)) { var css = Convert.ToDouble(tall); if (css >= 200 && css <= 700) widget.Tall(css); }
+                    else if (body as string == "chiffres") Refresh(null);
+                    else { widget.Dismiss(); if (body as string != "fermer") Press(body as string); } // Échap ferme le widget, pas la fenêtre derrière
+                    break;
+                case "mac":
+                    string error = null;
+                    try { Do((Dictionary<string, object>)body); } catch (Exception e) { error = e.Message; }
+                    var (step, part, _) = updater.Read();
+                    from.PostWebMessageAsJson(Json.Serialize(new { id = said["id"], error, state = new { installe = Updater.Able, occupe = updater.Busy, part, etape = step, echec = updater.Missed, ouverture = Startup.State } }));
+                    break;
+            }
+        }
+        void Press(string key)
+        {
+            switch (key)
+            {
+                case "ouvrir": Reveal(); break;
+                case "reglages": Ask("document.getElementById('onglet-reglages')?.click()"); break;
+                case "analyse": Ask("document.getElementById('onglet-analyse')?.click()"); break;
+                case "partager": Ask("window.partageJour?.()"); break;
+                case "widget": Toggle(); break;
+                case "recharger": web.CoreWebView2?.Reload(); break;
+                case "fermer": if (Visible) Close(); break;
+                case "quitter": Quit(); break;
+            }
+        }
+        void Do(Dictionary<string, object> ask)
+        {
+            bool Yes(string name) => ask.TryGetValue(name, out var v) && v is bool b && b;
+            switch (ask["action"] as string)
+            {
+                case "installer": updater.Start(Yes("encore"), Later); break;
+                case "ouverture": Startup.Set(Yes("oui")); break;
+                case "reglages": Process.Start(new ProcessStartInfo("ms-settings:startupapps") { UseShellExecute = true }); break;
+                case "vu": updater.Missed = ""; break;
+            }
+        }
+        void Ask(string script)
+        {
+            Reveal();
+            if (loaded) web.CoreWebView2.ExecuteScriptAsync(script); else pending.Add(script);
+        }
+
+        // --- Fenêtre, icône et widget ---
+
+        public void Reveal()
+        {
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            Show();
+            Native.SetForegroundWindow(Handle);
+            Activate();
+            LoadPage();
+            TellVisible();
+        }
+        void TellVisible()
+        {
+            var seen = Visible && WindowState != FormWindowState.Minimized ? "true" : "false";
+            if (loaded) web.CoreWebView2.ExecuteScriptAsync("window.regarde = " + seen + "; if (" + seen + ") window.revient?.(); 0");
+        }
+        void Toggle()
+        {
+            if (widget.Visible) { widget.Dismiss(); return; }
+            if (widget.JustClosed || widget.Web.CoreWebView2 == null) return;
+            widget.Present();
+            widget.Web.CoreWebView2.ExecuteScriptAsync("window.ouvre?.()");
+            Refresh(null);
+        }
+        void BuildTray()
+        {
+            var menu = new ContextMenuStrip { ShowImageMargin = false };
+            void Add(string label, Action what, string keys = null) => menu.Items.Add(new ToolStripMenuItem(label, null, (_, __) => what()) { ShortcutKeyDisplayString = keys });
+            Add("Ouvrir Maxxed", Reveal);
+            menu.Items[0].Font = new Font(menu.Font, FontStyle.Bold);
+            Add("Widget", Toggle, "Ctrl+Alt+T");
+            Add("Analyse", () => Press("analyse"));
+            menu.Items.Add("-");
+            Add("Réglages", () => Press("reglages"));
+            Add("Vérifier les mises à jour", () => Ask("window.verifieMaj?.()"));
+            Add("Maxxed sur GitHub", () => External("https://github.com/KillermyB/maxxed"));
+            menu.Items.Add("-");
+            Add("Quitter Maxxed", Quit);
+            tray.ContextMenuStrip = menu;
+            tray.Text = "Maxxed";
+            tray.Icon = Glyph();
+            tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) Toggle(); };
+            tray.BalloonTipClicked += (_, __) => Reveal();
+            tray.Visible = true;
+        }
+        /// <summary>Le jeton rond du logo, réduit à cinq colonnes, clair ou foncé selon la barre des tâches.</summary>
+        static Icon Glyph()
+        {
+            var n = SystemInformation.SmallIconSize.Width;
+            var k = n / 16f;
+            using (var image = new Bitmap(n, n))
+            {
+                using (var g = Graphics.FromImage(image))
+                using (var round = new GraphicsPath())
+                {
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    round.AddEllipse(0, 0, n, n);
+                    var ink = Theme.TaskbarDark ? Color.White : Color.Black;
+                    using (var full = new SolidBrush(ink)) using (var pale = new SolidBrush(Color.FromArgb(80, ink)))
+                    {
+                        var heights = new[] { 3, 4, 3, 6, 5 };
+                        for (var c = 0; c < 5; c++) for (var r = 0; r < 7; r++)
+                        {
+                            using (var cell = new Region(new RectangleF(c * 3.3f * k, n - (0.1f + r * 2.3f + 1.8f) * k, 2.8f * k, 1.8f * k))) { cell.Intersect(round); g.FillRegion(r < heights[c] ? full : pale, cell); }
+                        }
+                    }
+                }
+                var handle = image.GetHicon();
+                try { using (var icon = Icon.FromHandle(handle)) return (Icon)icon.Clone(); } finally { Native.DestroyIcon(handle); }
+            }
+        }
+        void Repaint(object s, UserPreferenceChangedEventArgs e) { if (e.Category == UserPreferenceCategory.General) Later(() => { Dress(); var old = tray.Icon; tray.Icon = Glyph(); old?.Dispose(); }); }
+        void Ending(object s, SessionEndingEventArgs e) => leaving = true;
+
+        /// <summary>La page choisit clair, sombre ou « comme Windows » ; la barre de titre et le widget suivent.</summary>
+        void Dress()
+        {
+            var paper = Theme.Paper(Dark);
+            var wanted = theme == "sombre" ? CoreWebView2PreferredColorScheme.Dark : theme == "auto" ? CoreWebView2PreferredColorScheme.Auto : CoreWebView2PreferredColorScheme.Light;
+            foreach (var (form, view) in new[] { ((Form)this, web), (widget, widget.Web) })
+            {
+                (form.BackColor, view.DefaultBackgroundColor) = (form == widget ? Theme.Line(Dark) : paper, paper);
+                Native.Dress(form.Handle, Dark, paper, form == widget ? form.BackColor : (Color?)null);
+                if (view.CoreWebView2 != null && view.CoreWebView2.Profile.PreferredColorScheme != wanted) view.CoreWebView2.Profile.PreferredColorScheme = wanted;
+            }
+        }
+
+        // --- Fichiers et questions ---
+
+        /// <summary>Image ou vidéo à partager : l'emplacement est choisi par la personne.</summary>
+        void Save(object s, CoreWebView2DownloadStartingEventArgs e)
+        {
+            e.Handled = true;
+            var wait = e.GetDeferral();
+            Later(() =>
+            {
+                try
+                {
+                    var name = Path.GetFileName(e.ResultFilePath);
+                    var kind = Path.GetExtension(name).TrimStart('.');
+                    using (var box = new SaveFileDialog { FileName = name, DefaultExt = kind, AddExtension = true, Filter = kind.ToUpper() + "|*." + kind })
+                    {
+                        if (box.ShowDialog(this) != DialogResult.OK) { e.Cancel = true; return; }
+                        try { File.Delete(box.FileName); } catch (IOException) { /* ouvert ailleurs : l'enregistrement le dira */ }
+                        e.ResultFilePath = box.FileName;
+                    }
+                }
+                finally { wait.Complete(); }
+            });
+        }
+        void Confirm(object s, CoreWebView2ScriptDialogOpeningEventArgs e)
+        {
+            var wait = e.GetDeferral();
+            var text = e.Message;
+            Later(() => { try { if (Notice.Ask(this, text, "", Dark, "OK", "Annuler") == DialogResult.OK) e.Accept(); } finally { wait.Complete(); } });
+        }
+
+        // --- L'icône dit la journée ---
+
+        async Task<object> Fetch(string path) => Json.DeserializeObject(await http.GetStringAsync(new Uri(origin, path)));
+        static double Number(object o, string key) => o is Dictionary<string, object> d && d.TryGetValue(key, out var v) && v != null ? Convert.ToDouble(v, CultureInfo.InvariantCulture) : 0;
+        async void Refresh(object _)
+        {
+            if (origin == null || leaving) return;
+            try
+            {
+                var day = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                var settings = (Dictionary<string, object>)await Fetch("/api/settings");
+                var totals = ((Dictionary<string, object>)await Fetch("/api/overview?from=" + day + "&to=" + day))["totals"];
+                var rate = Number(settings, "fxRate");
+                var line = Words.Amount(Number(totals, "cost") * (rate > 0 ? rate : 1), settings["displayCurrency"] as string) + ", " + Words.Tokens(Number(totals, "tokens")) + " tokens";
+                // Le quota le plus entamé : c'est lui qui bloque en premier.
+                var now = (DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
+                var top = ((object[])await Fetch("/api/limits")).Where(l => Number(l, "resetsAt") == 0 || Number(l, "resetsAt") > now).OrderByDescending(l => Number(l, "used")).FirstOrDefault() as Dictionary<string, object>;
+                if (top != null) line += "\nQuota " + (top["provider"] as string == "anthropic" ? "Claude" : top["provider"] as string == "openai" ? "ChatGPT" : "Gemini") + " à " + Math.Round(Number(top, "used")) + " %";
+                line = "Aujourd'hui : " + line;
+                tray.Text = line.Length > 63 ? line.Substring(0, 63) : line;
+            }
+            catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException || e is KeyNotFoundException) { /* le service redémarre : la minute suivante le dira */ }
+        }
+
+        // --- Fermer, quitter, tomber en panne ---
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (!leaving && e.CloseReason == CloseReason.UserClosing)
+            {
+                e.Cancel = true;
+                Remember();
+                Hide();
+                TellVisible();
+                if (!told) { told = true; Remember(); tray.ShowBalloonTip(6000, "Maxxed reste ouvert ici", "Clic pour le widget, clic droit pour quitter.", ToolTipIcon.None); }
+                return;
+            }
+            base.OnFormClosing(e);
+            Quit();
+        }
+        public void Quit()
+        {
+            if (gone) return;
+            leaving = gone = true;
+            Remember();
+            tray.Visible = false;
+            SystemEvents.UserPreferenceChanged -= Repaint;
+            SystemEvents.SessionEnding -= Ending;
+            Native.UnregisterHotKey(Handle, 1);
+            engine.Stop();
+            Hide(); widget.Hide();
+            web.Dispose(); widget.Web.Dispose();
+            Application.Exit();
+        }
+        /// <summary>La cause ne sort que par le bouton, pour un rapport de problème.</summary>
+        void Fail(string cause)
+        {
+            if (failed || leaving) return;
+            failed = true;
+            // Le moteur a parfois déjà la bonne phrase : « Maxxed n’a pas le droit d’écrire… »
+            var known = Regex.Match(engine.Trace, @"(?<=Error: )Maxxed [^\r\n]+").Value;
+            var advice = (origin == null ? "Relance l'installation de Maxxed." : "Rouvre l'app.") + " Si ça recommence, copie le détail et ouvre un ticket sur GitHub. Tes données restent en place.";
+            var answer = Notice.Ask(Visible ? this : null, origin == null ? "Maxxed n'a pas pu démarrer" : "Maxxed s'est arrêté", known != "" ? known : advice, Dark, "Quitter", "Copier le détail et quitter", "Fermer");
+            if (answer == DialogResult.Yes) Clipboard.SetText("Maxxed " + Program.Version + " (Windows " + Environment.OSVersion.Version + ")\r\n" + cause + "\r\n" + engine.Trace);
+            Quit();
+        }
+
+        // La place de la fenêtre, le thème et le mot déjà dit, d'une ouverture à l'autre.
+        void Recall()
+        {
+            try
+            {
+                var m = File.ReadAllLines(Memory);
+                var n = m[0].Split(' ').Select(int.Parse).ToArray();
+                var r = new Rectangle(n[0], n[1], n[2], n[3]);
+                if (Screen.AllScreens.Any(s => { var i = Rectangle.Intersect(s.WorkingArea, r); return i.Width > 200 && i.Height > 100; })) { Bounds = r; if (n[4] == 1) WindowState = FormWindowState.Maximized; }
+                (theme, told) = (m[1], m[2] == "dit");
+            }
+            catch (Exception e) when (e is IOException || e is IndexOutOfRangeException || e is FormatException || e is OverflowException) { /* première ouverture */ }
+        }
+        void Remember()
+        {
+            var r = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+            try { File.WriteAllLines(Memory, new[] { r.X + " " + r.Y + " " + r.Width + " " + r.Height + " " + (WindowState == FormWindowState.Maximized ? 1 : 0), theme, told ? "dit" : "" }); } catch (IOException) { /* la fenêtre reprendra sa place d'origine */ }
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == 0x0312) Toggle(); // WM_HOTKEY
+            base.WndProc(ref m);
+        }
+    }
+
+    static class Words
+    {
+        static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
+        /// <summary>Un montant écrit comme dans la page : 4,59 $, 1 503 $, 25,4 M CHF.</summary>
+        public static string Amount(double value, string currency)
+        {
+            var (div, unit) = value >= 999.5e6 ? (1e9, " Md") : value >= 1e7 ? (1e6, " M") : (1.0, "");
+            var v = value / div;
+            return v.ToString(v == 0 || v >= 100 ? "N0" : div == 1 ? "N2" : "0.#", French) + unit + " " + (currency == "EUR" ? "€" : currency == "USD" || currency == null ? "$" : currency);
+        }
+        public static string Tokens(double value)
+        {
+            var (div, unit) = value >= 999.5e6 ? (1e9, " Md") : value >= 999.5e3 ? (1e6, " M") : value >= 999.5 ? (1e3, " k") : (1.0, "");
+            return (value / div).ToString(value / div >= 100 ? "0" : "0.#", French) + unit;
+        }
+    }
+
+    static class Native
+    {
+        [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr window, int id, uint modifiers, uint key);
+        [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr window, int id);
+        [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+        [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int process);
+        [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr icon);
+        [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(Point point, uint flags);
+        [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr monitor, int kind, out uint x, out uint y);
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr window, int name, ref int value, int size);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateJobObject(IntPtr security, string name);
+        [DllImport("kernel32.dll")] static extern bool SetInformationJobObject(IntPtr job, int kind, IntPtr info, uint size);
+        [DllImport("kernel32.dll")] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+
+        /// <summary>Échelle de l'écran où le widget va s'ouvrir, avant qu'il y soit.</summary>
+        public static double Scale(Screen screen, Control fallback) =>
+            GetDpiForMonitor(MonitorFromPoint(new Point(screen.Bounds.Left + 1, screen.Bounds.Top + 1), 2), 0, out var x, out _) == 0 ? x / 96.0 : fallback.DeviceDpi / 96.0;
+
+        /// <summary>Barre de titre claire ou sombre, de la couleur de la page, et coins ronds pour le widget. Un Windows plus ancien ignore ce qu'il ne connaît pas.</summary>
+        public static void Dress(IntPtr window, bool dark, Color paper, Color? line)
+        {
+            int on = dark ? 1 : 0, color = paper.R | paper.G << 8 | paper.B << 16, corner = 2;
+            DwmSetWindowAttribute(window, 20, ref on, 4);
+            DwmSetWindowAttribute(window, 35, ref color, 4);
+            if (!(line is Color l)) return;
+            int edge = l.R | l.G << 8 | l.B << 16;
+            DwmSetWindowAttribute(window, 33, ref corner, 4);
+            DwmSetWindowAttribute(window, 34, ref edge, 4);
+        }
+
+        /// <summary>Un groupe de programmes que Windows arrête quand l'app disparaît, quelle qu'en soit la raison.</summary>
+        public static IntPtr KillWithMe(IntPtr process)
+        {
+            var job = CreateJobObject(IntPtr.Zero, null);
+            const int size = 144; // JOBOBJECT_EXTENDED_LIMIT_INFORMATION en 64 bits
+            var info = Marshal.AllocHGlobal(size);
+            try
+            {
+                for (var i = 0; i < size; i += 4) Marshal.WriteInt32(info, i, 0);
+                Marshal.WriteInt32(info, 16, 0x2000); // LimitFlags : JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+                SetInformationJobObject(job, 9, info, size);
+            }
+            finally { Marshal.FreeHGlobal(info); }
+            AssignProcessToJobObject(job, process);
+            return job;
+        }
+    }
+}

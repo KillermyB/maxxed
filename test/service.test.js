@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as wait } from 'node:timers/promises';
 import { openStore } from '../src/store.js';
 import { compareVersions, releaseVersion, repoOf } from '../src/updates.js';
+import { WINDOWS } from './aide.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 let dir, app, github, base, tariffs;
@@ -36,11 +37,11 @@ before(async () => {
   base = `http://127.0.0.1:${github.address().port}`;
 });
 after(async () => {
-  for (const s of running) s.child.kill();
+  await Promise.all(running.map(({ child }) => (child.exitCode === null && child.signalCode === null ? new Promise((r) => { child.once('exit', r); child.kill(); }) : null)));
   const noise = running.map((s) => s.noise).join('');
   github.closeAllConnections();
   github.close();
-  await rm(dir, { recursive: true, force: true });
+  await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
   // Agent absent, dépôt introuvable, hors ligne : rien de tout cela n'est une panne.
   assert.equal(noise, '');
 });
@@ -50,7 +51,7 @@ async function start(name, env = {}) {
   const home = join(dir, name);
   await mkdir(home, { recursive: true });
   const child = spawn(process.execPath, [join(app, 'src/server.js')], { stdio: ['pipe', 'pipe', 'pipe'],
-    env: { PATH: process.env.PATH, HOME: home, NODE_NO_WARNINGS: '1', TMT_PORT: '0', TMT_PARENT: '1', TMT_UPDATE_BASE: base, TMT_UPDATE_TIMEOUT: '250', TMT_DATA_DIR: join(home, 'donnees/pas/encore'), ...env } });
+    env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home, LOCALAPPDATA: join(home, 'AppData/Local'), APPDATA: join(home, 'AppData/Roaming'), NODE_NO_WARNINGS: '1', TMT_PORT: '0', TMT_PARENT: '1', TMT_UPDATE_BASE: base, TMT_UPDATE_TIMEOUT: '250', TMT_DATA_DIR: join(home, 'donnees/pas/encore'), ...env } });
   const s = { child, home, noise: '' };
   running.push(s);
   child.stderr.on('data', (c) => { s.noise += c; });
@@ -80,7 +81,7 @@ test('premier lancement : aucun agent, aucun journal, dossier de données absent
   for (const a of agents) assert.deepEqual([a.found, a.sessions, a.lastUsed, Object.keys(a).length, a.url.startsWith('https://')], [false, 0, null, 7, true], a.id);
   assert.deepEqual(await s.get('settings'), {
     subscriptions: [{ provider: 'anthropic', label: 'Claude', monthlyUsd: null }, { provider: 'openai', label: 'ChatGPT', monthlyUsd: null }, { provider: 'google', label: 'Gemini', monthlyUsd: null }],
-    displayCurrency: 'USD', fxRate: 1, welcomed: false, updates: true, focusInvite: true, menuBar: 'cout', profile: { name: '', avatar: null, stamp: null, portrait: false },
+    displayCurrency: 'USD', fxRate: 1, welcomed: false, others: [], updates: true, focusInvite: true, menuBar: 'cout', quotaAntigravity: false, profile: { name: '', avatar: null, stamp: null, portrait: false, own: null },
   });
   assert.equal((await s.get('overview')).totals.cost, 0);
   assert.equal((await s.get('sessions')).total, 0);
@@ -98,13 +99,20 @@ test('réglages : une clé absente garde sa valeur, une valeur fausse est refus�
   r = await put({ welcomed: true, profile: { name: `  ${'é'.repeat(50)}\n` } });
   assert.deepEqual([r.welcomed, r.profile.name, r.profile.avatar, r.subscriptions[1].monthlyUsd], [true, 'é'.repeat(40), null, 20]);
   r = await put({ profile: { avatar: 'jeton:3', stamp: 5, portrait: true }, displayCurrency: 'CHF', fxRate: 0.9 });
-  assert.deepEqual(r.profile, { name: 'é'.repeat(40), avatar: 'jeton:3', stamp: null, portrait: false });
+  assert.deepEqual(r.profile, { name: 'é'.repeat(40), avatar: 'jeton:3', stamp: null, portrait: false, own: null });
   assert.deepEqual([r.displayCurrency, r.fxRate, (await put({ updates: false })).fxRate], ['CHF', 0.9, 0.9]);
   assert.equal((await put({ profile: { name: '', avatar: null } })).profile.name, '');
+  // Un avatar composé reste au choix quand on en prend un autre.
+  const own = `carreaux:${'1'.repeat(91)}:4`;
+  assert.deepEqual([(await put({ profile: { avatar: own } })).profile.avatar, (await put({ profile: { avatar: 'jeton:1' } })).profile.own], [own, own]);
+  // Les autres abonnements : la liste envoyée remplace l'ancienne, et y toucher ne change rien au reste.
+  r = await put({ others: [{ id: 'cursor', label: ' Cursor\n', monthlyUsd: '20' }, { id: '../x', label: 'Raycast', monthlyUsd: 8.5, secret: 1 }] });
+  assert.deepEqual(r.others, [{ id: 'cursor', label: 'Cursor', monthlyUsd: 20 }, { id: null, label: 'Raycast', monthlyUsd: 8.5 }]);
+  assert.deepEqual([r.subscriptions[1].monthlyUsd, (await put({ updates: false })).others.length, (await put({ others: [] })).others], [20, 2, []]);
   const before = await s.get('settings');
   for (const bad of [[], null, 'x', { subscriptions: {} }, { subscriptions: [{ provider: 'openai', monthlyUsd: -1 }] }, { subscriptions: [{ provider: 'openai', monthlyUsd: true }] },
-    { displayCurrency: 'BTC' }, { fxRate: 'abc' }, { welcomed: 'oui' }, { updates: 1 }, { focusInvite: 'non' }, { menuBar: 'tout' }, { profile: 'x' }, { profile: { name: 4 } }, { profile: { avatar: 'jeton:8' } },
-    { profile: { avatar: '../x' } }, { profile: { avatar: 'photo' } }, { profile: { avatar: 'portrait' } }]) assert.equal((await s.call('PUT', 'settings', bad)).status, 400, JSON.stringify(bad));
+    { displayCurrency: 'BTC' }, { fxRate: 'abc' }, { welcomed: 'oui' }, { updates: 1 }, { focusInvite: 'non' }, { quotaAntigravity: 1 }, { menuBar: 'tout' }, { profile: 'x' }, { profile: { name: 4 } }, { profile: { avatar: 'jeton:8' } },
+    { profile: { avatar: '../x' } }, { profile: { avatar: 'carreaux:12:0' } }, { others: 'x' }, { others: [{ label: ' ', monthlyUsd: 5 }] }, { others: [{ label: 'Cursor' }] }, { others: [{ label: 'Cursor', monthlyUsd: -1 }] }, { profile: { avatar: 'photo' } }, { profile: { avatar: 'portrait' } }]) assert.equal((await s.call('PUT', 'settings', bad)).status, 400, JSON.stringify(bad));
   assert.equal((await s.call('PUT', 'settings', { profile: { name: 'x'.repeat(2e5) } })).status, 413);
   assert.deepEqual(await s.get('settings'), before);
 });
@@ -128,14 +136,14 @@ test('photo et portrait : octets vérifiés, noms en liste fermée', async () =>
   // Un autre avatar garde la photo pour y revenir ; l'effacer la retire du disque.
   await s.call('PUT', 'settings', { profile: { avatar: 'jeton:0' } });
   assert.equal((await s.call('PUT', 'settings', { profile: { avatar: 'photo' } })).status, 200);
-  assert.deepEqual((await s.call('DELETE', 'avatar')).data.profile, { name: '', avatar: null, stamp: null, portrait: false });
+  assert.deepEqual((await s.call('DELETE', 'avatar')).data.profile, { name: '', avatar: null, stamp: null, portrait: false, own: null });
   assert.equal((await s.call('GET', 'avatar')).status, 404);
   assert.ok(!(await readdir(data)).some((f) => f.startsWith('avatar')));
 
   assert.equal((await s.call('GET', 'portrait/avatar-clair.png')).status, 404);
   await mkdir(join(data, 'portrait'));
   for (const n of [...PORTRAIT, 'autre.png']) await writeFile(join(data, 'portrait', n), n.endsWith('png') ? png : webp);
-  assert.deepEqual((await s.get('settings')).profile, { name: '', avatar: null, stamp: null, portrait: true });
+  assert.deepEqual((await s.get('settings')).profile, { name: '', avatar: null, stamp: null, portrait: true, own: null });
   assert.equal((await s.call('PUT', 'settings', { profile: { avatar: 'portrait' } })).data.profile.avatar, 'portrait');
   assert.equal((await s.call('GET', 'portrait/dort-sombre.webp')).type, 'image/webp');
   for (const n of ['autre.png', '..', '..%2Fdata.db', '%2e%2e/data.db', 'avatar-clair.png/x', '']) assert.equal((await s.call('GET', `portrait/${n}`)).status, 404, n);
@@ -158,29 +166,29 @@ test('un site ouvert dans le navigateur ne lit ni ne change rien', async () => {
 });
 
 test('port pris, ancien dossier de données et réglages d’avant', async () => {
-  const home = join(dir, 'ancien'), support = join(home, 'Library/Application Support');
-  await mkdir(join(support, 'TrackMyToken'), { recursive: true });
-  const db = openStore(join(support, 'TrackMyToken/data.db'));
+  const home = join(dir, 'ancien'), support = join(home, WINDOWS ? 'AppData/Local' : 'Library/Application Support'), old = WINDOWS ? 'Maxxed' : 'TrackMyToken';
+  await mkdir(join(support, old), { recursive: true });
+  const db = openStore(join(support, `${old}/data.db`));
   db.set('settings', { subscriptions: [{ provider: 'anthropic', label: 'Claude Max', monthlyUsd: 100 }, { provider: 'openai', label: 'ChatGPT', monthlyUsd: null }], displayCurrency: 'CHF', fxRate: 0.8 });
   db.close();
   // Son portrait animé, rangé à côté de la base, s'affiche sans rien choisir.
-  await mkdir(join(support, 'TrackMyToken/portrait'));
-  for (const n of PORTRAIT) await writeFile(join(support, 'TrackMyToken/portrait', n), 'x');
-  const left = join(support, 'TrackMyToken/import-abc');
+  await mkdir(join(support, `${old}/portrait`));
+  for (const n of PORTRAIT) await writeFile(join(support, `${old}/portrait`, n), 'x');
+  const left = join(support, `${old}/import-abc`);
   await mkdir(left);
   await utimes(left, 1, 1);
   const s = await start('ancien', { TMT_DATA_DIR: '' });
   assert.deepEqual(await s.get('settings'), {
     subscriptions: [{ provider: 'anthropic', label: 'Claude Max', monthlyUsd: 100 }, { provider: 'openai', label: 'ChatGPT', monthlyUsd: null }, { provider: 'google', label: 'Gemini', monthlyUsd: null }],
-    displayCurrency: 'CHF', fxRate: 0.8, welcomed: true, updates: true, focusInvite: true, menuBar: 'cout', profile: { name: '', avatar: 'portrait', stamp: null, portrait: true },
+    displayCurrency: 'CHF', fxRate: 0.8, welcomed: true, others: [], updates: true, focusInvite: true, menuBar: 'cout', quotaAntigravity: false, profile: { name: '', avatar: 'portrait', stamp: null, portrait: true, own: null },
   });
-  assert.ok(!existsSync(join(support, 'Maxxed')));
+  if (!WINDOWS) assert.ok(!existsSync(join(support, 'Maxxed')));
   for (let i = 0; existsSync(left) && i < 100; i++) await wait(10);
   assert.ok(!existsSync(left));
   const other = await start('voisin', { TMT_DATA_DIR: '', TMT_PORT: new URL(s.url).port });
   assert.notEqual(other.url, s.url);
   await other.idle();
-  assert.ok(existsSync(join(other.home, 'Library/Application Support/Maxxed/data.db')));
+  assert.ok(existsSync(join(other.home, WINDOWS ? 'AppData/Local' : 'Library/Application Support', 'Maxxed/data.db')));
 });
 
 test('mises à jour : bons tarifs, tarifs piégés, versions, coupure', async () => {
@@ -194,7 +202,7 @@ test('mises à jour : bons tarifs, tarifs piégés, versions, coupure', async ()
   let u = await s.until('updates', (x) => x.pricing.lastCheck);
   const { lastCheck, ...rest } = u.pricing;
   assert.deepEqual({ ...u, pricing: rest }, { enabled: true, repo: 'essai/maxxed', version: '1.9.0', latest: null, newer: false, url: 'https://github.com/essai/maxxed/releases/latest',
-    command: 'curl -fsSL https://raw.githubusercontent.com/essai/maxxed/main/install.sh | bash', error: null, pricing: { checkedAt: '2026-01-01', bundled: true, error: null } });
+    command: WINDOWS ? 'irm https://raw.githubusercontent.com/essai/maxxed/main/install.ps1 | iex' : 'curl -fsSL https://raw.githubusercontent.com/essai/maxxed/main/install.sh | bash', error: null, pricing: { checkedAt: '2026-01-01', bundled: true, error: null } });
   assert.ok(Date.now() - lastCheck < 5000);
   assert.deepEqual([...new Set(web.hits.map((h) => h.url))].sort(), ['/essai/maxxed/main/data/pricing.json', '/repos/essai/maxxed/releases/latest']);
   assert.deepEqual(web.hits.map((h) => h.headers['user-agent']).filter((a) => a !== 'Maxxed'), []);
@@ -356,6 +364,8 @@ test('disque plein : l’app reste ouverte, démarre quand même et le dit', asy
   }
 });
 
+// conversations.json chiffré avec le mot de passe x
+const LOCKED = Buffer.from('UEsDBAoACQAAADYRnF0pu0wNDgAAAAIAAAASABwAY29udmVyc2F0aW9ucy5qc29uVVQJAAPYtjFr2LYxa3V4CwABBPUBAAAEAAAAAOImukeOolHm0GN+2yaPUEsHCCm7TA0OAAAAAgAAAFBLAQIeAwoACQAAADYRnF0pu0wNDgAAAAIAAAASABgAAAAAAAEAAACkgQAAAABjb252ZXJzYXRpb25zLmpzb25VVAUAA9i2MWt1eAsAAQT1AQAABAAAAABQSwUGAAAAAAEAAQBYAAAAagAAAAAA', 'base64');
 test('import : un export fautif reçoit une phrase utile, jamais « Erreur interne »', async () => {
   const s = await start('import', { TMT_NO_SCAN: '1' }), path = join(s.home, 'conversations.json');
   const send = async (file) => { const { status, data } = await s.call('POST', 'import', { path: file }, { 'Content-Type': 'application/json' }); return [status, data.error ?? data.imported]; };
@@ -370,15 +380,19 @@ test('import : un export fautif reçoit une phrase utile, jamais « Erreur inter
   assert.deepEqual(await send(path), [400, 'Export trop gros : 604 Mo, et Maxxed lit des fichiers de 500 Mo au plus.']);
   await rm(path);
   const chat = JSON.stringify([{ uuid: 'c', chat_messages: [{ uuid: 'm', sender: 'assistant', text: 'x'.repeat(70), created_at: '2026-12-01T10:00:00Z' }] }]);
-  const zip = async (name, ...options) => {
-    const from = join(s.home, 'archives', name), to = join(s.home, `${options.length}-${name}.zip`);
+  const zip = async (name) => {
+    const from = join(s.home, 'archives', name), to = join(s.home, `${name.replace('*', '')}.zip`);
     await mkdir(from, { recursive: true });
     await writeFile(join(from, 'conversations.json'), chat);
-    execFileSync('/usr/bin/zip', ['-qr', ...options, to, name], { cwd: join(s.home, 'archives') });
+    if (WINDOWS) execFileSync(`${process.env.SystemRoot}\\System32\\tar.exe`, ['-a', '-cf', to, '-C', join(s.home, 'archives', name), 'conversations.json']);
+    else execFileSync('/usr/bin/zip', ['-qr', to, name], { cwd: join(s.home, 'archives') });
     return to;
   };
-  for (const name of ['export [2026]', 'données été', 'a*b']) assert.deepEqual(await send(await zip(name)), [200, 1], name);
-  assert.match((await send(await zip('secret', '-P', 'x')))[1], /mot de passe/);
+  for (const name of ['export [2026]', 'données été', ...(WINDOWS ? [] : ['a*b'])]) assert.deepEqual(await send(await zip(name)), [200, 1], name);
+  const odd = async (name, data) => { await writeFile(join(s.home, name), data); return (await send(join(s.home, name)))[1]; };
+  assert.match(await odd('secret.zip', LOCKED), /mot de passe/);
+  const whole = await readFile(await zip('entier'));
+  for (const cut of [whole.subarray(0, -30), Buffer.concat([whole.subarray(0, 60), whole.subarray(75)]), Buffer.from('PK\x03\x04 rien')]) assert.match(await odd('coupe.zip', cut), /Archive abîmée/);
   assert.deepEqual((await readdir(join(s.home, 'donnees/pas/encore'))).filter((n) => n.startsWith('import-')), []);
 });
 

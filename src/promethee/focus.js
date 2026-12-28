@@ -108,19 +108,19 @@ export function openFocus(store, busy) {
     const match = (s, p, m) => (!want[0] || s === want[0]) && (!want[1] || project(p) === want[1]) && (!want[2] || m === want[2]);
     const all = blank(), found = new Map(), byId = new Map(data.cuts.map((c) => [c.s.id, c.s]));
     const daily = Array.from({ length: range.days }, (_, i) => {
-      const date = localDay(addDays(start, i)), f = blank(), here = new Set();
+      const date = localDay(addDays(start, i)), f = blank(), here = new Set(), by = {};
       const entry = (s) => { here.add(s); return found.get(s) ?? found.set(s, { ...blank(), sources: new Map(), projects: new Map() }).get(s); };
       for (const r of data.costs.get(date) ?? []) if (match(r.source, r.project, r.model)) f.dayCost += r.cost;
       for (const [s, seconds] of data.focus.get(date) ?? []) { entry(s).seconds += seconds; f.seconds += seconds; }
       for (const [id, source, p, model, cost, tokens] of uses(data, date)) {
         const e = entry(byId.get(id));
         if (!match(source, p, model)) continue;
-        e.cost += cost; e.tokens += tokens; f.cost += cost; f.tokens += tokens;
+        e.cost += cost; e.tokens += tokens; f.cost += cost; f.tokens += tokens; by[source] = (by[source] ?? 0) + cost;
         add(e.sources, source, cost); add(e.projects, project(p), cost);
       }
       for (const s of here) found.get(s).dayCost += f.dayCost;
       for (const k of Object.keys(all)) all[k] += f[k];
-      return { date, ...done(f, here.size) };
+      return { date, ...done(f, here.size), bySource: by };
     });
     const sessions = [...found].sort(([a, x], [b, y]) => (q.get('sort') === 'cost' && y.cost - x.cost) || b.start - a.start || b.end - a.end).slice(0, LIST).map(([s, e]) => ({ id: s.id, task: s.task, start: s.start, end: s.end,
       sources: ranked(e.sources).map(([key, cost]) => ({ key, label: SOURCES[key] ?? key, cost })), projects: ranked(e.projects).map(([label, cost]) => ({ label, cost })), ...done(e, 1) }));

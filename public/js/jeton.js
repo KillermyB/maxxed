@@ -18,9 +18,14 @@ export const JETONS = [
   { name: 'Braise', cols: [8, 10, 9, 12, 10, 11, 8], top: [13, 13, 13, 13, 13, 13, 13], tone: 's-claude', eyes: two },
   { name: 'Maxxé', cols: [13, 13, 13, 13, 13, 13, 13], top: [13, 13, 13, 13, 13, 13, 13], tone: 's-codex', pic: 3, eyes: [cell(2, 6, 1, 1), cell(4, 6, 1, 1)] },
 ];
-export const jetonOf = (avatar) => JETONS[/^jeton:([0-7])$/.exec(avatar ?? '')?.[1] ?? 0];
+/** Les yeux au choix d'un avatar composé, le dernier sans yeux. */
+export const EYES = [two, JETONS[1].eyes, JETONS[4].eyes, JETONS[5].eyes, JETONS[7].eyes, []];
+/** Un avatar composé s'écrit « carreaux:… » : une couleur par case, colonne après colonne et de bas en haut, puis ses yeux. */
+export const COLORS = ['eteinte', 'encre', 's-codex', 's-claude', 'pic'], ROWS = 13, COLS = 7;
+export const painted = (paint, eyes) => ({ name: 'Le tien', paint, eyes: EYES[eyes], cols: Array.from({ length: COLS }, (_, c) => { let n = ROWS; while (n && paint[c * ROWS + n - 1] === '0') n--; return n; }) });
+export const jetonOf = (avatar) => { const own = /^carreaux:([0-4]{91}):([0-5])$/.exec(avatar ?? ''); return own ? painted(own[1], +own[2]) : JETONS[/^jeton:([0-7])$/.exec(avatar ?? '')?.[1] ?? 0]; };
 /** Classe d'une cellule quand sa colonne monte à level. */
-export const tint = (j, k, level) => (k.r >= level ? 'eteinte' : j.pic === k.c && k.r === j.cols[k.c] - 1 ? 'pic' : k.r >= j.cols[k.c] - j.top[k.c] ? j.tone : 'encre');
+export const tint = (j, k, level) => (k.r >= level ? 'eteinte' : j.paint ? COLORS[j.paint[k.c * ROWS + k.r]] : j.pic === k.c && k.r === j.cols[k.c] - 1 ? 'pic' : k.r >= j.cols[k.c] - j.top[k.c] ? j.tone : 'encre');
 
 let count = 0;
 /** Un jeton vivant : danse, dors, debout. */
@@ -32,14 +37,14 @@ export function jeton(avatar) {
   const eyes = h('g', { class: 'yeux' }, j.eyes.map((e) => h('rect', { ...e, rx: 12, vars: { '--ferme': 20 / e.height } })));
   const el = h('svg', { class: 'jeton-dessin', viewBox: '0 0 612 612', 'aria-hidden': 'true' }, h('clipPath', { id }, h('circle', { cx: 306, cy: 306, r: 306 })),
     h('g', { 'clip-path': `url(#${id})` }, cells.flat().map((x) => x.el)), eyes);
-  const low = j.cols.map((v, c) => Math.max(1, Math.round(v * 0.28) + (c % 2)));
+  const low = j.cols.map((v, c) => Math.min(v, Math.max(1, Math.round(v * 0.28) + (c % 2))));
   let run = null;
   const to = (goal, from = run?.levels() ?? goal, stagger = 160) => { run?.stop(); run = climb({ from, to: goal, stagger, paint }); };
   to(j.cols, j.cols, 0);
   const blink = () => { if (!calm()) for (const e of eyes.children) e.animate([{ transform: 'none' }, { transform: 'scaleY(.12)', offset: 0.4 }, { transform: 'none' }], { duration: 190, easing: 'ease-out' }); };
   return { el, blink,
     /** Les colonnes retombent et rebondissent. */
-    danse() { if (calm()) return; to(j.cols, j.cols.map((v, c) => v - 3 - (c % 3))); blink(); },
+    danse() { if (calm()) return; to(j.cols, j.cols.map((v, c) => Math.max(0, v - 3 - (c % 3)))); blink(); },
     pousse() { to(j.cols, j.cols.map(() => 0), 260); },
     dors() { el.dataset.dort = ''; to(low); },
     debout() { if (!('dort' in el.dataset)) return; delete el.dataset.dort; to(j.cols); setTimeout(blink, 420); } };

@@ -1,5 +1,5 @@
 // Le focus et les tokens : les heures de concentration au-dessus, ce que les agents ont dépensé en dessous, sur la même ligne de temps. Réservé à qui a relié Promethee.
-// Aucun titre de tâche n'arrive jusqu'ici : faits.js ne garde que des durées.
+// Aucun titre de session n'arrive jusqu'ici : faits.js ne garde que des durées.
 import * as f from '../format.js';
 import { cells } from '../charts.js';
 import { FORME } from '../flamme.js';
@@ -20,8 +20,8 @@ export function slices(F, max) {
     return { a, z, list: F.days.slice(a, z).map((d) => ({ by: d.by })), spans: focus.spans.map(([p, q]) => [p - a, q - a]) };
   }
   const list = F.bars(max);
-  // Même découpage que les colonnes de tokens, qui partent de la fin.
-  return { a: 0, z: list.length, list: list.map((b, i) => { const end = focus.days.length - (list.length - 1 - i) * list.size; return { ...b, seconds: focus.days.slice(Math.max(0, end - list.size), end).reduce((n, s) => n + s, 0) }; }), spans: null };
+  // Même découpage que les colonnes de tokens : les jours de l'une sont ceux de l'autre.
+  return { a: 0, z: list.length, list: list.map((b) => ({ ...b, seconds: F.days.reduce((n, d, i) => n + (d.date >= b.from && d.date <= b.to ? focus.days[i] ?? 0 : 0), 0) })), spans: null };
 }
 
 export default {
@@ -35,16 +35,16 @@ export default {
     }[format];
     s.head(F.period, t);
 
-    // Les deux nombres : le temps, puis l'argent (ou les tokens, quand les montants sont masqués).
-    const time = spell(focus.seconds), spent = F.amounts ? f.cost(focus.cost) : f.tokens(focus.tokens), o = { size: L.size, weight: 600, tight: -0.055 }, room = w - 2 * s.mx;
-    const under = F.amounts ? 'de tokens pendant ce temps' : 'tokens pendant ce temps', stacked = !wide, half = stacked ? room : room / 2 - 20;
-    const size = Math.min(s.fit(time, half, o), s.fit(spent, half, o)), second = stacked ? L.base + size * (format === 'haut' ? 1.42 : 1.36) : L.base, x2 = stacked ? s.mx : w - s.mx, side = stacked ? 'left' : 'right';
+    // Les deux nombres : le temps, puis tous les tokens de la période, le même total que dans l'app. Ce qui est parti pendant le focus est dit à part.
+    const time = spell(focus.seconds), o = { size: L.size, weight: 600, tight: -0.055 }, room = w - 2 * s.mx, during = F.amounts ? f.cost(focus.cost) : f.tokens(focus.tokens);
+    const rate = focus.perHour > 0 && (F.amounts ? `${f.axisCost(focus.perHour)} l’heure` : `${f.tokens(focus.tokens / (focus.seconds / 3600))} tokens l’heure`);
+    const stacked = !wide, half = stacked ? room : room / 2 - 20, size = Math.min(s.fit(time, half, o), s.fit(F.hero, half, o)), second = stacked ? L.base + size * (format === 'haut' ? 1.42 : 1.36) : L.base, x2 = stacked ? s.mx : w - s.mx, side = stacked ? 'left' : 'right';
     // Une virgule descend sous la ligne : les deux légendes côte à côte s'alignent sur la plus basse.
-    const dip = stacked ? null : Math.max(s.dip(time, size), s.dip(spent, size));
+    const dip = stacked ? null : Math.max(s.dip(time, size), s.dip(F.hero, size));
     s.count(time, s.mx - size * 0.05, L.base, t - 0.03, { ...o, size });
-    s.text('de focus', s.mx, L.base + (dip ?? s.dip(time, size)) + L.cap * 1.6, { size: L.cap, color: C.sourd, part: seg(t, 0.35, 0.8) });
-    s.count(spent, x2 - (stacked ? size * 0.05 : 0), second, t - 0.4, { ...o, size, align: side });
-    s.text(under + (F.filtered ? ', sélection filtrée' : ''), x2, second + (dip ?? s.dip(spent, size)) + L.cap * 1.6, { size: L.cap, color: C.sourd, align: side, part: seg(t, 0.75, 1.25) });
+    s.text(rate ? `de focus, à ${rate}` : 'de focus', s.mx, L.base + (dip ?? s.dip(time, size)) + L.cap * 1.6, { size: L.cap, color: C.sourd, part: seg(t, 0.35, 0.8) });
+    s.count(F.hero, x2 - (stacked ? size * 0.05 : 0), second, t - 0.4, { ...o, size, align: side });
+    s.text(`${F.amounts ? 'de tokens' : 'tokens'} en tout${F.filtered ? ', sélection filtrée' : F.cloud ? ', cloud compris' : ''}`, x2, second + (dip ?? s.dip(F.hero, size)) + L.cap * 1.6, { size: L.cap, color: C.sourd, align: side, part: seg(t, 0.75, 1.25) });
 
     const k = slices(F, L.max), n = k.list.length, slot = room / n, air = Math.min(slot * 0.2, 14), bw = slot - air, floor = L.y + L.up, top = floor + L.gap, pitch = L.down / L.rows, ch = pitch * 0.74, r = Math.min(ch * 0.34, bw * 0.3), at = (i) => s.mx + slot * i + air / 2;
     // Le temps avance de gauche à droite : tout naît à son passage.
@@ -76,9 +76,12 @@ export default {
     if (F.oneDay) { const every = [1, 2, 3, 4, 6].find((e) => slot * e >= L.tag * 4.2) ?? 6; for (let i = 0; i <= n; i += every) if (i === 0 || i === n || n - i >= every * 0.75) s.text(`${k.a + i} h`, s.mx + slot * i, foot, { ...note, align: i === 0 ? 'left' : i === n ? 'right' : 'center' }); }
     else { s.text(f.dayShort(F.from), s.mx, foot, note); if (F.to !== F.from) s.text(f.dayShort(F.to), w - s.mx, foot, { ...note, align: 'right' }); }
 
-    // Le prix d'une heure, posé entre les deux nombres.
-    const rate = focus.perHour > 0 && (F.amounts ? `${f.axisCost(focus.perHour)}/h` : `${f.tokens(focus.tokens / (focus.seconds / 3600))} tokens/h`);
-    if (rate) { const x = stacked ? w - s.mx : s.mx + (s.width(time, { ...o, size }) + room - s.width(spent, { ...o, size })) / 2, y = stacked ? L.base - size * 0.34 : L.base - size * 0.36, tag = { size: L.pill, weight: 600, tight: -0.02 }, free = stacked ? room - s.width(time, { ...o, size }) - 40 : room - s.width(time, { ...o, size }) - s.width(spent, { ...o, size }) - 60, wanted = s.width(rate, tag) + L.pill * 0.9; if (free > wanted * 0.55) s.pill(rate, x, y, t - 2.5, { size: L.pill * Math.min(1, free / wanted), align: stacked ? 'right' : 'center', turn: -0.04 }); }
+    // Ce qui est parti pendant le focus, posé entre les deux nombres.
+    if (focus.tokens > 0) {
+      const said = `${during}${F.amounts ? '' : ' tokens'} en focus`, x = stacked ? w - s.mx : s.mx + (s.width(time, { ...o, size }) + room - s.width(F.hero, { ...o, size })) / 2, y = L.base - size * (stacked ? 0.34 : 0.36), tag = { size: L.pill, weight: 600, tight: -0.02 };
+      const free = stacked ? room - s.width(time, { ...o, size }) - 40 : room - s.width(time, { ...o, size }) - s.width(F.hero, { ...o, size }) - 60, wanted = s.width(said, tag) + L.pill * 0.9;
+      if (free > wanted * 0.55) s.pill(said, x, y, t - 2.5, { size: L.pill * Math.min(1, free / wanted), align: stacked ? 'right' : 'center', turn: -0.04 });
+    }
     s.foot(t, Math.sin(Math.PI * seg(t, 2.5, 3.1)));
   },
 };

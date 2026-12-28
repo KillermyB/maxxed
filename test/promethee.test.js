@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { WINDOWS } from './aide.js';
 
 process.env.TZ = 'Europe/Zurich';
 const { approve, browse, fakePromethee } = await import('../outils/faux-promethee.mjs');
@@ -90,7 +91,7 @@ test('connexion complète par le vrai service, et ce qu’un site ouvert dans le
   assert.deepEqual([s.data.status, s.data.sessions, s.data.error], ['on', 1, null]);
   assert.equal(focus.data.sessions[0].task, 'Titre <img src=x onerror=alert(1)> à garder', 'texte rendu tel quel en JSON, sans caractère de contrôle');
   const kept = JSON.parse(await readFile(join(data, 'promethee.json'), 'utf8'));
-  assert.equal((await stat(join(data, 'promethee.json'))).mode & 0o777, 0o600);
+  if (!WINDOWS) assert.equal((await stat(join(data, 'promethee.json'))).mode & 0o777, 0o600);
   const base64 = async () => (await Promise.all((await readdir(data)).map((f) => readFile(join(data, f), 'latin1')))).join('');
   for (const secret of [kept.access, kept.refresh]) {
     assert.ok(!(s.text + focus.text + page.text + noise).includes(secret));
@@ -248,13 +249,14 @@ test('calcul : minuit, changement d’heure, chevauchement, pauses, et seulement
     event('2026-10-26T10:30', 1), event('2026-10-26T11:15', 2, { source: 'claude-code', provider: 'anthropic', project: 'lumen' }), event('2026-10-26T11:45', 4), event('2026-10-26T12:00', 8),
     event('2026-10-26T10:40', 100, { source: 'chatgpt', quality: 'estimated' }), event('2026-10-27T09:10', 6), event('2026-10-27T14:01', 3)] });
   const all = m.app.focus(q({ from: '2026-10-20', to: '2026-10-28' })), day = (d) => all.daily.find((x) => x.date === d), by = (task) => all.sessions.find((s) => s.task === task);
-  assert.deepEqual(day('2026-10-20'), { date: '2026-10-20', seconds: 3600, cost: 10, tokens: 1000, perHour: 10, dayCost: 10, sessions: 1 });
-  assert.deepEqual(day('2026-10-21'), { date: '2026-10-21', seconds: 3600, cost: 20, tokens: 2000, perHour: 20, dayCost: 25, sessions: 1 });
+  assert.deepEqual(day('2026-10-20'), { date: '2026-10-20', seconds: 3600, cost: 10, tokens: 1000, perHour: 10, dayCost: 10, sessions: 1, bySource: { codex: 10 } });
+  assert.deepEqual(day('2026-10-21'), { date: '2026-10-21', seconds: 3600, cost: 20, tokens: 2000, perHour: 20, dayCost: 25, sessions: 1, bySource: { codex: 20 } });
   assert.deepEqual([day('2026-10-24').seconds, day('2026-10-25').seconds, by('Nuit de 25 heures').seconds], [1800, 5.5 * 3600, 6 * 3600]);
   assert.deepEqual([by('Longue').cost, by('Longue').seconds, by('Dedans').cost, by('Dedans').seconds], [5, 5400, 2, 1800], 'un instant n’a qu’une session');
   assert.deepEqual([day('2026-10-26').cost, day('2026-10-26').seconds, day('2026-10-26').dayCost], [7, 7200, 15], 'ni import ni appel après la fin');
   assert.deepEqual(by('Dedans').sources, [{ key: 'claude-code', label: 'Claude Code', cost: 2 }]);
   assert.deepEqual(by('Dedans').projects, [{ label: 'lumen', cost: 2 }]);
+  assert.deepEqual(day('2026-10-26').bySource, { codex: 5, 'claude-code': 2 });
   assert.equal(day('2026-10-27').seconds, 1800 + 240);
   assert.equal(all.sessions[0].perHour, null);
   assert.equal(all.sessions[1].perHour, 12);

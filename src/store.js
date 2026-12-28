@@ -1,14 +1,14 @@
 import { DatabaseSync } from 'node:sqlite';
 import { existsSync, mkdirSync, statfsSync } from 'node:fs';
 import { rename, rm, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { ownDirs } from './poste.js';
 
 /** L'app s'appelait TrackMyToken : ce dossier, s'il existe, garde l'historique de ceux qui l'avaient déjà. */
 export function dataDir() {
   if (process.env.TMT_DATA_DIR) return process.env.TMT_DATA_DIR;
-  const support = join(homedir(), 'Library/Application Support'), old = join(support, 'TrackMyToken');
-  return existsSync(old) ? old : join(support, 'Maxxed');
+  const dirs = ownDirs();
+  return existsSync(dirs[0]) ? dirs[0] : dirs.at(-1);
 }
 
 /** Remplace un fichier d'un coup : une coupure laisse l'ancien ou le nouveau, jamais une moitié. */

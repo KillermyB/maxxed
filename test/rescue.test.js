@@ -2,15 +2,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { chmodSync, closeSync, existsSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { explain, openStore } from '../src/store.js';
 import { keepCopy, openSafely } from '../src/rescue.js';
+import { freeze, thaw } from './aide.js';
 
 const price = () => ({ cost: 1, parts: {}, noCacheCost: 1, priced: true });
 const ev = (i, o = {}) => ({ id: `cc:msg_${String((i * 7919) % 100_000).padStart(6, '0')}`, ts: Date.UTC(2026, 10, 1 + (i % 40), 10), source: 'claude-code', provider: 'anthropic', sessionId: `s${i % 9}`, sessionTitle: 'Essai', output: 10, ...o });
-const place = (t) => { const dir = mkdtempSync(join(tmpdir(), 'maxxed-base-')); t.after(() => { chmodSync(dir, 0o700); rmSync(dir, { recursive: true, force: true }); }); return { dir, path: join(dir, 'data.db') }; };
+const place = (t) => { const dir = mkdtempSync(join(tmpdir(), 'maxxed-base-')); t.after(() => { thaw(dir); rmSync(dir, { recursive: true, force: true }); }); return { dir, path: join(dir, 'data.db') }; };
 const count = (s) => s.db.prepare('SELECT COUNT(*) n FROM events').get().n;
 const aside = (dir) => readdirSync(dir).filter((n) => /abimee-\d{4}-\d\d-\d\d-\d{6}$/.test(n));
 function fill(path, n) {
@@ -109,9 +110,9 @@ test('occupée, interdite ou pleine : rien n’est renommé, et la vraie cause e
   assert.equal(s.summary().reduce((n, r) => n + r.calls, 0), 50);
   s.db.exec('DROP TRIGGER plein');
   s.close();
-  chmodSync(dir, 0o500);
+  freeze(dir);
   assert.throws(() => openSafely(path), { kind: 'refusee' });
-  chmodSync(dir, 0o700);
+  thaw(dir);
   assert.deepEqual(aside(dir), []);
   // Coupée net, elle est abîmée pour de bon.
   truncateSync(path, Math.floor(statSync(path).size / 8192) * 4096);

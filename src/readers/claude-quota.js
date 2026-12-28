@@ -1,12 +1,14 @@
 // Quota du compte Claude, lu dans le cache web de l'app Claude : la réponse de son propre panneau d'usage.
 // Aucun jeton, aucun cookie, aucune requête. Seules les réponses « …/api/organizations/<id>/usage » sont ouvertes en entier ;
 // des autres fichiers, on ne lit que l'adresse. Format : Simple Cache de Chromium, corps en zstd.
+// Sous Windows, Chromium range son cache autrement : rien n'y est trouvé, et l'historique d'usage de l'app donne seul le quota.
 // Méthode reprise de Codenotch (MIT, © 2026 Vinz) : https://github.com/vinzdg/codenotch
 import { execFile } from 'node:child_process';
 import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { zstdDecompressSync } from 'node:zlib';
+import { WINDOWS } from '../poste.js';
 
 const MAGIC = 0xfcfb6d1ba7725c30n, HEADER = 24, MAX_KEY = 400, MAX_ENTRY = 256 * 1024;
 const USAGE = /^\S*https:\/\/claude\.ai\/api\/organizations\/([^/?#]+)\/usage(?:[?#]|$)/;
@@ -58,6 +60,7 @@ export function windowsOf(body) {
 // L'app Claude alterne entre plusieurs adresses d'usage, donc plusieurs fichiers : tous sont relus, le plus récent compte.
 const known = new Map(); // dossier → { files, looked }
 async function find(dir) {
+  if (WINDOWS) return [];
   const seen = known.get(dir) ?? { files: new Set(), looked: 0 }, now = Date.now();
   known.set(dir, seen);
   if (seen.files.size && now - seen.looked < 5 * 60_000) return seen.files;

@@ -1,14 +1,12 @@
 import { createServer } from 'node:http';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdtemp, open, readdir, readFile, realpath, rm, stat } from 'node:fs/promises';
-import { execFile, spawn } from 'node:child_process';
-import { promisify } from 'node:util';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 import { Worker } from 'node:worker_threads';
-import { once } from 'node:events';
 import { extname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { entries, extract } from './archive.js';
 import { dataDir, explain, PHRASES } from './store.js';
 import { keepCopy, openSafely } from './rescue.js';
 import { cloudReports, group, listGroups, measured, overview, sessions, span, ungroup } from './queries.js';
@@ -42,9 +40,10 @@ function tell(seen) {
   return status.error ?? hurt ?? notice;
 }
 function saveCopy() { try { keepCopy(store); } catch (e) { if (e.kind === 'abimee') hurt = e.message; else if (!e.kind) console.error(e); } }
-/** quiet : lecture automatique, que l'interface ne signale pas. */
-function rescan(quiet = false) {
-  if (status.scanning) { if (!quiet) status.quiet = false; return; }
+let again = false;
+/** quiet : lecture automatique, que l'interface ne signale pas. after : une lecture en cours a pu commencer trop tôt, une autre la suit. */
+function rescan(quiet = false, after = false) {
+  if (status.scanning) { if (!quiet) status.quiet = false; again ||= after; return; }
   if (store.alone) { status.error = PHRASES[0]; return; } // disque plein à l'ouverture : la base est en lecture jusqu'à la relance
   Object.assign(status, { scanning: true, progress: 0, quiet });
   const w = new Worker(new URL('./scan-worker.js', import.meta.url), { workerData: { db: join(dataDir(), 'data.db') } });
@@ -57,6 +56,7 @@ function rescan(quiet = false) {
     if (!error) try { store.set('lastScan', now); } catch (e) { error = e.message; }
     Object.assign(status, { scanning: false, error: PHRASES.find((p) => error?.includes(p)) ?? error }); // une seule cause, répétée par chaque lecteur
     if (!error) { status.progress = 1; status.lastScan = now; if (!status.quiet || now - took > 55_000) { took = now; setTimeout(() => { takeInventory(); saveCopy(); }, 1500); } }
+    if (again) { again = false; rescan(true); }
   };
   w.on('message', (m) => { if (m.done) end(m.error); else status.progress = m.progress; });
   w.on('error', (e) => { console.error(e); end(e.message); });
@@ -76,7 +76,6 @@ async function readJson(req, max = 1e5) {
   try { return JSON.parse(body.toString('utf8')); } catch { throw fail(400, 'JSON illisible.'); }
 }
 
-const run = promisify(execFile);
 async function importExport(path, workDir) {
   if (!(await stat(path).catch(() => null))?.isFile()) throw fail(400, 'Fichier introuvable.');
   const fd = await open(path).catch(() => { throw fail(400, 'Maxxed n’a pas le droit de lire ce fichier.'); });
@@ -84,17 +83,13 @@ async function importExport(path, workDir) {
   await fd.read(head, 0, 4, 0).finally(() => fd.close());
   let files = [path];
   if (head.toString('latin1', 0, 2) === 'PK') {
-    const { stdout } = await run('/usr/bin/unzip', ['-Z1', path], { maxBuffer: 64e6 }).catch(() => { throw fail(400, 'Archive illisible.'); });
-    const names = stdout.split('\n').filter((n) => /(^|\/)conversations(-\d+)?\.json$/.test(n));
-    if (!names.length) throw fail(400, "Pas de conversations.json dans cette archive. Est-ce bien l'export ChatGPT ou claude.ai ?");
+    const said = (e) => fail(400, e.zip === 'protegee' ? 'Archive protégée par un mot de passe. Décompresse-la, puis importe conversations.json.' : 'Archive abîmée. Télécharge l’export à nouveau.');
+    const found = (await entries(path).catch((e) => { throw e.zip ? said(e) : e; })).filter((e) => /(^|\/)conversations(-\d+)?\.json$/.test(e.name));
+    if (!found.length) throw fail(400, "Pas de conversations.json dans cette archive. Est-ce bien l'export ChatGPT ou claude.ai ?");
     files = [];
-    for (const [i, name] of names.entries()) {
+    for (const [i, entry] of found.entries()) {
       const out = join(workDir, `c${i}.json`);
-      // unzip lit [ ] * ? comme un motif, même dans un nom exact. Le ? doit le rester : c'est lui que unzip écrit à la place d'un accent.
-      const p = spawn('/usr/bin/unzip', ['-p', path, name.replace(/[[\]*\\]/g, '\\$&')], { stdio: ['ignore', 'pipe', 'ignore'] }), closed = once(p, 'close');
-      await pipeline(p.stdout, createWriteStream(out));
-      const [code] = await closed;
-      if (code > 1) throw fail(400, code === 82 || code === 5 ? 'Archive protégée par un mot de passe. Décompresse-la, puis importe conversations.json.' : 'Archive abîmée. Télécharge l’export à nouveau.');
+      await extract(path, entry, out).catch((e) => { throw e.zip ? said(e) : e; });
       files.push(out);
     }
   }
@@ -140,7 +135,7 @@ async function clearImports() {
 // Il attend que la page ait redemandé ses chiffres.
 let inventory = null, pending = null;
 const ask = (job, broken = () => []) => Promise.all(readers.map(async (r) => {
-  try { return await r[job]?.({}) ?? []; } catch (e) { console.error(e); return broken(r); }
+  try { return await r[job]?.({ settings: readSettings(store) }) ?? []; } catch (e) { console.error(e); return broken(r); }
 })).then((l) => l.flat());
 function takeInventory() {
   ask('limits').then((l) => store.set('limits', l)).catch((e) => console.error(e));
@@ -158,7 +153,7 @@ async function agents() {
 const updates = () => updatesState(store, settings().updates, pricing);
 async function lookForUpdates() {
   // Nouveaux tarifs : l'analyse suivante recalcule les coûts, voir scan-worker.js.
-  if (await checkUpdates(store, pricing)) { pricing = loadPricing(); if (!process.env.TMT_NO_SCAN) rescan(true); }
+  if (await checkUpdates(store, pricing)) { pricing = loadPricing(); if (!process.env.TMT_NO_SCAN) rescan(true, true); }
   return updates();
 }
 /** Sans que personne ne l'ait demandé : seulement si le réglage le permet. */

@@ -33,7 +33,7 @@ export function safeUrl(url) {
 
 export const link = (url, label, cls) => {
   const href = safeUrl(url);
-  return href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer', class: cls ?? 'lien' }, label, ' ↗') : h('span', null, label);
+  return href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer', class: cls ?? 'lien', title: 'S’ouvre dans ton navigateur' }, label) : h('span', null, label);
 };
 
 const bulle = $('bulle');
@@ -52,5 +52,6 @@ const sizes = new ResizeObserver((entries) => { for (const e of entries) e.targe
 export function onWidth(el, draw) {
   let last = 0;
   el.redraw = (w) => { if (w && Math.abs(w - last) > 1) { last = w; draw(w); } };
+  el.again = () => { if (last) draw(last); };
   sizes.observe(el);
 }
