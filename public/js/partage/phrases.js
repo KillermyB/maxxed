@@ -2,6 +2,9 @@
 import * as f from '../format.js';
 import { state } from '../state.js';
 import { LIEN } from './toile.js';
+import { peak } from './cadran.js';
+import { duel } from './duel.js';
+import { ROMAN } from './romans.js';
 
 const SIGNE = `Compté sur mon Mac avec Maxxed : https://${LIEN}`;
 const upper = (s) => s[0].toUpperCase() + s.slice(1);
@@ -34,6 +37,18 @@ const PHRASES = [
   ['multiple', ({ F, when }) => F.ratio > 0 && F.ratio < 1 && `Mes abonnements IA sont remboursés à ${f.pct(F.ratio)} ${when}. Il me reste du boulot.`],
   ['multiple', ({ F }) => F.ratio > 0 && F.ratio < 1 && `${upper(f.pct(F.ratio))} de mes abonnements IA amortis. C’est déjà mieux que la salle de sport.`],
 
+  ['romans', ({ F, when }) => F.rawTokens >= 10 * ROMAN && `${f.int(F.rawTokens / ROMAN)} romans lus, relus et écrits par mes agents ${when}. Moi, j’en suis au premier chapitre.`],
+  ['romans', ({ F, when }) => F.rawTokens >= 10 * ROMAN && `Mes agents ont avalé l’équivalent de ${f.int(F.rawTokens / ROMAN)} romans ${when}. Aucun n’a su me dire la fin.`],
+
+  ['duel', ({ F, when }) => { const d = pair(F); return d && d.part > 50 && `${d.a.name} ${f.pct(d.part / 100)}, ${d.b.name} ${f.pct(1 - d.part / 100)} ${when}. Je ne prends pas parti, je paie les deux.`; }],
+  ['duel', ({ F, when }) => { const d = pair(F); return d && `${d.a.name} contre ${d.b.name} ${when} : ${d.part} à ${100 - d.part}. L’arbitre, c’est ma carte bancaire.`; }],
+
+  ['cadran', ({ F }) => F.clock.some((c) => c.cost > 0) && `Mon heure de pointe avec mes agents : ${peak(F.clock).best.hour}\u00a0h. Prière de ne pas déranger.`],
+  ['cadran', ({ F }) => { const n = F.clock.some((c) => c.cost > 0) && peak(F.clock).night; return n >= 0.05 && `${f.pct(n)} de mes tokens partent entre 22 h et 6 h. Mes agents ne disent rien, mon réveil si.`; }],
+
+  ['modeles', ({ F, when }) => { const [name, cost] = F.models[0] ?? []; return cost > 0 && F.models.length > 1 && `${name} fait ${f.pct(cost / F.total)} du travail ${when}. Les autres regardent.`; }],
+  ['modeles', ({ F, when }) => { const n = F.models.filter(([, c]) => c > 0).length; return n > 1 && `${f.int(n)} modèles d’IA ${when}, et c’est toujours moi qui relis.`; }],
+
   ['ticket', ({ F, when, about }) => F.amounts && F.total > 0 && `L’addition ${when} : ${about}${F.hero} de tokens. Et je n’ai même pas pris de dessert.`],
   ['ticket', ({ F, when, about }) => F.amounts && F.total > 0 && F.paid > 0 && F.saved > 0 && `L’addition ${when} : ${about}${F.hero}. Heureusement, je suis au menu : ${f.cost(F.paid)}.`],
   ['ticket', ({ F, when, about }) => F.amounts && F.total >= 20 && `${upper(about + F.hero)} de tokens ${when}. À ce prix-là, je dis s’il te plaît et merci.`],
@@ -54,6 +69,7 @@ const PHRASES = [
   ['resume', ({ F, when, about }) => F.amounts && F.total >= 20 && `On m’avait dit «\u00a0l’IA, c’est gratuit\u00a0». ${upper(about + F.hero)} ${when}.`],
   ['resume', ({ F, when }) => F.names && `${upper(tokens(F.rawTokens))} ${when}. J’ai surtout appuyé sur Entrée.`],
 ];
+const pair = (F) => (F.who.length > 1 ? duel(F, 1) : null);
 const whole = (n) => f.int(Math.floor(n));
 
 /** Toutes les phrases possibles, celles du dessin choisi d'abord, puis le focus quand Promethee est relié. mine : combien sont faites pour ce dessin. */

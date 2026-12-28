@@ -6,6 +6,8 @@ import { designs, loopLength, loopTime, scene, START } from './dessins.js';
 import { FABRIQUES, SIZES, videoWay } from './fabrique.js';
 import { facts as gather, fileName } from './faits.js';
 import { copyText, phrases } from './phrases.js';
+import * as api from '../api.js';
+import { filters, state } from '../state.js';
 
 const KINDS = [['video', 'Vidéo'], ['gif', 'GIF'], ['image', 'Image']], FORMATS = [['large', 'Large'], ['carre', 'Carré'], ['haut', 'Vertical']], FONDS = [['clair', 'Clair'], ['sombre', 'Sombre']];
 const SAVE = { video: 'Enregistrer la vidéo', gif: 'Enregistrer le GIF', image: 'Enregistrer l’image' }, READY = { video: 'Vidéo prête', gif: 'GIF prêt', image: 'Image prête' };
@@ -19,13 +21,21 @@ const icon = (d) => h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h(
 let url = null;
 function deliver(blob, name) { if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); h('a', { href: url, download: name }).click(); }
 
+/** Les heures de chaque outil : la page ne les charge que pour une journée. Sans elles, le cadran se dessine d'une seule encre. */
+async function hoursOf({ main }) {
+  if (main.bySource.length < 2) return null;
+  const { from, to } = main.range, asked = { from, to, ...(state.periode === 'tout' && { cloud: 1 }), ...filters() };
+  try { return await Promise.all(main.bySource.map(async (s) => [s.key, (await api.overview({ ...asked, source: s.key })).heatmap])); } catch { return null; }
+}
+
 export async function openShare(data) {
   const d = $('fiche'), close = h('button', { type: 'button', class: 'rond', 'aria-label': 'Fermer', onclick: () => d.close() }, icon('M6 6l12 12M18 6L6 18'));
   if (!(data.main.totals.tokens > 0)) {
     fill(d, h('div', { class: 'fiche-corps' }, close, h('h2', { id: 'fiche-titre' }, 'Rien à partager'), h('p', { class: 'note' }, 'Aucun usage sur cette période. Choisis-en une autre.')));
     return d.showModal();
   }
-  const [way] = await Promise.all([videoWay(), prepareAvatar(), ...['500 40px Geist', '600 40px Geist', '700 40px Geist', '500 40px "Geist Mono"'].map((x) => document.fonts.load(x))]);
+  const [way, hours] = await Promise.all([videoWay(), data.hours ?? hoursOf(data), prepareAvatar(), ...['500 40px Geist', '600 40px Geist', '700 40px Geist', '500 40px "Geist Mono"'].map((x) => document.fonts.load(x))]);
+  data = { ...data, hours };
   // Choisis exprès, l'avatar et le prénom sont proposés d'office ; ils se retirent d'un clic.
   turn++;
   const DESSINS = designs(data), profile = currentProfile(), choice = { ...memory, design: [data.design, memory.design].find((id) => DESSINS.some((x) => x.id === id)) ?? DESSINS[0].id, avatar: /^(photo|jeton|carreaux)/.test(profile?.avatar), name: profile?.name || null, light: !window.theme.dark };
@@ -71,6 +81,8 @@ export async function openShare(data) {
     if (!said.own) { said.at = turn % (said.list.mine || 1); words.value = said.list[said.at] ?? ''; }
   };
   const thumbs = DESSINS.map((x) => h('canvas', { width: 320, height: 180, 'aria-hidden': 'true' }));
+  /** La rangée défile : le dessin choisi y reste entier, avec un bout du suivant. */
+  const show = (i, behavior = calm() ? 'auto' : 'smooth') => thumbs[i].parentElement.scrollIntoView({ behavior, block: 'nearest', inline: 'center' });
   const refresh = ({ all = false } = {}) => {
     film = scene(design(), data, options()); msg.textContent = '';
     if (all) DESSINS.forEach((x, i) => scene(x, data, { ...options(), format: 'large' }).paint(thumbs[i].getContext('2d'), x.length, 0.25));
@@ -110,7 +122,7 @@ export async function openShare(data) {
   fill(d, h('div', { class: 'fiche-corps partage' }, close, h('h2', { id: 'fiche-titre' }, 'Partager'), h('p', { class: 'note' }, 'Tes projets y sont toujours anonymes. Tout se fabrique sur ce Mac.'),
     h('div', { class: 'partage-corps' },
       h('div', { class: 'partage-vue' }, stage, h('div', { class: 'partage-legende' }, facts, play),
-        h('fieldset', { class: 'partage-dessins', vars: { '--n': DESSINS.length } }, h('legend', { class: 'cache-visuel' }, 'Dessin'), DESSINS.map((x, i) => h('label', null, h('input', { type: 'radio', name: 'partage-dessin', value: x.id, checked: x.id === choice.design, autofocus: x.id === choice.design, onchange: () => pick({ design: x.id }) }), thumbs[i], h('span', null, x.name)))), pitch),
+        h('fieldset', { class: 'partage-dessins', }, h('legend', { class: 'cache-visuel' }, 'Dessin'), DESSINS.map((x, i) => h('label', null, h('input', { type: 'radio', name: 'partage-dessin', value: x.id, checked: x.id === choice.design, autofocus: x.id === choice.design, onchange: () => { pick({ design: x.id }); show(i); } }), thumbs[i], h('span', null, x.name)))), pitch),
       h('div', { class: 'partage-reglages' },
         radios('Fichier', 'partage-fichier', KINDS, choice.kind, (kind) => pick({ kind }), way ? null : 'video'),
         radios('Format', 'partage-format', FORMATS, choice.format, (format) => pick({ format })),
@@ -125,5 +137,5 @@ export async function openShare(data) {
     Promise.allSettled(d.getAnimations().map((a) => a.finished)).then(() => { if (!d.open || !d.querySelector('.partage')) d.classList.remove('large-fiche', 'fiche-partage'); });
   }, { once: true });
   d.showModal();
-  refresh({ all: true }); onWidth(stage, fit);
+  refresh({ all: true }); onWidth(stage, fit); show(DESSINS.findIndex((x) => x.id === choice.design), 'auto');
 }
