@@ -1,5 +1,5 @@
 // Prénom et avatar, enregistrés dès qu'ils changent. Les mêmes champs servent à l'accueil, aux réglages et à la fiche de l'en-tête.
-import { h, fill, $ } from './dom.js';
+import { h, fill, follow, $ } from './dom.js';
 import * as api from './api.js';
 import { photoStudio, tileStudio } from './atelier.js';
 import { jeton, JETONS } from './jeton.js';
@@ -9,8 +9,6 @@ import { kindOf, photoUrl, portraitUrl } from './portrait.js';
 let whole = null;
 const saved = (ctx, settings) => { ctx.settings = settings; dispatchEvent(new Event('profil')); };
 const say = (msg, text, wrong) => { if (wrong) msg.dataset.erreur = ''; else delete msg.dataset.erreur; msg.textContent = text; };
-/** Plusieurs fiches de profil peuvent être ouvertes à la fois : chacune suit ce que l'autre enregistre. */
-const follow = (el, fn) => { const on = () => (el.isConnected ? fn() : removeEventListener('profil', on)); addEventListener('profil', on); };
 /** Un avatar immobile, pour choisir. */
 const still = (p, avatar) => (avatar === 'photo' ? h('img', { src: photoUrl(p), alt: '' }) : avatar === 'portrait' ? h('img', { src: portraitUrl(window.theme.dark ? 'sombre' : 'clair'), alt: '' }) : jeton(avatar).el);
 
@@ -19,7 +17,8 @@ export function nameField({ ctx, id }) {
   const input = h('input', { class: 'champ', id, type: 'text', maxlength: 40, autocomplete: 'given-name', spellcheck: 'false', placeholder: 'Ton prénom', value: ctx.settings.profile?.name ?? '', onchange: async () => {
     try { saved(ctx, await api.saveSettings({ profile: { name: input.value.trim() } })); say(msg, 'Enregistré'); } catch (e) { say(msg, e.message, true); }
   } });
-  follow(input, () => { if (document.activeElement !== input) input.value = ctx.settings.profile?.name ?? ''; });
+  follow('profil', input, // plusieurs fiches de profil peuvent être ouvertes à la fois : chacune suit ce que l'autre enregistre
+    () => { if (document.activeElement !== input) input.value = ctx.settings.profile?.name ?? ''; });
   return h('div', { class: 'prenom' }, h('label', { for: id }, 'Prénom'), input, msg);
 }
 
@@ -65,7 +64,7 @@ export function avatarPicker({ ctx, id }) {
   box.addEventListener('dragover', (e) => e.preventDefault());
   box.addEventListener('drop', (e) => { e.preventDefault(); e.stopPropagation(); take(e.dataTransfer.files[0]); });
   draw();
-  follow(box, () => { if (!host.querySelector('.atelier')) draw(); });
+  follow('profil', box, () => { if (!host.querySelector('.atelier')) draw(); });
   return box;
 }
 

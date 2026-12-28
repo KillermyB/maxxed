@@ -46,13 +46,17 @@ function reel() {
   };
 }
 
+/* Une animation en pause retient son dessin, même retiré de la page : le guide d'un écran quitté est arrêté quand un autre s'ouvre. */
+const open = new Set();
+const sweep = () => { for (const g of open) if (!g.el.isConnected) { open.delete(g); g.stop(); } };
+
 /** steps : [{ title, text, scene(reel) → éléments, hold }]. Le guide se joue une fois quand il arrive à l'écran, étape après étape ; un clic sur une étape ne rejoue qu'elle. */
 export function guide(steps, { label = 'Schéma animé', note = 'Schéma simplifié : ton écran peut être un peu différent.' } = {}) {
   const still = calm(), film = h('div', { class: 'guide-film' }), bars = steps.map(() => h('i'));
   const items = steps.map((s, i) => h('li', null, h('button', { type: 'button', class: 'guide-titre', onclick: () => play(i, true) }, s.title), h('p', null, s.text), s.more, h('span', { class: 'guide-temps', 'aria-hidden': 'true' }, bars[i])));
   const control = h('button', { type: 'button', class: 'rond guide-lire', onclick: () => (state === 'joue' ? hold() : state === 'pause' ? resume() : play(0)) });
   const stage = h('figure', { class: 'guide-scene', role: 'img', 'aria-label': label }, film);
-  let live = [], state = 'attend', turn = 0;
+  let live = [], state = 'attend', turn = 0, eye = null;
 
   const tell = (now) => {
     state = now; if (still) return;
@@ -78,8 +82,10 @@ export function guide(steps, { label = 'Schéma animé', note = 'Schéma simplif
   if (!still) {
     // Il attend d'être vraiment à l'écran : le début d'un guide joué hors champ ne sert à personne.
     hold();
-    const eye = new IntersectionObserver((list) => { if (!list.some((e) => e.isIntersecting)) return; eye.disconnect(); if (state === 'pause' && turn === 1) resume(); }, { threshold: 0.6 });
+    eye = new IntersectionObserver((list) => { if (!list.some((e) => e.isIntersecting)) return; eye.disconnect(); if (state === 'pause' && turn === 1) resume(); }, { threshold: 0.6 });
     eye.observe(stage);
   }
-  return h('div', { class: 'guide-anime' }, h('div', { class: 'guide-corps' }, h('ol', { class: 'pas' }, items), h('div', { class: 'guide-cote' }, stage, h('div', { class: 'guide-pied' }, h('p', { class: 'note' }, note), !still && control))));
+  const el = h('div', { class: 'guide-anime' }, h('div', { class: 'guide-corps' }, h('ol', { class: 'pas' }, items), h('div', { class: 'guide-cote' }, stage, h('div', { class: 'guide-pied' }, h('p', { class: 'note' }, note), !still && control))));
+  if (!still) { open.add({ el, stop() { turn++; eye.disconnect(); for (const a of live) a.cancel(); live = []; tell('fini'); } }); setTimeout(sweep, 1000); }
+  return el;
 }

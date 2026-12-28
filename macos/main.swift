@@ -29,9 +29,11 @@ func tr(_ french: String, _ inEnglish: String) -> String { english ? inEnglish :
 
 /// Un montant écrit comme dans la page : 4,59 $, 1 503 $, 25,4 M CHF ; en anglais $4.59, $1,503, CHF 25.4M.
 func menuAmount(_ value: Double, _ currency: String) -> String {
+    if value > 0, value < 0.01 { return english ? "<" + menuAmount(0.01, currency) : "<\u{a0}" + menuAmount(0.01, currency) }
     let n = NumberFormatter(), (div, unit) = value >= 999.5e6 ? (1e9, tr("\u{a0}Md", "B")) : value >= 1e7 ? (1e6, tr("\u{a0}M", "M")) : (1, ""), v = value / div
     n.locale = Locale(identifier: tr("fr_FR", "en_US"))
     n.numberStyle = .decimal
+    n.roundingMode = .halfUp // comme la page : sans ça, une moitié va au chiffre pair
     n.minimumFractionDigits = v == 0 || v >= 100 ? 0 : div == 1 ? 2 : 0
     n.maximumFractionDigits = v == 0 || v >= 100 ? 0 : div == 1 ? 2 : 1
     let text = (n.string(from: NSNumber(value: v)) ?? "0") + unit, sign = ["USD": "$", "EUR": "€"][currency]
@@ -43,6 +45,7 @@ func menuTokens(_ value: Double) -> String {
     let n = NumberFormatter(), (div, unit) = [(1e9, tr("\u{a0}Md", "B")), (1e6, tr("\u{a0}M", "M")), (1e3, tr("\u{a0}k", "K"))].first { value >= $0.0 * 0.9995 } ?? (1, "")
     n.locale = Locale(identifier: tr("fr_FR", "en_US"))
     n.numberStyle = .decimal
+    n.roundingMode = .halfUp // comme la page : sans ça, une moitié va au chiffre pair
     n.maximumFractionDigits = value / div >= 100 ? 0 : 1
     return (n.string(from: NSNumber(value: value / div)) ?? "0") + unit
 }

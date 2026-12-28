@@ -25,7 +25,8 @@ const anonymous = (p) => (isOn() && /^Proje(t|ct) \d+$/.test(p.label) ? p.label 
 function focusFacts(focus, from, oneDay) {
   const t = focus?.totals;
   if (!(t?.seconds >= 60)) return null;
-  const midnight = +f.parseDay(from), clock = (ms) => Math.min(24, Math.max(0, (ms - midnight) / 36e5));
+  // L'heure lue au mur : un jour de changement d'heure compte 23 ou 25 heures, l'image en montre toujours 24.
+  const clock = (ms) => { const d = new Date(ms), day = f.iso(d); return day < from ? 0 : day > from ? 24 : d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
   return { seconds: t.seconds, cost: t.cost, tokens: t.tokens, perHour: t.perHour, guessed: t.estimated > 0.5, days: (focus.daily ?? []).map((d) => d.seconds), spans: oneDay ? (focus.sessions ?? []).map((s) => [clock(s.start), clock(s.end)]).filter(([a, z]) => z > a) : [] };
 }
 

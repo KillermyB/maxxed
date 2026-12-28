@@ -1,5 +1,5 @@
 // La liaison avec Promethee : son état, suivi tant qu'elle existe, et ce qui la fait naître, relire ou finir. L'onglet qui l'affiche est dans promethee.js ; ce qui part et ce qui est lu : docs/PROMETHEE.md.
-import { h, fill, link, brief, safeUrl, watched } from './dom.js';
+import { follow, h, fill, link, brief, safeUrl, watched } from './dom.js';
 import * as f from './format.js';
 import * as api from './api.js';
 import { flame, badge, withLogo } from './flamme.js';
@@ -13,7 +13,7 @@ export const reading = (p) => p.status === 'on' && !p.lastSync && !p.error;
 
 /* L'état, suivi tant que la liaison existe ; rien n'est demandé si Promethee n'est pas relié. */
 
-let page = null, timer, known = null, follower = null, places = [];
+let page = null, timer, known = null, follower = null;
 const signature = (p) => p && (reading(p) ? 'lecture' : [linked(p), p.status === 'expire', p.sessions].join());
 const waiting = (p) => p && (p.status === 'attente' || reading(p));
 
@@ -34,8 +34,7 @@ async function look() {
   const { ctx, onChange, onState } = follower;
   try { ctx.promethee = await api.promethee(); } catch { return plan(); }
   if (ctx.promethee.status !== 'attente') page = null;
-  places = places.filter((x) => x.host.isConnected);
-  for (const x of places) x.draw();
+  dispatchEvent(new Event('promethee'));
   onState();
   // Une bulle ouverte est en train d'être lue : le redessin attend le tour suivant.
   if (signature(ctx.promethee) !== known && !document.querySelector('.bulle:not([hidden])')) { known = signature(ctx.promethee); onChange(); }
@@ -62,7 +61,7 @@ function live(host, ctx, content) {
     };
     fill(host, content(p, act, msg));
   };
-  places.push({ host, draw: () => draw() });
+  follow('promethee', host, () => draw());
   draw();
   return host;
 }

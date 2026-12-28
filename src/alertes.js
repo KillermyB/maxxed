@@ -74,6 +74,8 @@ export const paced = (state, limits) => limits.map((l) => {
 const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const midnight = (t, n = 0) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime(); };
 const day = (t, now) => (t < midnight(now, 1) ? 'aujourd’hui' : t < midnight(now, 2) ? 'demain' : DAYS[new Date(t).getDay()]);
+/** L'heure pleine d'ici, qui n'est pas celle de Greenwich en Inde ou au Népal. */
+const nextHour = (t) => { const d = new Date(t); if (d.getMinutes() || d.getSeconds() || d.getMilliseconds()) d.setHours(d.getHours() + 1, 0, 0, 0); return d.getTime(); };
 const clock = (t) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 /** Ce qu'il reste à dire maintenant : [{ id, title, text }]. Un quota périmé se tait. */
@@ -86,7 +88,7 @@ export function alerts(state, limits, now = Date.now()) {
     const forecast = short && q.used >= HALF && !q.said.includes('court') && !q.said.includes(95);
     if (!step && !forecast) return [];
     const kinds = [...(step ? STEPS.filter((s) => s <= q.used) : []), ...(short ? ['court'] : [])];
-    const name = l.label ?? `${NAMES[l.provider] ?? l.provider}${l.model ? ` ${l.model}` : ''}`, hour = Math.ceil(full / HOUR) * HOUR, reset = q.resetsAt && Math.round(q.resetsAt / MIN) * MIN; // Claude écrit parfois 8:59:59,9
+    const name = l.label ?? `${NAMES[l.provider] ?? l.provider}${l.model ? ` ${l.model}` : ''}`, hour = short && nextHour(full), reset = q.resetsAt && Math.round(q.resetsAt / MIN) * MIN; // Claude écrit parfois 8:59:59,9
     return [{ id: `${kinds.join('+')}/${q.since}/${key}`,
       title: step ? `${name}\u00a0: ${Math.min(100, Math.floor(q.used))}\u00a0% de ta semaine` : `${name}\u00a0: à court avant la remise à zéro`,
       text: [short && `À ce rythme, ton quota sera plein ${day(hour, now)} vers ${clock(hour)}.`, reset ? `Remise à zéro ${day(reset, now)} à ${clock(reset)}.` : 'Remise à zéro inconnue.'].filter(Boolean).join(' ') }];

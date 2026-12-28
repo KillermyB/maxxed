@@ -101,3 +101,13 @@ test('en anglais, avec les jours et les heures', () => {
   assert.equal(flat(dire('Remise à zéro demain à 14:30.')), 'Resets tomorrow at 2:30 PM.');
   assert.equal(dire('Remise à zéro inconnue.'), 'Reset time unknown.');
 });
+test('fuseaux à la demi-heure : l’heure annoncée est une heure pleine d’ici', () => {
+  const was = process.env.TZ;
+  try {
+    for (const zone of ['Asia/Kolkata', 'Asia/Kathmandu', 'Australia/Lord_Howe']) {
+      process.env.TZ = zone;
+      const from = +new Date(2026, 11, 7, 9), reset = +new Date(2026, 11, 14, 9), rows = every(from, from + 3 * DAY, () => 0).map((l) => ({ ...l, resetsAt: reset, used: Math.round(((l.at - from) / DAY) * 25) }));
+      assert.match(live(rows).said[0].text, /vers \d\d:00\. Remise à zéro lundi à 09:00\.$/, zone);
+    }
+  } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }
+});

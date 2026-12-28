@@ -13,7 +13,7 @@ import { empty, tile } from './views.js';
 let known = null, seen = null, shown = null;
 /** Tout l'historique et ses records : { main, R, hours }. La même demande que la période « Tout », donc souvent déjà faite. */
 export async function history(ctx) {
-  const today = f.iso(new Date()), main = await api.overview({ from: ctx.firstEvent ? f.iso(new Date(ctx.firstEvent)) : f.addDays(today, -29), to: today, cloud: 1 });
+  const today = f.iso(new Date()), main = await api.overview({ from: ctx.firstDay ?? f.addDays(today, -29), to: today, cloud: 1 });
   const key = JSON.stringify([ctx.settings.displayCurrency, ctx.settings.fxRate]);
   if (known?.main !== main || known.key !== key) known = { main, key, R: records(main.daily) };
   seen = ctx.settings.aurasVues;

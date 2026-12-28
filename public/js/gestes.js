@@ -91,6 +91,7 @@ export function climb({ from, to, stagger = 0, paint }) {
       if (v !== shown[i]) { shown[i] = v; paint(i, v); }
     }
     frame = moving ? requestAnimationFrame(draw) : 0;
+    if (!frame) document.removeEventListener('visibilitychange', hide); // arrivées : rien ne retient plus ces colonnes
   };
   frame = requestAnimationFrame(draw);
   // Une fenêtre cachée ne reçoit plus d'images : tout doit être juste à son retour.

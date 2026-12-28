@@ -188,7 +188,7 @@ export function renderFocusSessions(host, ctx) {
   const load = async () => {
     const me = ++run;
     list.dataset.charge = ''; name.textContent = ` · ${periodName()}`;
-    try { const r = await api.focus({ ...range(ctx.firstEvent), ...filters(), sort: state.tri === 'cost' ? 'cost' : '' }); if (me !== run) return; last = r; draw(); }
+    try { const r = await api.focus({ ...range(ctx.firstDay), ...filters(), sort: state.tri === 'cost' ? 'cost' : '' }); if (me !== run) return; last = r; draw(); }
     catch (e) { if (me === run) fill(list, empty(e.message, button('Réessayer', load))); }
     finally { if (me === run) delete list.dataset.charge; }
   };

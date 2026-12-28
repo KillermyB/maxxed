@@ -35,7 +35,7 @@ export function whyBlock(s, ctx) {
     fill(host, w.main && h('p', { class: 'raison-tete' }, h('b', null, NAMES[w.main]), h('b', { title: how }, gain(w.saved))), h('p', null, fact), tip && h('p', { class: 'astuce' }, tip), others.length > 0 && h('dl', null, others));
   };
   if (s.why) draw(s.why);
-  else if (s.calls && s.ref) api.reasonOf(s, { ...range(ctx.firstEvent), ...filters() }).then(draw, () => {});
+  else if (s.calls && s.ref) api.reasonOf(s, { ...range(ctx.firstDay), ...filters() }).then(draw, () => {});
   return host;
 }
 
@@ -69,7 +69,7 @@ export function reasonsTile(ctx) {
     fill(el, body, caption('Où partent tes tokens', periodName(), r.aside > 0.005 && h('span', { title: 'Cloud, imports et outils qui ne notent qu’un total : leurs appels ne se lisent pas un par un.' }, `${f.cost(r.aside)} sans détail`)));
   };
   const load = async () => {
-    const mine = ++run, params = { ...range(ctx.firstEvent), ...filters(), limit: 5 }, key = JSON.stringify(params);
+    const mine = ++run, params = { ...range(ctx.firstDay), ...filters(), limit: 5 }, key = JSON.stringify(params);
     if (last?.key === key) draw(last.r); else if (!state.q) wait();
     try { const r = await api.reasons(params); if (mine === run) { last = { key, r }; draw(r); } } catch { if (mine === run && last?.key !== key) el.hidden = true; }
   };

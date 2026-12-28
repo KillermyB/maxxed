@@ -86,7 +86,7 @@ function readCloud(e, reports, dates, starts) {
 
 /** Ce qui se dit de tout l'historique, quels que soient la période et les filtres. */
 function digest(e) {
-  let first = Infinity, last = 0;
+  let first = Infinity, last = 0, firstDay = null;
   const imported = new Map(), measured = { openai: 0, anthropic: 0, google: 0, autre: 0 }, uses = new Map(), cost = { source: new Map(), project: new Map(), model: new Map() };
   for (const rows of [...e.list, e.cloud]) for (const r of rows) {
     if (rows !== e.cloud) {
@@ -94,13 +94,14 @@ function digest(e) {
       if (r.end > last) last = r.end;
       if (r.guesses) imported.set(r.source, (imported.get(r.source) ?? 0) + r.guesses);
     }
+    if (r.day >= '2020-01-01' && !(r.day >= firstDay)) firstDay = r.day;
     measured[r.provider] = (measured[r.provider] ?? 0) + r.cost - r.estimatedCost;
     for (const k of ['source', 'project', 'model']) cost[k].set(r[k], (cost[k].get(r[k]) ?? 0) + r.cost);
     const key = `${r.source} ${r.provider}`, u = uses.get(key);
     if (!u) uses.set(key, { source: r.source, provider: r.provider, day: r.day });
     else if (r.day && !(r.day >= u.day)) u.day = r.day;
   }
-  return { first, last, measured, imported: [...imported].map(([source, n]) => ({ source, n })), uses: [...uses.values()],
+  return { first, last, firstDay, measured, imported: [...imported].map(([source, n]) => ({ source, n })), uses: [...uses.values()],
     choices: Object.fromEntries(Object.entries(cost).map(([k, m]) => [k, [...m].sort((a, b) => b[1] - a[1]).map(([key]) => key)])) };
 }
 
@@ -140,10 +141,10 @@ export function group(store, from, to) {
 export function ungroup(store, from) {
   store.set('groups', Object.fromEntries(Object.entries(store.get('groups', {})).filter(([k]) => k !== from)));
 }
-/** Bornes de l'historique, et une version qui ne change que si les données changent. */
+/** Bornes de l'historique, et une version qui ne change que si les données changent. firstDay : le premier jour compté, fils cloud datés compris ; firstEvent : le premier appel lu. */
 export function span(store, pricing) {
-  const { version, first, last, imported, reports } = rollup(store, pricing);
-  return { version, firstEvent: Number.isFinite(first) ? first : null, lastEvent: last || null, imported, cloud: reports.length };
+  const { version, first, last, firstDay, imported, reports } = rollup(store, pricing);
+  return { version, firstDay, firstEvent: Number.isFinite(first) ? first : null, lastEvent: last || null, imported, cloud: reports.length };
 }
 export const cloudReports = (store, pricing) => rollup(store, pricing).reports;
 /** Les fils cloud datés, par jour : Map(jour → lignes). Toujours la même tant que rien n'a changé. */
@@ -267,7 +268,8 @@ function compute(store, q, { settings, pricing, resolveModel }) {
     // Un abonnement dont l'usage n'est pas lisible ici suit la période, sans jamais donner de multiple.
     const blind = s.readable === false;
     const first = uses.reduce((d, r) => ((blind || covered(r)) && r.day && !(r.day >= d) ? r.day : d), undefined) ?? (undatedCost > 0 ? range.from : range.to);
-    const days = first > range.from ? Math.round((parseDay(range.to) - parseDay(first)) / 864e5) + 1 : range.days;
+    // Une période toute entière d'avant ce premier usage : zéro jour, donc rien à payer.
+    const days = first > range.to ? 0 : first > range.from ? Math.round((parseDay(range.to) - parseDay(first)) / 864e5) + 1 : range.days;
     const periodUsd = set ? (s.monthlyUsd * days) / DAYS_PER_MONTH : null;
     return { ...s, days, periodUsd, apiCost, undatedCost, ratio: periodUsd && !blind ? apiCost / periodUsd : null, saved: set && !blind ? apiCost - periodUsd : null };
   });

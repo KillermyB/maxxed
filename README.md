@@ -175,6 +175,7 @@ cd maxxed
 node outils/demo.mjs   # trois mois de données inventées ; ouvre l'adresse complète écrite dans le terminal
 npm start              # tes journaux ; même chose
 npm test
+node outils/parcours.mjs # un robot clique partout, sur la démo ; --webkit : dans le moteur de la fenêtre Mac
 bash macos/build.sh    # l'app Mac, dans build/Maxxed.app
 ```
 

@@ -89,7 +89,9 @@ test('premier lancement : aucun agent, aucun journal, dossier de données absent
   assert.equal((await s.get('sessions')).total, 0);
   assert.ok((await s.get('coverage')).items.length);
   assert.deepEqual(await s.get('limits'), []);
-  assert.deepEqual(await s.get('total'), { openai: 0, anthropic: 0, google: 0, autre: 0, at: status.lastScan });
+  const { tarifs, ...total } = await s.get('total');
+  assert.match(tarifs, /^[0-9a-f]{40}$/);
+  assert.deepEqual(total, { openai: 0, anthropic: 0, google: 0, autre: 0, at: status.lastScan });
 });
 
 test('les agents ne sont pas recherchés à chaque demande, sauf quand la personne relance la lecture', async () => {

@@ -136,6 +136,7 @@ const FIELDS = {
   '/api/updates': (u) => ({ ...u, error: dire(u.error), pricing: { ...u.pricing, error: dire(u.pricing.error) } }),
 };
 export function traduireReponse(path, out) {
-  if (out && typeof out.error === 'string') return { ...out, error: dire(out.error) };
+  // Un refus n'a que son message. Les mises à jour, elles, peuvent en porter deux à la fois.
+  if (out && typeof out.error === 'string' && !out.pricing) return { ...out, error: dire(out.error) };
   return Object.hasOwn(FIELDS, path) ? FIELDS[path](out) : out;
 }

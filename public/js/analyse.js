@@ -10,8 +10,9 @@ const daysIn = (ym) => new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate();
 
 /** Un mois par ligne : usage au tarif API face au prix actuel des abonnements, au prorata des jours suivis.
  *  Le multiple ne compte que les outils couverts par un abonnement payé. */
-export function monthly(daily, subscriptions) {
-  const first = {}, months = new Map(), today = daily.at(-1).date;
+/** firstDay : le premier jour de tout l'historique. Le mois où la fenêtre commence n'est montré que s'il est entier, ou si l'historique y commence. */
+export function monthly(daily, subscriptions, firstDay = null) {
+  const first = {}, months = new Map(), today = daily.at(-1).date, start = daily[0].date, cut = firstDay && firstDay < start && !start.endsWith('-01') ? start.slice(0, 7) : null;
   for (const d of daily) {
     const ym = d.date.slice(0, 7), m = months.get(ym) ?? { ym, days: 0, cost: 0, by: {}, paid: 0 };
     months.set(ym, m); m.days++;
@@ -23,7 +24,7 @@ export function monthly(daily, subscriptions) {
     for (const s of subscriptions) if (first[s.provider]) m.paid += s.monthlyUsd / daysIn(ym);
   }
   const covered = (m) => subscriptions.reduce((n, s) => n + (m.by[s.provider] ?? 0), 0);
-  return [...months.values()].filter((m) => m.cost > 0).map((m) => ({ ...m, current: today.startsWith(m.ym), ratio: m.paid ? covered(m) / m.paid : null }));
+  return [...months.values()].filter((m) => m.cost > 0 && m.ym !== cut).map((m) => ({ ...m, current: today.startsWith(m.ym), ratio: m.paid ? covered(m) / m.paid : null }));
 }
 
 export function movers(now, prior) {
@@ -36,7 +37,7 @@ export function movers(now, prior) {
 export function renderAnalysis(host, { main, base, past, prior }, ctx) {
   const t = main.totals, days = main.range.days;
   if (!t.tokens) return fill(host, empty('Rien à analyser sur cette sélection.', h('button', { type: 'button', class: 'pilule', onclick: () => set({ periode: 'tout', source: '', projet: '', modele: '' }) }, 'Voir tout l’historique')));
-  const subs = (base.subscriptions ?? []).filter((s) => s.monthlyUsd > 0 && s.provider !== 'autre'), months = monthly(past.daily, subs);
+  const subs = (base.subscriptions ?? []).filter((s) => s.monthlyUsd > 0 && s.provider !== 'autre'), months = monthly(past.daily, subs, ctx.firstDay);
   const constat = (value, picture, ...text) => h('li', null, h('strong', null, value), picture, h('p', null, text));
   const strong = (s) => h('b', null, s), SHADES = [1, 0.6, 0.36, 0.22, 0.14];
   const shaded = (values, total, key) => band(shares(values.map((value, i) => ({ value, o: SHADES[i] ?? 0.14 })), total, 36), key);
