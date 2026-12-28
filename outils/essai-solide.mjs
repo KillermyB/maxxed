@@ -93,7 +93,7 @@ const PARTS = {
   },
 
   async veille() {
-    install(); debugPort(); const it = app(EXE), { p } = await start(it);
+    install(); debugPort(); const it = app(EXE); let { p } = await start(it);
     const api = async (path) => (await fetch(new URL(path, p.url))).json(), engine = () => ps('(Get-Process node | Where-Object Path -like "*Maxxed*").Id'), all = () => ps("(Get-Process Maxxed, msedgewebview2 -ErrorAction SilentlyContinue).Id -join ' '").split(' ').concat(engine());
     const day = () => new Date().toLocaleDateString('sv');
     async function nap(name, { asleep = 25_000, jump = 0, hidden = false } = {}) {
@@ -104,6 +104,7 @@ const PARTS = {
       const back = await until(async () => (await api('/api/status?vue=1')).lastScan > before.scan, 30_000); check(`${name} : la lecture reprend`, back, `${Math.round((performance.now() - t) / 100) / 10} s`);
       check(`${name} : même moteur, même app`, engine() === before.engine && it.running());
       if (hidden) await show(); await wait(1500);
+      const s0 = performance.now(); p.close(); p = await until(async () => { const q = await page('/'); return q && typeof await text(q) === 'string' ? q : null; }, 60_000); shot(name.replaceAll(/[ ,:%’]+/g, '-')); console.log('   page relue en', Math.round(performance.now() - s0), 'ms'); if (!p) throw new Error('page muette');
       const said = await text(p); check(`${name} : la page répond`, !/injoignable|unreachable/.test(said) && await p.js("document.readyState === 'complete'"), said.match(/À jour[^\n]*|Service inj[^\n]*/)?.[0]);
       const tip = await until(() => { const l = hand('cherche', "^(Maxxed )?Aujourd'hui : ", 'Shell_TrayWnd|NotifyIconOverflowWindow|TopLevelWindowForOverflowXamlIsland'); return l || null; }, 4000);
       console.log('   infobulle :', tip?.split('\t')[0] ?? 'icône rangée'); await small(name); return tip;
