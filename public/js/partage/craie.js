@@ -81,17 +81,17 @@ export function trace(g, { ops, whole, all }, k = 1) {
 /** Un arc, en points. */
 export const arc = (x, y, rx, ry, a, z, n = 26) => Array.from({ length: n + 1 }, (_, i) => { const at = mix(a, z, i / n); return [x + Math.cos(at) * rx, y + Math.sin(at) * ry]; });
 
-/** Le fond commun : étoiles, nuages en hachures, crêtes au loin, puis la terre noire. land : le haut du sol ; free : là où on lit, [x, y, largeur, hauteur], le ciel reste vide. */
-export function country(s, key, { land, far = 0, clouds = 5, stars = 60, seed = 0, ridge = '#1a1420', free = [] }) {
+/** Le fond commun : étoiles, nuages en hachures, crêtes au loin, puis la terre noire. land : le haut du sol ; free : là où on lit, [x, y, largeur, hauteur], le ciel reste vide ; valleys : [x, demi-largeur], là où les crêtes s'effacent sous un texte. */
+export function country(s, key, { land, far = 0, clouds = 5, stars = 60, seed = 0, ridge = '#1a1420', free = [], valleys = [] }) {
   const { w, h, wide, my } = s, e = wide ? 1 : 1.45, open = [[0, 0, w, my + (wide ? 44 : s.named ? 80 : 60)], ...free], shut = (x, y, len = 0) => open.some(([a, b, c, d]) => x + len > a && x < a + c && y > b && y < b + d);
-  return croquis(`pays ${key} ${s.format} ${s.named}`, ({ line, tick, mass }) => {
+  return croquis(`pays ${key} ${s.format} ${s.named} ${s.place}`, ({ line, tick, mass }) => {
     for (let i = 0; i < stars; i++) { const x = chance(i + seed) * w, y = chance(i + seed + 200) * land * 0.8, a = 0.25 + 0.45 * chance(i + seed + 400); if (shut(x - 6, y, 12)) continue; if (i % 7) tick(x, y, 1.8 * e, 0, 1.7 * e, { a }); else { tick(x - 4 * e, y, 8 * e, 0, 1.1 * e, { a }); tick(x, y - 4 * e, 0, 8 * e, 1.1 * e, { a }); } }
     for (let i = 0; i < clouds; i++) {
       const cx = ((i + 0.2 + 0.6 * chance(i + seed + 9)) / clouds) * w, cy = land * mix(0.16, 0.68, chance(i + seed + 19)), size = (wide ? 95 : 130) * mix(0.7, 1.3, chance(i + seed + 29));
       for (let r = 0; r < 7; r++) for (let j = 0; j < 4; j++) { const spread = size * Math.sin(((r + 1) / 8) * Math.PI), x = cx + (chance(i * 50 + r * 7 + j + seed) * 2 - 1) * spread, len = mix(14, 46, chance(i * 31 + r * 5 + j + seed)) * e, y = cy + (r - 3) * 6.5 * e; if (!shut(x - len / 2, y, len)) tick(x - len / 2, y, len, 0, 1.2 * e, { a: 0.3 }); }
     }
     if (far) {
-      const top = (x) => land - far * (0.25 + 0.95 * noise(x / (w * 0.13) + seed, 3) ** 1.3 + 0.16 * noise(x / (w * 0.03) + seed, 8)), pts = []; for (let x = -4; x <= w + 12; x += 12) pts.push([x, top(x)]);
+      const low = (x) => valleys.reduce((k, [at, half]) => k * mix(0.07, 1, clamp((Math.abs(x - at) - half) / half) ** 2 * (3 - 2 * clamp((Math.abs(x - at) - half) / half))), 1), top = (x) => land - far * low(x) * (0.25 + 0.95 * noise(x / (w * 0.13) + seed, 3) ** 1.3 + 0.16 * noise(x / (w * 0.03) + seed, 8)), pts = []; for (let x = -4; x <= w + 12; x += 12) pts.push([x, top(x)]);
       mass([...pts, [w + 9, land + 4], [-4, land + 4]], ridge); line(pts, 1.9 * e, { a: 0.62 });
       for (let i = 0; i < w / 26; i++) { const x = chance(i + seed + 77) * w; tick(x, top(x) + 3, (chance(i + 5) - 0.3) * 6 * e, mix(6, 22, chance(i + seed + 87)) * e, 1.1 * e, { a: 0.4 }); }
     }
@@ -101,8 +101,8 @@ export function country(s, key, { land, far = 0, clouds = 5, stars = 60, seed = 
 }
 /** Les herbes et les cailloux : des traits couchés, plus longs et plus rares vers nous. free : là où on lit, [x, y, largeur, hauteur] ; la ligne du bas l'est toujours. */
 export function soil(s, key, { top, bottom, n = 60, seed = 0, free = [] }) {
-  const { w, h, my, wide } = s, e = wide ? 1 : 1.45, open = [[0, h - my - 26 * e, w, 44 * e], ...free];
-  return croquis(`sol ${key} ${s.format}`, ({ tick }) => {
+  const { w, h, my, wide } = s, e = wide ? 1 : 1.45, { x, y, w: rw, h: rh } = s.Z.rapport, open = [...(s.place ? [[x - 16, y - 8, rw + 32, rh + 16], s.format === 'haut' ? [0, 1744, w, 40] : [w - s.mx - 190, y - 4, 200, rh]] : [[0, h - my - 26 * e, w, 44 * e]]), ...free];
+  return croquis(`sol ${key} ${s.format} ${s.place}`, ({ tick }) => {
     for (let i = 0; i < n; i++) { const d = chance(i + seed + 300) ** 1.5, x = chance(i + seed + 100) * w, y = mix(top, bottom, d), len = mix(10, 48, chance(i + seed + 500)) * mix(0.6, 1.3, d) * e; if (!open.some(([a, b, c, f]) => x + len > a && x < a + c && y > b && y < b + f)) tick(x, y, len, 0, 1.7 * e, { a: 0.85 * mix(1, 0.35, d) }); }
   });
 }
@@ -166,29 +166,42 @@ export function reading(s, name, figure, x, y, t, { size, small = size * 0.3, al
 export const spell = (seconds) => { const m = Math.round(seconds / 60), h = Math.floor(m / 60); return !h ? `${m}m` : m % 60 && h < 1000 ? `${h}h ${m % 60}m` : `${h}h`; };
 
 function mark(s, x, y, side, alpha) { const { g } = s; if (alpha <= 0) return; g.save(); g.globalAlpha = alpha; g.translate(x, y); g.scale(side / 16, side / 16); g.fillStyle = DA.encre; g.fill(flame ??= new Path2D(FORME)); g.restore(); }
-/** Les deux noms côte à côte. */
+/** Les deux noms côte à côte, Promethee d'abord. La flamme se pose là où Promethee met la sienne, dans son bandeau : posté là-bas, il la recouvre et la ligne se lit pareil. Avec s.place, elle lui est laissée. */
 export function both(s, x, base, t, size) {
-  const high = size * 1.24, first = (2017.58 * high) / 612, gap = size * 0.62, cross = size * 0.5, side = size * 0.98, k = (a) => out(seg(t, a, a + 0.5));
-  s.word(x, base, high, t); x += first + gap;
-  const q = k(0.18), { g } = s, mid = base - size * 0.35, r = (cross / 2) * mix(0.4, 1, q);
+  const { g } = s, gap = size * 0.62, cross = size * 0.5, side = size * 1.3, [cx, cy] = s.Z.bandeau.logo, k = (a) => out(seg(t, a, a + 0.5));
+  if (!s.place) mark(s, cx - side / 2, cy - side / 2, side, k(0));
+  x += title(s, 'Promethee', x, base, { size, alpha: k(0.06) }) + gap;
+  const q = k(0.18), mid = base - size * 0.35, r = (cross / 2) * mix(0.4, 1, q);
   if (q > 0) { g.globalAlpha = q; g.strokeStyle = DA.sourd; g.lineWidth = size * 0.066; g.beginPath(); g.moveTo(x + cross / 2 - r, mid - r); g.lineTo(x + cross / 2 + r, mid + r); g.moveTo(x + cross / 2 + r, mid - r); g.lineTo(x + cross / 2 - r, mid + r); g.stroke(); g.globalAlpha = 1; }
-  x += cross + gap; mark(s, x, base - size * 0.83, side, k(0.28)); title(s, 'Promethee', x + side + size * 0.26, base, { size, alpha: k(0.34) });
+  s.word(x + cross + gap, base, size * 1.24, t - 0.22);
+}
+/** Pour Promethee : à droite du bandeau et à sa hauteur, les deux noms, puis qui et quelle période. */
+function besideBanner(s, F, t) {
+  const { w, mx, lead, format, g } = s, [size, one, small, two] = { large: [25, 46, 18, 77], carre: [34, 72, 25, 115], haut: [42, 126, 31, 182] }[format], k = out(seg(t, 0.1, 0.5)), face = small * 1.6;
+  both(s, lead, one, t, size);
+  let x = lead;
+  if (s.avatar) { const z = mix(0.7, 1, spring(t + 0.1)); g.save(); g.translate(x + face / 2, two - small * 0.36); g.scale(z, z); dessineAvatar(g, -face / 2, -face / 2, face, { theme: 'sombre', part: clamp(spring(t), 0, 1.08), yeux: 1 }); g.restore(); x += face + small * 0.5; }
+  if (s.name) x += s.text(s.name, x, two, { font: 'titre', weight: 500, size: small, alpha: k, max: w * 0.24 }) + small * 0.6;
+  s.text(F.period, x, two, { font: 'titre', weight: 400, size: small, color: DA.sourd, alpha: k, max: w - mx - x });
 }
 /** Haut : les deux noms, puis qui et quelle période. */
 export function top(s, F, t) {
-  const { w, mx, my, wide, format } = s, size = wide ? 25 : 34, small = wide ? 19 : 27, base = my + size * 0.92;
-  if (!s.named || wide) both(s, mx, base, t, size);
+  if (s.place) return besideBanner(s, F, t);
+  // Les deux noms sont à la hauteur de la flamme du bandeau ; tout le reste s'aligne sur eux.
+  const { w, mx, wide, format, Z } = s, size = wide ? 25 : s.named && format === 'carre' ? 30 : 34, small = wide ? 19 : 27, base = Z.bandeau.logo[1] + size * 0.35;
+  both(s, Z.bandeau.x + Z.bandeau.w + size * 0.4, base, t, size);
   const k = out(seg(t, 0.1, 0.5)), face = wide ? 40 : 60, period = { font: 'titre', weight: 400, size: small, color: DA.sourd, alpha: k };
   if (!s.named) return void s.text(F.period, w - mx, base, { ...period, align: 'right', max: w * 0.4 });
   // En hauteur, les deux noms prennent une ligne et la période passe en bas.
-  const y = wide ? base : my + face * 0.5 + small * 0.36; let right = w - mx;
-  if (!wide) both(s, mx, y, t, format === 'carre' ? 30 : 34);
+  const y = base; let right = w - mx;
   if (s.avatar) { const { g } = s, z = mix(0.7, 1, spring(t + 0.1)); g.save(); g.translate(right - face / 2, y - small * 0.36); g.scale(z, z); dessineAvatar(g, -face / 2, -face / 2, face, { theme: 'sombre', part: clamp(spring(t), 0, 1.08), yeux: 1 }); g.restore(); right -= face + small * 0.6; }
   if (wide) right -= s.text(F.period, right, y, { ...period, align: 'right', max: w * 0.3 }) + small * 0.9;
   if (s.name) s.text(s.name, right, y, { font: 'titre', weight: 500, size: small, align: 'right', alpha: k, max: wide ? w * 0.18 : w * 0.24 });
 }
 /** Bas : l'adresse, et la période quand elle n'a pas trouvé sa place en haut. */
 export function bottom(s, F, t) {
+  // Le rapport de Promethee prend le milieu : l'adresse passe à sa droite, ou au-dessus en vertical.
+  if (s.place) { const high = s.format === 'haut', o = { font: 'titre', weight: 400, size: s.wide ? 16 : 25, color: '#a3a2a8', alpha: out(seg(t, 0.1, 0.5)) }; return void (s.format === 'carre' ? s.link(o) : s.text(LIEN, high ? s.w / 2 : s.w - s.mx, high ? 1772 : s.line + o.size * 0.35, { ...o, align: high ? 'center' : 'right' })); }
   const { w, h, mx, my, wide } = s, size = wide ? 16 : 24, base = h - my + (wide ? 8 : 6), o = { font: 'titre', weight: 400, size, color: '#a3a2a8', alpha: out(seg(t, 0.1, 0.5)) }, two = !wide && s.named;
   s.text(LIEN, two ? mx : w / 2, base, { ...o, align: two ? 'left' : 'center' });
   if (two) s.text(F.period, w - mx, base, { ...o, align: 'right', max: w * 0.5 });

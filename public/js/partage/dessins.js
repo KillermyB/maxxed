@@ -28,12 +28,12 @@ export const THEMES = [['records', 'Records'], ['semaine', 'Semaine'], ['total',
 export const designs = (data) => { const F = facts(data); return DESSINS.filter((d) => !d.fits || d.fits(F)); };
 
 /** Prépare un dessin : { w, h, length, F, paint(g, t, échelle) }. Le même instant donne toujours la même image. */
-export function scene(design, data, { format = 'large', light = true, amounts = true, avatar = false, name = null } = {}) {
+export function scene(design, data, { format = 'large', light = true, amounts = true, avatar = false, name = null, place = false } = {}) {
   const F = facts(data, { amounts }), [w, h] = TAILLES[format];
   const classes = new Set([...F.who, ...F.subs, ...F.share].map((x) => x.cls).concat(F.models.map(([, , cls]) => cls)).concat('s-claudecloud', 's-tiers'));
-  // Une carte Promethee a sa propre palette, toujours de nuit.
-  if (design.palette) light = false;
-  const s = toile({ format, light, ink: inks(light, classes), avatar, name, palette: design.palette });
+  // Une carte Promethee a sa propre palette, toujours de nuit ; et sur Promethee, le pseudo et le rapport s'écrivent en blanc.
+  if (design.palette || place) light = false;
+  const s = toile({ format, light, ink: inks(light, classes), avatar, name, palette: design.palette, place });
   return { w, h, F, length: design.length, still: design.length, paint(g, t, k = 1) {
     s.use(g, k); g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; s.box(0, 0, w, h, 0, s.C.fond); design.draw(s, F, t); g.setTransform(1, 0, 0, 1, 0, 0);
   } };
