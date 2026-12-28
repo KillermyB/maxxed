@@ -1,7 +1,7 @@
 // Ce que les dessins ont le droit de montrer. Tout ce qui sort passe par ici : aucun vrai nom de projet, aucun montant quand ils sont masqués.
 import * as f from '../format.js';
 import { alias, isOn } from '../anon.js';
-import { bins } from '../charts.js';
+import { bins, chosen } from '../temps.js';
 import { balance, providerClass, providerName, sides, sourceClass } from '../sources.js';
 import { state, periodName, hasFilter } from '../state.js';
 
@@ -65,7 +65,7 @@ export function facts({ main, base, hours, focus, jour }, { amounts = true } = {
     names: f.list(who.map((s) => s.name)), money,
     subs: paying.filter((s) => s.apiCost > 0).map((s) => ({ cls: providerClass(s.provider), name: providerName(s.provider), cost: s.apiCost, ratio: s.ratio })),
     share: main.bySource.filter((s) => s.tokens > 0).map((s) => ({ cls: sourceClass(s.key), tokens: s.tokens })),
-    bars: (max) => (oneDay ? days.map((d) => ({ by: d.by })) : bins(main.daily, max)),
+    bars: (max) => (oneDay ? days.map((d) => ({ by: d.by })) : bins(main.daily, max, chosen(main.daily))),
     rhythm: rhythm(days, oneDay), when: (d) => (oneDay ? `${d.hour} h` : f.dayShort(d.date)),
     projects: main.byProject.map((p) => [p.key ? anonymous(p) : 'Sans projet', p.cost]), models: main.byModel.map((m) => [m.label, m.cost]),
     guessed: t.estimatedCost > 0.5 ? t.estimatedCost : 0, focus: focusFacts(focus, from, oneDay), alone: !!jour, cloud: main.bySource.some((s) => s.key === CLOUD && s.cost > 0),

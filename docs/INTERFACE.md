@@ -19,6 +19,7 @@ HTML, CSS et modules ES servis tels quels depuis `public/`, sans build ni dépen
 | `js/profil.js` | choix de l'avatar, prénom |
 | `js/atelier.js` | éditeur de photo (cadrage, zoom, rotation, miroir, rendus) et avatar à peindre case par case |
 | `js/charts.js` | égaliseur par jour, calendrier de points, heures |
+| `js/temps.js` | le pas des graphiques (jour, semaine du lundi, mois), la page qu'on feuillette, le clavier des colonnes |
 | `js/promethee.js`, `css/focus.css` | onglet Promethee : focus jour par jour, une journée heure par heure, coût de chaque session, bilan, liaison ; sans compte relié, ce que ça donnera |
 | `js/focus.js` | ce que l'aperçu et l'onglet Sessions montrent du focus, et les briques partagées avec l'onglet |
 | `js/liaison.js`, `js/flamme.js` | état de la liaison, bilan, invitation ; le logo de Promethee |

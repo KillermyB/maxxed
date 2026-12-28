@@ -4,6 +4,7 @@ import * as f from './format.js';
 import * as api from './api.js';
 import { state, set, range, filters, hasFilter, periodName } from './state.js';
 import { wave, dayTable, hourDots } from './charts.js';
+import { stepName, stepper } from './temps.js';
 import { balance, ofAgents, present, providerClass, providerName, sides, sourceClass, sourceRank } from './sources.js';
 import { isOn } from './anon.js';
 import { focusLine, focusTile, listSwitch } from './focus.js';
@@ -102,15 +103,16 @@ export function renderOverview(host, data, ctx) {
   const one = main.range.days === 1, by = state.mesure === 'tokens' ? 'tokens' : 'cost', peakDay = main.daily.reduce((a, d) => (d[by] > a[by] ? d : a), main.daily[0]);
 
   // Par jour
-  const plot = h('div', { class: 'onde', tabindex: 0, role: 'group', 'data-fk': 'onde', 'aria-label': `Usage par ${one ? 'heure' : 'jour'}. Flèches pour parcourir, Entrée pour ouvrir. Total ${f.cost(t.cost)}.` });
+  const plot = h('div', { class: 'onde', tabindex: 0, role: 'group', 'data-fk': 'onde', 'aria-label': `Usage dans le temps. Flèches pour parcourir, Entrée pour ouvrir. Total ${f.cost(t.cost)}.` });
   let table = false;
+  const pace = !one && stepper(main.daily, 'onde'), told = (list) => { if (one) return; pace?.mark?.(list.step); const name = stepName(list); daily.querySelector('h2').firstChild.data = name[0].toUpperCase() + name.slice(1); };
   const body = h('div', { class: 'onde-corps' });
   const drawBody = () => {
-    if (table) return fill(body, dayTable(main.daily, dated));
+    if (table) { const list = dayTable(main.daily, dated); told(list.rows); return fill(body, list); }
     fill(body, plot);
     const hours = one && bySrc ? Array.from({ length: 24 }, (_, hr) => ({ label: `${hr} h à ${hr + 1} h`, tick: hr + ' h', by: Object.fromEntries(bySrc.map(([key, cells]) => [key, { cost: cells.filter((c) => c[1] === hr).reduce((s, c) => s + c[2], 0), tokens: 0 }])) })) : null;
     wave(plot, { daily: main.daily, hours, undated, measure: one ? 'cout' : state.mesure, labels, extra: focusLine(data.focus), onPick: (from, to) => set({ periode: 'dates', du: from, au: to }),
-      onSize: (n) => { if (!one) daily.querySelector('h2').firstChild.data = n === 1 ? 'Par jour' : n === 7 ? 'Par semaine' : `Par tranche de ${n / 7} semaines`; } });
+      onSize: told });
   };
   // Au-delà de huit agents, les plus petits se replient.
   const many = main.bySource.length > 8, unfold = () => { opened.has('sources') ? opened.delete('sources') : opened.add('sources'); drawKeys(); };
@@ -121,7 +123,7 @@ export function renderOverview(host, data, ctx) {
   const seg = (value, label) => h('button', { type: 'button', 'data-fk': 'mes' + value, 'aria-pressed': String(state.mesure === value), onclick: () => set({ mesure: value }, { replace: true }) }, label);
   const tableBtn = h('button', { type: 'button', class: 'pilule discrete', 'aria-pressed': 'false', onclick: () => { table = !table; tableBtn.setAttribute('aria-pressed', String(table)); tableBtn.textContent = table ? 'Graphique' : 'Tableau'; drawBody(); } }, 'Tableau');
   const daily = tile('large', one ? 'Par heure' : 'Par jour', stack.length > 2 ? `De bas en haut : ${stack.map((s) => s.name).join(', ')}` : stack.length > 1 ? `${stack[0].name} en bas, ${stack[1].name} au-dessus` : dated.map((s) => s.label).join(', '), one ? f.dayFull(main.range.from) : datedCloud.cost > 0.005 ? 'Claude cloud placé à la semaine près' : peakDay[by] > 0 && `Pic le ${f.dayShort(peakDay.date)}, ${by === 'cost' ? f.cost(peakDay.cost) : f.tokens(peakDay.tokens) + ' tokens'}`,
-    h('div', { class: 'onde-tete' }, keys, h('div', { class: 'outils' }, !one && h('div', { class: 'segment' }, seg('cout', 'Coût'), seg('tokens', 'Tokens')), tableBtn)), body);
+    h('div', { class: 'onde-tete' }, keys, h('div', { class: 'outils' }, pace, !one && h('div', { class: 'segment' }, seg('cout', 'Coût'), seg('tokens', 'Tokens')), tableBtn)), body);
 
   // Postes de coût
   const p = t.costParts, parts = [

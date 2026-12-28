@@ -4,10 +4,11 @@ import { calm, climb } from './gestes.js';
 import * as f from './format.js';
 import * as api from './api.js';
 import { set, range, filters, hasFilter, periodName } from './state.js';
-import { bins, cell, cells, grid, niceStep } from './charts.js';
+import { cell, cells, grid, niceStep } from './charts.js';
+import { columnsFor, page, spanLabel, steer, stepName, stepper, tickLabel } from './temps.js';
 import { sourceClass, sourceRank } from './sources.js';
 import { flame, badge, withLogo } from './flamme.js';
-import { allSessions, clocks, cloudNote, crest, hourly, hours, nothing, openFocus, perHour, price, sessionList, taskName, total, UNITS } from './focus.js';
+import { allSessions, clocks, cloudNote, crest, hourly, hours, nothing, openFocus, perHour, price, sessionList, taskName, total, UNITS, withTotals } from './focus.js';
 import { accountLine, connection, linked, noteBox, reads } from './liaison.js';
 import { prometheeGuide } from './guides.js';
 import { caption, empty, tile } from './views.js';
@@ -32,23 +33,24 @@ const MEASURES = { focus: ['Focus', (b) => b.seconds, hours], cout: ['Coût', (b
 let rise = null, drawn = '';
 export function restartPromethee() { rise?.run.stop(); rise = null; drawn = ''; shown = kept = null; }
 
-function calendar(host, daily, onPick) {
+function calendar(host, daily, onPick, onSize) {
   const [, value, say] = MEASURES[measure];
   onWidth(host, (W) => {
-    const groups = bins(daily, Math.floor(W / 9)), data = groups.map((b) => ({ from: b.from, to: b.to, ...total(daily.filter((d) => d.date >= b.from && d.date <= b.to)) }));
+    const all = withTotals(columnsFor(daily, Math.floor(W / 9)), daily), data = page(host, all, W, 9, 13);
+    onSize?.(all);
     const rows = 8, slot = Math.min(64, W / data.length), gap = Math.max(1.6, Math.min(7, slot * 0.2)), bw = slot - gap, ch = 13, pitch = 17, r = Math.min(3, bw / 3), top = 24, floor = top + rows * pitch, H = floor + 24;
-    const most = Math.max(...data.map(value), 0), unit = measure === 'focus' ? UNITS.find((u) => most / u <= rows) ?? Math.ceil(most / rows / 3600) * 3600 : niceStep(((most || 1) * f.fromUsd(1)) / rows) / f.fromUsd(1);
+    const most = Math.max(...all.map(value), 0), unit = measure === 'focus' ? UNITS.find((u) => most / u <= rows) ?? Math.ceil(most / rows / 3600) * 3600 : niceStep(((most || 1) * f.fromUsd(1)) / rows) / f.fromUsd(1);
     const goal = data.map((b) => (value(b) > 0 ? Math.max(1, Math.round(value(b) / unit)) : 0)), paths = data.map(() => h('path', { class: 'temps' })), left = (i) => slot * i + gap / 2;
     const paint = (i, level) => { let d = ''; for (let n = 0; n < Math.min(rows, level); n++) d += cell(left(i), floor - (n + 1) * pitch + (pitch - ch) / 2, bw, ch, r); paths[i].setAttribute('d', d); };
-    const prior = rise?.run.levels(), same = drawn === daily[0].date + daily.at(-1).date + measure;
-    rise?.run.stop(); drawn = daily[0].date + daily.at(-1).date + measure;
+    const prior = rise?.run.levels(), mark = [daily[0].date, daily.at(-1).date, measure, all.step].join(), same = drawn === mark;
+    rise?.run.stop(); drawn = mark;
     rise = { run: climb({ from: same ? goal : prior?.length === goal.length ? prior : goal.map(() => 0), to: goal, stagger: prior ? 160 : 420, paint }) };
     const columns = data.map((b, i) => h('g', { class: 'colonne' + (b.from === b.to && b.from === picked ? ' prise' : '') }, paths[i])), wide = slot * data.length;
     const every = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor(wide / 84))));
     const svg = h('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' },
-      h('text', { class: 'etage', x: 0, y: 11 }, `Une case = ${say(unit)}`, groups.size > 1 && (groups.size === 7 ? ', une colonne par semaine' : `, une colonne pour ${groups.size / 7} semaines`)),
+      h('text', { class: 'etage', x: 0, y: 11 }, `Une case = ${say(unit)}`, `, une colonne ${stepName(all)}`),
       grid(data.map((_, i) => left(i)), rows, floor, pitch, pitch - ch, bw, r), columns,
-      data.map((b, i) => (data.length - 1 - i) % every ? null : h('text', { class: 'gradue', x: Math.max(18, Math.min(W - 20, left(i) + bw / 2)), y: H - 5, 'text-anchor': 'middle' }, daily.length > 200 ? f.monthYear(b.from) : f.dayShort(b.from))));
+      data.map((b, i) => (data.length - 1 - i) % every ? null : h('text', { class: 'gradue', x: Math.max(18, Math.min(W - 20, left(i) + bw / 2)), y: H - 5, 'text-anchor': 'middle' }, tickLabel(b, data, daily.length))));
     fill(host, svg);
 
     let current = -1;
@@ -58,19 +60,16 @@ function calendar(host, daily, onPick) {
       const at = svg.getBoundingClientRect(), b = data[i], row = (k, v) => h('span', { class: 'bulle-ligne' }, k, h('b', null, v));
       showTip(px ?? at.left + left(i) + bw / 2, py ?? at.top + 60, [
         h('strong', null, b.perHour != null ? perHour(b.perHour) : b.seconds ? hours(b.seconds) : 'Pas de focus'),
-        h('span', { class: 'bulle-date' }, b.from === b.to ? f.dayFull(b.from) : `${f.dayShort(b.from)} au ${f.dayYear(b.to)}`),
+        h('span', { class: 'bulle-date' }, spanLabel(b)),
         b.seconds > 0 && row('Focus', hours(b.seconds)), b.seconds > 0 && row('Tokens pendant ce temps', f.cost(b.cost)),
         h('span', { class: 'bulle-ligne' + (b.seconds ? ' bulle-cumul' : '') }, b.from === b.to ? 'Toute la journée' : 'Toute la période', h('b', null, f.cost(b.dayCost)))].filter(Boolean));
     };
     const leave = () => { near(false); current = -1; delete host.dataset.lecture; hideTip(); };
-    const at = (e) => Math.floor((e.clientX - svg.getBoundingClientRect().left) / slot), open = (b) => { if (b) { hideTip(); onPick(b.from, b.to); } };
+    const at = (e) => Math.floor((e.clientX - svg.getBoundingClientRect().left) / slot), open = (i) => { const b = data[i]; if (b) { hideTip(); onPick(b.from, b.to); } };
     host.onpointermove = (e) => { const i = at(e); if (data[i]) point(i, e.clientX, e.clientY); else leave(); };
     host.onpointerleave = host.onblur = leave;
-    host.onclick = (e) => open(data[at(e)]);
-    host.onkeydown = (e) => {
-      const go = { ArrowLeft: Math.max(0, (current < 0 ? data.length : current) - 1), ArrowRight: Math.min(data.length - 1, current + 1), Home: 0, End: data.length - 1 }[e.key];
-      if (go !== undefined) { e.preventDefault(); point(go); } else if (e.key === 'Escape') leave(); else if (e.key === 'Enter') open(data[current]);
-    };
+    host.onclick = (e) => open(at(e));
+    steer(host, { count: data.length, current: () => current, pick: point, leave, open });
     host.mark = (date) => columns.forEach((c, i) => c.classList.toggle('prise', data[i].from === data[i].to && data[i].from === date));
   });
 }
@@ -218,11 +217,12 @@ export function renderPromethee(host, { focus, main }, ctx, changed) {
     if (date !== to) return set({ periode: 'dates', du: date, au: to });
     picked = date; chart.mark?.(date); day.show(true);
   }
-  const tabs = h('div', { class: 'segment', role: 'radiogroup', 'aria-label': 'Mesure' }, Object.entries(MEASURES).map(([k, [label]]) => h('label', null, h('input', { type: 'radio', name: 'mesure-focus', value: k, checked: k === measure, 'data-fk': 'mesure' + k, onchange: () => { measure = k; calendar(chart, focus.daily, pick); chart.redraw(chart.clientWidth); } }), h('span', null, label))));
+  const pace = stepper(focus.daily, 'promethee'), told = (list) => pace?.mark(list.step);
+  const tabs = h('div', { class: 'segment', role: 'radiogroup', 'aria-label': 'Mesure' }, Object.entries(MEASURES).map(([k, [label]]) => h('label', null, h('input', { type: 'radio', name: 'mesure-focus', value: k, checked: k === measure, 'data-fk': 'mesure' + k, onchange: () => { measure = k; calendar(chart, focus.daily, pick, told); chart.redraw(chart.clientWidth); } }), h('span', null, label))));
   const hero = tile('large focus', 'Le prix d’une heure de focus', upper(periodName()), t.dayCost > 0 && t.cost > 0 && `${f.pct(Math.min(1, t.cost / t.dayCost))} du coût part pendant le focus`,
-    crest(share), t.seconds > 0 ? h('div', { class: 'focus-tarif' }, price(t, 'promethee'), !one && tabs) : nothing(t, p), t.seconds > 0 && !one && chart, t.seconds > 0 && cloudNote(main));
+    crest(share), t.seconds > 0 ? h('div', { class: 'focus-tarif' }, price(t, 'promethee'), !one && h('div', { class: 'outils' }, pace, tabs)) : nothing(t, p), t.seconds > 0 && !one && chart, t.seconds > 0 && cloudNote(main));
   fill(host, h('div', { class: 'tuiles' }, hero, day?.el, t.sessions > 0 && sessionsTile(ctx, focus), kept.note, kept.link));
   kept.note.classList.toggle('large', !t.sessions);
-  if (t.seconds > 0 && !one) calendar(chart, focus.daily, pick);
+  if (t.seconds > 0 && !one) calendar(chart, focus.daily, pick, told);
   day?.show(changed);
 }

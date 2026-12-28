@@ -20,8 +20,8 @@ export function slices(F, max) {
     return { a, z, list: F.days.slice(a, z).map((d) => ({ by: d.by })), spans: focus.spans.map(([p, q]) => [p - a, q - a]) };
   }
   const list = F.bars(max);
-  // Même découpage que les colonnes de tokens, qui partent de la fin.
-  return { a: 0, z: list.length, list: list.map((b, i) => { const end = focus.days.length - (list.length - 1 - i) * list.size; return { ...b, seconds: focus.days.slice(Math.max(0, end - list.size), end).reduce((n, s) => n + s, 0) }; }), spans: null };
+  // Même découpage que les colonnes de tokens : les jours de l'une sont ceux de l'autre.
+  return { a: 0, z: list.length, list: list.map((b) => ({ ...b, seconds: F.days.reduce((n, d, i) => n + (d.date >= b.from && d.date <= b.to ? focus.days[i] ?? 0 : 0), 0) })), spans: null };
 }
 
 export default {

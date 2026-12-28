@@ -2,27 +2,12 @@ import { h, fill, onWidth, showTip, hideTip } from './dom.js';
 import * as f from './format.js';
 import { climb, lens, whenSeen } from './gestes.js';
 import { sides, sourceClass, sourceRank } from './sources.js';
+import { bins, chosen, columnsFor, page, spanLabel, steer, tickLabel } from './temps.js';
 
 export function niceStep(raw) {
   const p = 10 ** Math.floor(Math.log10(raw)), r = raw / p;
   return (r <= 1 ? 1 : r <= 2 ? 2 : r <= 5 ? 5 : 10) * p;
 }
-
-// Regroupe les jours quand il y en a trop pour des barres lisibles.
-export function bins(daily, max) {
-  const size = [1, 7, 14, 28, 56, 112].find((s) => daily.length / s <= max) ?? 224;
-  const out = [];
-  for (let end = daily.length; end > 0; end -= size) {
-    const days = daily.slice(Math.max(0, end - size), end), by = {};
-    for (const d of days) for (const [k, v] of Object.entries(d.bySource ?? {})) {
-      by[k] ??= { cost: 0, tokens: 0 };
-      by[k].cost += v.cost; by[k].tokens += v.tokens;
-    }
-    out.unshift({ from: days[0].date, to: days.at(-1).date, by });
-  }
-  return Object.assign(out, { size });
-}
-const binLabel = (b) => b.label ?? (b.from === b.to ? f.dayFull(b.from) : `${f.dayShort(b.from)} au ${f.dayYear(b.to)}`);
 
 export const cell = (x, y, w, hh, r) => `M${x + r} ${y}h${w - 2 * r}q${r} 0 ${r} ${r}v${hh - 2 * r}q0 ${r} ${-r} ${r}h${2 * r - w}q${-r} 0 ${-r} ${-r}v${2 * r - hh}q0 ${-r} ${r} ${-r}z`;
 
@@ -61,18 +46,20 @@ export function wave(host, { daily, hours, undated, measure, labels, onPick, onS
   if (signature !== lastDrawn) { host.dataset.entree = ''; lastDrawn = signature; }
   onWidth(host, (W) => {
     const H = W < 480 ? 260 : 340, top = 36, bottom = H - 28, right = W;
-    const data = hours ?? bins(daily, Math.floor((right - 56) / 8.5));
-    onSize?.(data.size ?? 1);
-    for (const b of data) b.total = Object.values(b.by).reduce((s, v) => s + v[field], 0);
-    const peakValue = Math.max(...data.map((b) => b.total)), sum = data.reduce((s, b) => s + b.total, 0);
+    const all = hours ?? columnsFor(daily, Math.floor((right - 56) / 8.5));
+    for (const b of all) b.total = Object.values(b.by).reduce((s, v) => s + v[field], 0);
+    all.reduce((s, b) => (b.cumul = s + b.total), 0);
+    // L'échelle et la moyenne valent pour toute la période : feuilleter ne les change pas.
+    const data = hours ?? page(host, all, right - 56, 8.5), peakValue = Math.max(...all.map((b) => b.total)), sum = all.reduce((s, b) => s + b.total, 0);
+    onSize?.(all);
     const rows = Math.floor((bottom - top) / 8), side = aside(undated?.[field], peakValue || 0, rows, data.length);
     const unit = side.unit || 1 / rows, max = unit * rows, gutter = side.columns ? Math.max(12, W * 0.025) : 0;
-    const mean = sum / data.length, showMean = !hours && data.length > 2 && mean > 0;
+    const mean = sum / all.length, showMean = !hours && all.length > 2 && mean > 0;
     const factor = field === 'cost' ? f.fromUsd(1) : 1, step = niceStep((max * factor) / 4) / factor, steps = [];
     for (let v = 0; v <= max; v += step) steps.push(v);
     // La marge suit la plus longue graduation, sinon un montant à six chiffres passe sur les colonnes.
     const x0 = Math.max(56, 8 + 6.6 * Math.max(...[...steps, ...(showMean ? [mean] : [])].map((v) => axis(v).length)));
-    const slot = (right - x0 - gutter) / (data.length + side.columns), end = x0 + slot * data.length, bw = Math.min(30, slot - Math.max(1.6, Math.min(7, slot * 0.26)));
+    const slot = (right - x0 - gutter) / (data.length + side.columns), end = x0 + slot * data.length, bw = Math.min(64, slot - Math.max(1.6, Math.min(7, slot * 0.26)));
     const pitch = (bottom - top) / rows, ch = pitch - 2.2, r = Math.min(2, ch / 2, bw / 3);
     const y = (v) => bottom - (v / max) * (bottom - top), mid = (i) => x0 + slot * (i + 0.5);
 
@@ -95,20 +82,19 @@ export function wave(host, { daily, hours, undated, measure, labels, onPick, onS
     const marks = steps.filter((v) => !showMean || Math.abs(y(v) - y(mean)) > 14).map((v) => h('text', { class: 'gradue', x: 0, y: y(v) + 4 }, axis(v)));
     const average = showMean && h('g', { class: 'moyenne' }, h('line', { x1: x0, x2: end, y1: y(mean), y2: y(mean) }), h('text', { x: 0, y: y(mean) + 4 }, axis(mean)));
 
-    const top1 = data.findIndex((b) => b.total === peakValue), text = show(peakValue), tw = text.length * 7 + 16;
+    const best = Math.max(...data.map((b) => b.total)), top1 = data.findIndex((b) => b.total === best), text = show(best), tw = text.length * 7 + 16;
     const px = Math.max(x0, Math.min(end - tw, mid(top1) - tw / 2));
-    const peak = sum > 0 && data.length > 1 && h('g', { class: 'sommet' }, h('rect', { x: px, y: y(peakValue) - 30, width: tw, height: 22, rx: 6 }), h('text', { x: px + tw / 2, y: y(peakValue) - 15, 'text-anchor': 'middle' }, text));
+    const peak = best > 0 && data.length > 1 && h('g', { class: 'sommet' }, h('rect', { x: px, y: y(best) - 30, width: tw, height: 22, rx: 6 }), h('text', { x: px + tw / 2, y: y(best) - 15, 'text-anchor': 'middle' }, text));
 
     const every = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor((end - x0) / 84))));
     const crowded = side.columns && slot * side.columns < 80;
-    const tick = (b) => b.tick ?? (daily.length > 200 ? f.monthYear(b.from) : f.dayShort(b.from));
+    const tick = (b) => b.tick ?? tickLabel(b, data, daily.length);
     const ticks = data.map((b, i) => (data.length - 1 - i) % every || (crowded && mid(i) > end - 40) ? null : h('text', { class: 'gradue', x: Math.min(end - 3.3 * tick(b).length, mid(i)), y: H - 6, 'text-anchor': 'middle' }, tick(b)));
     const wide = slot * side.columns, sideLabel = side.columns && h('text', { class: 'gradue', x: right - wide / 2, y: H - 6, 'text-anchor': 'middle' }, wide > 120 ? undated.label : 'sans date');
     const svg = h('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' }, grid(data.map((_, i) => mid(i) - bw / 2), rows, bottom, pitch, 2.2, bw, r), columns, average, marks, ticks, sideLabel, peak);
     fill(host, svg);
 
     let current = -1;
-    const cumul = []; data.reduce((s, b, i) => (cumul[i] = s + b.total), 0);
     // Les voisines restent un peu allumées, de moins en moins.
     const near = (on) => { if (current >= 0) for (let k = -3; k <= 3; k++) columns[current + k]?.classList.toggle(['visee', 'pres', 'proche', 'loin'][Math.abs(k)], on); };
     const pick = (i, px, py) => {
@@ -120,11 +106,11 @@ export function wave(host, { daily, hours, undated, measure, labels, onPick, onS
       const b = data[i], parts = Object.entries(b.by).filter(([, v]) => v[field] > 0).sort((a, z) => z[1][field] - a[1][field]);
       const less = parts.length > 7 ? parts.splice(6) : [];
       showTip(px ?? box.left + mid(i), py ?? box.top + 80, [
-        h('strong', null, show(b.total)), h('span', { class: 'bulle-date' }, binLabel(b)),
+        h('strong', null, show(b.total)), h('span', { class: 'bulle-date' }, b.label ?? spanLabel(b)),
         ...parts.map(([key, v]) => h('span', { class: 'bulle-ligne' }, h('i', { class: 'trait ' + sourceClass(key) }), labels[key] ?? key, h('b', null, show(v[field])))),
         less.length > 0 && h('span', { class: 'bulle-ligne' }, h('i', { class: 'trait s-tiers' }), `${less.length} autres`, h('b', null, show(less.reduce((n, [, v]) => n + v[field], 0)))),
         extra?.(b),
-        data.length > 1 && h('span', { class: 'bulle-ligne bulle-cumul' }, 'Cumul', h('b', null, show(cumul[i]))),
+        data.length > 1 && h('span', { class: 'bulle-ligne bulle-cumul' }, 'Cumul', h('b', null, show(b.cumul))),
       ].filter(Boolean));
     };
     const leave = () => { near(false); current = -1; delete host.dataset.lecture; hideTip(); };
@@ -132,21 +118,18 @@ export function wave(host, { daily, hours, undated, measure, labels, onPick, onS
     host.onpointermove = (e) => pick(at(e), e.clientX, e.clientY);
     host.onpointerleave = leave;
     host.onblur = leave;
-    host.onclick = (e) => { const b = data[at(e)]; if (b?.from && data.length > 1) { hideTip(); onPick(b.from, b.to); } };
-    host.onkeydown = (e) => {
-      const go = { ArrowLeft: Math.max(0, (current < 0 ? columns.length : current) - 1), ArrowRight: Math.min(columns.length - 1, current + 1), Home: 0, End: columns.length - 1 }[e.key];
-      if (go !== undefined) { e.preventDefault(); pick(go); }
-      else if (e.key === 'Escape') leave();
-      else if (e.key === 'Enter' && data[current]?.from && data.length > 1) { const b = data[current]; hideTip(); onPick(b.from, b.to); }
-    };
+    const open = (i) => { const b = data[i]; if (b?.from && all.length > 1) { hideTip(); onPick(b.from, b.to); } };
+    host.onclick = (e) => open(at(e));
+    steer(host, { count: columns.length, current: () => current, pick, leave, open });
   });
 }
 
+/** Les mêmes nombres en lignes, au pas choisi. */
 export function dayTable(daily, sources) {
-  const active = sources.filter((s) => daily.some((d) => d.bySource?.[s.key]?.tokens));
-  return h('div', { class: 'tableau-defile', tabindex: 0, role: 'region', 'aria-label': 'Usage par jour' }, h('table', { class: 'tableau' },
-    h('thead', null, h('tr', null, h('th', null, 'Jour'), active.map((s) => h('th', null, s.label)), h('th', null, 'Total'), h('th', null, 'Tokens'))),
-    h('tbody', null, daily.toReversed().map((d) => h('tr', null, h('th', { scope: 'row' }, f.dayYear(d.date)), active.map((s) => h('td', null, f.cost(d.bySource?.[s.key]?.cost ?? 0))), h('td', null, f.cost(d.cost)), h('td', null, f.tokens(d.tokens)))))));
+  const rows = bins(daily, Infinity, chosen(daily)), active = sources.filter((s) => rows.some((d) => d.by[s.key]?.tokens)), sum = (d, k) => Object.values(d.by).reduce((n, v) => n + v[k], 0);
+  return Object.assign(h('div', { class: 'tableau-defile', tabindex: 0, role: 'region', 'aria-label': 'Usage dans le temps' }, h('table', { class: 'tableau' },
+    h('thead', null, h('tr', null, h('th', null, { jour: 'Jour', semaine: 'Semaine', mois: 'Mois' }[rows.step]), active.map((s) => h('th', null, s.label)), h('th', null, 'Total'), h('th', null, 'Tokens'))),
+    h('tbody', null, rows.toReversed().map((d) => h('tr', null, h('th', { scope: 'row' }, d.from === d.to ? f.dayYear(d.from) : spanLabel(d)), active.map((s) => h('td', null, f.cost(d.by[s.key]?.cost ?? 0))), h('td', null, f.cost(sum(d, 'cost'))), h('td', null, f.tokens(sum(d, 'tokens')))))))), { rows });
 }
 
 /** Un carreau centré sur son point : la loupe le déplace et le grossit d'un seul attribut. */
