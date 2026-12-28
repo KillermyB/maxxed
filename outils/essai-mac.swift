@@ -82,6 +82,9 @@ func page(_ what: String, _ r: String? = nil, _ s: Double = 6) -> AXUIElement? {
 check("fenêtre ouverte", until(20) { main() != nil }); wait(6); shot("ouverture")
 let first = main()?.frame ?? .zero
 check("page affichée", page("Partager", "AXButton", 20) != nil, "\(first)")
+// Le bilan de la semaine finie se présente seul, une fois
+check("bilan : il se présente", page("Le bilan de ta semaine", nil, 12) != nil); wait(7); shot("bilan"); key(ESC, [], 1)
+check("bilan : Échap le ferme", until(5) { find(app) { name($0) == "Voir le détail" && frame($0).width > 0 } == nil })
 
 // Barre des menus
 let bar = get(app, "AXExtrasMenuBar").map { $0 as! AXUIElement }, icon = bar.flatMap { kids($0).first }
