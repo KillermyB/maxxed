@@ -165,7 +165,7 @@ const lookQuietly = () => { lookForUpdates().catch((e) => console.error(e)); };
 // Pendant une analyse, la page garde ses chiffres : résumer ici des jours à moitié relus ferait attendre toutes les réponses.
 let known = null;
 const state = () => {
-  if (!known || !status.scanning) { const { version, firstEvent } = span(store, pricing); known = { version, firstEvent }; }
+  if (!known || !status.scanning) { const { version, firstEvent, cloud } = span(store, pricing); known = { version, firstEvent, cloud }; }
   return { ...status, ...known };
 };
 
@@ -177,9 +177,9 @@ const api = {
     const items = [...await sources()];
     const reports = cloudReports(store, pricing), cloud = items.findIndex((i) => i.id === 'claude-code-cloud');
     if (cloud >= 0) {
-      const add = { label: 'Coller un rapport d’usage', kind: 'cloud' };
+      const add = { label: 'Ajouter mes projets', kind: 'cloud' }, threads = reports.reduce((n, r) => n + r.threads, 0);
       if (reports.length) items.splice(cloud, 0, { id: 'claude-cloud-reports', label: 'Projets Claude importés', provider: 'anthropic', status: 'estimated', action: add,
-        detail: `${reports.length} ${reports.length > 1 ? 'projets' : 'projet'}, ${reports.reduce((n, r) => n + r.threads, 0)} fils, d’après les rapports collés. Tokens arrondis, datés à la semaine quand elle est connue, sans version exacte du modèle ; un rapport ne se met pas à jour seul.` });
+        detail: `${reports.length} ${reports.length > 1 ? 'projets' : 'projet'}, ${threads} ${threads > 1 ? 'fils' : 'fil'}, d’après les rapports collés. Tokens arrondis, datés à la semaine quand elle est connue, sans version exacte du modèle ; un rapport ne se met pas à jour seul.` });
       const at = items.findIndex((i) => i.id === 'claude-code-cloud'), rest = items[at] = { ...items[at] };
       rest.action = add;
       if (reports.length) rest.label = 'Autres projets et sessions Claude Code dans le cloud';

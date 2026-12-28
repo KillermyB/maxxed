@@ -21,6 +21,16 @@ final class WidgetPanel: NSPanel {
     }
 }
 
+/// Un montant écrit comme dans la page : 4,59 $, 1 503 $, 25,4 M CHF.
+func menuAmount(_ value: Double, _ currency: String) -> String {
+    let n = NumberFormatter(), (div, unit) = value >= 999.5e6 ? (1e9, "\u{a0}Md") : value >= 1e7 ? (1e6, "\u{a0}M") : (1, ""), v = value / div
+    n.locale = Locale(identifier: "fr_FR")
+    n.numberStyle = .decimal
+    n.minimumFractionDigits = v == 0 || v >= 100 ? 0 : div == 1 ? 2 : 0
+    n.maximumFractionDigits = v == 0 || v >= 100 ? 0 : div == 1 ? 2 : 1
+    return (n.string(from: NSNumber(value: v)) ?? "0") + unit + "\u{a0}" + (["USD": "$", "EUR": "€"][currency] ?? currency)
+}
+
 /// Ce que la personne lit si le moteur ne tourne plus : une phrase, et quoi faire.
 func failureText(started: Bool) -> (String, String) {
     started ? ("Maxxed s'est arrêté", "Rouvre l'app. Si ça recommence, copie le détail et ouvre un ticket sur GitHub. Tes données restent en place.")
@@ -66,7 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         NSApp.activate(ignoringOtherApps: true)
 
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.title = "Tokens"
+        item.button?.title = "Maxxed"
         item.button?.toolTip = "Maxxed : équivalent API d'aujourd'hui (⌃⌥T)"
         item.button?.image = Self.glyph()
         item.button?.imagePosition = .imageLeading
@@ -105,10 +115,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         let glass = NSVisualEffectView(frame: widget.frame)
         glass.material = .popover
         glass.state = .active
-        glass.wantsLayer = true
-        glass.layer?.cornerRadius = 16
-        glass.layer?.cornerCurve = .continuous
-        glass.layer?.masksToBounds = true
+        // Un masque plutôt que des coins de calque : l'ombre de la fenêtre suit alors l'arrondi.
+        let round = NSImage(size: NSSize(width: 33, height: 33), flipped: false) { NSBezierPath(roundedRect: $0, xRadius: 16, yRadius: 16).fill(); return true }
+        round.capInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
+        round.resizingMode = .stretch
+        glass.maskImage = round
         widget.autoresizingMask = [.width, .height]
         glass.addSubview(widget)
         panel.contentView = glass
@@ -230,7 +241,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         base = URL(string: String(buffer[r]))
         web.load(URLRequest(url: base!))
         widget.load(URLRequest(url: base!.appendingPathComponent("widget.html")))
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { self.refreshStatus() }
+        for s in [0.0, 5] { DispatchQueue.main.asyncAfter(deadline: .now() + s) { self.refreshStatus() } }
     }
 
     private func fetch(_ path: String, _ done: @escaping ([String: Any]) -> Void) {
@@ -251,14 +262,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
             self.fetch("/api/overview?from=\(day)&to=\(day)") { o in
                 guard let cost = (o["totals"] as? [String: Any])?["cost"] as? Double else { return }
                 let cur = s["displayCurrency"] as? String ?? "USD"
-                let n = NumberFormatter()
-                n.locale = Locale(identifier: "fr_CH")
-                n.numberStyle = .currency
-                n.currencyCode = cur
-                n.currencySymbol = cur == "USD" ? "$" : cur == "EUR" ? "€" : "CHF"
-                let value = cost * (s["fxRate"] as? Double ?? 1)
-                n.maximumFractionDigits = value < 100 ? 2 : 0
-                self.item.button?.title = n.string(from: NSNumber(value: value)) ?? "Tokens"
+                self.item.button?.title = menuAmount(cost * (s["fxRate"] as? Double ?? 1), cur)
             }
         }
     }

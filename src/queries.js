@@ -56,8 +56,8 @@ export function ungroup(store, from) {
 }
 /** Bornes de l'historique, et une version qui ne change que si les données changent. */
 export function span(store, pricing) {
-  const { version, first, last, imported } = rollup(store, pricing);
-  return { version, firstEvent: Number.isFinite(first) ? first : null, lastEvent: last || null, imported };
+  const { version, first, last, imported, reports } = rollup(store, pricing);
+  return { version, firstEvent: Number.isFinite(first) ? first : null, lastEvent: last || null, imported, cloud: reports.length };
 }
 export const cloudReports = (store, pricing) => rollup(store, pricing).reports;
 
@@ -156,7 +156,8 @@ function compute(store, q, { settings, pricing, resolveModel }) {
     const apiCost = spent(() => true), undatedCost = spent((r) => !r.day);
     const set = typeof s.monthlyUsd === 'number';
     // Pas d'abonnement compté avant le premier usage connu : « Tout » commence au premier appel, tous fournisseurs confondus.
-    const first = all.reduce((d, r) => (covered(r) && r.day && r.day < d ? r.day : d), range.to);
+    // Seulement des rapports sans dates : rien ne dit quand l'usage a commencé, la période entière compte.
+    const first = all.reduce((d, r) => (covered(r) && r.day && !(r.day >= d) ? r.day : d), undefined) ?? (undatedCost > 0 ? range.from : range.to);
     const days = first > range.from ? Math.round((parseDay(range.to) - parseDay(first)) / 864e5) + 1 : range.days;
     const periodUsd = set ? (s.monthlyUsd * days) / DAYS_PER_MONTH : null;
     return { ...s, days, periodUsd, apiCost, undatedCost, ratio: periodUsd ? apiCost / periodUsd : null, saved: set ? apiCost - periodUsd : null };

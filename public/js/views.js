@@ -7,7 +7,8 @@ import { wave, dayTable, hourDots } from './charts.js';
 import { balance, ofAgents, present, providerClass, providerName, sides, sourceClass, sourceRank } from './sources.js';
 import { isOn } from './anon.js';
 import { focusLine, focusTile, listSwitch, prometheeTile } from './focus.js';
-import { themeForm, cloudBox, groupBox, subscriptionForm, currencyForm, importBox, priceTable, updateBox } from './forms.js';
+import { themeForm, groupBox, subscriptionForm, currencyForm, importBox, priceTable, updateBox } from './forms.js';
+import { cloudBox, openCloud } from './nuage.js';
 import { profileForm } from './profil.js';
 
 export const caption = (title, sub, meta) => h('div', { class: 'legende' }, h('h2', null, title, sub && h('span', null, ' · ' + sub)), meta && h('p', null, meta));
@@ -187,6 +188,9 @@ export function renderSessions(host, ctx) {
 
 /* Couverture */
 const STATUS = [['measured', 'Mesuré', 'Tokens lus dans les journaux'], ['estimated', 'Estimé', 'Calculé d’après des textes ou des cumuls'], ['uncovered', 'Non couvert', 'Usage absent des montants']];
+/** Un rapport collé n'a pas de dates : c'est dans « Tout » qu'on le voit. */
+const seeAll = () => set({ periode: 'tout', vue: 'apercu' });
+
 /** L'inventaire des fournisseurs de la personne ; tout l'inventaire tant qu'on n'en connaît aucun. */
 export function covered(ctx) {
   const here = present({ agents: ctx.agents, sources: ctx.sources(), settings: ctx.settings });
@@ -202,7 +206,7 @@ export function renderCoverage(host, cov, ctx) {
   if (!cov) return fill(host, empty('Inventaire des sources en cours.'));
   const list = covered(ctx);
   const action = (a) => !a ? null : a.url && safeUrl(a.url) ? link(a.url, a.label, 'pilule discrete')
-    : h('button', { type: 'button', class: 'pilule discrete', onclick: () => (a.kind === 'rescan' ? ctx.rescan() : ctx.goto('reglages', ['import', 'cloud'].includes(a.kind) ? a.kind : null)) }, a.label);
+    : h('button', { type: 'button', class: 'pilule discrete', onclick: () => (a.kind === 'rescan' ? ctx.rescan() : a.kind === 'cloud' ? openCloud({ onImported: ctx.onImported, onSee: seeAll }) : ctx.goto('reglages', a.kind === 'import' ? a.kind : null)) }, a.label);
   fill(host, h('div', { class: 'tuiles' }, STATUS.map(([key, title, sub]) => {
     const items = list.filter((i) => i.status === key);
     return items.length > 0 && tile('large', title, sub, f.plural(items.length, 'source'), h('ul', { class: 'couverture' }, items.map((i) => h('li', null, h('i', { class: 'temoin ' + key }), h('div', null, h('b', null, i.label, key === 'measured' && FRESH.has(i.id) && h('span', { class: 'jeton' }, 'nouveau')), h('p', null, i.detail, key === 'measured' && FRESH.has(i.id) && ' Lecture nouvelle, à comparer avec le compteur de l’outil.')), action(i.action)))));
@@ -218,7 +222,7 @@ export function renderSettings(host, ctx) {
     tileId('abonnements', tile('large', 'Abonnements', 'Ce que tu paies chaque mois', 'prix publiés en $', subscriptionForm({ ctx, id: 'reg', onSaved: ctx.onSettings }))),
     tile('large', 'Apparence', 'Couleur de l’app', null, themeForm()),
     tile('large', 'Devise', 'Taux saisi à la main', null, currencyForm({ ctx, onSaved: ctx.onSettings })),
-    claude && tileId('cloud', tile('large', 'Projets Claude dans le cloud', 'Rapport d’usage à coller', 'compté comme estimé', cloudBox({ onImported: ctx.onImported }))),
+    claude && tileId('cloud', tile('large', 'Projets Claude dans le cloud', 'Rapport d’usage à coller', 'compté comme estimé', cloudBox({ onImported: ctx.onImported, onSee: seeAll }))),
     tile('large', 'Regrouper des projets', 'Un dossier du Mac et son projet cloud', 'rien n’est effacé', groupBox({ projects: ctx.projects, suggest: !isOn(), onChanged: ctx.onGroups })),
     tileId('import', tile('large', 'Import', 'Export ChatGPT ou claude.ai', 'compté comme estimé', importBox({ onImported: ctx.onImported }))),
     prometheeTile(ctx),
@@ -250,7 +254,7 @@ export function renderVerdict({ main, base }, ctx) {
   const button = (label, onclick) => h('button', { type: 'button', class: 'lien', onclick }, label), here = present({ agents: ctx.agents, sources: main.filters.sources.map((s) => s.key), settings: ctx.settings });
   const first = undated && f.dayYear(f.addDays(main.range.to, 1 - undated.days));
   if (!hasFilter() && here.includes('anthropic')) $('verdict').append(h('p', { class: 'nota' }, !cloud.projects
-    ? ['Ce Mac seulement : tes projets Claude dans le cloud s’ajoutent en collant leur rapport d’usage. ', button('Les ajouter', () => ctx.goto('reglages', 'cloud'))]
+    ? ['Ce Mac seulement : tes projets Claude dans le cloud s’ajoutent en collant leur rapport d’usage. ', button('Les ajouter', () => openCloud({ onImported: ctx.onImported, onSee: seeAll }))]
     : [cloudIn > 0.005 && `${f.cost(cloudIn)} viennent du cloud : montant estimé${cloudIn - (cloud.included ? cloud.undated : 0) > 0.005 ? ', placé dans la semaine de création de chaque fil' : ''}. `,
       cloud.skipped && 'Les projets cloud ne sont datés qu’à la semaine : ils comptent à partir de 7 jours. ',
       cloud.undated > 0.005 && !cloud.included && [`Il manque ${f.cost(cloud.undated)} de projets cloud sans date. `, button('Les compter avec Tout', () => set({ periode: 'tout' })), '. '],

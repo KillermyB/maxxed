@@ -8,6 +8,12 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Boutons : le lime entre et sort par le point où passe la souris. */
 export function attachPresses() {
+  // Dans l'app Mac, le menu du moteur (Recharger, Traduire…) ne sort que sur un champ ou un texte déjà choisi.
+  if (window.webkit?.messageHandlers) {
+    let chosen = false;
+    addEventListener('pointerdown', () => { chosen = !!String(getSelection()).trim(); }, { capture: true, passive: true });
+    addEventListener('contextmenu', (e) => { if (!chosen && !e.target.closest('input, textarea, code, pre')) e.preventDefault(); });
+  }
   const place = (e) => {
     const b = e.target.closest?.('.pilule');
     if (!b || b.contains(e.relatedTarget)) return;

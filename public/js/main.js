@@ -11,6 +11,7 @@ import { attachPresses, roll, enter, forget, leave, changeTheme } from './gestes
 import { attachAvatar } from './portrait.js';
 import { setProfile } from './avatar.js';
 import { openProfile } from './profil.js';
+import { openCloud } from './nuage.js';
 import { learn, ofAgents } from './sources.js';
 import { logo } from './logo.js';
 import { followPromethee, linked, renderFocusSessions, restartFocus } from './focus.js';
@@ -182,7 +183,7 @@ function renderFoot() {
 function reach(anchor) {
   const target = $(anchor);
   target?.scrollIntoView({ block: 'center' });
-  target?.querySelector('input, button')?.focus({ preventScroll: true });
+  target?.querySelector('textarea, input, button')?.focus({ preventScroll: true });
 }
 function goto(vue, anchor) {
   const barTop = $('contenu').offsetTop;
@@ -261,7 +262,13 @@ async function gate() {
   if (s.error && !s.lastScan) { message('erreur', 'L’analyse s’est arrêtée', s.error, button('Relancer l’analyse', rescan, true)); return false; }
   if (!s.lastScan) { message('vide', 'Rien n’a encore été lu', 'Maxxed lit les journaux que tes agents de code gardent sur ce Mac pour chiffrer ton usage.', button('Lancer l’analyse', rescan, true)); return false; }
   ctx.firstEvent = s.firstEvent;
-  if (!ctx.firstEvent) { message('sans-journal', 'Aucun usage trouvé sur ce Mac', 'Aucun journal d’agent de code n’a été trouvé. Sers-toi de l’un d’eux, puis relance l’analyse.', button('Relancer l’analyse', rescan, true), button('Voir les agents suivis', () => welcome(true))); return false; }
+  if (!ctx.firstEvent && !s.cloud) {
+    message('sans-journal', 'Aucun usage trouvé sur ce Mac', 'Aucun journal d’agent de code n’a été trouvé. Sers-toi de l’un d’eux, puis relance l’analyse.', button('Relancer l’analyse', rescan, true),
+      button('Voir les agents suivis', () => welcome(true)), button('Ajouter des projets Claude du cloud', () => openCloud({ onImported() {}, onSee: boot, seeLabel: 'Ouvrir Maxxed' })));
+    return false;
+  }
+  // Seulement des projets du cloud, sans dates : « Tout » est la seule période qui les montre.
+  if (!ctx.firstEvent && !new URLSearchParams(location.search).has('periode')) state.periode = 'tout';
   loadCoverage(); renderStatus();
   await load();
   if (!s.scanning && booted) { counting = false; count(false); }

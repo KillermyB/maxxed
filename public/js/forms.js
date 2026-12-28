@@ -90,30 +90,6 @@ export function currencyForm({ ctx, onSaved }) {
   return form;
 }
 
-/** Rapports d'usage des projets cloud : un ou plusieurs à la fois, collés tels quels. */
-export function cloudBox({ onImported }) {
-  const msg = h('p', { class: 'message', role: 'status' }), list = h('ul', { class: 'couverture rapports' });
-  const area = h('textarea', { class: 'champ zone', id: 'rapport', rows: 5, spellcheck: 'false', placeholder: 'Project usage report (…)' });
-  const draw = ({ reports }) => fill(list, reports.toSorted((a, b) => b.cost - a.cost).map((r) => h('li', null, h('i', { class: 'temoin estimated' }),
-    h('div', null, h('b', null, r.project), h('p', null, [f.plural(r.threads, 'fil'), f.tokens(r.tokens) + ' tokens', `relevé du ${f.stamp(r.ts)}`, r.onMac > 0 && `${r.onMac} déjà mesuré${r.onMac > 1 ? 's' : ''} sur ce Mac`, r.partial && 'rapport coupé, complété par ses totaux'].filter(Boolean).join(' · '))),
-    h('div', { class: 'rapport-fin' }, h('b', null, f.cost(r.cost)), h('button', { type: 'button', class: 'pilule discrete', 'aria-label': `Retirer ${r.project}`, onclick: async () => {
-      if (!confirm(`Retirer « ${r.project} » ? Pour le retrouver, il faudra recoller son rapport.`)) return;
-      try { draw(await api.deleteCloud(r.project)); onImported(); } catch (e) { msg.dataset.erreur = ''; msg.textContent = e.message; }
-    } }, 'Retirer')))));
-  const form = h('form', { class: 'formulaire' },
-    h('label', { for: 'rapport', class: 'phrase' }, 'Dans Claude, ouvre un projet, va dans ses réglages, onglet Usage, et copie le rapport. Colle ici un ou plusieurs rapports à la suite. Un nouveau rapport remplace l’ancien du même projet.'),
-    area, h('div', { class: 'actions' }, h('button', { class: 'pilule pleine', type: 'submit' }, 'Importer'), msg), list);
-  sender(form, msg, async () => {
-    if (!area.value.trim()) { area.focus(); throw new Error('Colle d’abord un rapport.'); }
-    const { imported } = await api.importCloud(area.value);
-    area.value = '';
-    msg.textContent = `${f.plural(imported.length, 'projet importé', 'projets importés')}, ${f.cost(imported.reduce((s, r) => s + r.cost, 0))} au tarif API`;
-    draw(await api.cloud()); onImported();
-  });
-  api.cloud().then(draw, (e) => { msg.dataset.erreur = ''; msg.textContent = e.message; });
-  return form;
-}
-
 /** Paires probables : le nom de l'un est contenu dans celui de l'autre (« sitevelo » et « Site vélo - Projet »). */
 export function likelyPairs(projects) {
   const bare = (s) => s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openStore } from '../src/store.js';
-import { cloudReports, group, listGroups, measured, overview, sessions, ungroup } from '../src/queries.js';
+import { cloudReports, group, listGroups, measured, overview, sessions, span, ungroup } from '../src/queries.js';
 import { checkDates, parseReports, saveReports } from '../src/cloud.js';
 import { costOf, loadPricing, PRICING_FILE, resolveModel } from '../src/pricing.js';
 
@@ -99,4 +99,15 @@ test('fils datés : répartis par jour, comptés dans la période, le reste sans
   assert.equal(overview(s, q({ cloud: '0' }), ctx).totals.cost, 0);
   assert.deepEqual(measured(s, pricing), { openai: 0, anthropic: 0, google: 0, autre: 0 });
   assert.throws(() => checkDates({ P: [{ name: 'x', from: '2026-12-10', to: '2026-12-09' }] }), /illisibles/);
+});
+
+test('seulement des projets du cloud : l’app a de quoi s’ouvrir, et l’abonnement compte sur toute la période', () => {
+  const store = openStore(':memory:');
+  assert.equal(span(store, pricing).cloud, 0);
+  saveReports(store, parseReports(report('2026-12-27T10:00:00Z', fable)));
+  const s = span(store, pricing);
+  assert.deepEqual([s.firstEvent, s.cloud], [null, 1]);
+  const [sub] = overview(store, q({ cloud: '1' }), { ...ctx, settings: { subscriptions: [{ provider: 'anthropic', monthlyUsd: 100 }] } }).subscriptions;
+  assert.equal(sub.days, 27);
+  assert.ok(sub.undatedCost > 0 && sub.undatedCost === sub.apiCost);
 });

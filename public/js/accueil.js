@@ -9,6 +9,7 @@ import { playGain } from './gain.js';
 import { calm, climb, enter, leave, letters, roll } from './gestes.js';
 import { openShare } from './partage.js';
 import { attachAvatar } from './portrait.js';
+import { openCloud } from './nuage.js';
 import { nameField, openProfile } from './profil.js';
 import { SELLERS, balance, present, providerOf, sides, sourceClass } from './sources.js';
 import { tile } from './views.js';
@@ -37,9 +38,9 @@ function reading() {
 const day = (ms) => { const d = f.iso(new Date(ms)), today = f.iso(new Date()); return d === today ? 'aujourd’hui' : d === f.addDays(today, -1) ? 'hier' : `le ${f.dayShort(d)}`; };
 
 /** Ce que l'écran final a le droit de dire. Trop peu d'usage ne donne pas de multiple : il serait faux ou décourageant. */
-export function verdict(main, sold = true) {
+export function verdict(main, sold = true, all = false) {
   const t = main.totals, b = balance(main.subscriptions), days = b.paying.length ? Math.max(...b.paying.map((s) => s.days)) : main.range.days;
-  const span = main.range.days > 31 ? 'depuis le début' : days > 1 ? `sur ${days} jours` : 'sur un jour';
+  const span = all || main.range.days > 31 ? 'depuis le début' : days > 1 ? `sur ${days} jours` : 'sur un jour';
   if (!t.tokens) return { kind: 'rien' };
   if (!b.paying.length) return { kind: 'valeur', big: f.cost(t.cost), title: `C’est ce que vaut ton usage ${span}, au tarif API.`, text: sold ? 'Dis ce que tu paies pour voir combien de fois ton abonnement est remboursé.' : 'Avec un abonnement Claude ou ChatGPT, tu verrais ici combien de fois il est remboursé.' };
   if (f.fromUsd(b.covered) < 1 || (days < 3 && b.ratio < 1)) return { kind: 'peu', big: f.cost(t.cost), title: 'Ça commence à peine.', text: `C’est ton usage ${span}, au tarif API. Ton multiple aura un sens dans quelques jours.` };
@@ -88,11 +89,21 @@ export function openWelcome({ ctx, host, again, onDone }) {
 
   /* 1. Tes agents */
   function agents() {
-    const none = !found().length && !status.firstEvent;
+    const none = !found().length && !status.firstEvent && !status.cloud;
     const wavy = reading(), value = h('p', { class: 'lecture-valeur' }), about = h('p'), bar = h('div', { class: 'cache-visuel', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': 'Lecture des journaux' });
     const total = found().reduce((n, a) => n + (a.sessions || 0), 0);
     const row = (a) => h('li', { 'data-trouve': !!a.found }, h('i', { class: 'pastille ' + sourceClass(a.id) }), h('b', null, a.label), h('i', { class: 'conduite' }),
       a.found ? h('span', null, a.sessions > 0 ? f.plural(a.sessions, 'session') : 'trouvé', a.lastUsed && [', ', day(a.lastUsed)]) : h('a', { class: 'lien', href: a.url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Obtenir ${a.label}` }, 'pas sur ce Mac ↗'));
+    // Les projets Claude du cloud ne laissent rien sur le Mac : ils s'ajoutent à la main, dès maintenant ou plus tard.
+    const inCloud = h('span'), cloud = h('li', null, h('i', { class: 'pastille ' + sourceClass('claude-cloud') }), h('b', null, 'Projets Claude du cloud'), h('i', { class: 'conduite' }), inCloud);
+    const add = (label) => h('button', { type: 'button', class: 'lien', onclick: () => openCloud({ onImported: counted, onSee: none ? () => go(2) : () => {}, seeLabel: 'Continuer' }) }, label);
+    const counted = async () => {
+      status = ctx.status = await api.status().catch(() => status);
+      const { reports } = await api.cloud().catch(() => ({ reports: [] }));
+      cloud.toggleAttribute('data-trouve', reports.length > 0);
+      fill(inCloud, reports.length > 0 && `${f.plural(reports.length, 'projet')}, `, add(reports.length ? 'en ajouter' : 'les ajouter à la main'));
+    };
+    fill(inCloud, add('les ajouter à la main')); counted();
     tick = () => {
       const p = status.scanning ? (status.progress ?? 0) : 1;
       wavy.update(none ? 0 : p); bar.setAttribute('aria-valuenow', Math.round(p * 100));
@@ -102,7 +113,7 @@ export function openWelcome({ ctx, host, again, onDone }) {
       else { fill(value, letters('sessions', total ? f.int(total) : '100\u00a0%')); fill(about, h('b', null, total ? (total > 1 ? 'sessions trouvées' : 'session trouvée') : 'des journaux lus'), h('span', null, status.firstEvent ? `depuis le ${f.dayYear(f.iso(new Date(status.firstEvent)))}` : 'sur ce Mac')); }
     };
     tick();
-    const view = tile('large', 'Tes agents', 'Cherchés sur ce Mac', none ? null : `${found().length} sur ${ctx.agents.length}`, h('div', { class: 'lecture' }, value, about), wavy.el, bar, h('ul', { class: 'agents' }, [...found(), ...ctx.agents.filter((a) => !a.found)].map(row)));
+    const view = tile('large', 'Tes agents', 'Cherchés sur ce Mac', none ? null : `${found().length} sur ${ctx.agents.length}`, h('div', { class: 'lecture' }, value, about), wavy.el, bar, h('ul', { class: 'agents' }, [...found(), ...ctx.agents.filter((a) => !a.found)].map(row), cloud));
     if (!none) return lay([title('Combien valent vraiment tes abonnements ?'), h('p', null, 'Maxxed lit les journaux de tes agents de code, les chiffre au tarif API et compare avec ce que tu paies.'), h('p', null, 'Tes journaux ne quittent pas ce Mac.'), h('div', { class: 'actions' }, main('Continuer', () => go(2)))], [view]);
     const extra = h('div', { class: 'accueil-import', hidden: true }, importBox({ onImported: async () => { status = ctx.status = await api.status().catch(() => status); go(2); } }));
     const retry = main('Chercher encore', async () => {
@@ -118,7 +129,7 @@ export function openWelcome({ ctx, host, again, onDone }) {
   async function plans(all = false) {
     const me = turn;
     // Un export importé suffit à savoir quel fournisseur proposer.
-    const known = found().length || !status.firstEvent ? [] : await api.overview({ from: f.iso(new Date()), to: f.iso(new Date()) }).then((o) => o.filters.sources.map((s) => s.key), () => []);
+    const known = found().length || !(status.firstEvent || status.cloud) ? [] : await api.overview({ from: f.iso(new Date()), to: f.iso(new Date()) }).then((o) => o.filters.sources.map((s) => s.key), () => []);
     if (over || me !== turn) return;
     const here = present({ agents: ctx.agents, sources: known, settings: ctx.settings }).filter((p) => SELLERS.includes(p)), providers = all ? SELLERS : SELLERS.filter((p) => here.includes(p));
     const msg = h('p', { class: 'message', role: 'status' }), note = h('p', { class: 'nota' });
@@ -153,12 +164,12 @@ export function openWelcome({ ctx, host, again, onDone }) {
       const today = f.iso(new Date());
       data = await api.overview({ from: f.addDays(today, -29), to: today });
       // Rien ce mois-ci mais un passé : c'est lui qui parle.
-      if (!data.totals.tokens && status.firstEvent) { period = 'tout'; data = await api.overview({ from: f.iso(new Date(status.firstEvent)), to: today, cloud: 1 }); }
+      if (!data.totals.tokens && (status.firstEvent || status.cloud)) { period = 'tout'; data = await api.overview({ from: status.firstEvent ? f.iso(new Date(status.firstEvent)) : f.addDays(today, -29), to: today, cloud: 1 }); }
     } catch (e) { return gone() || lay([title('Impossible de lire les chiffres.'), h('p', null, e.message), h('div', { class: 'actions' }, main('Réessayer', () => result()), back())], []); }
     if (gone()) return;
     state.periode = period;
     const sold = present({ agents: ctx.agents, sources: data.filters.sources.map((s) => s.key), settings: ctx.settings }).some((p) => SELLERS.includes(p));
-    const v = verdict(data, sold), open = main('Ouvrir Maxxed', finish);
+    const v = verdict(data, sold, period === 'tout'), open = main('Ouvrir Maxxed', finish);
     if (v.kind === 'rien') return lay([title('Rien à compter pour l’instant.'), h('p', null, 'Sers-toi de tes agents comme d’habitude. Maxxed suit tout seul, et ton × N apparaîtra dans l’app.'), h('div', { class: 'actions' }, open, back())], [profileTile()]);
     const share = button('Partager', () => openShare({ main: data, base: data }));
     roll(share);
