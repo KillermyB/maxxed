@@ -257,7 +257,7 @@ Mesuré, plus la part des fils cloud datés qui tombe pendant le focus (`cloud=0
 - **Semaine** : reconnue à sa remise à zéro, à deux heures près. Deux comptes lus tour à tour gardent chacun ce qui leur a été dit, et une remise à zéro qui glisse n'en fait pas une nouvelle.
 - **Relevé périmé** : muet après une heure, après 15 minutes si la remise à zéro est inconnue, et dès que la remise à zéro est passée.
 - **Prévision** : la hausse des deux derniers jours, ou du dernier, donc des jours entiers, nuit comprise. Elle se tait s'il manque un relevé près du début de ces jours, sans remise à zéro connue, ou avant un jour de recul. Seule, elle n'est dite qu'à partir de 50 % et si le quota finit au moins six heures trop tôt ; sinon elle complète l'alerte des 80 %.
-- **App** : elle demande `GET /api/alertes` chaque minute, affiche, puis confirme. Sans autorisation de macOS, rien n'est confirmé : l'alerte attend, puis se périme.
+- **App** : elle demande `GET /api/alertes` chaque minute, affiche, puis confirme. Sans autorisation de macOS, rien n'est confirmé : l'alerte attend, puis se périme. Sous Windows, une bulle envoyée en « Ne pas déranger » est perdue, centre de notifications compris, et rien ne le signale à l'app.
 
 ## Résumé par jour
 
