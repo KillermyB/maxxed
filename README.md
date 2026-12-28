@@ -64,11 +64,11 @@ C'est la [marche à suivre d'Apple](https://support.apple.com/fr-fr/guide/mac-he
 
 ### Partager ton chiffre
 
-« Partager » fait une vidéo, un GIF ou une image, sur ton Mac, avec cinq dessins au choix. Les projets y restent toujours anonymes, et tu choisis si les montants se voient. Une phrase prête à copier va avec, écrite avec tes chiffres. « Une autre » en propose une nouvelle.
+« Partager » fait une vidéo, un GIF ou une image, sur ton Mac, avec cinq dessins au choix. Un sixième, « Focus », s'ajoute si tu relies [Promethee](#promethee-si-tu-lutilises). Les projets y restent toujours anonymes, et tu choisis si les montants se voient. Une phrase courte va avec, écrite avec tes chiffres et prête à copier. « Une autre » en propose une nouvelle.
 
 Depuis le résumé de la barre des menus, « Partager ma journée » fait la même chose avec ta journée.
 
-<img src="docs/images/partage.gif" alt="Un des cinq dessins à partager : un carré vaut le prix des abonnements, et les carrés s'empilent jusqu'à douze fois ce prix." width="560">
+<img src="docs/images/partage.gif" alt="Un des dessins à partager : un carré vaut le prix des abonnements, et les carrés s'empilent jusqu'à douze fois ce prix." width="560">
 
 ## Les agents lus
 
@@ -92,6 +92,8 @@ Un projet Claude tourne sur les serveurs d'Anthropic : Maxxed ne peut pas le lir
 3. Va dans « Usage » et copie le rapport en entier. Il commence par « Project usage report ».
 4. Dans Maxxed, clique sur « Les ajouter » dans l'aperçu, ou va dans Réglages > Projets Claude dans le cloud, et colle-le. Un rapport par projet, plusieurs à la suite si tu veux.
 
+Dans l'app, un schéma animé montre chaque étape à côté de son texte.
+
 Chaque projet s'ajoute à tes totaux au tarif API, marqué comme estimé. Ses fils lancés sur ce Mac ne comptent pas deux fois. Le rapport n'a pas de dates : un nouveau projet compte dans « Tout », pas dans les 30 derniers jours. Il ne se met pas à jour seul : le recoller remplace l'ancien.
 
 ## Ce qu'il faut savoir
@@ -114,13 +116,22 @@ Tes données sont dans `~/Library/Application Support/Maxxed`.
 
 Tu peux relier Maxxed à ton compte [Promethee](https://www.promethee.io), l'app de focus, pour voir ce que coûte une heure de focus. C'est facultatif : sans ça, aucune requête ne part vers Promethee.
 
-1. Dans l'aperçu, clique sur « Relier Promethee ». Une courte visite montre ce que tu pourras faire.
+L'onglet « Promethee » réunit le prix de ton heure de focus, jour par jour, puis la journée que tu choisis : tes sessions et les tokens de chaque heure. Le coût de chaque session, le bilan du soir et la liaison sont au même endroit.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/promethee-sombre.webp">
+  <img src="docs/images/promethee-clair.webp" alt="L'onglet Promethee, avec des données inventées : 4,63 $ par heure de focus sur trente jours, puis les sessions et les tokens d'une journée, heure par heure." width="760">
+</picture>
+
+Pour relier ton compte :
+
+1. Ouvre l'onglet « Promethee ».
 2. Clique sur « Relier mon compte » : la page de connexion de Promethee s'ouvre dans ton navigateur.
 3. Connecte-toi, accepte, puis reviens dans Maxxed. Tes sessions arrivent toutes seules.
 
-Maxxed lit tes sessions de focus (tâche, horaires, durée) et les garde sur ton Mac. Il n'écrit rien, sauf si tu actives le bilan : une ligne par jour dans ta note, avec ton temps de focus et des montants, sans projet ni titre. Il lit alors tes notes des trois derniers jours, pour ne pas l'écrire deux fois. « Délier », dans les réglages, efface la connexion et les sessions gardées. Tout est décrit dans [docs/PROMETHEE.md](docs/PROMETHEE.md).
+Maxxed lit tes sessions de focus (tâche, horaires, durée) et les garde sur ton Mac. Il n'écrit rien, sauf si tu actives le bilan : une ligne par jour dans ta note, avec ton temps de focus et des montants, sans projet ni titre. Il lit alors tes notes des trois derniers jours, pour ne pas l'écrire deux fois. « Délier », dans l'onglet Promethee, efface la connexion et les sessions gardées. Tout est décrit dans [docs/PROMETHEE.md](docs/PROMETHEE.md).
 
-Cette liaison est nouvelle et n'a pas encore été vérifiée avec un vrai compte. Ce n'est pas un produit officiel de Promethee.
+Cette liaison n'est pas un produit officiel de Promethee.
 
 ## Désinstaller
 
