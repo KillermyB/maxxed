@@ -1,6 +1,6 @@
 // Les jours : une seule chaîne, une perle par jour, qui serpente du premier au dernier. L'histoire est la régularité, pas l'argent.
 import * as f from '../format.js';
-import { mix, out, seg, spring, PIC } from './toile.js';
+import { PIC, bell, mix, out, seg, spring } from './toile.js';
 import { sourceClass } from '../sources.js';
 
 /** La grille où la chaîne serpente : la plus grande perle possible, avec le moins de places vides au bout. by : colonnes par multiples de sept quand on compte en semaines. */
@@ -38,7 +38,9 @@ export default {
       let [x, y] = home(i);
       if (ring > 0 && ring < 1) { const dx = x - from[0], dy = y - from[1], far = Math.hypot(dx, dy) || 1, band = Math.max(0, 1 - Math.abs(far - ring * reach) / (most * 2.6)) * (1 - ring); x += (dx / far) * band * most * 0.4; y += (dy / far) * band * most * 0.4; }
       const parts = Object.entries(d.by).filter(([, v]) => v.cost > d.cost * 0.08).sort(([, a], [, z]) => z.cost - a.cost).map(([key, v]) => [s.ink[sourceClass(key)], v.cost / d.cost]);
-      return { x, y, parts, r: d.cost > 0 ? most * mix(0.34, 1, Math.min(1, Math.sqrt(d.cost / ref))) * Math.max(0, spring(t - when(i))) : 0, on: d.cost > 0, color: parts[0]?.[0] };
+      // Puis un pouls suit la chaîne, du premier jour au dernier.
+      const pulse = 1 + 0.26 * bell(t, 4.5 + 1.2 * (i / n), 4.85 + 1.2 * (i / n));
+      return { x, y, parts, r: d.cost > 0 ? pulse * most * mix(0.34, 1, Math.min(1, Math.sqrt(d.cost / ref))) * Math.max(0, spring(t - when(i))) : 0, on: d.cost > 0, color: parts[0]?.[0] };
     });
 
     // Le record : une gaine citron autour de son morceau de chaîne.

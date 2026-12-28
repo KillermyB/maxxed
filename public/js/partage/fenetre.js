@@ -3,7 +3,7 @@ import { h, fill, $, onWidth, watched } from '../dom.js';
 import { currentProfile, prepareAvatar } from '../avatar.js';
 import { calm } from '../gestes.js';
 import { designs, loopLength, loopTime, scene, START, THEMES } from './dessins.js';
-import { FABRIQUES, SIZES, videoWay } from './fabrique.js';
+import { FABRIQUES, sizeOf, videoWay } from './fabrique.js';
 import { facts as gather, fileName } from './faits.js';
 import { habillage } from './habillage.js';
 import { copyText, phrases } from './phrases.js';
@@ -69,7 +69,7 @@ export async function openShare(data) {
   const fillBar = h('i'), percent = h('span'), bar = h('div', { class: 'partage-avancee', role: 'progressbar', 'aria-label': 'Fabrication', 'aria-valuemin': 0, 'aria-valuemax': 100 }, fillBar, percent), stop = h('button', { type: 'button', class: 'pilule', onclick: () => work?.abort() }, 'Annuler');
   const key = () => JSON.stringify([choice.design, choice.kind, options()]);
   const describe = () => {
-    const [w, hh] = SIZES[choice.kind][choice.format], known = made?.key === key() ? weight(made.blob.size) : null;
+    const [w, hh] = sizeOf(choice.kind, options()), known = made?.key === key() ? weight(made.blob.size) : null;
     facts.replaceChildren(...[{ video: 'MP4', gif: 'GIF', image: 'PNG' }[choice.kind], `${w} × ${hh}`, moving() && `${number(seconds())} s`, choice.kind === 'video' ? 'sans son' : choice.kind === 'gif' && 'en boucle', known].filter(Boolean).map((x) => h('span', null, x)));
     save.textContent = SAVE[choice.kind]; copy.hidden = choice.kind !== 'image'; pitch.textContent = design().pitch;
     note.textContent = !way ? 'La vidéo demande macOS 13.3 ou plus récent. Le GIF et l’image marchent ici.' : way === 'direct' && choice.kind === 'video' ? `Ce Mac enregistre la vidéo en la jouant : compte ${number(seconds())} s, fenêtre ouverte.` : '';
