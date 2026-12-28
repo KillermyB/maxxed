@@ -1,0 +1,75 @@
+// La balance : d'un côté ce que je paie, de l'autre ce que mes tokens auraient coûté. Elle penche du côté du feu quand les abonnements sont remboursés.
+import * as f from '../format.js';
+import { clamp, mix, out, seg } from './toile.js';
+import { arc, bottom, country, croquis, DA, fire, reading, sky, soil, top, trace } from './craie.js';
+
+/** x : le mât ; y : le pivot ; arm : un bras ; drop : la longueur des chaînes ; foot : le bas du socle. */
+const LAYOUT = {
+  large: { x: 880, y: 214, arm: 215, drop: 176, pan: 86, foot: 604, land: 578, blaze: 138, at: [330, 398], size: 176, small: 25, room: 480, tag: 34, under: 80 },
+  carre: { x: 540, y: 474, arm: 270, drop: 186, pan: 110, foot: 922, land: 880, blaze: 154, at: [540, 356], size: 164, small: 32, room: 900, tag: 44, under: 104 },
+  haut: { x: 540, y: 800, arm: 300, drop: 330, pan: 140, foot: 1590, land: 1490, blaze: 262, at: [540, 560], size: 290, small: 44, room: 920, tag: 60, under: 142 },
+};
+const CIEL = [[0, 14, 15, 30], [0.4, 32, 36, 62], [0.68, 88, 70, 86], [0.9, 184, 118, 86], [1, 214, 140, 94]];
+
+const post = (s, L) => croquis(`mat ${s.format}`, ({ line, tick, mass }) => {
+  const e = s.wide ? 1 : 1.45, a = 8 * e, b = 15 * e, top0 = L.y + 10 * e, foot = L.foot - 46 * e;
+  // Le fût cannelé, puis trois marches.
+  mass([[L.x - a, top0], [L.x + a, top0], [L.x + b, foot], [L.x - b, foot]]);
+  line([[L.x - a, top0], [L.x - b, foot]], 2.6 * e); line([[L.x + a, top0], [L.x + b, foot]], 2.6 * e);
+  for (const [u, o] of [[-0.35, 0.55], [0.1, 0.8], [0.38, 1], [0.66, 1]]) line([[L.x + a * u, top0 + 12], [L.x + b * u, foot - 6]], 1.4 * e, { a: o });
+  [[58, 14], [84, 16], [112, 18]].reduce((y, [half, high], i) => {
+    half *= e; high *= e; mass([[L.x - half, y], [L.x + half, y], [L.x + half, y + high], [L.x - half, y + high]]);
+    line([[L.x - half, y], [L.x + half, y], [L.x + half, y + high], [L.x - half, y + high], [L.x - half, y]], 2.4 * e);
+    for (let x = L.x + half * 0.3; x < L.x + half - 4; x += 5.5 * e) tick(x, y + 3, 0, high * 0.72, 1.3 * e, { a: 0.8 });
+    for (let j = 0; j < 4 + i; j++) tick(L.x - half * (0.85 - j * 0.24), y + high * 0.5, half * 0.12, 0, 1.4 * e, { a: 0.7 });
+    return y + high;
+  }, foot);
+});
+const beam = (s, L) => croquis(`barre ${s.format}`, ({ line, tick, mass }) => {
+  const e = s.wide ? 1 : 1.45, A = L.arm, up = [], low = [];
+  for (let i = 0; i <= 24; i++) { const u = (i / 24) * 2 - 1, thick = mix(15, 4, Math.abs(u) ** 0.7) * e, sag = Math.sin(Math.abs(u) * Math.PI) * -7 * e; up.push([u * A, sag - thick / 2]); low.push([u * A, sag + thick / 2]); }
+  mass([...up, ...low.reverse()]); line([...up, ...low, up[0]], 2.4 * e);
+  for (let x = -A * 0.86; x < A * 0.9; x += 9 * e) tick(x, -3 * e - Math.sin((Math.abs(x) / A) * Math.PI) * 7 * e, 3 * e, 5 * e, 1.3 * e, { a: 0.7 });
+  const hub = arc(0, 0, 14 * e, 14 * e, 0, 7, 24); mass(hub); line(hub, 2.4 * e); line(arc(0, 0, 5 * e, 5 * e, 0, 7, 12), 2 * e);
+  line([[0, -14 * e], [0, -32 * e]], 2.6 * e); const ball = arc(0, -38 * e, 6 * e, 6 * e, 0, 7, 14); mass(ball); line(ball, 2.2 * e);
+});
+/** Un plateau, suspendu en (0, 0). back : les chaînes seules, derrière ce qu'il porte. */
+const pan = (s, L, back) => croquis(`plateau ${s.format} ${back}`, ({ line, tick, mass }) => {
+  const e = s.wide ? 1 : 1.45, r = L.pan, d = L.drop;
+  if (back) { for (const u of [-1, 1]) line([[0, 0], [u * r, d]], 1.9 * e); line([[0, 0], [0, d]], 1.5 * e, { a: 0.55 }); line(arc(0, 0, 6 * e, 6 * e, 0, 7, 12), 2 * e); return; }
+  const cup = [[-r, d], ...arc(0, d, r, r * 0.4, Math.PI, 0, 22)]; mass(cup); line(cup, 2.6 * e); line([[-r * 1.05, d], [r * 1.05, d]], 3 * e);
+  for (let i = 1; i < 15; i++) { const u = mix(-0.86, 0.94, i / 15), deep = Math.sqrt(1 - u * u) * r * 0.4; tick(u * r, d + 5 * e, -u * 3 * e, Math.max(2, deep - 10 * e) * mix(0.45, 1, i / 15), 1.4 * e, { a: mix(0.45, 1, i / 15) }); }
+});
+/** Les abonnements : une pile de pièces. */
+const coins = (s, L, n) => croquis(`pile ${s.format} ${n}`, ({ line, tick, mass }) => {
+  const e = s.wide ? 1 : 1.45, r = L.pan * 0.42, thick = 11 * e;
+  for (let i = 0; i < n; i++) {
+    const x = ((i * 37) % 7 - 3) * 1.1 * e, y = L.drop - 3 * e - i * thick, side = [...arc(x, y - thick, r, r * 0.24, Math.PI, 0, 16), ...arc(x, y, r, r * 0.24, 0, Math.PI, 16)];
+    mass(side); line([...side, side[0]], 1.9 * e); for (let j = 1; j < 8; j++) { const u = j / 8, c = Math.cos(u * Math.PI); tick(x + c * r, y - thick + Math.sin(u * Math.PI) * r * 0.24 + 2, 0, thick * 0.66, 1.2 * e, { a: 0.75 }); }
+    if (i === n - 1) { const face = arc(x, y - thick, r, r * 0.24, 0, 7, 28); mass(face); line(face, 2 * e); line(arc(x, y - thick, r * 0.62, r * 0.14, 0, 7, 20), 1.3 * e, { a: 0.7 }); }
+  }
+});
+
+export default {
+  id: 'balance', theme: 'promethee', palette: DA, name: 'Balance', pitch: 'Mes abonnements face à mes tokens', length: 8, ready: 3.6,
+  fits: (F) => F.ratio > 0 && !F.alone, says: (F) => (F.ratio >= 1 ? `×${f.fold(F.ratio)}` : f.pct(F.ratio)),
+  draw(s, F, t) {
+    const { w, h, wide, format, g } = s, L = LAYOUT[format], e = wide ? 1 : 1.45, k = seg(t, -0.15, 1.7);
+    sky(s, 'balance', CIEL.map(([p, ...c]) => [p * (L.land / h), ...c]).concat([[1, 4, 5, 10]]));
+    trace(g, country(s, 'balance', { land: L.land, far: wide ? 74 : 120, clouds: wide ? 6 : 5, stars: 60, seed: 40, ridge: '#241a20', free: [[L.at[0] - L.room / 2, L.at[1] - L.size * 1.2, L.room, L.size * 1.35], [L.x - L.arm * 1.5, L.y - 60 * e, L.arm * 3, L.land - L.y]] }), k);
+    trace(g, soil(s, 'balance', { top: L.land + 12, bottom: h, n: wide ? 50 : 64, seed: 21, free: [[L.x - 130 * e, L.land, 260 * e, L.foot - L.land + 8]] }), k);
+    // Elle oscille en se chargeant, puis trouve son équilibre : l'angle suit le multiple, sans jamais le dépasser.
+    const rest = clamp(Math.log2(F.ratio) * 0.075, -0.2, 0.2), x = Math.max(0, t - 0.55), tilt = rest * (1 - Math.exp(-1.9 * x) * Math.cos(3.6 * x)) + 0.004 * Math.sin(t * 1.3), end = (u) => [L.x + u * L.arm * Math.cos(tilt), L.y + u * L.arm * Math.sin(tilt)], lag = rest * Math.exp(-1.6 * x) * Math.sin(3.6 * x) * 0.5;
+    trace(g, post(s, L), k);
+    const hang = (u, load) => { const [px, py] = end(u); g.save(); g.translate(px, py); g.rotate(lag); trace(g, pan(s, L, true), k); load(); trace(g, pan(s, L, false), k); g.restore(); };
+    hang(-1, () => trace(g, coins(s, L, clamp(Math.round(3 + 3 / Math.max(0.5, F.ratio)), 3, 7)), k));
+    hang(1, () => fire(g, 0, L.drop + 4 * e, L.blaze * mix(0.5, 1, clamp(F.ratio / 3)) * out(seg(t, 0.5, 1.7)), t, 2, { width: 0.56 }));
+    g.save(); g.translate(L.x, L.y); g.rotate(tilt); trace(g, beam(s, L), k); g.restore();
+    // Sous chaque plateau, ce qu'il pèse.
+    if (F.amounts) for (const [u, name, v, from] of [[-1, 'Payé', F.paid, 0.7], [1, F.guessed ? 'Valeur estimée' : 'Valeur', F.covered, 0.95]]) { const [px, py] = end(u); reading(s, name, f.cost(v), px, py + L.drop + L.pan * 0.4 + L.under, t - from, { size: L.tag, small: L.tag * 0.5, max: L.arm * 1.7 }); }
+
+    top(s, F, t);
+    const over = F.ratio >= 1; reading(s, over ? 'Mes abonnements, remboursés' : 'Mes abonnements, remboursés à', over ? f.fold(F.ratio) : f.pct(F.ratio), L.at[0], L.at[1], t - 0.05, { size: L.size, small: L.small, max: L.room, cross: over });
+    bottom(s, F, t);
+  },
+};

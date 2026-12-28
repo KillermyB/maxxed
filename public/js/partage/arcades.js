@@ -1,105 +1,60 @@
-// Les arcades : trois arches ouvertes sur une planète la nuit. Chaque lumière au sol est une part égale de mes tokens, à la couleur de son outil.
+// Les arcades : un aqueduc la nuit, et sur son tablier un feu par journée, d'autant plus haut qu'elle a dépensé.
 import * as f from '../format.js';
-import { chance, clamp, mix, out, seg, spring } from './toile.js';
-import { split, unitOf } from './multiple.js';
-import { bottom, DA, fbm, finesse, lamp, noise, paint, planet, sky, smooth, title, top } from './atmosphere.js';
+import { clamp, mix, out, seg, spring } from './toile.js';
+import { arc, bottom, BRAISE, country, croquis, DA, fire, reading, since, sky, soil, title, top, trace } from './craie.js';
 
-/** r : rayon d'une arche ; y : sa naissance ; sol : le dallage ; limb : le haut de la planète. */
+/** deck : le dessus du tablier ; land : le sol ; up : le plus grand feu ; max : le plus d'arches. */
 const LAYOUT = {
-  large: { arches: [[640, 132], [355, 100], [925, 100]], y: 196, sol: 412, limb: 262, R: 1500, fade: 560, cut: 520, base: 574, size: 104, cap: 23, sub: 616, note: 15 },
-  carre: { arches: [[540, 146], [214, 126], [866, 126]], y: 352, sol: 618, limb: 432, R: 1300, fade: 620, cut: 770, base: 816, size: 148, cap: 32, sub: 876, note: 21 },
-  haut: { arches: [[540, 300], [-144, 300], [1224, 300]], inset: 0.045, y: 640, sol: 1180, limb: 800, R: 1500, fade: 900, cut: 1420, base: 1476, size: 206, cap: 44, sub: 1558, note: 25 },
+  large: { deck: 474, land: 628, up: 150, max: 31, y: 236, size: 104, small: 24, tag: 17 },
+  carre: { deck: 700, land: 930, up: 210, max: 24, y: 344, size: 146, small: 32, tag: 25 },
+  haut: { deck: 1150, land: 1570, up: 400, max: 16, y: 510, size: 196, small: 42, tag: 34 },
 };
-/** Distance au bord de l'ouverture : négative dedans. Sous les chapiteaux, le fût est plus mince que l'arche. */
-function gap(L, cx, r, x, y, slip = 0) {
-  const u = x - cx - slip, v = y - L.y - Math.abs(slip) * 0.7;
-  if (v < 0) return Math.hypot(u, v) - r;
-  const cap = r * 0.2, foot = L.sol - r * 0.17, wide = r * (1 + (L.inset ?? 0.09) * smooth(cap * 0.75, cap, v) * smooth(foot + r * 0.05, foot, y));
-  return Math.abs(u) - wide;
-}
-/** La pierre : tenue dans le noir, éclairée par ce qui passe dans les ouvertures. */
-function stone(L, w) {
-  const unit = L.arches[0][1], mid = w / 2;
-  return (x, y, px) => {
-    let d = 1e9, far = 1e9, near = null;
-    for (const [cx, r] of L.arches) { const e = gap(L, cx, r, x, y); if (e < d) { d = e; near = [cx, r]; } far = Math.min(far, gap(L, cx, r * 0.985, x, y, (mid - cx) * 0.055)); }
-    const [cx, r] = near, grain = fbm(x / 26, y / 26, 4), veins = Math.abs(fbm(x / 70 + 9, y / 46, 4) - 0.5) * 2, fine = noise(x / 2.1, y / 2.1);
-    const side = 1 - smooth(L.fade * 0.52, L.fade, Math.abs(x - mid)), rise = smooth(L.y - r * 1.75, L.y - r * 0.8, y);
-    let lit = 0, alpha = 1;
-    if (y < L.sol) {
-      if (d < 0) {
-        if (far < 0) alpha = clamp(1 - Math.min(-d, -far) * 1.1); else lit = 0.62 + 0.2 * grain - 0.12 * veins;
-        if (y < L.y && far >= 0) lit *= mix(0.72, 1, smooth(0.2, 1, (L.y - y) / r));
-      } else if (y > L.y - 2 && Math.abs(x - cx) > r * 0.9) {
-        // Un fût rond : le jour derrière lui en éclaire les deux bords.
-        const e = d / (unit * 0.2); lit = 0.1 + 0.46 * Math.exp(-e * 3.2) + 0.05 * grain;
-        const v = y - L.y, cap = r * 0.2, foot = L.sol - r * 0.17;
-        if (v < cap) lit = 0.2 + 0.32 * Math.exp(-e * 2) + 0.14 * smooth(cap * 0.2, 0, Math.abs(v - cap * 0.16)) - 0.12 * smooth(cap * 0.12, 0, Math.abs(v - cap * 0.42)) - 0.1 * (v > cap * 0.5 ? Math.abs(Math.sin(x / (unit * 0.045))) * 0.7 : 0);
-        else if (y > foot) lit = 0.22 + 0.3 * Math.exp(-e * 2) + 0.12 * smooth(4, 0, Math.abs(y - foot - r * 0.06));
-        lit *= 0.8 + 0.4 * grain;
-      } else {
-        // L'archivolte, ses claveaux, puis le mur.
-        const band = r * 0.2, a = Math.atan2(y - L.y, x - cx), joint = Math.abs(((a / Math.PI) * 13 + 60) % 1 - 0.5), ring = d < band;
-        lit = ring ? (0.13 + 0.26 * Math.exp(-d / (band * 0.32)) + 0.05 * smooth(3, 0, Math.abs(d - band * 0.86))) * (1 - 0.5 * smooth(0.055, 0, 0.5 - joint)) : 0.075 * Math.exp(-(d - band) / (r * 0.5));
-        lit *= 0.62 + 0.72 * grain - 0.2 * veins;
-      }
-      lit *= side * mix(0.5, 1, rise);
-    } else {
-      // Le dallage reçoit la forme des ouvertures, de plus en plus large et de plus en plus floue.
-      const z = (y - L.sol) / unit, blur = unit * (0.05 + z * 0.34); let pool = 0;
-      for (const [ax, ar] of L.arches) pool = Math.max(pool, 1 - smooth(-blur, blur, Math.abs(x - mid - (ax - mid) * (1 + z * 0.2)) - ar * (1 + z * 0.22)));
-      const slab = Math.min(Math.abs((((x - mid) / (1 + z * 0.5) / unit) * 1.4 + 40.5) % 1 - 0.5), 0.5), seam = smooth(0.012, 0, slab) * 0.25 + smooth(0.02, 0, Math.abs(z - 0.42)) * 0.2;
-      lit = (0.03 + 0.62 * pool * Math.exp(-z * 1.9)) * (0.72 + 0.5 * grain - 0.24 * veins) * (1 - seam) * side * (1 - smooth(L.cut - unit * 0.7, L.cut, y));
-    }
-    lit = clamp(lit * (0.95 + 0.1 * fine));
-    px[0] = mix(6, 237, lit); px[1] = mix(7, 234, lit); px[2] = mix(7, 227, lit); px[3] = 255 * alpha;
-  };
-}
+const CIEL = [[0, 12, 14, 32], [0.34, 24, 28, 66], [0.62, 66, 52, 84], [0.86, 150, 92, 78], [1, 190, 112, 78]];
 
-/** Une place par lumière, dans les ouvertures et sous l'horizon : on peut donc toutes les compter. */
-function lights(L, n, w) {
-  const list = [], [, unit] = L.arches[0], seen = L.arches, all = seen.reduce((m, [, r]) => m + r, 0);
-  let apart = unit * 0.11;
-  for (let i = 0; list.length < n && i < n * 90; i++) {
-    if (i && i % (n * 6) === 0) apart *= 0.7;
-    let pick = chance(i * 3 + 1) * all, a = 0; while (pick > seen[a][1]) pick -= seen[a++][1];
-    const [cx, r] = seen[a], x = cx + (chance(i * 3 + 2) * 2 - 1) * r * 0.9, edge = L.limb + L.R - Math.sqrt(L.R ** 2 - (x - L.arches[0][0]) ** 2), deep = chance(i * 3 + 3) ** 1.25, y = mix(edge + unit * 0.09, L.sol - unit * 0.09, deep);
-    if (x > unit * 0.1 && x < w - unit * 0.1 && list.every((b) => Math.hypot(b.x - x, (b.y - y) * 1.4) > apart * (0.55 + deep * 0.6))) list.push({ x, y, z: mix(0.55, 1.25, deep), far: Math.hypot(x - L.arches[0][0], (y - L.limb) * 1.6) });
-  }
-  return list.sort((a, b) => a.far - b.far);
+/** L'aqueduc : n arches égales. Le ciel passe dans les ouvertures. */
+function bridge(s, L, n) {
+  const { w, wide, format } = s, e = wide ? 1 : 1.45, slot = w / n, r = Math.min(slot * 0.36, (L.land - L.deck) * 0.4), band = Math.max(17 * e, Math.min(30 * e, r * 0.6)), crown = L.deck + band * 1.5, spring0 = crown + r;
+  return croquis(`aqueduc ${format} ${n}`, ({ line, tick, mass }) => {
+    const holes = Array.from({ length: n }, (_, i) => { const x = (i + 0.5) * slot; return [[x - r, L.land + 6], ...arc(x, spring0, r, r, Math.PI, 2 * Math.PI), [x + r, L.land + 6]]; });
+    mass([[-6, L.deck], [w + 6, L.deck], [w + 6, L.land + 6], [-6, L.land + 6]], DA.fond, holes);
+    line([[-6, L.deck], [w + 6, L.deck]], 3.2 * e); line([[-6, L.deck + band * 0.62], [w + 6, L.deck + band * 0.62]], 2 * e);
+    for (let x = 5, i = 0; x < w; x += 9 * e, i++) if (i % 5) tick(x, L.deck + 5 * e, 0, band * 0.42 * (0.5 + 0.5 * ((i * 7) % 5) / 4), 1.4 * e, { a: 0.7 });
+    for (let i = 0; i < n; i++) {
+      const x = (i + 0.5) * slot, pier = slot - 2 * r, high = L.land - spring0;
+      line([[x - r, L.land], [x - r, spring0], ...arc(x, spring0, r, r, Math.PI, 2 * Math.PI, 18), [x + r, L.land]], 2.4 * e);
+      // Les claveaux, puis l'ombre à droite de chaque pile et deux ou trois joints.
+      if (r > 20) for (let a = 1; a < 8; a++) { const at = Math.PI * (1 + a / 8), c = Math.cos(at), z = Math.sin(at); tick(x + c * (r + 3), spring0 + z * (r + 3), c * band * 0.42, z * band * 0.42, 1.5 * e, { a: 0.8 }); }
+      const left = x + r, rows = Math.max(3, Math.round(high / (13 * e)));
+      for (let j = 0; j < rows; j++) { const y = spring0 + ((j + 0.5) / rows) * high * 0.96; if (j % 2) tick(left + pier * 0.12, y, pier * 0.34, 0, 1.3 * e, { a: 0.6 }); }
+      for (let j = 1, m = Math.max(2, Math.min(9, Math.floor(pier / (5 * e)))); j <= m; j++) for (let y = spring0 + (j % 3) * 7; y < L.land - 8; y += 27 * e) tick(left + pier * mix(0.55, 0.94, j / m), y, 0, 18 * e, 1.3 * e, { a: 0.8 });
+    }
+  });
 }
+/** Une vasque pour chaque feu. */
+const bowl = (r, e) => croquis(`vasque ${r.toFixed(1)}`, ({ line, mass }) => { const cup = [[-r, -r * 0.62], ...arc(0, -r * 0.62, r, r * 0.62, Math.PI, 0, 14)]; mass(cup); line(cup, 2 * e); line([[-r * 1.12, -r * 0.62], [r * 1.12, -r * 0.62]], 2.4 * e); });
 
 export default {
-  id: 'arcades', theme: 'promethee', palette: DA, name: 'Arcades', pitch: 'Mes tokens allument la planète', length: 8, ready: 3.6,
+  id: 'arcades', theme: 'promethee', palette: DA, name: 'Arcades', pitch: 'Mes journées, en feux sur l’aqueduc', length: 8, ready: 3.6,
   draw(s, F, t) {
-    const { w, h, wide, format, g } = s, L = LAYOUT[format], u = unitOf(F.rawTokens), n = Math.max(1, Math.ceil(F.rawTokens / u)), unit = L.arches[0][1];
-    // La caméra se pose : tout le décor avance d'un souffle.
-    const z = mix(1.045, 1, out(seg(t, 0, 3.4))), dawn = out(seg(t, -0.3, 1.5));
-    g.save(); g.translate(w / 2, L.limb); g.scale(z, z); g.translate(-w / 2, -L.limb);
-    sky(s, wide ? 90 : 130, t, { top: L.y - unit, bottom: L.limb + 30, alpha: 0.62 });
-    planet(s, { x: w / 2, y: L.limb, r: L.R, rise: dawn });
-    const P = ((F.lights ??= {})[format] ??= lights(L, n, w)), shares = split(F.share.map((x) => ({ ...x, v: x.tokens })), P.length), order = P.map((_, i) => i).sort((a, b) => chance(a + 70) - chance(b + 70)), tone = [];
-    order.forEach((at, i) => { tone[at] = shares.find((x) => i >= x.a && i < x.z)?.cls; });
-    const cores = {}, side = unit * 0.034;
-    P.forEach((b, i) => {
-      const q = spring(t - 0.55 - 1.7 * (i / P.length) ** 0.8); if (q <= 0) return;
-      const pulse = 1 + 0.1 * Math.sin(t * 1.7 + i * 2.4) * (1 - seg(t, 3.6, 5)), a = side * b.z * q, key = s.ink[tone[i]] ?? DA.encre;
-      lamp(g, key, b.x, b.y, a * 3.6 * pulse, 0.8); (cores[key] ??= []).push([b.x - a / 2, b.y - a / 2, a, a]);
+    const { w, h, wide, format, g } = s, L = LAYOUT[format], e = wide ? 1 : 1.45, sum = (b) => Object.values(b.by).reduce((n, v) => n + v.cost, 0), bars = F.bars(L.max), list = F.oneDay ? bars : since(bars, (b) => sum(b) > 0), n = list.length, cost = list.map(sum), most = Math.max(...cost) || 1, best = cost.indexOf(most), slot = w / n, k = seg(t, -0.15, 1.9);
+    sky(s, 'arcades', CIEL.map(([p, ...c]) => [p * (L.land / h), ...c]).concat([[1, 4, 5, 10]]));
+    trace(g, country(s, 'arcades', { land: L.land, far: (L.land - L.deck) * 0.62, clouds: wide ? 6 : 5, stars: 90, seed: 3, free: [[w / 2 - L.size * 2.6, L.y - L.size * 1.5, L.size * 5.2, L.size * 1.75], [0, L.deck - L.up * 1.45, w, L.up * 1.5]] }), k);
+    trace(g, bridge(s, L, n), k); trace(g, soil(s, 'arcades', { top: L.land + 12, bottom: h, n: wide ? 46 : 60, seed: 5 }), k);
+    const r = Math.min(slot * 0.27, 26 * e), cup = bowl(r, Math.min(e, r / 9)), wideFire = clamp((slot * 0.86) / (L.up * 0.5), 0.2, 0.62);
+    list.forEach((b, i) => {
+      if (!(cost[i] > 0)) return;
+      const x = (i + 0.5) * slot, q = Math.max(0, spring(t - 0.5 - (1.6 * i) / n)), high = Math.max(slot * 0.34, L.up * (cost[i] / most) ** 0.8) * q;
+      fire(g, x, L.deck - r * 0.5, high, t, i * 1.7, { width: Math.min(0.62, (slot * 0.92) / Math.max(1, high), Math.max(wideFire, 0.46)), sparks: slot > 60 && i !== best, slim: slot < 90 });
+      g.save(); g.translate(x, L.deck); trace(g, cup); g.restore();
     });
-    for (const [k, list] of Object.entries(cores)) s.cells(k, list, side * 0.28);
-    g.drawImage(paint(`arcades ${format}`, w, L.cut, finesse(s, Math.min(1.5, Math.max(1, s.k))), stone(L, w)), 0, 0, w, L.cut);
-    g.restore(); s.box(0, L.cut - 4, w, h, 0, DA.fond);
-    // Le sol s'éclaire avec l'aube.
-    if (dawn < 1) { g.fillStyle = `rgb(6 7 7 / ${0.85 * (1 - dawn)})`; g.fillRect(0, 0, w, L.cut); }
-
+    // La plus grosse journée dit son nom.
+    const q = out(seg(t, 2.3, 2.9)), b = list[best];
+    if (q > 0 && n > 1 && cost[best] > 0) {
+      const day = b.from ? (b.to !== b.from ? `${f.dayShort(b.from)} au ${f.dayShort(b.to)}` : f.dayShort(b.from)) : f.hour(best), said = F.amounts ? `${day}\u2002${f.cost(most)}` : day, half = s.width(said, { font: 'titre', weight: 500, tight: -0.01, size: L.tag }) / 2;
+      title(s, said, clamp((best + 0.5) * slot, s.mx + half, w - s.mx - half), L.deck - L.up * 1.12 - L.tag * 0.9 + (1 - q) * 8, { size: L.tag, tight: -0.01, align: 'center', alpha: q, color: BRAISE });
+    }
     top(s, F, t);
-    const o = { font: 'titre', weight: 500, tight: -0.045 }, size = s.fit(F.hero, w - 2 * s.mx, { ...o, size: L.size });
-    s.count(F.hero, w / 2, L.base, t - 0.05, { ...o, size, align: 'center' });
-    const say = F.amounts ? `${F.guessed ? 'estimés ' : ''}au tarif API, ${F.tokens} tokens` : `tokens avec ${F.names || 'mes agents'}`;
-    title(s, say, w / 2, L.sub, { size: s.fit(say, w - 2 * s.mx, { ...o, tight: 0, weight: 400, size: L.cap }), weight: 400, tight: 0, color: DA.sourd, align: 'center', part: seg(t, 0.35, 0.9) });
-    const items = F.who.map((x) => ({ name: x.name, color: s.ink[x.cls] })), key = `1 lumière = ${f.tokens(u)}${u < 1e6 ? '' : ' de'} tokens`;
-    if (wide) { s.text(key, s.mx, h - s.my + 8, { font: 'releve', weight: 400, size: L.note, color: '#9a9a96', part: seg(t, 1.6, 2.2) }); s.legend(items, w - s.mx, h - s.my + 8, t - 1.2, { size: L.note + 2, align: 'right', max: w * 0.34, font: 'titre' }); }
-    else { s.legend(items, w / 2, L.sub + L.cap * 2.3, t - 1.2, { size: L.note * 1.25, align: 'center', max: w - 2 * s.mx, font: 'titre' }); if (format === 'haut') s.text(key, w / 2, L.sub + L.cap * 3.7, { font: 'releve', weight: 400, size: L.note, color: '#9a9a96', align: 'center', part: seg(t, 1.6, 2.2) }); }
+    reading(s, F.amounts ? `Mes tokens au tarif API${F.guessed ? ', estimés' : ''}` : 'Mes tokens', F.hero, w / 2, L.y, t - 0.05, { size: L.size, small: L.small });
     bottom(s, F, t);
   },
 };

@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 // Ce que les modules de la page demandent au navigateur, réduit au strict nécessaire.
 const said = [];
 const bad = (args) => args.some((v) => typeof v === 'number' && !Number.isFinite(v));
+/** Un tracé : il ne retient rien, mais refuse un nombre impossible. */
+class Tracé {}
+for (const k of ['moveTo', 'lineTo', 'arc', 'closePath', 'roundRect', 'rect', 'quadraticCurveTo', 'bezierCurveTo']) Tracé.prototype[k] = (...args) => { if (bad(args)) assert.fail(`${k}(${args})`); };
 function context() {
   const shade = () => ({ addColorStop(at, color) { assert.ok(at >= 0 && at <= 1 && !/NaN|undefined/.test(color), `${at} ${color}`); } });
   const special = { createLinearGradient: (...a) => (assert.ok(!bad(a), `dégradé ${a}`), shade()), createRadialGradient: (...a) => (assert.ok(!bad(a) && a[2] >= 0 && a[5] >= 0, `lueur ${a}`), shade()), createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), measureText: (s) => ({ width: [...s].length * 9 }), fillText(s, x, y) { assert.ok(!bad([x, y]), `texte « ${s} » mal placé`); if (this.globalAlpha > 0) said.push(s); } };
@@ -13,7 +16,7 @@ const element = (tag) => ({ tag, append() {}, remove() {}, setAttribute() {}, ad
 const store = new Map();
 Object.assign(globalThis, {
   document: { createElement: element, createElementNS: (_, tag) => element(tag), getElementById: (id) => (id === 'fiche' ? element('dialog') : null), querySelectorAll: () => [], addEventListener() {}, body: element('body'), documentElement: element('html') },
-  window: { theme: { dark: false } }, getComputedStyle: () => ({ color: 'rgb(1, 2, 3)' }), matchMedia: () => ({ matches: false, addEventListener() {} }), Path2D: class {},
+  window: { theme: { dark: false } }, getComputedStyle: () => ({ color: 'rgb(1, 2, 3)' }), matchMedia: () => ({ matches: false, addEventListener() {} }), Path2D: Tracé,
   ResizeObserver: class { observe() {} }, IntersectionObserver: class { observe() {} unobserve() {} }, localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
 });
 const { DESSINS, designs, filmTime, loopLength, loopTime, scene, START, THEMES } = await import('../public/js/partage/dessins.js');
@@ -395,8 +398,8 @@ test('l’image focus : seulement avec Promethee, aux bonnes heures, sans titre 
 
 test('les cartes Promethee : toujours de nuit, leurs deux noms, et jamais un partenariat annoncé', () => {
   const cards = DESSINS.filter((d) => d.theme === 'promethee'), focus = { totals: { seconds: 11400, cost: 142, tokens: 9e7, perHour: 44.8 }, sessions: [], daily: Array.from({ length: 30 }, (_, i) => ({ date: '', seconds: i % 3 ? 5000 : 0 })) };
-  assert.deepEqual(cards.map((d) => d.id), ['arcades', 'aube', 'constellation', 'horizon']);
-  // Les heures de focus demandent un compte relié ; les trois autres sont à tout le monde.
+  assert.deepEqual(cards.map((d) => d.id), ['arcades', 'balance', 'constellation', 'sablier']);
+  // Le sablier demande un compte relié ; les trois autres, non.
   assert.deepEqual([usage(), { ...usage(), focus }].map((data) => designs(data).filter((d) => cards.includes(d)).length), [3, 4]);
   for (const d of cards) for (const format in TAILLES) {
     const shown = [true, false].map((light) => { let ground = null; const g = context(); scene(d, { ...usage(), focus }, { format, light }).paint(new Proxy(g, { get: (t, k) => t[k], set: (t, k, v) => { if (k === 'fillStyle') ground ??= v; t[k] = v; return true; } }), d.length); return ground; });

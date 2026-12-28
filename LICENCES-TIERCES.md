@@ -6,18 +6,13 @@ Maxxed est sous licence MIT (voir [LICENSE](LICENSE)). Il contient ou reprend le
 
 Polices de l'interface, réduites aux caractères latins. Copyright 2024 The Geist Project Authors, https://github.com/vercel/geist-font. Licence SIL Open Font License 1.1, texte complet dans [public/fonts/OFL.txt](public/fonts/OFL.txt).
 
-## Polices des cartes Maxxed × Promethee
+## Police des cartes Maxxed × Promethee
 
-Dans la fenêtre de partage seulement, réduites aux caractères latins, ou aux chiffres pour Roboto Flex. Elles viennent de leurs dépôts d'origine. Toutes sous SIL Open Font License 1.1, même texte dans [public/fonts/OFL.txt](public/fonts/OFL.txt).
-
-- DM Sans : Copyright 2014 The DM Sans Project Authors, https://github.com/googlefonts/dm-fonts
-- DM Mono : Copyright 2020 The DM Mono Project Authors, https://www.github.com/googlefonts/dm-mono
-- Newsreader : Copyright 2020 The Newsreader Project Authors, http://github.com/productiontype/Newsreader
-- Roboto Flex : Copyright 2017 The Roboto Flex Project Authors, https://github.com/TypeNetwork/Roboto-Flex
+DM Sans, dans la fenêtre de partage seulement, réduite aux caractères latins. Elle vient de son dépôt d'origine. Copyright 2014 The DM Sans Project Authors, https://github.com/googlefonts/dm-fonts. Licence SIL Open Font License 1.1, même texte dans [public/fonts/OFL.txt](public/fonts/OFL.txt).
 
 ## Promethee
 
-Le nom et le logo de Promethee appartiennent à leurs auteurs, https://promethee.io. Maxxed n'est pas un produit officiel de Promethee. Les cartes de partage à son style sont dessinées par le code de Maxxed : aucune image, aucune peinture et aucun fichier de police du site n'y est repris.
+Le nom et le logo de Promethee appartiennent à leurs auteurs, https://promethee.io. Maxxed n'est pas un produit officiel de Promethee. Les cartes de partage à son style sont dessinées par le code de Maxxed : aucune image, aucun dessin et aucun fichier de police du site ou de l'app Promethee n'y est repris.
 
 ## Node.js
 

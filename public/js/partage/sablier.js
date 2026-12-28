@@ -1,0 +1,76 @@
+// Le sablier : mon focus coule d'en haut et nourrit le feu de mes tokens. Réservé à qui a relié Promethee.
+// Comme pour « Focus », aucun titre de session n'arrive jusqu'ici : seulement des durées.
+import * as f from '../format.js';
+import { clamp, mix, out, seg } from './toile.js';
+import { arc, bottom, BRAISE, country, croquis, DA, fire, noise, reading, sky, soil, spell, top, trace } from './craie.js';
+
+/** x : son axe ; a, z : le dessus et le dessous du verre ; r : la largeur d'une ampoule. */
+const LAYOUT = {
+  large: { x: 800, a: 176, z: 566, r: 104, land: 584, at: [330, 398], size: 150, small: 25, room: 470, tag: 40, side: 150 },
+  carre: { x: 540, a: 440, z: 900, r: 124, land: 900, at: [540, 340], size: 140, small: 32, room: 900, tag: 50, side: 180 },
+  haut: { x: 540, a: 740, z: 1530, r: 206, land: 1510, at: [540, 500], size: 210, small: 44, room: 920, tag: 62, side: 250 },
+};
+const CIEL = [[0, 15, 17, 32], [0.36, 34, 38, 66], [0.64, 82, 66, 84], [0.88, 160, 106, 86], [1, 186, 122, 90]];
+/** La demi-largeur du verre à la hauteur v, de 0 en haut à 1 en bas. */
+const glass = (L, v) => { const u = Math.abs(v - 0.5) * 2; return L.r * (0.05 + 0.95 * Math.sin(clamp(u / 0.72) * (Math.PI / 2)) ** 1.6 * (u > 0.72 ? Math.cos(((u - 0.72) / 0.28) * 0.62) : 1)); };
+const edge = (L, a, z, side, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const v = mix(a, z, i / n); return [L.x + side * glass(L, v), mix(L.a, L.z, v)]; });
+
+const body = (s, L) => croquis(`sablier ${s.format}`, ({ mass }) => mass([...edge(L, 0, 1, -1), ...edge(L, 1, 0, 1)], 'rgb(6 7 14 / 0.72)'));
+const frame = (s, L) => croquis(`monture ${s.format}`, ({ line, tick, mass }) => {
+  const e = s.wide ? 1 : 1.45, W = L.r * 1.26, thick = 20 * e;
+  line(edge(L, 0, 1, -1), 2.5 * e); line(edge(L, 0, 1, 1), 2.5 * e);
+  // Un reflet à gauche, l'ombre à droite.
+  for (const [a, z] of [[0.1, 0.3], [0.64, 0.86]]) line(edge(L, a, z, -0.82, 14), 1.4 * e, { a: 0.55 });
+  for (let i = 0; i < 26; i++) { const v = i < 13 ? mix(0.05, 0.36, i / 12) : mix(0.64, 0.96, (i - 13) / 12), r = glass(L, v), y = mix(L.a, L.z, v); tick(L.x + r * 0.84, y, r * 0.12, 0, 1.3 * e, { a: 0.6 }); }
+  for (const side of [-1, 1]) {
+    const x = L.x + side * W * 0.93, p = 7 * e; mass([[x - p, L.a], [x + p, L.a], [x + p, L.z], [x - p, L.z]]); line([[x - p, L.a], [x - p, L.z]], 2.3 * e); line([[x + p, L.a], [x + p, L.z]], 2.3 * e);
+    for (let y = L.a + 10; y < L.z - 24 * e; y += 30 * e) { tick(x + p * 0.4, y, 0, 22 * e, 1.3 * e, { a: 0.8 }); if (((y / 30) | 0) % 3 === 0) tick(x - p, y, 2 * p, 0, 1.5 * e, { a: 0.8 }); }
+    for (const v of [0.06, 0.5, 0.94]) { const y = mix(L.a, L.z, v), knob = arc(x, y, p * 1.6, p * 0.9, 0, 7, 18); mass(knob); line(knob, 2 * e); }
+  }
+  for (const [y, half] of [[L.a - thick, W * 1.16], [L.z, W * 1.16]]) {
+    const box = [[L.x - half, y], [L.x + half, y], [L.x + half, y + thick], [L.x - half, y + thick]]; mass(box); line([...box, box[0]], 2.7 * e);
+    for (let x = L.x - half + 6, i = 0; x < L.x + half - 4; x += 6.5 * e, i++) if (x > L.x + half * 0.2 || i % 4 === 0) tick(x, y + 4 * e, 0, thick * mix(0.35, 0.66, (i * 0.37) % 1), 1.3 * e, { a: 0.8 });
+  }
+});
+/** Ce qui reste en haut : une masse de braise hachurée, creusée au milieu. */
+function sand(g, L, level, t, e) {
+  const y0 = mix(L.a, L.z, level), dip = L.r * 0.14, pts = edge(L, level, 0.5, 1, 30); g.save(); g.beginPath(); g.moveTo(L.x - glass(L, level), y0); g.quadraticCurveTo(L.x, y0 + dip * 2, L.x + glass(L, level), y0); for (const [x, y] of pts) g.lineTo(x, y); for (const [x, y] of edge(L, 0.5, level, -1, 30)) g.lineTo(x, y); g.closePath(); g.fillStyle = '#c46d44'; g.fill(); g.clip();
+  // Les grains descendent vers le col.
+  g.strokeStyle = '#f0ab84'; g.lineWidth = 1.5 * e; g.beginPath();
+  for (let i = 0; i < 90; i++) { const u = (i * 0.618) % 1 * 2 - 1, v = mix(level, 0.5, ((i * 0.377) % 1 + t * 0.05) % 1), r = glass(L, v) * 0.92, y = mix(L.a, L.z, v); g.moveTo(L.x + u * r, y); g.lineTo(L.x + u * r * 0.93, y + 9 * e); }
+  g.stroke(); g.restore();
+  g.strokeStyle = '#fbe4d3'; g.lineWidth = 2 * e; g.beginPath(); g.moveTo(L.x - glass(L, level), y0); g.quadraticCurveTo(L.x, y0 + dip * 2, L.x + glass(L, level), y0); g.stroke();
+}
+/** Le chiffre : ce qu'une heure de focus coûte en tokens ; sans token, le focus seul. */
+function told(F) {
+  const { focus } = F, hours = focus.seconds / 3600;
+  if (F.amounts && focus.perHour > 0) return ['Tokens par heure de focus', f.cost(focus.perHour)];
+  if (!F.amounts && focus.tokens > 0) return ['Tokens par heure de focus', f.tokens(focus.tokens / hours)];
+  return ['Mon focus', spell(focus.seconds)];
+}
+
+export default {
+  id: 'sablier', theme: 'promethee', palette: DA, name: 'Sablier', pitch: 'Ce que coûte une heure de focus', length: 8, ready: 3.6,
+  fits: (F) => !!F.focus, says: (F) => told(F).join(', '),
+  draw(s, F, t) {
+    const { w, h, wide, format, g } = s, L = LAYOUT[format], e = wide ? 1 : 1.45, { focus } = F, k = seg(t, -0.15, 1.7), burn = out(seg(t, 0.5, 2.6));
+    sky(s, 'sablier', CIEL.map(([p, ...c]) => [p * (L.land / h), ...c]).concat([[1, 4, 5, 10]]));
+    trace(g, country(s, 'sablier', { land: L.land, far: wide ? 84 : 130, clouds: wide ? 6 : 5, stars: 60, seed: 140, ridge: '#1f1822', free: [[L.at[0] - L.room / 2, L.at[1] - L.size * 1.25, L.room, L.size * 1.45], wide ? [L.x - L.r * 1.5, L.a - 40, w, L.z - L.a] : [0, L.a - 50, w, L.z - L.a]] }), k);
+    trace(g, soil(s, 'sablier', { top: L.land + 14, bottom: h, n: wide ? 46 : 60, seed: 81, free: [[L.x - L.r * 1.6, L.land, L.r * 3.2, L.z - L.land + 40 * e]] }), k);
+    trace(g, body(s, L)); sand(g, L, mix(0.1, 0.24, burn), t, e);
+    // Le filet, puis le feu qu'il nourrit.
+    const mid = mix(L.a, L.z, 0.5), foot = L.z - 6 * e, high = (foot - mid) * 0.72 * mix(0.25, 1, burn), end = foot - high * 0.8;
+    g.strokeStyle = BRAISE; g.lineWidth = 2.6 * e; g.setLineDash([9 * e, 5 * e]); g.lineDashOffset = -t * 90 * e; g.beginPath(); g.moveTo(L.x, mid - 6 * e); g.lineTo(L.x + (noise(t * 3, 1) - 0.5) * 2, end); g.stroke(); g.setLineDash([]);
+    if (focus.cost > 0) { g.save(); g.beginPath(); for (const [i, [x, y]] of [...edge(L, 0.5, 1, -1), ...edge(L, 1, 0.5, 1)].entries()) if (i) g.lineTo(x, y); else g.moveTo(x, y); g.clip(); fire(g, L.x, foot, high, t, 4, { width: 0.72 }); g.restore(); }
+    trace(g, frame(s, L), k);
+
+    top(s, F, t);
+    const [name, figure] = told(F); reading(s, name, figure, L.at[0], L.at[1], t - 0.05, { size: L.size, small: L.small, max: L.room });
+    if (name === 'Mon focus') return void bottom(s, F, t);
+    // À côté de chaque ampoule, son total.
+    const o = { size: L.tag, small: L.tag * 0.5, align: 'left', max: w - s.mx * 0.6 - L.x - L.r - L.side * 0.3 }, x = L.x + L.r * 1.26 + 40 * e;
+    if (wide) { reading(s, 'Focus', spell(focus.seconds), x, mix(L.a, L.z, 0.27), t - 0.7, o); reading(s, focus.guessed && F.amounts ? 'Tokens, estimés' : 'Tokens', F.amounts ? f.cost(focus.cost) : f.tokens(focus.tokens), x, mix(L.a, L.z, 0.8), t - 1, o); }
+    else { const c = { ...o, align: 'center', max: L.x - L.r * 1.46 - 50 }, left = (L.x - L.r * 1.46) / 2 + 14, y = mix(L.a, L.z, format === 'haut' ? 0.5 : 0.46); reading(s, 'Focus', spell(focus.seconds), left, y, t - 0.7, c); reading(s, focus.guessed && F.amounts ? 'Tokens, estimés' : 'Tokens', F.amounts ? f.cost(focus.cost) : f.tokens(focus.tokens), w - left, y, t - 1, c); }
+    bottom(s, F, t);
+  },
+};

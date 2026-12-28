@@ -83,8 +83,8 @@ const PHRASES = [
   ['jours', ({ F }) => { const r = F.rhythm; return r.unit === 'jour' && r.of > 2 && r.active < r.of && r.active > 1 && `${f.int(r.active)} jours sur ${f.int(r.of)} avec mes agents. ${r.of - r.active > 1 ? 'Les autres, ils ont eu' : 'L’autre, ils ont eu'} congé.`; }],
   ['jours', ({ F }) => { const r = F.rhythm; return r.unit === 'jour' && r.streak > 6 && `${f.int(r.streak)} jours d’affilée à parler à des IA. Mes plantes attendent leur tour.`; }],
 
-  ['arcades', ({ F, when }) => F.rawTokens >= 1e6 && `${upper(tokens(F.rawTokens))} ${when}. La nuit, on voit mes agents depuis l’espace.`],
-  ['aube', ({ F, when }) => `Le soleil se lève, mes agents n’ont pas dormi. ${upper(tokens(F.rawTokens))} ${when}.`],
+  ['arcades', ({ F, when }) => F.rawTokens >= 1e6 && `${upper(tokens(F.rawTokens))} ${when}. J’ai laissé un feu allumé pour chaque journée.`],
+  ['balance', ({ F, when }) => F.ratio > 1 && `J’ai pesé mes abonnements contre mes tokens ${when}. La balance n’a pas hésité.`],
   ['constellation', ({ F }) => { const r = F.rhythm; return r.unit === 'jour' && r.active > 2 && `${f.int(r.active)} jours avec mes agents, reliés comme des étoiles. J’ai appelé ça la Grande Facture.`; }],
 
   ['resume', ({ F, when }) => F.names && `Mon équipe ${when} : ${F.names}. ${upper(tokens(F.rawTokens))}, zéro réunion.`],
@@ -98,7 +98,7 @@ const pair = (F) => (F.who.length > 1 ? duel(F, 1) : null);
 const whole = (n) => f.int(Math.floor(n));
 
 /** Une carte Promethee raconte la même chose qu'un dessin de Maxxed : elle prend aussi ses phrases. */
-const LIKE = { arcades: 'egaliseur', aube: 'multiple', constellation: 'jours', horizon: 'focus' };
+const LIKE = { arcades: 'egaliseur', balance: 'multiple', constellation: 'jours', sablier: 'focus' };
 /** Toutes les phrases possibles, celles du dessin choisi d'abord, puis le focus quand Promethee est relié. mine : combien sont faites pour ce dessin. */
 export function phrases(F, { design, focus = null, days }) {
   const t = focus?.totals, seen = { F, days, when: span(F, days), about: F.guessed ? 'environ ' : '', focus: !F.filtered && t?.seconds >= 300 ? t : null, near: t?.estimated > 0.5 ? 'environ ' : '' };

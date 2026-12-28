@@ -1,11 +1,8 @@
 Geist et Geist Mono, sous-ensembles latins.
 Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git)
 
-DM Sans, DM Mono et Newsreader, sous-ensembles latins ; Roboto Flex, une seule largeur, chiffres seulement (chiffres.woff2).
+DM Sans, sous-ensemble latin.
 Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts)
-Copyright 2020 The DM Mono Project Authors (https://www.github.com/googlefonts/dm-mono)
-Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)
-Copyright 2017 The Roboto Flex Project Authors (https://github.com/TypeNetwork/Roboto-Flex)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at: https://openfontlicense.org

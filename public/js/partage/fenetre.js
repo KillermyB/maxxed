@@ -37,7 +37,7 @@ export async function openShare(data) {
     fill(d, h('div', { class: 'fiche-corps' }, close, h('h2', { id: 'fiche-titre' }, 'Rien à partager'), h('p', { class: 'note' }, 'Aucun usage sur cette période. Choisis-en une autre.')));
     return d.showModal();
   }
-  const [way, hours] = await Promise.all([videoWay(), data.hours ?? hoursOf(data), prepareAvatar(), ...['500 40px Geist', '600 40px Geist', '700 40px Geist', '500 40px "Geist Mono"', '500 40px "DM Sans"', '400 40px "DM Mono"', '400 40px "Newsreader Italique"', '400 40px "Roboto Flex Haute"'].map((x) => document.fonts.load(x))]);
+  const [way, hours] = await Promise.all([videoWay(), data.hours ?? hoursOf(data), prepareAvatar(), ...['500 40px Geist', '600 40px Geist', '700 40px Geist', '500 40px "Geist Mono"', '500 40px "DM Sans"', '400 40px "DM Sans"'].map((x) => document.fonts.load(x))]);
   data = { ...data, hours };
   // Choisis exprès, l'avatar et le prénom sont proposés d'office ; ils se retirent d'un clic.
   turn++;

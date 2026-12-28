@@ -43,7 +43,7 @@ function measure(g, s, font, tight) {
     const xs = [0], size = parseFloat(font.slice(4)); let more = 0, loose = false;
     for (let i = 1; i <= s.length; i++) {
       const thin = s[i - 1] === '\u202f', x = g.measureText(s.slice(0, i)).width;
-      if (thin) { const own = x + more - xs[i - 1], want = Math.max(own, size * (/Flex/.test(font) ? 0.085 : 0.17)); more += want - own; loose ||= want > own; } else if (s[i] !== ',' && s[i - 1] !== ',') more += tight;
+      if (thin) { const own = x + more - xs[i - 1], want = Math.max(own, size * 0.17); more += want - own; loose ||= want > own; } else if (s[i] !== ',' && s[i - 1] !== ',') more += tight;
       xs.push(x + more);
     }
     widths.set(key, { xs, w: s.length ? xs.at(-1) - tight : 0, loose });
@@ -51,8 +51,8 @@ function measure(g, s, font, tight) {
   return widths.get(key);
 }
 
-/** Les polices des cartes Promethee, à côté de celles de l'app. */
-const POLICES = { titre: '"DM Sans"', releve: '"DM Mono"', phrase: '"Newsreader Italique"', chiffres: '"Roboto Flex Haute"' };
+/** La police des cartes Promethee, à côté de celles de l'app. */
+const POLICES = { titre: '"DM Sans"' };
 
 export function toile({ format, light, ink, avatar, name, palette }) {
   const [w, hh] = TAILLES[format], C = palette ?? (light ? JOUR : NUIT), wide = format === 'large', mx = wide ? 56 : 72, my = { large: 44, carre: 64, haut: 132 }[format];
@@ -169,12 +169,12 @@ export function toile({ format, light, ink, avatar, name, palette }) {
       s.token(mx, base - high * 0.84, high * 0.84, t); s.word(mx + high * 1.12, base, high, t, { pull });
       s.text(LIEN, w - mx, base - 1, { size, mono: true, color: C.sourd, align: 'right', alpha: out(seg(t, 0.1, 0.5)) });
     },
-    legend(items, x, y, t, { size = 22, align = 'left', gap = 1.3, max = w, font } = {}) {
-      const full = items.reduce((n, i) => n + size * 1.09 + s.width(i.name, { size, font }), (items.length - 1) * size * gap); if (full > max) size *= max / full;
-      const dot = size * 0.64, each = items.map((i) => dot + size * 0.45 + s.width(i.name, { size, font })), all = each.reduce((n, v) => n + v, 0) + (items.length - 1) * size * gap;
+    legend(items, x, y, t, { size = 22, align = 'left', gap = 1.3, max = w } = {}) {
+      const full = items.reduce((n, i) => n + size * 1.09 + s.width(i.name, { size }), (items.length - 1) * size * gap); if (full > max) size *= max / full;
+      const dot = size * 0.64, each = items.map((i) => dot + size * 0.45 + s.width(i.name, { size })), all = each.reduce((n, v) => n + v, 0) + (items.length - 1) * size * gap;
       let at = x - (align === 'right' ? all : align === 'center' ? all / 2 : 0);
       items.forEach((it, i) => {
-        const k = seg(t, i * 0.09, i * 0.09 + 0.35); if (k > 0) { const z = spring(k * 0.9); s.box(at + (dot * (1 - z)) / 2, y - dot + (dot * (1 - z)) / 2, dot * z, dot * z, dot * 0.24, it.color); s.text(it.name, at + dot + size * 0.45, y, { size, color: C.sourd, part: k, font }); }
+        const k = seg(t, i * 0.09, i * 0.09 + 0.35); if (k > 0) { const z = spring(k * 0.9); s.box(at + (dot * (1 - z)) / 2, y - dot + (dot * (1 - z)) / 2, dot * z, dot * z, dot * 0.24, it.color); s.text(it.name, at + dot + size * 0.45, y, { size, color: C.sourd, part: k }); }
         at += each[i] + size * gap;
       });
       return all;
