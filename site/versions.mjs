@@ -13,12 +13,14 @@ export const versions = [
       "**Des films qui racontent** : le sablier se retourne, la balance penche, une étincelle allume l’aqueduc. Plus aucun dessin ne se fige à mi-parcours.",
       "**1080p** : la vidéo large sort en 1920 × 1080, quand l’ordinateur le permet. Pour Promethee, elle reste en 720p.",
       "**Plus solide** : la lecture de tes journaux, la mise à jour et le signalement tiennent mieux face à l’imprévu.",
+      "**1.21.1** : des chiffres plus justes sur « Tout » et sur un mois incomplet, une app qui reste légère toute la journée, et une vingtaine de petits défauts d’affichage en moins. Sous Windows, une fenêtre agrandie se rouvre agrandie, et l’app dit pourquoi un fichier ne s’enregistre pas.",
     ] },
     en: { titre: "Cards ready for Promethee", points: [
       "**Where I post**: pick Promethee, and the image leaves room for the banner, username and report it adds. The preview shows where they go.",
       "**Films that tell a story**: the hourglass turns over, the scales tip, a spark lights the aqueduct. No design freezes halfway anymore.",
       "**1080p**: the wide video now comes out at 1920 × 1080, when the computer allows it. For Promethee, it stays at 720p.",
       "**Sturdier**: reading your logs, updating and sending a report cope better with the unexpected.",
+      "**1.21.1**: more accurate figures for “All” and for a partial month, an app that stays light all day, and about twenty small display flaws gone. On Windows, a maximized window reopens maximized, and the app tells you why a file can’t be saved.",
     ] },
   },
   {
