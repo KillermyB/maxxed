@@ -45,7 +45,7 @@ function clean() {
 async function press(p, win, label, ms = 8000) {
   const at = await until(() => p.js(FIND(label)), ms);
   if (!at) return false;
-  let w = win(); if (win === main && !w.front) { clean(); w = win(); }
+  let w = win(); if (win === main && !w.front) { clean(); await wait(600); w = win(); }
   hand('clic', Math.round(w.cx + at[0] * w.k), Math.round(w.cy + at[1] * w.k));
   return true;
 }
@@ -111,6 +111,9 @@ try {
   const labels = await p.js("[...document.querySelectorAll('dialog[open] button, dialog[open] label')].map((e) => e.textContent.trim()).join(' | ')"); console.log('  ', labels, '//', (await p.js("document.querySelector('dialog[open]').innerText")).match(/La vidéo demande.*|Ce PC .*/)?.[0] ?? 'vidéo possible');
   for (const [kind, ext, head] of [['Image', 'png', '89504e47'], ['GIF', 'gif', '47494638'], ['Vidéo', 'mp4', '']]) {
     if (!await press(p, main, kind, 3000)) { check(`partage : ${kind}`, false, 'choix absent'); continue; }
+    // Un clic peut se perdre quand une autre fenêtre vient de se fermer : le choix est vérifié, et refait.
+    const taken = () => p.js(`document.querySelector('[name=partage-fichier]:checked')?.parentElement.textContent.trim() === ${JSON.stringify(kind)}`);
+    for (let turn = 0; turn < 3 && !await until(taken, 1500); turn++) await press(p, main, kind, 3000);
     await wait(700);
     if (!await press(p, main, 'Enregistrer', 3000)) await press(p, main, 'Télécharger', 2000);
     const box = await until(() => windows().find((w) => w.cls === '#32770'), 120_000);
