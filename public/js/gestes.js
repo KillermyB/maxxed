@@ -114,20 +114,18 @@ export function climb({ from, to, stagger = 0, paint }) {
   return { levels: () => now, stop() { cancelAnimationFrame(frame); frame = 0; document.removeEventListener('visibilitychange', hide); } };
 }
 
-/** Le nouveau thème s'ouvre en cercle depuis le bouton. */
+/** Le nouveau thème se lève en fondu par-dessus l'ancien, et la lune tourne en soleil. Seules l'opacité et la rotation bougent :
+ *  WebKit les confie à la carte graphique, alors qu'il redessine toute la page à chaque image d'un cercle qui s'ouvre. */
 let transition = null;
-export function changeTheme(value, from) {
-  const root = document.documentElement, apply = () => window.theme.set(value);
-  const next = value === 'auto' ? matchMedia('(prefers-color-scheme: dark)').matches : value === 'sombre';
+export function changeTheme(value) {
+  const root = document.documentElement, next = value === 'auto' ? matchMedia('(prefers-color-scheme: dark)').matches : value === 'sombre';
   transition?.skipTransition();
-  if (next === window.theme.dark || calm() || !document.startViewTransition) return apply();
-  const b = from.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
-  root.style.setProperty('--tx', `${x}px`); root.style.setProperty('--ty', `${y}px`);
-  root.style.setProperty('--tr', `${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 8}px`);
+  if (next === window.theme.dark || calm() || !document.startViewTransition) return window.theme.set(value);
   root.dataset.bascule = '';
-  const mine = transition = document.startViewTransition(apply);
+  let done; const over = new Promise((r) => { done = r; });
+  const mine = transition = document.startViewTransition(() => window.theme.set(value, value === 'auto' ? null : over));
   mine.ready.catch(() => {});
-  mine.finished.catch(() => {}).then(() => { if (transition === mine) { transition = null; delete root.dataset.bascule; } });
+  mine.finished.catch(() => {}).then(() => { done(); if (transition === mine) { transition = null; delete root.dataset.bascule; } });
 }
 
 /** Les points s'écartent sous la souris et reviennent sur ressort. Rien ne tourne au repos.
