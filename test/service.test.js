@@ -91,6 +91,19 @@ test('premier lancement : aucun agent, aucun journal, dossier de données absent
   assert.deepEqual(await s.get('total'), { openai: 0, anthropic: 0, google: 0, autre: 0, at: status.lastScan });
 });
 
+test('langue : une installation neuve suit l’ordinateur, une base déjà là garde la sienne, le choix passe devant', async () => {
+  const run = async (name, lang, choose) => {
+    const s = await start(name, { TMT_LANGUE: lang }), { language, welcomed } = await s.get('settings');
+    assert.equal(welcomed, false);
+    assert.match((await (await fetch(s.url)).text()).slice(0, 200), new RegExp(`<html lang="${language}"`));
+    if (choose) await s.call('PUT', 'settings', { language: choose });
+    await new Promise((r) => { s.child.once('exit', r); s.child.kill(); });
+    return language;
+  };
+  assert.deepEqual([await run('langue-en', 'en', 'fr'), await run('langue-en', 'en')], ['en', 'fr']);
+  assert.deepEqual([await run('langue-fr', 'fr'), await run('langue-fr', 'en')], ['fr', 'fr']);
+});
+
 test('réglages : une clé absente garde sa valeur, une valeur fausse est refusée', async () => {
   const s = await start('reglages'), put = async (body) => (await s.call('PUT', 'settings', body)).data;
   let r = await put({ subscriptions: [{ provider: 'openai', monthlyUsd: '20' }] });
