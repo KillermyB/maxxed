@@ -130,6 +130,7 @@ La dernière ligne demande les outils de développement d'Apple (`xcode-select -
 
 ## Proposer un tarif ou un agent
 
+- **Une idée ou un problème** : écris-le [sur le site](https://maxxed-app.vercel.app/#retour), ou [ouvre un ticket](https://github.com/KillermyB/maxxed/issues).
 - **Un tarif** : modifie `data/pricing.json`, avec la page officielle dans `source` et la date dans `checkedAt`. Une fois accepté, il arrive chez tout le monde en un jour. Les règles de calcul sont dans [docs/TARIFS.md](docs/TARIFS.md).
 - **Un agent** : ajoute un lecteur dans `src/readers/`, puis inscris-le dans `src/readers/index.js`. Le contrat tient en une page, [docs/CONTRAT.md](docs/CONTRAT.md). Dans les tests, n'utilise que des journaux inventés.
 

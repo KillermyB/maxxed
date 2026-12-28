@@ -172,6 +172,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
     <a href="#lancement"><span data-t="s8">First launch</span><i></i></a>
     <a href="#installer"><span data-t="s6">Install</span><i></i></a>
     <a href="#questions"><span data-t="s7">Questions</span><i></i></a>
+    <a href="#retour"><span data-t="s9">Got an idea?</span><i></i></a>
   </nav>
 
 
@@ -314,6 +315,31 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
     <details name="faq"><summary data-t="f5">Where do the quotas come from?</summary><p data-t="f5a">Claude’s needs the Claude desktop app on your Mac. ChatGPT’s dates from your last Codex use. Maxxed reads both locally, with no internet request.</p></details>
     <details name="faq"><summary data-t="f4">What leaves my Mac?</summary><p data-t="f4a">Nothing about your usage, your name or your projects. Your logs, database and profile picture stay on your Mac. At launch, then once a day, Maxxed reads two public files on GitHub: the prices and the latest version number. GitHub then sees your IP address, as with any visit. You can turn this off in the settings.</p></details>
     <details name="faq"><summary data-t="f3">What about Windows, Linux or English?</summary><p data-t="f3a">Maxxed only exists on Mac, and its interface is in French.</p></details>
+  </section>
+
+  <section class="card" id="retour" data-enter>
+    <form class="tile retour" id="retour-form" novalidate>
+      <div class="retour-haut">
+        <div class="seg trois" id="retour-genre" role="group" aria-label="Type of message">
+          <span class="seg-mark" aria-hidden="true"></span>
+          <button type="button" aria-pressed="true" data-k="idee" data-t="r1">Idea</button>
+          <button type="button" aria-pressed="false" data-k="probleme" data-t="r2">Problem</button>
+          <button type="button" aria-pressed="false" data-k="autre" data-t="r3">Other</button>
+        </div>
+        <span class="mono" id="retour-mots" aria-hidden="true"></span>
+      </div>
+      <label class="sr" for="retour-texte" data-t="r4">Your message</label>
+      <textarea id="retour-texte" name="message" rows="4" maxlength="3000" required aria-describedby="retour-etat" placeholder="I’d like Maxxed to…"></textarea>
+      <div class="retour-barres" id="retour-barres" aria-hidden="true"></div>
+      <div class="retour-bas">
+        <label class="retour-mail"><span data-t="r5">Your email, if you’d like a reply</span><input type="email" id="retour-email" name="email" autocomplete="email" maxlength="254" inputmode="email" spellcheck="false" aria-describedby="retour-etat"></label>
+        <button class="xb" id="retour-envoi" type="submit"><span data-t="r6">Send</span></button>
+      </div>
+      <div class="piege" aria-hidden="true"><label>Site<input type="text" name="site" id="retour-site" tabindex="-1" autocomplete="off"></label></div>
+      <p class="retour-etat" id="retour-etat" role="status"></p>
+      <div class="retour-merci" id="retour-merci" hidden><p class="big" tabindex="-1" data-t="r7">Sent. Thank you!</p><button class="sp retour-encore" id="retour-encore" type="button"><span data-t="r8">Write something else</span></button></div>
+    </form>
+    <div class="caption"><div><h2 data-t="r9">An idea, a problem?</h2><p data-t="r9b">Say it here, it goes straight to Myrak. Only your text and your email, if you leave one, are sent.</p></div></div>
   </section>
 
 </main>

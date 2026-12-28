@@ -117,6 +117,8 @@ export function kit(ctx) {
     veil(hidden) { if (hidden) { air(2600, 260, 0.38, { v: 1.3 }); cell(4, { wait: 0.2, v: 0.8, dull: 1 }); } else { air(300, 2600, 0.34, { v: 1.1 }); cell(9, { wait: 0.2, v: 0.7 }); } },
     row(i, hidden) { if (free("row", 0.04)) cell(11 - i, { v: 0.5, pan: 0.1, dull: hidden ? 1 : 0 }); },
     copied() { thud(0.5); coin(10, { wait: 0.03, v: 0.8 }); coin(14, { wait: 0.12, v: 0.9, long: 0.8 }); },
+    /* Le message s'envole : les barres quittent la page l'une après l'autre. */
+    sent() { air(500, 4200, 0.6, { v: 1 }); for (let i = 0; i < 8; i++) cell(4 + i, { wait: 0.05 + i * 0.05, v: 0.42, pan: i * 0.12 - 0.42 }); coin(12, { wait: 0.62, v: 0.8 }); coin(15, { wait: 0.72, v: 0.8, long: 0.9 }); },
     fold(open) { if (!free("fold", 0.05)) return; const steps = open ? [5, 8] : [7, 4]; steps.forEach((n, i) => cell(n, { wait: i * 0.065, v: open ? 0.65 : 0.5, dull: open ? 0.1 : 0.5 })); },
     dot(level, row, pan) { if (free("dot", 0.03)) cell(15 - row, { v: 0.2 + level * 0.09, pan }); },
     photo() { thud(0.4); air(900, 3200, 0.16, { v: 0.8 }); [7, 10, 12].forEach((n, i) => cell(n, { wait: 0.1 + i * 0.05, v: 0.55 })); },

@@ -43,6 +43,8 @@ const EN = {
   g1: "Maxxed is an independent project. It isn’t affiliated with or endorsed by Anthropic, OpenAI or the other companies mentioned. Names and trademarks belong to their owners.",
   g2: "Amounts are estimates at public API rates, not bills. The figures on this page are examples.", g3: " · Free, MIT license",
   c11: "Maxxed in 29 seconds", c11b: "From the line you copy to the image you share. The video is in French, this line translates it.", vs: "Turn sound on",
+  s9: "Got an idea?", r1: "Idea", r2: "Problem", r3: "Other", r4: "Your message", r5: "Your email, if you’d like a reply", r6: "Send", r7: "Sent. Thank you!", r8: "Write something else",
+  r9: "An idea, a problem?", r9b: "Say it here, it goes straight to Myrak. Only your text and your email, if you leave one, are sent.",
   c0: "All your usage, at a glance",
   c5b: "Today’s cost climbs while your agents work.",
   c8b: "The day, the hour and the project that weigh the most, and your month end at this pace.",
@@ -55,8 +57,8 @@ const FR = { cta: "Installer" };
 const readFR = (page) => page.querySelectorAll("[data-t]").forEach((el) => { FR[el.dataset.t] ??= el.innerHTML; });
 if (root.lang !== "en") readFR(document);
 const UI = {
-  fr: { day: "Activité par jour", ok: "À jour", now: "à l’instant", copied: "Copié", at: "au tarif API", plan: "d’abonnement", theme: ["Passer au thème sombre", "Passer au thème clair"], days: ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"], ini: "LMMJVSD", w: "semaine", s: "S", d: "Jour", ds: "J", by: ["Par semaine · ChatGPT en bas, Claude au-dessus", "Par jour · ChatGPT en bas, Claude au-dessus"], sub: "Abonnements", anon: "Projet", son: ["Activer le son", "Couper le son"], film: ["Lire la vidéo", "Mettre la vidéo en pause", "Revoir la vidéo"], mul: (n) => `${n} fois le prix de l’abonnement` },
-  en: { day: "Activity by day", ok: "Up to date", now: "just now", copied: "Copied", at: "at API rates", plan: "plan", theme: ["Switch to dark theme", "Switch to light theme"], days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], ini: "MTWTFSS", w: "week", s: "W", d: "Day", ds: "D", by: ["By week · ChatGPT below, Claude on top", "By day · ChatGPT below, Claude on top"], sub: "Plans", anon: "Project", son: ["Turn sound on", "Turn sound off"], film: ["Play the video", "Pause the video", "Watch again"], mul: (n) => `${n} times the price of the plan` },
+  fr: { day: "Activité par jour", ok: "À jour", now: "à l’instant", copied: "Copié", at: "au tarif API", plan: "d’abonnement", theme: ["Passer au thème sombre", "Passer au thème clair"], days: ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"], ini: "LMMJVSD", w: "semaine", s: "S", d: "Jour", ds: "J", by: ["Par semaine · ChatGPT en bas, Claude au-dessus", "Par jour · ChatGPT en bas, Claude au-dessus"], sub: "Abonnements", anon: "Projet", son: ["Activer le son", "Couper le son"], ask: { idee: "J’aimerais que Maxxed…", probleme: "Ce qui s’est passé, et ce que tu attendais…", autre: "Dis-nous tout…" }, wordsOf: (n) => `${n} mot${n > 1 ? "s" : ""}`, sending: "Envoi…", why: { court: "Écris encore quelques mots, qu’on comprenne bien.", email: "Cette adresse e-mail semble incomplète.", trop: "Tu as déjà envoyé plusieurs messages. Ton texte reste ici, réessaie dans dix minutes.", reseau: "Pas de connexion. Ton texte reste ici, réessaie quand elle revient.", envoi: "L’envoi n’a pas marché. Ton texte reste ici : réessaie, ou <a href=\"https://github.com/KillermyB/maxxed/issues/new\" target=\"_blank\" rel=\"noopener\">ouvre un ticket public sur GitHub</a>." }, film: ["Lire la vidéo", "Mettre la vidéo en pause", "Revoir la vidéo"], mul: (n) => `${n} fois le prix de l’abonnement` },
+  en: { day: "Activity by day", ok: "Up to date", now: "just now", copied: "Copied", at: "at API rates", plan: "plan", theme: ["Switch to dark theme", "Switch to light theme"], days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], ini: "MTWTFSS", w: "week", s: "W", d: "Day", ds: "D", by: ["By week · ChatGPT below, Claude on top", "By day · ChatGPT below, Claude on top"], sub: "Plans", anon: "Project", son: ["Turn sound on", "Turn sound off"], ask: { idee: "I’d like Maxxed to…", probleme: "What happened, and what you expected…", autre: "Tell us everything…" }, wordsOf: (n) => `${n} word${n === 1 ? "" : "s"}`, sending: "Sending…", why: { court: "Write a few more words so we get it right.", email: "That email address looks incomplete.", trop: "You’ve already sent several messages. Your text stays here, try again in ten minutes.", reseau: "No connection. Your text stays here, try again when it’s back.", envoi: "It didn’t go through. Your text stays here: try again, or <a href=\"https://github.com/KillermyB/maxxed/issues/new\" target=\"_blank\" rel=\"noopener\">open a public issue on GitHub</a>." }, film: ["Play the video", "Pause the video", "Watch again"], mul: (n) => `${n} times the price of the plan` },
 };
 let lang = root.lang === "en" ? "en" : "fr";
 const t = () => UI[lang];
@@ -399,6 +401,60 @@ $("#copier").addEventListener("click", async (e) => {
 
 $$(".faq summary").forEach((el) => el.addEventListener("click", () => play("fold", !el.parentElement.open)));
 
+/* ---------------------------------------------------------------- Retours : une idée ou un problème, envoyé par mail */
+const note = $("#retour-form"), noteText = $("#retour-texte"), noteMail = $("#retour-email"), noteSend = $("#retour-envoi"), noteState = $("#retour-etat"), noteThanks = $("#retour-merci"), noteBars = $("#retour-barres"), BARS = 40, TALL = 6;
+let noteKind = "idee", noteWhy = "", noteCount = 0, noteBusy = false;
+noteBars.append(...Array.from({ length: BARS }, (_, i) => { const bar = document.createElement("span"); bar.style.setProperty("--i", i); bar.append(...Array.from({ length: TALL }, () => document.createElement("i"))); return bar; }));
+/** Les derniers mots, un par barre : un mot de deux lettres fait une cellule, un mot long les six. */
+function noteDraw() {
+  const words = noteText.value.trim().split(/\s+/).filter(Boolean), room = innerWidth > 600 ? BARS : 24, last = words.slice(-room);
+  [...noteBars.children].forEach((bar, i) => {
+    const tall = last[i] ? clamp(Math.ceil(last[i].length / 2), 1, TALL) : 0;
+    bar.className = i === last.length - 1 ? "ici" : "";
+    [...bar.children].forEach((c, k) => { c.className = k < tall ? "on" : ""; });
+  });
+  if (words.length > noteCount) play("value", clamp(words.at(-1).length / 12), (last.length / room) * 0.8 - 0.4, 0.4);
+  noteCount = words.length;
+  $("#retour-mots").textContent = noteCount ? t().wordsOf(noteCount) : "";
+}
+function noteSay(why = "") {
+  noteWhy = why; noteState.innerHTML = why ? t().why[why] : ""; noteState.classList.toggle("non", !!why);
+  noteText.setAttribute("aria-invalid", why === "court"); noteMail.setAttribute("aria-invalid", why === "email");
+}
+function noteLabels() {
+  noteText.placeholder = t().ask[noteKind];
+  $("span", noteSend).textContent = noteBusy ? t().sending : (lang === "fr" ? FR : EN).r6;
+  if (noteWhy) noteSay(noteWhy);
+  $("#retour-mots").textContent = noteCount ? t().wordsOf(noteCount) : "";
+}
+segment($("#retour-genre"), (b) => { noteKind = b.dataset.k; noteLabels(); });
+noteText.addEventListener("input", () => { if (noteWhy === "court") noteSay(); noteDraw(); });
+noteMail.addEventListener("input", () => { if (noteWhy === "email") noteSay(); });
+/* ⌘ + Entrée envoie, comme dans une messagerie. */
+note.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); note.requestSubmit(); } });
+note.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (noteBusy) return;
+  const refuse = (why, field) => { noteSay(why); play("fold", false); field?.focus(); };
+  if (noteText.value.trim().length < 10) return refuse("court", noteText);
+  if (noteMail.value.trim() && !noteMail.validity.valid) return refuse("email", noteMail);
+  noteBusy = true; noteSay(); noteSend.setAttribute("aria-disabled", "true"); noteLabels();
+  let why = "envoi";
+  try {
+    const res = await fetch("/api/retour", { method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(15000), body: JSON.stringify({ kind: noteKind, message: noteText.value, email: noteMail.value.trim(), lang, site: $("#retour-site").value, elapsed: Math.round(performance.now()) }) });
+    const out = await res.json().catch(() => null);
+    why = res.ok && out?.ok ? "" : t().why[out?.code] ? out.code : "envoi";
+  } catch { if (!navigator.onLine) why = "reseau"; }
+  noteBusy = false; noteSend.removeAttribute("aria-disabled"); noteLabels();
+  if (why) return refuse(why);
+  play("sent"); note.classList.add("part");
+  setTimeout(() => {
+    noteText.value = ""; noteDraw(); note.classList.remove("part");
+    noteThanks.hidden = false; $(".big", noteThanks).focus({ preventScroll: true });
+  }, still ? 0 : 700);
+});
+$("#retour-encore").addEventListener("click", () => { noteThanks.hidden = true; play("press", 0); noteText.focus({ preventScroll: true }); });
+
 /* ---------------------------------------------------------------- Grille de points */
 const canvas = $("#points"), ctx = canvas.getContext("2d");
 let dots = [], W = 0, H = 0, ink = [23, 23, 20], dark = false, seenDots = false, born = 0;
@@ -470,7 +526,7 @@ themeBtn.addEventListener("click", () => {
 const pill = $(".sp"), ctas = $$(".xb");
 function roll() {
   const label = (lang === "fr" ? FR : EN).cta;
-  ctas.forEach((cta) => {
+  ctas.filter((cta) => cta.dataset.roll).forEach((cta) => {
     cta.setAttribute("aria-label", label);
     cta.innerHTML = `<span class="roll" data-inner aria-hidden="true">${[...label].map((c, i) => `<span style="--i:${i}">${c}</span>`).join("")}</span>`;
   });
@@ -804,7 +860,7 @@ function speak(next, first) {
   $("#a5v").textContent = usd(1180);
   $$(".nom").forEach((el, i) => { el.textContent = project(el, i); });
   $("#w-live").textContent = last ? `+${usd(last, 2)} ${t().now}` : t().ok;
-  multiple(mult, true); paintDay(true); log(); axis(); plans(); unpoint(); dotsRest(); roll(); hug(); clock(); readTheme(); say(step); hear(); filmState(); filmFrame(); tally();
+  multiple(mult, true); paintDay(true); log(); axis(); plans(); unpoint(); dotsRest(); roll(); hug(); clock(); readTheme(); say(step); hear(); filmState(); filmFrame(); noteLabels(); tally();
 }
 /* Une page par langue, pour les liens et les moteurs de recherche. Ici, le changement se fait sur place et l'adresse suit. */
 const TITLE = { fr: "Maxxed · Ton abonnement IA, tu en tires combien\u00a0?", en: "Maxxed · How much do you get out of your AI plan?" };
