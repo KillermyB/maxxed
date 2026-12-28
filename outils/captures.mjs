@@ -24,13 +24,13 @@ const SHOTS = [
 /** Lance la démo et rend son adresse une fois les journaux lus. */
 async function demo(fresh) {
   const p = spawn(process.execPath, [fileURLToPath(new URL('demo.mjs', import.meta.url)), join(work, fresh ? 'neuf' : 'regle'), '--port', opt.port, ...(fresh ? ['--neuf'] : [])], { stdio: ['ignore', 'pipe', 'inherit'] });
-  const base = await new Promise((ok, no) => { let said = ''; p.stdout.on('data', (c) => { const m = /http:\/\/127\.0\.0\.1:\d+/.exec(said += c); if (m) ok(m[0]); }); p.on('exit', () => no(new Error('La démo s’est arrêtée.'))); });
-  for (let i = 0; i < 120; i++) { const s = await (await fetch(`${base}/api/status`)).json(); if (s.lastScan && !s.scanning) break; await wait(500); }
-  for (let i = 0; i < 40 && !(await (await fetch(`${base}/api/limits`)).json()).length; i++) await wait(250); // les quotas arrivent juste après
+  const [, base, key] = await new Promise((ok, no) => { let said = ''; p.stdout.on('data', (c) => { const m = /(http:\/\/127\.0\.0\.1:\d+)\/\?cle=([\w-]+)\n/.exec(said += c); if (m) ok(m); }); p.on('exit', () => no(new Error('La démo s’est arrêtée.'))); }), headers = { 'Maxxed-Cle': key };
+  for (let i = 0; i < 120; i++) { const s = await (await fetch(`${base}/api/status`, { headers })).json(); if (s.lastScan && !s.scanning) break; await wait(500); }
+  for (let i = 0; i < 40 && !(await (await fetch(`${base}/api/limits`, { headers })).json()).length; i++) await wait(250); // les quotas arrivent juste après
   // Le bilan de la semaine s'ouvrirait par-dessus la page.
-  const seen = await fetch(`${base}/api/settings`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Origin: base }, body: JSON.stringify({ semaineVue: '2099-01-05' }) });
+  const seen = await fetch(`${base}/api/settings`, { method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json', Origin: base }, body: JSON.stringify({ semaineVue: '2099-01-05' }) });
   if (!seen.ok) throw new Error(await seen.text());
-  return { base, stop: () => new Promise((r) => { p.removeAllListeners('exit'); p.on('exit', r); p.kill(); }) };
+  return { base, key, stop: () => new Promise((r) => { p.removeAllListeners('exit'); p.on('exit', r); p.kill(); }) };
 }
 
 const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${join(work, 'chrome')}`, '--no-first-run', '--hide-scrollbars', '--lang=fr-FR', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -65,13 +65,13 @@ try {
   for (const fresh of [false, true]) {
     const list = SHOTS.filter((s) => !!s.fresh === fresh);
     if (!list.length) continue;
-    const { base, stop } = await demo(fresh);
+    const { base, key, stop } = await demo(fresh);
     for (const s of list) {
       const native = !!s.height; // l'app Mac laisse la place des trois boutons en haut de la page
       await send('Emulation.setUserAgentOverride', { userAgent: `Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15${native ? ' MaxxedApp' : ''}` });
       await send('Emulation.setDefaultBackgroundColorOverride');
       await size(s.width, s.height ?? 600);
-      await send('Page.navigate', { url: `${base}/widget.html` });
+      await send('Page.navigate', { url: `${base}/widget.html?cle=${key}` });
       await wait(400);
       await js(`localStorage.setItem('tmt:theme', '${s.theme}')`);
       await send('Page.navigate', { url: base + s.path });

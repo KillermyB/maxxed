@@ -1,3 +1,4 @@
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createReadStream, createWriteStream, existsSync } from 'node:fs';
 import { mkdtemp, open, readdir, readFile, realpath, rm, stat } from 'node:fs/promises';
@@ -29,6 +30,20 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=
   '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg',
   '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf', '.ico': 'image/x-icon' };
 const fail = (status, message) => Object.assign(new Error(message), { status });
+process.umask(0o077); // base, photo, brouillons : à la seule personne qui a ouvert l'app
+
+/**
+ * La clé de l'API, neuve à chaque lancement : l'app la tire et la donne dans TMT_CLE, sinon le service la tire et l'écrit dans le terminal.
+ * 127.0.0.1 est ouvert à tous les comptes et à toutes les apps de l'ordinateur ; seules la page et l'app de la personne la connaissent.
+ * Elle est retirée de l'environnement avant qu'un fil ou une commande en hérite.
+ */
+const KEY = process.env.TMT_CLE || randomBytes(32).toString('base64url'), mine = !process.env.TMT_CLE;
+delete process.env.TMT_CLE;
+const print = (s) => createHash('sha256').update(String(s ?? '')).digest(), wanted = print(KEY);
+const opens = (key) => timingSafeEqual(print(key), wanted);
+/** Le port est dans le nom : deux copies de l'app partagent leurs cookies. */
+const cookie = () => `maxxed-${server.address().port}`;
+const keyOf = (req) => req.headers['maxxed-cle'] ?? req.headers.cookie?.split('; ').find((c) => c.startsWith(`${cookie()}=`))?.slice(cookie().length + 1);
 
 // Une installation neuve prend la langue de l'ordinateur, que l'app donne dans TMT_LANGUE. Une base déjà là garde la sienne.
 const isNew = !['data.db', 'data.db.secours'].some((f) => existsSync(join(dataDir(), f)));
@@ -302,7 +317,7 @@ const api = {
 
 const server = createServer(async (req, res) => {
   const headers = {
-    'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'",
+    'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store', 'Cross-Origin-Resource-Policy': 'same-origin',
   };
   const json = (code, body, path) => { res.writeHead(code, { ...headers, 'Content-Type': TYPES['.json'] }); res.end(JSON.stringify(english() ? traduireReponse(path, body) : body)); };
@@ -321,6 +336,7 @@ const server = createServer(async (req, res) => {
     if (req.headers['sec-fetch-site'] && !['same-origin', 'none'].includes(req.headers['sec-fetch-site'])) throw fail(403, 'Accès refusé.');
     const url = new URL(req.url, `http://${hosts[0]}`);
     if (url.pathname.startsWith('/api/')) {
+      if (!opens(keyOf(req))) throw fail(403, 'Ouvre Maxxed depuis son app, ou avec l’adresse complète écrite dans le terminal.');
       const portrait = req.method === 'GET' && /^\/api\/portrait\/([\w.-]+)$/.exec(url.pathname)?.[1];
       const h = portrait ? () => readPortrait(portrait) : api[`${req.method} ${url.pathname}`];
       if (!h) throw fail(404, 'Adresse inconnue.');
@@ -332,6 +348,13 @@ const server = createServer(async (req, res) => {
       return res.end(out);
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') throw fail(405, 'Méthode refusée.');
+    // Première ouverture : la clé quitte l'adresse pour un cookie qu'aucun script ne lit et qu'aucun autre site n'envoie.
+    if (url.searchParams.has('cle')) {
+      if (!opens(url.searchParams.get('cle'))) throw fail(403, 'Accès refusé.');
+      url.searchParams.delete('cle');
+      res.writeHead(302, { ...headers, 'Set-Cookie': `${cookie()}=${KEY}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000`, Location: url.pathname.replace(/^\/+/, '/') + url.search });
+      return res.end();
+    }
     const root = await realpath(PUBLIC);
     const own = url.pathname.startsWith('/en/js/'), asked = own ? url.pathname.slice(3) : url.pathname;
     const path = await realpath(join(root, decodeURIComponent(asked === '/' ? '/index.html' : asked))).catch(() => null);
@@ -354,6 +377,7 @@ server.on('error', (e) => {
 });
 server.on('listening', () => {
   console.log(`Maxxed : http://127.0.0.1:${server.address().port}`);
+  if (mine) console.log(`À ouvrir dans ton navigateur : http://127.0.0.1:${server.address().port}/?cle=${KEY}`);
   lookQuietly();
   setInterval(() => { if (checkDue()) lookQuietly(); }, 15 * 60_000);
   setInterval(async () => { try { await promethee.tick(Date.now() - watched < 15_000); } catch (e) { if (!explain(e).kind) console.error(e); } }, 10_000);

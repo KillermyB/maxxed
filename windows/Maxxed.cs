@@ -10,6 +10,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -80,6 +81,9 @@ namespace Maxxed
         readonly StringBuilder trace = new StringBuilder();
         IntPtr job;
         bool stopping;
+        /// <summary>La clé du service, neuve à chaque ouverture : sans elle, un autre compte ou une autre app du PC n'obtient rien de lui.</summary>
+        public readonly string Key = Draw();
+        static string Draw() { var b = new byte[32]; using (var r = RandomNumberGenerator.Create()) r.GetBytes(b); return BitConverter.ToString(b).Replace("-", ""); }
         public event Action<Uri> Ready;
         public event Action<string> Failed;
         public string Trace { get { lock (trace) return trace.ToString(); } }
@@ -94,6 +98,7 @@ namespace Maxxed
                 StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
             };
             node.StartInfo.EnvironmentVariables["TMT_PARENT"] = "1";
+            node.StartInfo.EnvironmentVariables["TMT_CLE"] = Key;
             // Pour une installation neuve seulement : la langue de Windows.
             node.StartInfo.EnvironmentVariables["TMT_LANGUE"] = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fr" ? "fr" : "en";
             node.EnableRaisingEvents = true;
@@ -371,6 +376,7 @@ namespace Maxxed
             Native.RegisterSuspendResumeNotification(Handle, 0);
             BuildMenu();
             BuildTray();
+            http.DefaultRequestHeaders.Add("Maxxed-Cle", engine.Key);
             engine.Ready += url => Later(() => { origin = url; Fill(); });
             engine.Failed += cause => Later(() => Fail(cause));
             minute.Tick += (_, __) => Refresh(null);
@@ -402,7 +408,7 @@ namespace Maxxed
             if (Visible) LoadPage();
             try
             {
-                if (widget.Web.CoreWebView2 == null) { _ = widget.Handle; await Prepare(widget.Web); widget.Web.CoreWebView2.Navigate(new Uri(origin, "/widget.html").AbsoluteUri); Dress(); Refresh(null); minute.Start(); await Task.Delay(5000); Refresh(null); }
+                if (widget.Web.CoreWebView2 == null) { _ = widget.Handle; await Prepare(widget.Web); widget.Web.CoreWebView2.Navigate(Opening("/widget.html")); Dress(); Refresh(null); minute.Start(); await Task.Delay(5000); Refresh(null); }
             }
             catch (Exception e) { if (!leaving) Fail(Words.Say("Le widget ne s'ouvre pas : ", "The widget won't open: ") + e.Message); }
         }
@@ -416,7 +422,7 @@ namespace Maxxed
                 web.CoreWebView2.DownloadStarting += Save;
                 web.CoreWebView2.ScriptDialogOpening += Confirm;
                 web.CoreWebView2.NavigationCompleted += (_, __) => { loaded = true; TellVisible(); foreach (var s in pending) web.CoreWebView2.ExecuteScriptAsync(s); pending.Clear(); };
-                web.CoreWebView2.Navigate(origin.AbsoluteUri);
+                web.CoreWebView2.Navigate(Opening("/"));
                 Dress();
                 web.Focus();
             }
@@ -441,6 +447,8 @@ namespace Maxxed
                 else if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited && !leaving) { Program.Again = true; Quit(); }
             };
         }
+        /// <summary>Le service échange la clé contre un cookie, puis renvoie vers la même page sans elle.</summary>
+        string Opening(string page) => new Uri(origin, page + "?cle=" + engine.Key).AbsoluteUri;
         bool Ours(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && origin != null && u.GetLeftPart(UriPartial.Authority) == origin.GetLeftPart(UriPartial.Authority);
         static void External(string url) { if (Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == "https") Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); }
         static string ReadBridge() { using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("pont.js")) using (var r = new StreamReader(s, Encoding.UTF8)) return r.ReadToEnd(); }

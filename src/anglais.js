@@ -1402,6 +1402,7 @@ export const EN = {
     'Contrôle de couverture impossible.': 'Couldn’t check coverage.',
     'Requête trop grosse.': 'Request too large.',
     'Accès refusé.': 'Access denied.',
+    'Ouvre Maxxed depuis son app, ou avec l’adresse complète écrite dans le terminal.': 'Open Maxxed from its app, or with the full address shown in the terminal.',
     'Adresse inconnue.': 'Unknown address.',
     'Image introuvable.': 'Image not found.',
     'Méthode refusée.': 'Method not allowed.',

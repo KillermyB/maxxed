@@ -172,8 +172,8 @@ Avec Node.js 24 ou plus, sans rien d'autre à installer :
 ```bash
 git clone https://github.com/KillermyB/maxxed.git
 cd maxxed
-node outils/demo.mjs   # trois mois de données inventées, sur http://127.0.0.1:4755
-npm start              # tes journaux, sur http://127.0.0.1:4747
+node outils/demo.mjs   # trois mois de données inventées ; ouvre l'adresse complète écrite dans le terminal
+npm start              # tes journaux ; même chose
 npm test
 bash macos/build.sh    # l'app Mac, dans build/Maxxed.app
 ```
