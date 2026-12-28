@@ -5,6 +5,7 @@ import { LIEN } from './toile.js';
 import { peak } from './cadran.js';
 import { duel } from './duel.js';
 import { ROMAN } from './romans.js';
+import { rank as weekRank } from './semaine.js';
 
 const SIGNE = `Compté sur mon Mac avec Maxxed : https://${LIEN}`;
 const upper = (s) => s[0].toUpperCase() + s.slice(1);
@@ -24,6 +25,7 @@ function span(F, days) {
 
 /** Chaque phrase dit pour quel dessin elle est faite. Courte, une seule idée, sans accord qui suppose un genre. Une phrase sans matière rend null : elle n'est pas proposée. */
 const PHRASES = [
+  ['semaine', ({ F }) => F.week && F.ratio >= 3 && `${weekRank(F).title}, rang ${weekRank(F).glyph}${weekRank(F).plus ? '+' : ''}. Mes agents ont farmé de l’aura à ma place.`],
   ['semaine', ({ F, about }) => F.week && F.amounts && F.ratio >= 1.05 && `Ma semaine d’IA : ${about}${f.cost(F.total)} de tokens. Mes abonnements, remboursés ${f.fold(F.ratio)} fois.`],
   ['semaine', ({ F }) => F.week?.best && F.amounts && `Mon meilleur jour de la semaine : ${weekday(F)}, ${F.week.about ? 'environ ' : ''}${f.cost(F.week.best.cost)} de tokens. Les autres jours, je faisais semblant.`],
   ['semaine', ({ F }) => F.week?.best && `Le ${weekday(F)}, mes agents ont tout donné. Le reste de la semaine, ils ont fait des réunions.`],
