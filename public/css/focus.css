@@ -62,7 +62,7 @@
 .flamme { width: 18px; height: 18px; flex: none; fill: currentColor; stroke: none; }
 .pilule:has(> .flamme) { gap: 9px; padding-left: 14px; }
 .avec-logo { display: inline-flex; align-items: center; gap: 7px; } .avec-logo .flamme { width: 14px; height: 14px; } .onglets .avec-logo { display: flex; justify-content: center; }
-.visite-logo { display: grid; place-items: center; width: 52px; height: 52px; flex: none; border-radius: 14px; background: #171714; color: #f2f0e9; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .09); }
+.visite-logo { display: grid; place-items: center; width: 52px; height: 52px; flex: none; border-radius: 14px; background: #141414; color: #f2f0e9; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .09); }
 .visite-logo .flamme { width: 32px; height: 32px; }
 .invite-corps { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px 18px; }
 .invite-corps b { font-size: 15px; font-weight: 500; } .invite-corps p { max-width: 58ch; color: var(--sourdine); text-wrap: pretty; }

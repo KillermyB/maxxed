@@ -36,7 +36,7 @@ swap('og:locale" content="fr_CH"', 'og:locale" content="en_US"');
 swap('og:locale:alternate" content="en_US"', 'og:locale:alternate" content="fr_CH"');
 swap('data-lang-set="fr" aria-pressed="true"', 'data-lang-set="fr" aria-pressed="false"');
 swap('data-lang-set="en" aria-pressed="false"', 'data-lang-set="en" aria-pressed="true"');
-for (const [from, to] of [["Ton ordinateur", "Your computer"], ["Activer le son", "Turn sound on"], ["Changer de thème", "Change theme"], ["Jour de focus", "Focus day"], ["Période", "Period"], ["Faire danser l’icône", "Make the icon dance"], ["Sommaire", "Contents"], ["Comment ça marche", "How it works"], ["Prix de l’abonnement", "Plan price"], ["Type de message", "Type of message"], ["Lire la vidéo", "Play the video"], ["Position dans la vidéo", "Position in the video"], ["Plein écran", "Full screen"]])
+for (const [from, to] of [["Ton ordinateur", "Your computer"], ["Activer le son", "Turn sound on"], ["Changer de thème", "Change theme"], ["Jour de focus", "Focus day"], ["Période", "Period"], ["Faire danser l’icône", "Make the icon dance"], ["Thème des dessins", "Design theme"], ["Lire les dessins", "Play the designs"], ["Dessins", "Designs"], ["Sommaire", "Contents"], ["Comment ça marche", "How it works"], ["Prix de l’abonnement", "Plan price"], ["Type de message", "Type of message"], ["Lire la vidéo", "Play the video"], ["Position dans la vidéo", "Position in the video"], ["Plein écran", "Full screen"]])
   swap(`aria-label="${from}"`, `aria-label="${to}"`);
 for (const [from, to] of [["Par semaine · ChatGPT en bas, Claude au-dessus", "By week · ChatGPT below, Claude on top"], ["Activité par jour", "Activity by day"], ["À jour", "Up to date"], ["0,0000\u00a0$", "$0.0000"]])
   swap(`>${from}<`, `>${to}<`);

@@ -220,10 +220,10 @@ namespace Maxxed
 
     static class Theme
     {
-        public static Color Paper(bool dark) => dark ? Color.FromArgb(0x13, 0x13, 0x11) : Color.White;
-        public static Color Line(bool dark) => dark ? Color.FromArgb(0x35, 0x34, 0x2e) : Color.FromArgb(0xde, 0xdc, 0xd4);
+        public static Color Paper(bool dark) => dark ? Color.FromArgb(0x0a, 0x0a, 0x0a) : Color.White;
+        public static Color Line(bool dark) => dark ? Color.FromArgb(0x2b, 0x2b, 0x2b) : Color.FromArgb(0xde, 0xdc, 0xd4);
         public static Color Ink(bool dark) => dark ? Color.FromArgb(0xf2, 0xf0, 0xe9) : Color.FromArgb(0x17, 0x17, 0x14);
-        public static Color Chip(bool dark) => dark ? Color.FromArgb(0x35, 0x34, 0x2e) : Color.FromArgb(0xe6, 0xe5, 0xe1);
+        public static Color Chip(bool dark) => dark ? Color.FromArgb(0x2b, 0x2b, 0x2b) : Color.FromArgb(0xe6, 0xe5, 0xe1);
         static bool Light(string name) { using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")) return !(k?.GetValue(name) is int v) || v != 0; }
         public static bool SystemDark => !Light("AppsUseLightTheme");
         public static bool TaskbarDark => !Light("SystemUsesLightTheme");
