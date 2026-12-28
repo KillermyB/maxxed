@@ -80,6 +80,19 @@ export function runs(text) {
   return read.get(text);
 }
 
+/** Un chiffre tourne en passant son cap : un quart juste avant, le reste juste après. Tous partagent cet instant, le nombre se lit donc juste. */
+const ROULE = [0.045, 0.085];
+/** Le chiffre du moment et ce qu'on voit déjà du suivant. value(t) : la valeur, en unités de ce chiffre. rate : combien il en passe par seconde. */
+export function turning(value, t, rate) {
+  const low = Math.floor(value(t) + 1e-9), slow = Math.min(1, 3 / Math.max(1e-9, rate));
+  // Un chiffre qui file ne roule plus : il saute, sinon l'œil n'y lit qu'un tremblement.
+  if (rate > 18) return { low, part: 0 };
+  const [before, after] = ROULE.map((v) => v * slow), cross = (goal, a, b) => { for (let i = 0; i < 9; i++) { const m = (a + b) / 2; if (value(m) < goal - 1e-9) a = m; else b = m; } return b; };
+  if (low >= 1 && value(t - after) < low - 1e-9) return { low: low - 1, part: mix(0.25, 1, 1 - (1 - clamp((t - cross(low, t - after, t)) / after)) ** 2) };
+  if (value(t + before) >= low + 1 - 1e-9) return { low, part: 0.25 * smooth(clamp(1 - (cross(low + 1, t, t + before) - t) / before)) };
+  return { low, part: 0 };
+}
+
 /** La police des cartes Promethee, à côté de celles de l'app. */
 const POLICES = { titre: '"DM Sans"' };
 
@@ -125,20 +138,19 @@ export function toile({ format, light, ink, avatar, name, palette, place = false
     count(text, x, y, t, { size, weight = 600, color = C.encre, align = 'left', tight = -0.05, font: police, over = 1.9, rise = (q) => pace(q - 0.15, over), before } = {}) {
       const font = face(size, weight, false, police), pull = tight * size, m = measure(g, text, font, pull), lead = before?.[0] ?? 0, p = t <= 0 ? 0 : clamp(rise(t)), high = size * 0.8;
       const wide = (c) => measure(g, c, font, 0).w, slots = [...text].map((c, i) => ({ c, adv: m.xs[i + 1] - m.xs[i], open: 1 }));
-      if (p < 1) {
-        const speed = 60 * (p - (t > 1 / 60 ? clamp(rise(t - 1 / 60)) : 0)), soon = clamp(rise(t + 0.1)), tab = wide('0') + pull, settle = smooth(seg(p, 0.82, 1));
+      const done = (u) => (u <= 0 ? 0 : clamp(rise(u)));
+      if (p < 1 || done(t - ROULE[1]) < 1) {
+        const speed = 60 * (p - done(t - 1 / 60)), tab = wide('0') + pull, settle = smooth(seg(p, 0.82, 1));
         for (const run of runs(text)) {
           const v = run.goal * p, fast = run.goal * speed;
           run.at.forEach((i, n) => {
-            const place = run.at.length - 1 - n, unit = 10 ** place, turns = v / unit, low = Math.floor(turns + 1e-9), from = clamp(fast * 0.07, 0.02, place ? unit * 0.15 : 1), o = slots[i];
-            // Un chiffre qui file ne roule plus : il saute, sinon l'œil n'y lit qu'un tremblement.
-            let part = smooth(clamp((v - low * unit - (unit - from)) / from)) * (1 - seg(fast / unit, 16, 28));
-            o.open = 1;
-            // Un chiffre de tête s'annonce un peu avant son tour : sa place s'ouvre, puis il monte, sans à-coup.
-            if (low < 1 && place > run.dec) { const next = (run.goal * soon) / unit, near = next > 1 ? clamp((next - 1) / Math.max(1e-9, next - turns)) : 0; o.open = Math.max(part, smooth(near)); part = Math.max(part, smooth(seg(near, 0.6, 1))); }
+            const place = run.at.length - 1 - n, unit = 10 ** place, turns = v / unit, rate = fast / unit, o = slots[i], roll = turning((u) => (run.goal * done(u)) / unit, t, rate); let { low, part } = roll;
+            // Un chiffre de tête ne se lit jamais avant son tour : sa place s'ouvre un peu avant, vide, et il y monte quand les autres repassent à zéro.
+            o.head = low < 1 && place > run.dec; o.open = 1;
+            if (o.head && turns < 1 - 1e-9) { const next = (run.goal * done(t + 0.1)) / unit; o.open = next > 1 ? smooth(clamp((next - 1) / Math.max(1e-9, next - turns))) : 0; part = 0; }
             o.low = low; o.part = part; // Lent, un chiffre prend sa propre largeur, pour qu'un 0 ne morde jamais sur un 1 ; rapide, une largeur égale, pour que le nombre ne tremble pas.
-            const own = mix(wide(String(low % 10)), wide(String((low + 1) % 10)), part) + pull;
-            o.adv = mix(mix(own, tab, smooth(seg(fast / unit, 2, 9))), o.adv, p > 0.999 ? 1 : low % 10 === +o.c ? settle * (1 - part) : 0) * o.open;
+            const own = mix(wide(String(low % 10)), wide(String((low + 1) % 10)), o.head ? 1 : part) + pull;
+            o.adv = mix(mix(own, tab, smooth(seg(rate, 2, 9))), o.adv, settle * (low % 10 === +o.c ? 1 - part : (low + 1) % 10 === +o.c ? part : 0)) * o.open;
             if (n && run.at[n - 1] < i - 1 && place >= run.dec) { slots[i - 1].open = slots[run.at[n - 1]].open; slots[i - 1].adv *= slots[i - 1].open; }
           });
         }
@@ -154,7 +166,7 @@ export function toile({ format, light, ink, avatar, name, palette, place = false
         const mid = at + (o.adv - pull * o.open) / 2, put = (c, dy, a) => { if (a <= 0.01) return; g.globalAlpha = a * shown; g.fillText(c, mid - wide(c) / 2, y + dy * high); };
         const rolls = o.low != null && o.part > 0; if (rolls) { g.save(); g.beginPath(); g.rect(at - size, y - size * 0.77, o.adv + 2 * size, size * 0.8); g.clip(); }
         if (o.low == null) { if (o.c.trim() && o.open > 0) { g.globalAlpha = o.open * shown; g.fillText(o.c, at, y); } }
-        else if (o.open > 0) { if (o.low >= 1 || o.open === 1) put(String(o.low % 10), -o.part, 1 - o.part * o.part); if (o.part > 0) put(String((o.low + 1) % 10), 1 - o.part, 1 - (1 - o.part) ** 2); }
+        else if (o.open > 0) { if (!o.head) put(String(o.low % 10), -o.part, 1 - o.part * o.part); if (o.part > 0) put(String((o.low + 1) % 10), 1 - o.part, (1 - (1 - o.part) ** 2) * (o.head ? smooth(seg(o.part, 0.48, 0.72)) : 1)); }
         if (rolls) g.restore();
         at += o.adv;
       }

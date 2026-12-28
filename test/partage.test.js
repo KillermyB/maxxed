@@ -24,7 +24,7 @@ const { slices } = await import('../public/js/partage/focus.js');
 const { facts, fileName, rhythm, streak } = await import('../public/js/partage/faits.js');
 const { phrases } = await import('../public/js/partage/phrases.js');
 const { grid, place } = await import('../public/js/partage/jours.js');
-const { pace: climb, reach, runs, tally, TAILLES } = await import('../public/js/partage/toile.js');
+const { pace: climb, reach, runs, tally, TAILLES, toile } = await import('../public/js/partage/toile.js');
 const { boxes: places } = await import('../public/js/partage/rang.js');
 const { BILANS, ofWeek, rank } = await import('../public/js/partage/semaine.js');
 const { due, lastWeek } = await import('../public/js/semaine.js');
@@ -115,6 +115,24 @@ test('le compteur : il part de zéro, ne redescend jamais, et finit sur le nombr
   const rise = tally([3, 0, 5], (i) => 0.4 + i); assert.deepEqual([rise(0.4), rise(1.2), rise(3)], [0, 0.375, 1]);
   // La première image d'un film ne donne jamais le nombre final.
   for (const d of designs(CASES.mois)) for (const format in TAILLES) { const s = scene(d, CASES.mois, { format }), hero = d.id === 'multiple' ? s.F.story?.hero : s.F.hero, first = spoken(() => s.paint(context(), START)); if (hero && d.id !== 'ticket') assert.ok(!first.includes(hero.replace(/\s/g, '')), `${d.id} ${format} : il commence par la fin`); }
+});
+
+test('le compteur : à 10, 100 et 1 000, le premier chiffre ne se lit jamais avant son tour', () => {
+  const s = toile({ format: 'large', light: false, ink: {} }); let marks = [];
+  const g = new Proxy(context(), { get: (t, k) => (k === 'fillText' ? (c, x, y) => { if (/\d/.test(c)) marks.push({ c, x, y, a: t.globalAlpha }); } : t[k]), set: (t, k, v) => { t[k] = v; return true; } });
+  s.use(g, 1);
+  const stars = tally(Array(14).fill(1), (i) => 0.4 + i * 0.17, 0.12);
+  for (const [text, over, rise] of [['×\u00a011', 2], ['104', 1.9], ['1\u202f559\u00a0$', 1.9], ['1\u202f000\u00a0$', 2.4], ['19\u202f155', 2.2], ['1\u202f234\u202f567', 1.6], ['14', 2, stars], ['2', 1.9]]) {
+    const goal = runs(text)[0].goal, value = (t) => goal * (rise ?? ((q) => climb(q - 0.15, over)))(t);
+    for (let t = 0.32; t < 3.4; t += 1 / 120) {
+      marks = []; s.count(text, 100, 200, t, { size: 100, tight: 0, over, ...(rise && { rise }) });
+      // Ce que l'œil lit : à chaque place, le chiffre le plus net.
+      const v = value(t) + 1e-6, places = new Map(); for (const m of marks) { const at = [...places.keys()].find((x) => Math.abs(x - m.x) < 4) ?? m.x; if (!(places.get(at)?.a >= m.a)) places.set(at, m); }
+      const seen = [...places].sort((a, b) => a[0] - b[0]).map(([, m]) => m.c).join(''), label = `« ${text} » à ${t.toFixed(3)} s : on lit ${seen}, il vaut ${v.toFixed(2)}`;
+      assert.ok(seen.length <= String(Math.floor(v)).length, label); assert.ok(+seen <= v, label);
+      if (value(t - 0.1) >= goal) assert.equal(+seen, goal, label);
+    }
+  }
 });
 
 const strokes = (s, t) => { const list = [], blank = context(); s.paint(new Proxy(blank, { get: (g, k) => (['measureText', 'getTransform'].includes(k) || k.startsWith?.('create') ? g[k] : (...args) => { list.push([String(k), ...args.map((v) => (typeof v === 'number' ? Math.round(v * 1e2) / 1e2 + 0 : ''))].join(' ')); }), set: () => true }), t); return list.join('|'); };
