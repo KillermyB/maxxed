@@ -1,4 +1,4 @@
-// Les guides animés : les étapes en texte, et à côté un schéma où une souris fait le geste. Des dessins, jamais de fausse capture : seuls les mots sur lesquels cliquer sont écrits.
+// Les guides animés : les étapes en texte, et à côté un schéma où un point fait le geste de la souris. Des dessins, jamais de fausse capture : seuls les mots sur lesquels cliquer sont écrits.
 // Un dessin est posé dans son état final ; les animations le font arriver jusque-là. Mouvements réduits, ou guide terminé : c'est cette image finale qui reste.
 import { h } from './dom.js';
 import { calm } from './gestes.js';
@@ -36,9 +36,9 @@ function reel() {
       const waves = stops.filter((s) => s[3]).map(([x, y, at]) => { const c = h('circle', { cx: x, cy: y, r: 15, class: 'g-clic g-centre', opacity: 0 }); add(c, [{ opacity: 0, transform: 'scale(.2)' }, { opacity: 0.95, offset: 0.25 }, { opacity: 0, transform: 'scale(1.25)' }], at + 90, 520); return c; });
       const last = stops.at(-1), total = last[2] + 200, place = ([x, y]) => `translate(${x}px, ${y}px)`, frames = [{ transform: place(stops[0]), offset: 0 }];
       stops.slice(1).forEach((s, i) => { frames.push({ transform: place(stops[i]), offset: Math.max(frames.at(-1).offset, (s[2] - TRAVEL) / total), easing: GLIDE }, { transform: place(s), offset: s[2] / total }); });
-      const arrow = h('path', { class: 'g-souris g-pointe', d: 'M0 0V16.2L4.3 12.4L7 18.6L9.9 17.4L7.2 11.3L12.9 10.9Z' }), hand = h('g', { transform: `translate(${last[0]} ${last[1]})` }, arrow);
+      const dot = h('circle', { class: 'g-souris g-centre', r: 7.5 }), hand = h('g', { transform: `translate(${last[0]} ${last[1]})` }, dot);
       add(hand, frames, 0, total, 'linear');
-      for (const s of stops) if (s[3]) add(arrow, [{ transform: 'none' }, { transform: 'scale(.82)', offset: 0.35 }, { transform: 'none' }], s[2] + 30, 260, 'ease-out');
+      for (const s of stops) if (s[3]) add(dot, [{ transform: 'none' }, { transform: 'scale(.82)', offset: 0.35 }, { transform: 'none' }], s[2] + 30, 260, 'ease-out');
       return [waves, hand];
     },
   };
@@ -55,7 +55,7 @@ export function guide(steps, { label = 'Schéma animé', note = 'Schéma simplif
   const tell = (now) => {
     state = now; if (still) return;
     control.setAttribute('aria-label', now === 'joue' ? 'Mettre le guide en pause' : now === 'pause' ? 'Reprendre le guide' : 'Revoir le guide');
-    control.replaceChildren(icon(now === 'joue' ? 'M9 6v12M15 6v12' : now === 'pause' ? 'M8 5.5l10 6.5-10 6.5z' : 'M20 11a8 8 0 1 0-.9 4.7M20 5v6h-6'));
+    control.replaceChildren(icon(now === 'joue' ? 'M9 6v12M15 6v12' : now === 'pause' ? 'M8 5.5l10 6.5-10 6.5z' : 'M20 12a8 8 0 1 1-3.5-6.6M19.06 8.24v.01'));
   };
   const hold = () => { for (const a of live) if (a.playState === 'running') a.pause(); tell('pause'); };
   const resume = () => { for (const a of live) if (a.playState === 'paused') a.play(); tell('joue'); };

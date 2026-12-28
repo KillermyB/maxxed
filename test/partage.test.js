@@ -251,3 +251,29 @@ test('l’image focus : seulement avec Promethee, aux bonnes heures, sans titre 
     }
   }
 });
+
+test('avatar composé : ses cases, ses colonnes et ses yeux se relisent, le reste retombe sur un jeton', async () => {
+  const { EYES, JETONS, jetonOf, tint } = await import('../public/js/jeton.js');
+  const cells = Array(91).fill(0); cells[3 * 13 + 4] = 3; cells[3 * 13] = 1;
+  const j = jetonOf(`carreaux:${cells.join('')}:3`);
+  assert.deepEqual([j.cols, j.eyes], [[0, 0, 0, 5, 0, 0, 0], EYES[3]]);
+  assert.deepEqual([[3, 4, 5], [3, 0, 5], [3, 1, 5], [3, 4, 2]].map(([c, r, level]) => tint(j, { c, r }, level)), ['s-claude', 'encre', 'eteinte', 'eteinte']);
+  assert.equal(jetonOf('carreaux:12:3'), JETONS[0]);
+});
+
+test('quotas : une ligne courte, le détail à part', async () => {
+  document.getElementById = element;
+  const { quotaText } = await import('../public/js/views.js'), H = 36e5, now = new Date(2026, 11, 28, 12).getTime(), flat = (s) => s.replace(/[\u00a0\u202f]/g, ' ');
+  const week = { minutes: 7 * 1440, at: now, used: 20, resetsAt: now + 96 * H };
+  assert.equal(flat(quotaText(week, now).short), 'encore 4 jours');
+  const fast = quotaText({ ...week, used: 80 }, now);
+  assert.match(flat(fast.short), /^plein dans .+, à ce rythme$/);
+  assert.deepEqual(fast.rows.map(([k]) => k), ['Remise à zéro', 'À ce rythme', 'Temps passé, le trait', 'Relevé']);
+  assert.deepEqual([quotaText({ ...week, resetsAt: now - H }, now).short, quotaText({ at: now }, now).short], ['remis à zéro', 'cloud compris']);
+});
+
+test('abonnements : un service non lu compte dans ce qu’on paie, pas dans le multiple', async () => {
+  const { balance } = await import('../public/js/sources.js');
+  const b = balance([{ monthlyUsd: 100, periodUsd: 100, apiCost: 500 }, { monthlyUsd: 20, periodUsd: 20, apiCost: 0, readable: false }, { monthlyUsd: 0, periodUsd: 0, apiCost: 9 }]);
+  assert.deepEqual([b.paid, b.covered, b.ratio, b.apart, b.paying.length], [100, 500, 5, 20, 1]);
+});

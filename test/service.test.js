@@ -81,7 +81,7 @@ test('premier lancement : aucun agent, aucun journal, dossier de données absent
   for (const a of agents) assert.deepEqual([a.found, a.sessions, a.lastUsed, Object.keys(a).length, a.url.startsWith('https://')], [false, 0, null, 7, true], a.id);
   assert.deepEqual(await s.get('settings'), {
     subscriptions: [{ provider: 'anthropic', label: 'Claude', monthlyUsd: null }, { provider: 'openai', label: 'ChatGPT', monthlyUsd: null }, { provider: 'google', label: 'Gemini', monthlyUsd: null }],
-    displayCurrency: 'USD', fxRate: 1, welcomed: false, updates: true, focusInvite: true, menuBar: 'cout', quotaAntigravity: false, profile: { name: '', avatar: null, stamp: null, portrait: false },
+    displayCurrency: 'USD', fxRate: 1, welcomed: false, others: [], updates: true, focusInvite: true, menuBar: 'cout', quotaAntigravity: false, profile: { name: '', avatar: null, stamp: null, portrait: false, own: null },
   });
   assert.equal((await s.get('overview')).totals.cost, 0);
   assert.equal((await s.get('sessions')).total, 0);
@@ -99,13 +99,20 @@ test('réglages : une clé absente garde sa valeur, une valeur fausse est refus�
   r = await put({ welcomed: true, profile: { name: `  ${'é'.repeat(50)}\n` } });
   assert.deepEqual([r.welcomed, r.profile.name, r.profile.avatar, r.subscriptions[1].monthlyUsd], [true, 'é'.repeat(40), null, 20]);
   r = await put({ profile: { avatar: 'jeton:3', stamp: 5, portrait: true }, displayCurrency: 'CHF', fxRate: 0.9 });
-  assert.deepEqual(r.profile, { name: 'é'.repeat(40), avatar: 'jeton:3', stamp: null, portrait: false });
+  assert.deepEqual(r.profile, { name: 'é'.repeat(40), avatar: 'jeton:3', stamp: null, portrait: false, own: null });
   assert.deepEqual([r.displayCurrency, r.fxRate, (await put({ updates: false })).fxRate], ['CHF', 0.9, 0.9]);
   assert.equal((await put({ profile: { name: '', avatar: null } })).profile.name, '');
+  // Un avatar composé reste au choix quand on en prend un autre.
+  const own = `carreaux:${'1'.repeat(91)}:4`;
+  assert.deepEqual([(await put({ profile: { avatar: own } })).profile.avatar, (await put({ profile: { avatar: 'jeton:1' } })).profile.own], [own, own]);
+  // Les autres abonnements : la liste envoyée remplace l'ancienne, et y toucher ne change rien au reste.
+  r = await put({ others: [{ id: 'cursor', label: ' Cursor\n', monthlyUsd: '20' }, { id: '../x', label: 'Raycast', monthlyUsd: 8.5, secret: 1 }] });
+  assert.deepEqual(r.others, [{ id: 'cursor', label: 'Cursor', monthlyUsd: 20 }, { id: null, label: 'Raycast', monthlyUsd: 8.5 }]);
+  assert.deepEqual([r.subscriptions[1].monthlyUsd, (await put({ updates: false })).others.length, (await put({ others: [] })).others], [20, 2, []]);
   const before = await s.get('settings');
   for (const bad of [[], null, 'x', { subscriptions: {} }, { subscriptions: [{ provider: 'openai', monthlyUsd: -1 }] }, { subscriptions: [{ provider: 'openai', monthlyUsd: true }] },
     { displayCurrency: 'BTC' }, { fxRate: 'abc' }, { welcomed: 'oui' }, { updates: 1 }, { focusInvite: 'non' }, { quotaAntigravity: 1 }, { menuBar: 'tout' }, { profile: 'x' }, { profile: { name: 4 } }, { profile: { avatar: 'jeton:8' } },
-    { profile: { avatar: '../x' } }, { profile: { avatar: 'photo' } }, { profile: { avatar: 'portrait' } }]) assert.equal((await s.call('PUT', 'settings', bad)).status, 400, JSON.stringify(bad));
+    { profile: { avatar: '../x' } }, { profile: { avatar: 'carreaux:12:0' } }, { others: 'x' }, { others: [{ label: ' ', monthlyUsd: 5 }] }, { others: [{ label: 'Cursor' }] }, { others: [{ label: 'Cursor', monthlyUsd: -1 }] }, { profile: { avatar: 'photo' } }, { profile: { avatar: 'portrait' } }]) assert.equal((await s.call('PUT', 'settings', bad)).status, 400, JSON.stringify(bad));
   assert.equal((await s.call('PUT', 'settings', { profile: { name: 'x'.repeat(2e5) } })).status, 413);
   assert.deepEqual(await s.get('settings'), before);
 });
@@ -129,14 +136,14 @@ test('photo et portrait : octets vérifiés, noms en liste fermée', async () =>
   // Un autre avatar garde la photo pour y revenir ; l'effacer la retire du disque.
   await s.call('PUT', 'settings', { profile: { avatar: 'jeton:0' } });
   assert.equal((await s.call('PUT', 'settings', { profile: { avatar: 'photo' } })).status, 200);
-  assert.deepEqual((await s.call('DELETE', 'avatar')).data.profile, { name: '', avatar: null, stamp: null, portrait: false });
+  assert.deepEqual((await s.call('DELETE', 'avatar')).data.profile, { name: '', avatar: null, stamp: null, portrait: false, own: null });
   assert.equal((await s.call('GET', 'avatar')).status, 404);
   assert.ok(!(await readdir(data)).some((f) => f.startsWith('avatar')));
 
   assert.equal((await s.call('GET', 'portrait/avatar-clair.png')).status, 404);
   await mkdir(join(data, 'portrait'));
   for (const n of [...PORTRAIT, 'autre.png']) await writeFile(join(data, 'portrait', n), n.endsWith('png') ? png : webp);
-  assert.deepEqual((await s.get('settings')).profile, { name: '', avatar: null, stamp: null, portrait: true });
+  assert.deepEqual((await s.get('settings')).profile, { name: '', avatar: null, stamp: null, portrait: true, own: null });
   assert.equal((await s.call('PUT', 'settings', { profile: { avatar: 'portrait' } })).data.profile.avatar, 'portrait');
   assert.equal((await s.call('GET', 'portrait/dort-sombre.webp')).type, 'image/webp');
   for (const n of ['autre.png', '..', '..%2Fdata.db', '%2e%2e/data.db', 'avatar-clair.png/x', '']) assert.equal((await s.call('GET', `portrait/${n}`)).status, 404, n);
@@ -173,7 +180,7 @@ test('port pris, ancien dossier de données et réglages d’avant', async () =>
   const s = await start('ancien', { TMT_DATA_DIR: '' });
   assert.deepEqual(await s.get('settings'), {
     subscriptions: [{ provider: 'anthropic', label: 'Claude Max', monthlyUsd: 100 }, { provider: 'openai', label: 'ChatGPT', monthlyUsd: null }, { provider: 'google', label: 'Gemini', monthlyUsd: null }],
-    displayCurrency: 'CHF', fxRate: 0.8, welcomed: true, updates: true, focusInvite: true, menuBar: 'cout', quotaAntigravity: false, profile: { name: '', avatar: 'portrait', stamp: null, portrait: true },
+    displayCurrency: 'CHF', fxRate: 0.8, welcomed: true, others: [], updates: true, focusInvite: true, menuBar: 'cout', quotaAntigravity: false, profile: { name: '', avatar: 'portrait', stamp: null, portrait: true, own: null },
   });
   if (!WINDOWS) assert.ok(!existsSync(join(support, 'Maxxed')));
   for (let i = 0; existsSync(left) && i < 100; i++) await wait(10);

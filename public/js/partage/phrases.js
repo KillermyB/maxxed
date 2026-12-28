@@ -1,4 +1,4 @@
-// La phrase qui accompagne l'image : écrite avec les mêmes chiffres, jamais un nom de projet ni de tâche, aucun montant quand ils sont masqués.
+// La phrase qui accompagne l'image : écrite avec les mêmes chiffres, jamais un nom de projet ni de session, aucun montant quand ils sont masqués.
 import * as f from '../format.js';
 import { state } from '../state.js';
 import { LIEN } from './toile.js';
@@ -20,11 +20,11 @@ function span(F, days) {
 
 /** Chaque phrase dit pour quel dessin elle est faite. Courte, une seule idée, sans accord qui suppose un genre. Une phrase sans matière rend null : elle n'est pas proposée. */
 const PHRASES = [
-  ['focus', ({ F, focus }) => focus?.cost > 0 && F.amounts && `${hours(focus.seconds)} de focus, ${f.cost(focus.cost)} de tokens. Ma concentration a un prix.`],
+  ['focus', ({ F, focus, about }) => focus?.cost > 0 && F.amounts && `${hours(focus.seconds)} de focus, ${about}${f.cost(F.total)} de tokens. Ma concentration a un prix.`],
   ['focus', ({ F, focus }) => focus?.cost > 0 && F.amounts && `Je me concentre, mes agents dépensent : ${f.cost(focus.cost)} en ${hours(focus.seconds)}.`],
   ['focus', ({ F, focus }) => focus?.cost > 0 && F.amounts && focus.perHour >= 1 && `À ${f.axisCost(focus.perHour)} l’heure de focus, j’évite de regarder mon téléphone.`],
   ['focus', ({ F, focus }) => focus?.cost > 0 && F.amounts && `${upper(hours(focus.seconds))} sans regarder mon téléphone. Mes agents en ont profité pour brûler ${f.cost(focus.cost)}.`],
-  ['focus', ({ focus }) => focus?.tokens > 0 && `${upper(hours(focus.seconds))} de focus, ${tokens(focus.tokens)}. On ne sait plus qui aide qui.`],
+  ['focus', ({ F, focus }) => focus?.tokens > 0 && `${upper(hours(focus.seconds))} de focus, ${tokens(F.rawTokens)}. On ne sait plus qui aide qui.`],
   ['focus', ({ focus }) => focus?.tokens > 0 && `Moi : ${hours(focus.seconds)} de focus. Mes agents : ${tokens(focus.tokens)}. Travail d’équipe.`],
 
   ['multiple', ({ F, when, about }) => F.ratio >= 1 && F.amounts && `Mes abonnements IA : ${f.cost(F.paid)}. Ce que j’en ai sorti ${when} : ${about}${f.cost(F.covered)}. On est quittes.`],

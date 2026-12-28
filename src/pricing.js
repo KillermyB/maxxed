@@ -85,7 +85,13 @@ export function checkPricing(data, current = null) {
   const plans = list(data.plans ?? [], 200, 'abonnements').map((p) => ({ id: text(object(p, 'abonnement').id, 100, 'abonnement'),
     provider: provider(p.provider, 'abonnement, fournisseur inconnu'), label: text(p.label, 100, 'abonnement, libellé'),
     monthlyUsd: amount(p.monthlyUsd, 1e5, 'abonnement, prix'), source: link(p.source, 'abonnement, source') }));
-  return { checkedAt: data.checkedAt, currency: 'USD', unit: 'per_million_tokens', models, webSearch, plans };
+  // Les autres services qu'on peut payer : leur prix public quand il est connu, sinon la personne l'écrit.
+  const services = list(data.services ?? [], 200, 'autres abonnements').map((s) => {
+    const label = text(object(s, 'autre abonnement').label, 40, 'autre abonnement, nom'), known = list(s.plans ?? [], 20, `${label}, formules`);
+    need(/^[a-z0-9-]{1,40}$/.test(s.id), `${label}, identifiant`);
+    return { id: s.id, label, ...(known.length && { source: link(s.source, `${label}, source`) }), plans: known.map((x) => ({ label: text(object(x, label).label, 40, `${label}, formule`), monthlyUsd: amount(x.monthlyUsd, 1e5, `${label}, prix`) })) };
+  });
+  return { checkedAt: data.checkedAt, currency: 'USD', unit: 'per_million_tokens', models, webSearch, plans, services };
 }
 
 function compile(pricing) {

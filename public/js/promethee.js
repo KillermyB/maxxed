@@ -7,8 +7,8 @@ import { set, range, filters, hasFilter, periodName } from './state.js';
 import { bins, cell, cells, grid, niceStep } from './charts.js';
 import { sourceClass, sourceRank } from './sources.js';
 import { flame, badge, withLogo } from './flamme.js';
-import { allSessions, clocks, crest, hourly, hours, nothing, openFocus, perHour, price, sessionList, taskName, total, UNITS } from './focus.js';
-import { connection, linked, noteBox, reads } from './liaison.js';
+import { allSessions, clocks, cloudNote, crest, hourly, hours, nothing, openFocus, perHour, price, sessionList, taskName, total, UNITS } from './focus.js';
+import { accountLine, connection, linked, noteBox, reads } from './liaison.js';
 import { prometheeGuide } from './guides.js';
 import { caption, empty, tile } from './views.js';
 
@@ -135,8 +135,8 @@ function dayTile(ctx, days, onPick) {
   let run = 0;
   /* Le jour de focus voisin, même quand le jour affiché n'en a pas. */
   const beside = (way) => (way < 0 ? days.findLast((d) => d < picked) : days.find((d) => d > picked));
-  const step = (way, label, d) => h('button', { type: 'button', class: 'rond', 'aria-label': label, 'data-fk': 'jour' + way, onclick: () => onPick(beside(way)) }, h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d })));
-  const back = step(-1, 'Jour de focus précédent', 'M14 6l-6 6 6 6'), next = step(1, 'Jour de focus suivant', 'M10 6l6 6-6 6');
+  const step = (way, label, name) => button(label, () => onPick(beside(way)), ' discrete', { 'aria-label': name, 'data-fk': 'jour' + way });
+  const back = step(-1, 'Avant', 'Jour de focus d’avant'), next = step(1, 'Après', 'Jour de focus d’après');
   const share = button('Partager', () => ctx.share({ design: 'focus', jour: picked }), ' discrete', { 'data-fk': 'partage-jour' });
   const show = async (fresh) => {
     const me = ++run;
@@ -151,7 +151,7 @@ function dayTile(ctx, days, onPick) {
     const strip = h('div', { class: 'onde ligne-jour', tabindex: 0, role: 'group', 'data-fk': 'ligne-jour', 'aria-label': `${bits.join(', ')}. Flèches pour parcourir les heures, Entrée pour ouvrir une session.` });
     fill(body, strip); timeline(strip, day, fresh);
   };
-  const el = h('section', { class: 'tuile large' }, h('div', { class: 'plaque' }, h('div', { class: 'jour-tete' }, title, h('div', { class: 'outils' }, share, days.length > 1 && [back, next])), body), h('div', { class: 'legende' }, h('h2', null, 'Ta journée', h('span', null, ' · Focus et tokens, heure par heure')), meta));
+  const el = h('section', { class: 'tuile large' }, h('div', { class: 'plaque' }, h('div', { class: 'jour-tete' }, title, h('div', { class: 'outils' }, share, days.length > 1 && h('div', { class: 'jour-pas' }, back, next))), body), h('div', { class: 'legende' }, h('h2', null, 'Ta journée', h('span', null, ' · Focus et tokens, heure par heure')), meta));
   return { el, show };
 }
 
@@ -193,16 +193,17 @@ function visit(ctx) {
     h('div', { class: 'visite-tete' }, badge(), h('div', null, h('h3', null, 'Le prix d’une heure de focus'), h('p', { class: 'note' }, 'Voici ce que tu verras ici en reliant ton compte Promethee.'))),
     h('ul', { class: 'visite-scenes' },
       scene(hourScene(), 'Ton focus, jour par jour', 'Les tokens partis pendant que tu te concentres, ramenés à l’heure.'),
-      scene(sessionScene(), 'Le coût de chaque session', 'Tâche par tâche : la durée, le montant, les outils et les projets.'),
+      scene(sessionScene(), 'Le coût de chaque session', 'Session par session : la durée, le montant, les outils et les projets.'),
       scene(noteScene(), 'Un bilan dans ta note du jour', 'Une ligne écrite toute seule dans Promethee, seulement si tu l’actives.')));
   const link = connection(ctx, (connect) => h('div', { class: 'actions' }, button(withLogo('Relier mon compte'), connect, ' pleine', { 'data-fk': 'relier', 'data-vise': true })));
-  return [intro, tile('large relier', 'Relier ton compte', 'Trois étapes, une minute', null, link, prometheeGuide(), h('ul', { class: 'ensuite' }, ['Maxxed lit tes sessions de focus : tâche, horaires, durée. Elles restent sur ce Mac.', 'Il n’écrit rien dans Promethee, sauf le bilan si tu l’actives.', 'Tu peux délier quand tu veux : tout ce qui a été lu est effacé.', 'La liaison passe par le serveur MCP de Promethee.'].map((t) => h('li', null, t))))];
+  return [intro, tile('large relier', 'Relier ton compte', 'Trois étapes, une minute', null, link, prometheeGuide(), h('ul', { class: 'ensuite' }, ['Maxxed lit tes sessions de focus : titre, horaires, durée. Elles restent sur ce Mac.', 'Il n’écrit rien dans Promethee, sauf le bilan si tu l’actives.', 'Tu peux délier quand tu veux : tout ce qui a été lu est effacé.', 'La liaison passe par le serveur MCP de Promethee.'].map((t) => h('li', null, t))))];
 }
-/** La liaison une fois faite, avec le guide à revoir. Gardée d'un redessin à l'autre : un message en cours de lecture n'est pas effacé. */
-const linkTile = (ctx) => tile('large', 'Ton compte', 'Relié par le serveur MCP de Promethee', null, connection(ctx, () => null), h('p', { class: 'note' }, reads), h('details', { class: 'guide revoir' }, h('summary', null, 'Revoir comment relier un compte, étape par étape'), prometheeGuide()));
+/** La liaison une fois faite : une ligne. Relire, délier et le guide sont derrière « Gérer ». Gardée d'un redessin à l'autre : un message en cours de lecture n'est pas effacé. */
+const linkTile = (ctx) => h('details', { class: 'relie large', open: ctx.promethee.status !== 'on' }, accountLine(ctx),
+  h('div', { class: 'relie-corps' }, connection(ctx, () => null), h('p', { class: 'note' }, reads), h('details', { class: 'guide revoir' }, h('summary', null, 'Revoir comment relier un compte'), prometheeGuide())));
 
 /** changed : on arrive dans l'onglet, tout se redessine et s'anime. */
-export function renderPromethee(host, { focus }, ctx, changed) {
+export function renderPromethee(host, { focus, main }, ctx, changed) {
   const p = ctx.promethee, on = linked(p);
   if (!on) { if (changed || shown !== 'visite') { shown = 'visite'; kept = null; fill(host, h('div', { class: 'tuiles' }, visit(ctx))); } return; }
   shown = 'relié'; kept ??= { link: linkTile(ctx), note: tile('', 'Un bilan dans ta note du jour', null, null, noteBox(ctx, example())) };
@@ -219,7 +220,7 @@ export function renderPromethee(host, { focus }, ctx, changed) {
   }
   const tabs = h('div', { class: 'segment', role: 'radiogroup', 'aria-label': 'Mesure' }, Object.entries(MEASURES).map(([k, [label]]) => h('label', null, h('input', { type: 'radio', name: 'mesure-focus', value: k, checked: k === measure, 'data-fk': 'mesure' + k, onchange: () => { measure = k; calendar(chart, focus.daily, pick); chart.redraw(chart.clientWidth); } }), h('span', null, label))));
   const hero = tile('large focus', 'Le prix d’une heure de focus', upper(periodName()), t.dayCost > 0 && t.cost > 0 && `${f.pct(Math.min(1, t.cost / t.dayCost))} du coût part pendant le focus`,
-    crest(share), t.seconds > 0 ? h('div', { class: 'focus-tarif' }, price(t, 'promethee'), !one && tabs) : nothing(t, p), t.seconds > 0 && !one && chart);
+    crest(share), t.seconds > 0 ? h('div', { class: 'focus-tarif' }, price(t, 'promethee'), !one && tabs) : nothing(t, p), t.seconds > 0 && !one && chart, t.seconds > 0 && cloudNote(main));
   fill(host, h('div', { class: 'tuiles' }, hero, day?.el, t.sessions > 0 && sessionsTile(ctx, focus), kept.note, kept.link));
   kept.note.classList.toggle('large', !t.sessions);
   if (t.seconds > 0 && !one) calendar(chart, focus.daily, pick);

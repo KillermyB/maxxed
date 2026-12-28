@@ -8,7 +8,7 @@ Une fois relié, Maxxed croise tes sessions de focus avec les tokens mesurés su
 
 | | Quoi | Quand |
 | --- | --- | --- |
-| Lit | tes sessions de focus : titre de la tâche, début, fin, durée sans les pauses | dès que tu es relié, puis toutes les 10 minutes si une fenêtre de Maxxed est ouverte, toutes les heures sinon, et quand tu cliques sur « Relire » |
+| Lit | tes sessions de focus : titre, début, fin, durée sans les pauses | dès que tu es relié, puis toutes les 10 minutes si une fenêtre de Maxxed est ouverte, toutes les heures sinon, et quand tu cliques sur « Relire » |
 | Lit | tes notes des trois derniers jours, pour ne pas écrire un bilan deux fois | seulement si le bilan est activé, juste avant de l'écrire. Rien n'en est gardé |
 | Écrit | une ligne à la fin de la note d'hier | seulement si le bilan est activé, une fois par jour, à partir de 4 h |
 
@@ -25,7 +25,7 @@ Il ajoute toujours, il ne remplace jamais ta note. Il commence le jour où tu l'
 Dans le dossier de données de Maxxed, sur ce Mac :
 
 - `promethee.json` : la connexion. Lisible par ta session seulement. Ce fichier n'est ni affiché, ni recopié dans la base ou un journal ;
-- `data.db` : les sessions lues et la date des bilans écrits. Le titre d'une tâche ne sort pas de là : il n'est pas dans l'image à partager.
+- `data.db` : les sessions lues et la date des bilans écrits. Le titre d'une session ne sort pas de là : il n'est pas dans l'image à partager.
 
 ## Couper
 

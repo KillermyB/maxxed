@@ -96,7 +96,7 @@ export function openWelcome({ ctx, host, again, onDone }) {
     // Un rang par agent trouvé, ou, s'il n'y en a aucun, pour ceux des grands abonnements. Les autres tiennent en une phrase.
     const shown = none ? ctx.agents.filter((a) => SELLERS.includes(a.provider)) : found(), rest = ctx.agents.filter((a) => !shown.includes(a));
     const row = (a) => h('li', { 'data-trouve': !!a.found }, h('i', { class: 'pastille ' + sourceClass(a.id) }), h('b', null, a.label), h('i', { class: 'conduite' }),
-      a.found ? h('span', null, a.sessions > 0 ? f.plural(a.sessions, 'session') : 'trouvé', a.lastUsed && [', ', day(a.lastUsed)]) : get(a, 'pas sur ce Mac ↗'));
+      a.found ? h('span', null, a.sessions > 0 ? f.plural(a.sessions, 'session') : 'trouvé', a.lastUsed && [', ', day(a.lastUsed)]) : get(a, 'pas sur ce Mac'));
     // Les projets Claude du cloud ne laissent rien sur le Mac : ils s'ajoutent à la main, dès maintenant ou plus tard.
     const inCloud = h('span'), cloud = h('li', null, h('i', { class: 'pastille ' + sourceClass('claude-cloud') }), h('b', null, 'Projets Claude du cloud'), h('i', { class: 'conduite' }), inCloud);
     const add = (label) => h('button', { type: 'button', class: 'lien', onclick: () => openCloud({ onImported: counted, onSee: none ? () => go(2) : () => {}, seeLabel: 'Continuer' }) }, label);
@@ -142,7 +142,7 @@ export function openWelcome({ ctx, host, again, onDone }) {
     const form = h('form', { class: 'formulaire', id: 'accueil-abos' }, providers.length ? fields.boxes : h('button', { type: 'button', class: 'lien', onclick: () => plans(true) }, 'J’ai quand même un abonnement'),
       h('div', { class: 'devise' }, h('span', null, 'Montants en'), money.box));
     drop = () => f.setCurrency(ctx.settings);
-    sender(form, msg, async () => { ctx.settings = await api.saveSettings({ subscriptions: fields.read(), ...money.read() }); f.setCurrency(ctx.settings); go(3); });
+    sender(form, msg, async () => { ctx.settings = await api.saveSettings({ ...fields.read(), ...money.read() }); f.setCurrency(ctx.settings); go(3); });
     tick = () => { const s = waiting() ? `Lecture des journaux : ${f.pct(status.progress ?? 0)}. Elle avance pendant que tu choisis.` : ''; if (note.textContent !== s) note.textContent = s; };
     tick();
     const free = !providers.length, many = only.length > 1;
