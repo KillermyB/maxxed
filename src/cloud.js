@@ -2,6 +2,7 @@
 // Un rapport est un cumul à une date donnée : le suivant remplace le précédent. Il ne contient ni dates par fil,
 // ni version exacte du modèle, ni durée du cache.
 import { costOf } from './pricing.js';
+import { MOST } from './readers/commun.js';
 import { localDay } from './store.js';
 
 export const CLOUD = 'claude-cloud';
@@ -11,6 +12,9 @@ const UNIT = { '': 1, K: 1e3, M: 1e6, B: 1e9 };
 const NUM = String.raw`([\d.,]+)([KMB]?)`;
 const USAGE = String.raw`${NUM} in / ${NUM} out / ${NUM} cache read / ${NUM} cache write`;
 const count = (n, u) => Math.round(Number(n.replaceAll(',', '')) * UNIT[u]);
+const LONGEST = 2000; // aucune vraie ligne n'approche cette longueur, et les recherches ci-dessous y seraient lentes
+const PROJECT = /^Project:\s*(.+)$/, TOTAL = new RegExp(String.raw`^Tokens:.*\(${USAGE}\)`);
+const MODEL = new RegExp(String.raw`^[-•*] (.+?) \((\d+)\): ${USAGE}$`), THREAD = new RegExp(String.raw`^[-•*] (.+) \[([^\]]+)\](?: \([^)]*\))*: .*· ${USAGE}$`);
 const KEYS = ['input', 'output', 'cacheRead', 'cacheWrite'];
 const usage = (m, at) => Object.fromEntries(KEYS.map((k, i) => [k, count(m[at + 2 * i], m[at + 1 + 2 * i])]));
 const bad = (message) => Object.assign(new Error(message), { status: 400 });
@@ -21,27 +25,28 @@ export function parseReports(text) {
   const blocks = String(text).replaceAll('\r', '').split(/(?=Project usage report \()/).filter(looksLikeReport);
   if (!blocks.length) throw bad('Rapport non reconnu. Il doit commencer par « Project usage report ».');
   return blocks.map((block) => {
-    const ts = Date.parse(/Project usage report \(([^)]+)\)/.exec(block)[1]);
-    const project = /^\s*Project:\s*(.+?)\s*$/m.exec(block)?.[1];
+    const ts = Date.parse(/Project usage report \(([^)]+)\)/.exec(block)?.[1]);
+    const lines = block.split('\n').map((l) => l.trim()).filter((l) => l && l.length <= LONGEST);
+    const read = (what) => lines.map((l) => what.exec(l)).filter(Boolean), possible = (o) => KEYS.every((k) => o[k] < MOST); // faux aussi pour NaN
+    const project = read(PROJECT)[0]?.[1];
     if (!project || !Number.isFinite(ts)) throw bad('Rapport incomplet : la date ou le nom du projet manque.');
-    const total = new RegExp(String.raw`^\s*Tokens:.*\(${USAGE}\)`, 'm').exec(block);
-    const models = [...block.matchAll(new RegExp(String.raw`^\s*[-•*] (.+?) \((\d+)\): ${USAGE}\s*$`, 'gm'))]
-      .map((m) => ({ model: m[1], ...usage(m, 3) }));
-    const threads = [...block.matchAll(new RegExp(String.raw`^\s*[-•*] (.+) \[([^\]]+)\](?: \([^)]*\))*: .*· ${USAGE}\s*$`, 'gm'))]
-      .map((m) => ({ name: m[1], model: m[2], ...usage(m, 3) }));
+    const total = read(TOTAL).map((m) => usage(m, 1)).filter(possible)[0] ?? null;
+    const models = read(MODEL).map((m) => ({ model: m[1], ...usage(m, 3) })).filter(possible);
+    const threads = read(THREAD).map((m) => ({ name: m[1], model: m[2], ...usage(m, 3) })).filter(possible);
     if (!threads.length && !models.length) throw bad(`Aucun fil lisible dans le rapport « ${project} ».`);
     // Rapport coupé au collage : ce qui manque par rapport aux totaux par modèle est gardé sur une ligne à part.
+    const sums = new Map();
+    for (const t of threads) { const s = sums.get(t.model) ?? {}; for (const k of KEYS) s[k] = (s[k] ?? 0) + t[k]; sums.set(t.model, s); }
     for (const m of models) {
       const rest = { name: null, model: m.model };
       let missing = false;
       for (const k of KEYS) {
-        const got = threads.filter((t) => t.name && t.model === m.model).reduce((s, t) => s + t[k], 0);
-        rest[k] = Math.max(0, m[k] - got);
+        rest[k] = Math.max(0, m[k] - (sums.get(m.model)?.[k] ?? 0));
         if ((k === 'output' || k === 'cacheRead') && rest[k] > m[k] * 0.03) missing = true;
       }
       if (missing) threads.push(rest);
     }
-    return { project, ts, total: total && usage(total, 1), threads };
+    return { project, ts, total, threads };
   });
 }
 
@@ -69,8 +74,10 @@ export function checkDates(dates) {
   if (!dates || typeof dates !== 'object' || Array.isArray(dates)) throw bad('Dates des fils manquantes.');
   return Object.fromEntries(Object.entries(dates).map(([project, list]) => {
     if (!Array.isArray(list)) throw bad(`Dates illisibles pour « ${project} ».`);
-    return [project, list.map(({ name, from, to = from }) => {
-      if (typeof name !== 'string' || !MOMENT.test(from) || !MOMENT.test(to) || timed(from) !== timed(to) || !(Date.parse(from) <= Date.parse(to))) throw bad(`Dates illisibles pour « ${name} ».`);
+    return [project, list.map((d) => {
+      const { name, from, to = from } = d ?? {};
+      if (typeof name !== 'string') throw bad(`Un fil de « ${project} » n’a pas de nom.`);
+      if (typeof from !== 'string' || typeof to !== 'string' || !MOMENT.test(from) || !MOMENT.test(to) || timed(from) !== timed(to) || !(Date.parse(from) <= Date.parse(to))) throw bad(`Dates illisibles pour « ${name} ».`);
       return { name: name.trim(), from, to };
     })];
   }));

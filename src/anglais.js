@@ -1365,6 +1365,7 @@ export const EN = {
     'Des rapports plus récents de ces projets sont déjà importés.': 'More recent reports for these projects are already imported.',
     'Dates des fils manquantes.': 'Thread dates missing.',
     'Dates illisibles pour « {0} ».': 'Unreadable dates for “{0}”.',
+    'Un fil de « {0} » n’a pas de nom.': 'A thread in “{0}” has no name.',
     'Fils absents du rapport collé': 'Threads missing from the pasted report',
     'Choisis deux projets différents.': 'Choose two different projects.',
     'Ces deux projets sont déjà ensemble.': 'These two projects are already together.',

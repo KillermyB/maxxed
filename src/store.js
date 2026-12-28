@@ -4,6 +4,7 @@ import { rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ownDirs } from './poste.js';
+import { MOST } from './readers/commun.js';
 
 /** L'app s'appelait TrackMyToken : ce dossier, s'il existe, garde l'historique de ceux qui l'avaient déjà. */
 export function dataDir() {
@@ -46,13 +47,14 @@ export const COLS = [
 ];
 const COST_COLS = ['cost', 'cInput', 'cRead', 'cWrite', 'cOutput', 'cOther', 'noCache', 'priced', 'approx'];
 
+// TOTAL et non SUM, qui échoue quand une somme d'entiers dépasse ce que SQLite sait compter.
 // Une ligne par jour, heure, modèle, projet et session : quelques milliers au lieu de centaines de milliers d'appels.
 const SUMMARY = `SELECT day, hour, wd, source, provider, model, project, kind, sessionId, MIN(ts) start, MAX(ts) "end",
-  SUM(cost) cost, SUM(input) input, SUM(cacheRead) cacheRead, SUM(cacheWrite5m+cacheWrite1h) cacheWrite,
-  SUM(output) output, SUM(reasoning) reasoning, COUNT(*) calls,
+  SUM(cost) cost, TOTAL(input) input, TOTAL(cacheRead) cacheRead, TOTAL(cacheWrite5m+cacheWrite1h) cacheWrite,
+  TOTAL(output) output, TOTAL(reasoning) reasoning, COUNT(*) calls,
   SUM(cInput) pInput, SUM(cRead) pRead, SUM(cWrite) pWrite, SUM(cOutput) pOutput, SUM(cOther) pOther,
   SUM(noCache-cost) cacheSavings, SUM(CASE WHEN quality='estimated' THEN cost ELSE 0 END) estimatedCost,
-  SUM(CASE WHEN priced=0 THEN input+cacheRead+cacheWrite5m+cacheWrite1h+output ELSE 0 END) unpricedTokens,
+  TOTAL(CASE WHEN priced=0 THEN input+cacheRead+cacheWrite5m+cacheWrite1h+output ELSE 0 END) unpricedTokens,
   MAX(approx) approx, MIN(priced) priced, SUM(quality='estimated') guesses
   FROM events`;
 export const SUMMARY_COLS = ['day', 'hour', 'wd', 'source', 'provider', 'model', 'project', 'kind', 'sessionId', 'start', 'end',
@@ -62,7 +64,7 @@ const GROUP = 'GROUP BY day, hour, wd, source, provider, model, project, kind, s
 
 export const TITLES = 'titres'; // à côté des jours, dans la table revisions
 // Avant, aucun agent de code n'existait : une date plus ancienne vient d'une horloge déréglée ou d'un export fautif.
-const OLDEST = +new Date(2020, 0, 1);
+const OLDEST = +new Date(2020, 0, 1), NEWEST = +new Date(2100, 0, 1);
 // Un numéro qui monte à chaque jour résumé de nouveau : queries.js ne relit que ce qui a bougé.
 const REVISIONS = 'revisions (what TEXT PRIMARY KEY, n INTEGER NOT NULL) WITHOUT ROWID;';
 const SCHEMA = `
@@ -162,7 +164,7 @@ export function openStore(path = join(dataDir(), 'data.db'), { alone = false } =
     const days = new Set();
     let named = 0;
     for (const e of events) {
-      if (!(e.ts >= OLDEST)) continue;
+      if (!(e.ts >= OLDEST && e.ts < NEWEST) || NUM.some((k) => e[k] >= MOST)) continue;
       const d = new Date(e.ts), was = st.dayOf.get(e.id)?.day;
       days.add(localDay(d)); if (was) days.add(was);
       st.upsert.run(
@@ -175,6 +177,14 @@ export function openStore(path = join(dataDir(), 'data.db'), { alone = false } =
     for (const day of days) st.stale.run(day);
     if (named) st.revise.run(TITLES);
   };
+  // Un journal abîmé, lu par une version d'avant ce contrôle, a pu laisser des nombres que la base ne sait plus additionner.
+  try {
+    if (!st.get.get('possible')) tx(() => {
+      const wrong = `ts>=${NEWEST} OR ${NUM.map((k) => `${k}>=${MOST}`).join(' OR ')}`;
+      db.exec(`INSERT OR IGNORE INTO stale_days SELECT DISTINCT day FROM events WHERE ${wrong}; DELETE FROM events WHERE ${wrong}`);
+      st.set.run('possible', '1');
+    });
+  } catch { /* disque plein ou base occupée : la prochaine ouverture s'en chargera */ }
   const store = {
     db, tx,
     writes: () => writes,

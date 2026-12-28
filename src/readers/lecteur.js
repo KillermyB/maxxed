@@ -1,7 +1,7 @@
 // De quoi faire un lecteur en disant seulement où sont ses journaux et ce qu'une ligne contient. Voir docs/COUVERTURE-AUTRES.md.
 import { stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { modelOf, gaps, lastUse, num, openBase, outdated, plural, providerOf, scanJournals, skippedBy } from './commun.js';
+import { modelOf, gaps, lastUse, MOST, num, openBase, outdated, plural, providerOf, scanJournals, skippedBy, tooHeavy } from './commun.js';
 
 const BASE = /\.(db|sqlite)$/, COUNTERS = ['input', 'read', 'write', 'output', 'reasoning'];
 
@@ -60,7 +60,9 @@ export function lecteur({ id, label, url, surface = 'CLI', one = 'session', many
         try {
           f = await stamp(found);
           if (old?.size === f.size && old.mtimeMs === f.mtimeMs) continue;
+          if (!BASE.test(f.path) && tooHeavy(f)) throw new Error('journal trop lourd');
           for (const row of await totals(f, r)) {
+            if (COUNTERS.some((k) => row[k] >= MOST)) continue; // retenu, ce cumul impossible cacherait tous les suivants
             const was = seen[row.key] ?? [], now = COUNTERS.map((k, i) => Math.max(num(row[k]), was[i] ?? 0));
             seen[row.key] = now;
             pushTo((e) => events.push(e))({ ...row, key: `${row.key}:${now.reduce((a, b) => a + b, 0)}`, ...Object.fromEntries(COUNTERS.map((k, i) => [k, now[i] - (was[i] ?? 0)])) });

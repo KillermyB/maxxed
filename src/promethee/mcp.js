@@ -44,7 +44,7 @@ export function openMcp({ mcp, token, refuse }) {
 
   async function greet() {
     const { message } = await send('server/discover', {}, { modern: true });
-    const known = message?.result?.supportedVersions ?? (message?.error?.code === -32022 ? message.error.data?.supported : null);
+    const said = message?.result?.supportedVersions ?? (message?.error?.code === -32022 ? message.error.data?.supported : null), known = Array.isArray(said) ? said : null;
     if (known?.includes(MODERN)) return { modern: true };
     if (known && !known.some((v) => LEGACY.includes(v))) throw fail(502, 'Promethee a changé de version. Mets Maxxed à jour.');
     const r = await send('initialize', { protocolVersion: LEGACY[0], capabilities: {}, clientInfo }), version = r.message?.result?.protocolVersion;
@@ -62,7 +62,7 @@ export function openMcp({ mcp, token, refuse }) {
     const { result, error } = r.message ?? {};
     if (error || result?.isError) throw fail(502, 'Promethee a refusé cette demande.', { refused: true });
     if (r.status !== 200 || !result || (result.resultType ?? 'complete') !== 'complete') { server = null; throw odd(); }
-    const data = result.structuredContent ?? parse(result.content?.find((c) => c?.type === 'text')?.text);
+    const data = result.structuredContent ?? parse((Array.isArray(result.content) ? result.content : []).find((c) => c?.type === 'text')?.text);
     if (data === null || typeof data !== 'object') throw odd();
     return data;
   };
