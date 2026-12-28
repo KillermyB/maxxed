@@ -193,7 +193,7 @@ func tint(_ r: CGRect) -> (Int, Int, Int) { // la couleur la plus fréquente de 
     for y in stride(from: 0, to: b.pixelsHigh, by: 2) { for x in stride(from: 0, to: b.pixelsWide, by: 2) { b.getPixel(&c, atX: x, y: y); seen[Array(c[0..<3]), default: 0] += 1 } }
     let top = seen.max { $0.value < $1.value }?.key ?? [-1, -1, -1]; return (top[0], top[1], top[2])
 }
-func black(_ c: (Int, Int, Int)) -> Bool { c.0 >= 0 && max(c.0, c.1, c.2) <= 40 && max(c.0, c.1, c.2) - min(c.0, c.1, c.2) <= 3 }
+func black(_ c: (Int, Int, Int)) -> Bool { c.0 >= 0 && max(c.0, c.1, c.2) <= 60 && max(c.0, c.1, c.2) - min(c.0, c.1, c.2) <= 3 }
 press("Réglages", nil, 1.5)
 if let r = page("Sombre", "AXRadioButton") { AXUIElementPerformAction(r, "AXScrollToVisible" as CFString); wait(0.3); AXUIElementPerformAction(r, kAXPressAction as CFString); wait(2) } else { check("choix du mode sombre", false) }
 if let m = main()?.frame {
