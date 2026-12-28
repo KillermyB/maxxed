@@ -65,6 +65,34 @@ const usd = (v, d = 0) => (lang === "fr" ? `${dec(v, d)}\u00a0$` : `$${dec(v, d)
 const big = (v, d = 0) => (lang === "fr" ? `${dec(v, d)}<small>$</small>` : `<small>$</small>${dec(v, d)}`);
 const times = (x) => `×\u2009${x < 10 ? dec(x, 1) : num(Math.round(x))}`;
 
+/* ---------------------------------------------------------------- Son, éteint par défaut. Les timbres sont dans son.js, chargé au premier allumage. */
+const sound = $("#son");
+let audio = null, band = null, loud = store.get("maxxed-son") === "1";
+/** Joue un son de la famille, si le son est allumé. */
+const play = (name, ...args) => { if (loud && band && audio.state === "running") band[name](...args); };
+/** Place le son là où le geste a lieu : -1 à gauche, 1 à droite. */
+const side = (x) => (x / innerWidth) * 1.4 - 0.7;
+const middle = (el) => { const b = el.getBoundingClientRect(); return side(b.left + b.width / 2); };
+function hear() { sound.setAttribute("aria-pressed", loud); sound.setAttribute("aria-label", t().son[+loud]); }
+/* Le navigateur n'accepte de jouer qu'après un geste : on ouvre la sortie dans le geste, puis on charge les timbres. */
+async function tune(first) {
+  audio ||= new AudioContext();
+  audio.resume().catch(() => {});
+  try { band ||= (await import("./son.js")).kit(audio); } catch { loud = false; hear(); return; }
+  if (!loud) return;
+  if (first) band.on(); else band.wake();
+}
+sound.addEventListener("click", () => {
+  loud = !loud; store.set("maxxed-son", loud ? "1" : "0"); hear();
+  if (loud) return tune(true);
+  band?.off();
+  setTimeout(() => { if (!loud) audio?.suspend(); }, 700);
+});
+sound.addEventListener("pointerenter", () => { import("./son.js").catch(() => {}); }, { once: true });
+/* Son laissé allumé la dernière fois : il revient au premier geste. */
+if (loud) for (const n of ["pointerup", "keydown"]) addEventListener(n, (e) => { if (loud && !audio && !sound.contains(e.target)) tune(); }, { capture: true });
+document.addEventListener("visibilitychange", () => { if (!audio) return; if (document.hidden) audio.suspend(); else if (loud) audio.resume().catch(() => {}); });
+
 /* ---------------------------------------------------------------- Outils */
 /** Fait courir une valeur jusqu'à sa cible, et repart de là où elle en est. */
 function runner(draw, ms = 700) {
@@ -91,7 +119,7 @@ const watch = (el, fn) => new IntersectionObserver(([e]) => fn(e.isIntersecting)
 function segment(group, onPick) {
   const buttons = $$("button", group);
   const pick = (i) => { group.style.setProperty("--on", i); buttons.forEach((b, k) => b.setAttribute("aria-pressed", k === i)); };
-  buttons.forEach((b, i) => { b.addEventListener("click", () => { pick(i); onPick(b); }); if (b.getAttribute("aria-pressed") === "true") pick(i); });
+  buttons.forEach((b, i) => { b.addEventListener("click", () => { pick(i); play("pick", i, middle(b)); onPick(b); }); if (b.getAttribute("aria-pressed") === "true") pick(i); });
 }
 
 /* ---------------------------------------------------------------- 1. Aperçu */
@@ -129,6 +157,7 @@ function preview(n, instant) {
   if (still) light(); else requestAnimationFrame(() => requestAnimationFrame(light));
   setTimeout(() => $$("i", cols).forEach((c) => c.style.setProperty("--d", 0)), 1000);
   axis(); plans();
+  if (!instant) play("chart", shown.map(([g, c]) => (g + c) / max));
   drawApi(total, instant); drawAbo(abo, instant); drawX(total / abo, instant);
 }
 /* Exemple : 100 $ de Claude et 20 $ de ChatGPT par mois. */
@@ -150,7 +179,7 @@ function point(e) {
   const i = Math.max(0, Math.min(shown.length - 1, Math.floor(((e.clientX - box.left) / box.width) * shown.length)));
   if (i === hot) return;
   hot = i;
-  note(shown[i][0] + shown[i][1], Math.max(...shown.map(([g, c]) => g + c)));
+  play("value", (shown[i][0] + shown[i][1]) / Math.max(...shown.map(([g, c]) => g + c)), side(e.clientX));
   cols.classList.add("hot");
   [...cols.children].forEach((c, k) => c.classList.toggle("hot", k === i));
   const [g, c] = shown[i], when = daily() ? `${t().d} ${i + 1}` : `${t().w[0].toUpperCase() + t().w.slice(1)} ${26 - shown.length + i + 1}`;
@@ -176,19 +205,21 @@ function say(i) {
   const w = words[i];
   for (const [k, v] of [["--w", w.offsetWidth], ["--h", w.offsetHeight], ["--mx", w.offsetLeft], ["--my", w.offsetTop]]) mark.style.setProperty(k, `${v}px`);
 }
+/** Change de mot, en le faisant entendre ; plus doucement quand la page tourne seule. */
+const turnTo = (i, v) => { if (i !== step) play("method", i, v); say(i); };
 words.forEach((w, i) => {
-  w.addEventListener("click", () => { held = true; say(i); });
-  if (fine) w.addEventListener("pointerenter", () => { held = true; say(i); });
+  w.addEventListener("click", () => { held = true; turnTo(i); });
+  if (fine) w.addEventListener("pointerenter", () => { held = true; turnTo(i); });
   w.addEventListener("keydown", (e) => {
     const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
     if (!d) return;
-    e.preventDefault(); held = true; say((i + d + 3) % 3); words[step].focus();
+    e.preventDefault(); held = true; turnTo((i + d + 3) % 3); words[step].focus();
   });
 });
 new ResizeObserver(() => say(step)).observe($(".words"));
 let methodSeen = false;
 watch($("#methode"), (v) => { methodSeen = v; });
-if (!still) setInterval(() => { if (methodSeen && !held && !document.hidden) say((step + 1) % 3); }, 3600);
+if (!still) setInterval(() => { if (methodSeen && !held && !document.hidden) turnTo((step + 1) % 3, 0.4); }, 3600);
 
 /* ---------------------------------------------------------------- 3. Multiple */
 const grid = $("#mul-grid"), range = $("#mul-range"), N = 24, SPLIT = 0.36;
@@ -212,18 +243,18 @@ const slide = (e) => {
   const a = grid.children[1].getBoundingClientRect(), b = grid.children[N].getBoundingClientRect();
   const n = Math.max(1, Math.min(N, Math.ceil(((e.clientX - a.left) / (b.right - a.left)) * N)));
   touched = true;
-  if (n !== mult) { multiple(n); note(n, N); }
+  if (n !== mult) { multiple(n); play("value", n / N, side(e.clientX)); }
 };
 grid.addEventListener("pointerdown", (e) => { dragging = true; if (e.pointerType === "mouse") grid.setPointerCapture(e.pointerId); slide(e); });
 grid.addEventListener("pointermove", (e) => { if (dragging || e.pointerType === "mouse") slide(e); });
 for (const n of ["pointerup", "pointercancel"]) grid.addEventListener(n, () => { dragging = false; });
-range.addEventListener("input", () => { touched = true; multiple(+range.value); });
+range.addEventListener("input", () => { touched = true; multiple(+range.value); play("value", mult / N, side(grid.children[mult].getBoundingClientRect().left)); });
 segment($("#prix"), (b) => { price = +b.dataset.p; multiple(mult); });
 multiple(1, true);
 once($("#multiple"), () => {
   if (still) return multiple(14, true);
   let n = 1;
-  const id = setInterval(() => { if (touched || n >= 14) return clearInterval(id); multiple(++n); }, 65);
+  const id = setInterval(() => { if (touched || n >= 14) return clearInterval(id); multiple(++n); play("value", n / N, side(grid.children[n].getBoundingClientRect().left), 0.35); }, 65);
 });
 
 /* ---------------------------------------------------------------- Premier lancement */
@@ -232,7 +263,7 @@ const MONTH = 5484 / 6;
 const abo = { c: 100, g: 20 };
 const drawL = runner((v) => { $("#l-x").textContent = times(v); }, 500);
 const launch = (instant) => drawL(MONTH / (abo.c + abo.g), instant);
-for (const k of ["c", "g"]) segment($(`#abo-${k}`), (b) => { abo[k] = +b.dataset.p; launch(); });
+for (const k of ["c", "g"]) segment($(`#abo-${k}`), (b) => { abo[k] = +b.dataset.p; launch(); play("result", MONTH / (abo.c + abo.g) / 45); });
 once($("#lancement"), () => { $("#lancement").classList.add("in"); launch(); }, 0.3);
 /* La photo choisie reste dans la page : elle n'est ni envoyée ni gardée. */
 let photo = "";
@@ -243,6 +274,7 @@ $("#photo").addEventListener("change", (e) => {
   photo = URL.createObjectURL(file);
   const img = new Image(); img.alt = ""; img.src = photo;
   $("#rond").replaceChildren(img);
+  play("photo");
 });
 
 /* ---------------------------------------------------------------- 4. Barre des menus */
@@ -259,15 +291,15 @@ function paintDay(instant) {
   $("#w-days").innerHTML = [...week, today].map(([g, c], k) => `<div>${Array.from({ length: 10 }, (_, r) => `<i class="${r < g ? "g" : r < g + c ? "c" : ""}"></i>`).join("")}<span>${t().ini[k]}</span></div>`).join("");
 }
 $("#w-days").style.setProperty("--n", 7);
-function earn() {
+function earn(asking) {
   const kind = Math.random() < 0.4 ? "g" : "c", gain = Math.round((0.18 + Math.random() * 1.7) * 100) / 100;
   if (day.g + day.c > 62) { day.g = 11.42; day.c = 18.96; }
   day[kind] += gain; last = gain;
   asked.push([kind, asked.at(-1)[1] + 1]); log();
   paintDay();
   $("#w-live").textContent = `+${usd(gain, 2)} ${t().now}`;
+  play("coins", gain, kind, asking ? 1 : 0.45);
   if (still) return;
-  note(5, 10); setTimeout(note, 90, 8, 10);
   const plus = $("#plus");
   plus.textContent = `+${usd(gain, 2)}`;
   plus.classList.remove("go"); void plus.offsetWidth; plus.classList.add("go");
@@ -285,7 +317,7 @@ const ASKS = { fr: ["corrige le menu mobile", "ajoute le mode sombre", "écris l
 const asked = [["c", 0], ["g", 1], ["c", 2], ["c", 3], ["g", 4]];
 const log = () => { $("#journal").innerHTML = asked.slice(-7).map(([k, i]) => `<li><b class="${k}">${k === "g" ? "codex " : "claude"}</b><span>${ASKS[lang][i % 6]}</span></li>`).join(""); };
 let turn = 0, deskSeen = false, nextGain = 0;
-$("#prompt").addEventListener("click", (e) => { e.currentTarget.style.setProperty("--rot", `${++turn * 360}deg`); nextGain = Date.now() + 5200; earn(); });
+$("#prompt").addEventListener("click", (e) => { e.currentTarget.style.setProperty("--rot", `${++turn * 360}deg`); nextGain = Date.now() + 5200; play("press", middle(e.currentTarget)); earn(true); });
 watch($("#bureau"), (v) => { deskSeen = v; if (v) nextGain = Date.now() + 900; });
 const clock = () => { $("#heure").textContent = new Date().toLocaleTimeString(lang === "fr" ? "fr-CH" : "en-US", { hour: "2-digit", minute: "2-digit" }); };
 setInterval(() => { clock(); if (!still && deskSeen && !document.hidden && Date.now() > nextGain) { nextGain = Date.now() + 5200; earn(); } }, 500);
@@ -298,13 +330,13 @@ $$(".q-bar").forEach((bar) => {
 });
 const drawQ = $$(".q-val").map((el) => [runner((v) => { el.textContent = `${Math.round(v)}${lang === "fr" ? "\u00a0" : ""}%`; }, 800), +el.dataset.q]);
 drawQ.forEach(([run]) => run(0, true));
-once($("#quotas"), () => { $("#quotas").classList.add("in"); drawQ.forEach(([run, v]) => run(v)); });
+once($("#quotas"), () => { $("#quotas").classList.add("in"); play("fill", drawQ.map(([, v]) => v / 100)); drawQ.forEach(([run, v]) => run(v)); });
 
 let hidden = false;
 const project = (el, i) => (hidden ? `${t().anon} ${i + 1}` : (lang === "fr" ? FR : EN)[el.dataset.t]);
 $("#anon-btn").addEventListener("click", (e) => {
   hidden = !hidden;
-  e.currentTarget.setAttribute("aria-checked", hidden);
+  e.currentTarget.setAttribute("aria-checked", hidden); play("veil", hidden);
   $$(".nom").forEach((el, i) => {
     el.classList.add("mue");
     setTimeout(() => { el.textContent = project(el, i); el.classList.remove("mue"); }, still ? 0 : 200 + i * 50);
@@ -313,17 +345,19 @@ $("#anon-btn").addEventListener("click", (e) => {
 
 /* ---------------------------------------------------------------- 6. Analyse */
 const rows = $$(".index li");
-const heat = (li) => rows.forEach((r) => r.classList.toggle("hot", r === li));
+const heat = (li, quiet) => { if (!quiet && !li.classList.contains("hot")) play("row", rows.indexOf(li), hidden); rows.forEach((r) => r.classList.toggle("hot", r === li)); };
 rows.forEach((li) => { li.addEventListener("pointerenter", () => heat(li)); li.addEventListener("click", () => heat(li)); });
-once($(".index"), () => heat(rows[0]));
+once($(".index"), () => heat(rows[0], true));
 
 /* ---------------------------------------------------------------- 7. Installer */
 $("#copier").addEventListener("click", async (e) => {
   const b = e.currentTarget;
   try { await navigator.clipboard.writeText($("#commande").textContent); } catch { getSelection().selectAllChildren($("#commande")); return; }
-  b.classList.add("ok"); b.textContent = t().copied;
+  b.classList.add("ok"); b.textContent = t().copied; play("copied");
   setTimeout(() => { b.classList.remove("ok"); b.innerHTML = (lang === "fr" ? FR : EN).copy; }, 1800);
 });
+
+$$(".faq summary").forEach((el) => el.addEventListener("click", () => play("fold", !el.parentElement.open)));
 
 /* ---------------------------------------------------------------- Grille de points */
 const canvas = $("#points"), ctx = canvas.getContext("2d");
@@ -367,6 +401,7 @@ new ResizeObserver(size).observe(canvas);
 canvas.addEventListener("pointermove", (e) => {
   const b = canvas.getBoundingClientRect(); mouse.x = e.clientX - b.left - 8; mouse.y = e.clientY - b.top - 4;
   const c = Math.max(0, Math.min(DW - 1, Math.round((mouse.x / W) * (DW - 1)))), r = Math.max(0, Math.min(6, Math.floor((mouse.y / H) * 7)));
+  if (mouse.i !== c * 7 + r && LEVELS[c * 7 + r]) play("dot", LEVELS[c * 7 + r], r, side(e.clientX));
   mouse.i = c * 7 + r;
   $("#dots-jour").textContent = `${t().days[r]}, ${t().w} ${c + 1}`;
   $("#dots-val").textContent = usd([0, 4, 11, 23, 41][LEVELS[mouse.i]] + (LEVELS[mouse.i] ? Math.floor(seed(mouse.i) * 6) : 0));
@@ -380,6 +415,7 @@ const themeBtn = $("#theme");
 const readTheme = () => { dark = root.dataset.theme === "dark"; ink = dark ? [242, 240, 233] : [23, 23, 20]; themeBtn.setAttribute("aria-label", t().theme[+dark]); if (still && W) paint(performance.now()); };
 themeBtn.addEventListener("click", () => {
   const next = root.dataset.theme === "dark" ? "light" : "dark";
+  play("theme", next === "dark");
   const commit = () => { root.dataset.theme = next; root.style.colorScheme = next; store.set("maxxed-theme", next); readTheme(); forms?.tint(); };
   if (!document.startViewTransition || still) return commit();
   const b = themeBtn.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
@@ -403,15 +439,16 @@ function hug() { const s = $(".sp-swap"), [a, b] = s.children; s.style.setProper
 ctas.forEach((cta) => {
   const from = (e) => { const r = cta.getBoundingClientRect(); cta.style.setProperty("--x", `${e.clientX - r.left}px`); cta.style.setProperty("--y", `${e.clientY - r.top}px`); };
   if (fine) {
-    cta.addEventListener("pointerenter", (e) => { from(e); cta.classList.add("on"); });
+    cta.addEventListener("pointerenter", (e) => { from(e); cta.classList.add("on"); play("breath", side(e.clientX)); });
     cta.addEventListener("pointerleave", (e) => { from(e); cta.classList.remove("on"); });
   }
-  cta.addEventListener("pointerdown", (e) => { if (still) return; const r = cta.getBoundingClientRect(), d = document.createElement("i"); d.className = "ripple"; d.style.left = `${e.clientX - r.left}px`; d.style.top = `${e.clientY - r.top}px`; cta.append(d); d.addEventListener("animationend", () => d.remove()); });
+  cta.addEventListener("pointerdown", (e) => { play("press", side(e.clientX)); if (still) return; const r = cta.getBoundingClientRect(), d = document.createElement("i"); d.className = "ripple"; d.style.left = `${e.clientX - r.left}px`; d.style.top = `${e.clientY - r.top}px`; cta.append(d); d.addEventListener("animationend", () => d.remove()); });
 });
 if (fine) {
-  pill.addEventListener("pointerenter", () => pill.classList.add("on"));
+  pill.addEventListener("pointerenter", () => { pill.classList.add("on"); play("breath", middle(pill)); });
   pill.addEventListener("pointerleave", () => pill.classList.remove("on"));
 } else pill.addEventListener("click", () => pill.classList.toggle("on"));
+pill.addEventListener("pointerdown", () => play("press", middle(pill)));
 for (const b of [...ctas, pill]) { b.addEventListener("focus", () => { if (b.matches(":focus-visible")) b.classList.add("on"); }); b.addEventListener("blur", () => b.classList.remove("on")); }
 /* Contenu aimanté : le bouton ne bouge pas, son libellé frémit vers le pointeur. */
 if (fine && !still) $$("[data-magnetic]").forEach((el) => {
@@ -425,7 +462,7 @@ if (fine && !still) $$("[data-magnetic]").forEach((el) => {
 });
 
 const token = $("#icone"), jeton = $(".jeton-svg");
-const dance = () => { jeton.classList.remove("dance"); void jeton.getBoundingClientRect(); jeton.classList.add("dance"); };
+const dance = () => { jeton.classList.remove("dance"); void jeton.getBoundingClientRect(); jeton.classList.add("dance"); play("dance", middle(token)); };
 token.addEventListener("click", dance);
 if (fine) token.addEventListener("pointerenter", dance);
 
@@ -441,28 +478,6 @@ const act = (fn) => { acts.add(fn); if (!beat && !document.hidden) { before = pe
 document.addEventListener("visibilitychange", () => { if (!document.hidden && acts.size && !beat) { before = performance.now(); beat = requestAnimationFrame(pulse); } });
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const spring = (o, to, k, c, dt) => { o.v += ((to - o.s) * k - o.v * c) * dt; o.s += o.v * dt; return Math.abs(to - o.s) > 0.0008 || Math.abs(o.v) > 0.004; };
-
-/* ---------------------------------------------------------------- Son, éteint par défaut */
-const sound = $("#son");
-let audio = null, loud = false, rung = 0;
-const SCALE = [0, 2, 4, 7, 9];
-function note(value = 1, max = 1) {
-  if (!loud) return;
-  const now = audio.currentTime;
-  if (now - rung < 0.035) return;
-  rung = now;
-  const n = Math.round(clamp(value / max) * 14), o = audio.createOscillator(), g = audio.createGain();
-  o.type = "triangle"; o.frequency.value = 220 * 2 ** ((SCALE[n % 5] + 12 * Math.floor(n / 5)) / 12);
-  g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.11, now + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
-  o.connect(g).connect(audio.destination); o.start(now); o.stop(now + 0.26);
-}
-function hear() { sound.setAttribute("aria-pressed", loud); sound.setAttribute("aria-label", t().son[+loud]); }
-sound.addEventListener("click", () => {
-  loud = !loud; hear();
-  if (!loud) return;
-  audio ||= new AudioContext(); audio.resume();
-  [5, 8, 12].forEach((n, i) => setTimeout(note, i * 80, n, 14));
-});
 
 /* ---------------------------------------------------------------- Le mot : chaque lettre est une barre sur ressort, en haut comme en bas de page */
 const logo = $(".logo"), hero = $(".logo svg"), endHost = $("#affiche-fin");
@@ -480,7 +495,7 @@ function wordmark(host, from, rest) {
   const svg = $("svg", host), handle = $(".tire", host), label = $(".haut", host), title = $(".titre", host.parentElement);
   const bars = [...$$(".lettres > .lettre", svg), $(".envol", svg)].map((el, i) => ({ el, i, s: from, v: 0, x: 0, w: 1 }));
   const d = bars[5], set = (l) => { l.el.style.transform = `scaleY(${Math.max(0.01, l.s).toFixed(4)})`; };
-  let box = { left: 0, top: 0, width: 1, height: 1 }, near = null, pull = 0, y0 = 0, held = false, tried = false, speaks = false;
+  let box = { left: 0, top: 0, width: 1, height: 1 }, near = null, pull = 0, y0 = 0, under = -1, held = false, tried = false, speaks = false;
   bars.forEach(set);
   if (still) return () => {};
   function measure() {
@@ -506,12 +521,19 @@ function wordmark(host, from, rest) {
     return busy;
   }
   const go = () => act(move);
+  /* Chaque lettre a sa note : passer sur le mot, c'est jouer du xylophone. */
+  const ring = (x) => {
+    const i = bars.findIndex((l) => Math.abs(x - l.x) < l.w / 2);
+    if (i >= 0 && i !== under) play("letter", i, side(x));
+    if (i >= 0) under = i;
+  };
   new ResizeObserver(() => { measure(); go(); }).observe(svg);
   if (fine) {
     host.addEventListener("pointerenter", measure);
-    host.addEventListener("pointermove", (e) => { near = e.clientX; go(); }, { passive: true });
-    host.addEventListener("pointerleave", () => { near = null; go(); });
+    host.addEventListener("pointermove", (e) => { near = e.clientX; if (!held) ring(e.clientX); go(); }, { passive: true });
+    host.addEventListener("pointerleave", () => { near = null; under = -1; go(); });
   }
+  host.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse" || e.target === handle) return; measure(); under = -1; ring(e.clientX); });
   handle.addEventListener("pointerdown", (e) => {
     e.preventDefault(); handle.setPointerCapture(e.pointerId); measure();
     y0 = e.clientY; held = tried = speaks = true; label.classList.add("on"); go();
@@ -522,13 +544,13 @@ function wordmark(host, from, rest) {
     const t = title.getBoundingClientRect(), sky = host.closest(".hero, .fin").getBoundingClientRect().top + scrollY + 64;
     const roof = t.right > innerWidth * 0.8 ? t.bottom + scrollY + 14 : sky, room = clamp((box.top - roof) / box.height, 0.14, 0.6), raw = (y0 - e.clientY) / box.height;
     const next = raw > 0 ? room * (1 - Math.exp(-raw / room)) : -0.4 * (1 - Math.exp(raw / 0.4));
-    if (Math.abs(next - pull) > 0.012) note(clamp(0.45 + next), 1);
+    if (next !== pull) play("pull", next, side(d.x));
     pull = next; go();
   });
   const drop = () => {
     if (!held) return;
-    held = false;
-    if (pull > 0.08) { spray(box.left + box.width * 0.97, box.top - scrollY + box.height * (1 - d.s) + 30, clamp(box.width / 80, 7, 16)); [6, 9, 11, 14].forEach((n, i) => setTimeout(note, i * 60, n, 14)); }
+    held = false; play("release", pull, side(d.x));
+    if (pull > 0.08) { spray(box.left + box.width * 0.97, box.top - scrollY + box.height * (1 - d.s) + 30, clamp(box.width / 80, 7, 16)); }
     pull = 0; go();
   };
   handle.addEventListener("pointerup", drop); handle.addEventListener("pointercancel", drop);
@@ -574,7 +596,13 @@ logo.classList.add("pret");
 const tally = () => { $("#fil").textContent = usd((100 / (30.44 * 86400)) * (performance.now() / 1000), 4); };
 setInterval(() => { if (!document.hidden && scrollY < innerHeight * 1.5) tally(); }, 200);
 /* En bas, elles repoussent au défilement. */
-const regrow = wordmark(endHost, still ? 1 : 0.03, (i, now, box) => clamp(clamp((innerHeight + scrollY - box.top - box.height * 0.3) / (box.height * 0.75)) * 1.5 - i * 0.1, 0.03, 1));
+const grown = [];
+const regrow = wordmark(endHost, still ? 1 : 0.03, (i, now, box) => {
+  const h = clamp(clamp((innerHeight + scrollY - box.top - box.height * 0.3) / (box.height * 0.75)) * 1.5 - i * 0.1, 0.03, 1);
+  if (h > 0.7 && !grown[i]) play("letter", i, side(box.left + (box.width * (i + 0.5)) / 6), 0.45);
+  grown[i] = h > (grown[i] ? 0.3 : 0.7);
+  return h;
+});
 let growing = 0;
 new IntersectionObserver(([e]) => { growing = e.isIntersecting; regrow(); }, { rootMargin: "200px" }).observe(endHost);
 addEventListener("scroll", () => { if (growing) regrow(); }, { passive: true });
@@ -678,7 +706,7 @@ forms = (() => {
         t += to.ms;
         xs.push({ offset: a, transform: `translateX(${was.x.toFixed(2)}px)` });
         ys.push({ offset: a, transform: `translateY(${was.y.toFixed(2)}px)`, easing: "cubic-bezier(.25, .6, .45, 1)" }, { offset: (a + b) / 2, transform: `translateY(${(Math.min(was.y, to.y) - to.lift).toFixed(2)}px)`, easing: "cubic-bezier(.55, 0, .75, .4)" });
-        setTimeout(note, t - 8, to.g ? 5 + i * 1.6 : 3, 14);
+        setTimeout(play, t - 8, "hop", i, !to.g);
         if (to.g) to.g.el.animate([{ transform: "scale(1, 1)" }, { transform: "scale(1.05, .9)", offset: 0.3 }, { transform: "scale(1, 1)" }], { duration: 320, delay: t - 10, easing: "cubic-bezier(.3, .7, .4, 1)" });
       });
       xs.push({ offset: 1, transform: "translateX(0px)" }); ys.push({ offset: 1, transform: "translateY(0px)" });
@@ -690,14 +718,14 @@ forms = (() => {
     };
     const units = (e) => { const b = mark.getBoundingClientRect(); return { x: ((e.clientX - b.left) / b.width) * 286, y: ((e.clientY - b.top) / b.height) * 87 }; };
     if (fine) {
-      link.addEventListener("pointerenter", (e) => { at = units(e); wave(); setTimeout(hop, 480); act(lean); });
+      link.addEventListener("pointerenter", (e) => { at = units(e); wave(); if (!hopping) play("wave"); setTimeout(hop, 480); act(lean); });
       link.addEventListener("pointermove", (e) => { at = units(e); act(lean); }, { passive: true });
       link.addEventListener("pointerleave", () => { at = null; act(lean); });
     }
     link.addEventListener("focus", () => { if (link.matches(":focus-visible")) hop(); });
     /* À l'arrivée : les lettres montent une à une, le point tombe en dernier, puis fait son tour. */
     once(link, () => {
-      link.classList.add("la");
+      link.classList.add("la"); play("rise");
       const rise = { duration: 900, easing: "cubic-bezier(.34, 1.4, .64, 1)", fill: "backwards" };
       mark.animate([{ clipPath: "inset(-60% -10% 0 -10%)" }, { clipPath: "inset(-60% -10% 0 -10%)" }], { duration: 1300 });
       glyphs.forEach((g, i) => g.el.animate([{ translate: "0 150%" }, { translate: "0 0" }], { ...rise, delay: i * 90 }));
@@ -709,12 +737,14 @@ forms = (() => {
 
 /* Sommaire : le lime suit la tuile en cours de lecture. */
 const links = $$("#sommaire a"), targets = links.map((a) => $(a.getAttribute("href")));
-let ticking = 0;
+let ticking = 0, here = -1;
 const follow = () => {
   ticking = 0;
   let now = 0;
   targets.forEach((el, i) => { if (el.getBoundingClientRect().top < innerHeight * 0.45) now = i; });
   if (scrollY + innerHeight > root.scrollHeight - 4) now = targets.length - 1;
+  if (now !== here && here >= 0) play("section", now);
+  here = now;
   links.forEach((a, i) => { if (i === now) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
 };
 addEventListener("scroll", () => { ticking ||= requestAnimationFrame(follow); }, { passive: true });
@@ -747,6 +777,7 @@ $$("[data-lang-set]").forEach((b) => b.addEventListener("click", async () => {
     try { readFR(new DOMParser().parseFromString(await (await fetch("/")).text(), "text/html")); } catch { /* hors ligne */ }
     if (!FR.q) { location.href = path; return; }
   }
+  play("lang", next === "en");
   speak(next);
   document.title = TITLE[next];
   if (online) history.replaceState(null, "", path + location.hash);
