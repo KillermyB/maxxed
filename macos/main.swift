@@ -62,6 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     private var outside: [Any] = []
     private var installing: Process?
     private var missed: String?
+    private var unasked: [ObjectIdentifier: URL] = [:]
 
     func applicationDidFinishLaunching(_ n: Notification) {
         buildMenu()
@@ -455,14 +456,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
                   completionHandler: @escaping (URL?) -> Void) {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = name
+        var answered = false
+        func done(_ url: URL?) { if !answered { answered = true; completionHandler(url) } }
         // Accroché à la fenêtre : un clic à côté ne peut pas le faire passer derrière.
         panel.beginSheetModal(for: window) { answer in
-            guard answer == .OK, let url = panel.url else { return completionHandler(nil) }
+            guard answer == .OK, let url = panel.url, !answered else { return done(nil) }
             // WebKit refuse d'écrire sur un fichier existant ; le remplacement vient d'être confirmé dans le panneau.
             try? FileManager.default.removeItem(at: url)
-            completionHandler(url)
+            done(url)
+        }
+        // Il arrive que macOS n'affiche jamais ce panneau et ne le dise pas : le fichier va dans Téléchargements, et le Finder le montre.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [self] in
+            guard !answered, window.attachedSheet == nil, !panel.isVisible, let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first else { return }
+            let file = URL(fileURLWithPath: name), base = file.deletingPathExtension().lastPathComponent
+            let names = [name] + (2...99).map { "\(base) \($0).\(file.pathExtension)" }
+            guard let free = names.map(folder.appendingPathComponent).first(where: { !FileManager.default.fileExists(atPath: $0.path) }) else { return done(nil) }
+            unasked[ObjectIdentifier(d)] = free
+            done(free)
         }
     }
+    func downloadDidFinish(_ d: WKDownload) { if let file = unasked.removeValue(forKey: ObjectIdentifier(d)) { NSWorkspace.shared.activateFileViewerSelecting([file]) } }
     private func openExternal(_ url: URL?) {
         if let url, url.scheme == "https" { NSWorkspace.shared.open(url) }
     }
