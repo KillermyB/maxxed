@@ -82,13 +82,39 @@ test('premier lancement : aucun agent, aucun journal, dossier de données absent
   for (const a of agents) assert.deepEqual([a.found, a.sessions, a.lastUsed, Object.keys(a).length, a.url.startsWith('https://')], [false, 0, null, 7, true], a.id);
   assert.deepEqual(await s.get('settings'), {
     subscriptions: [{ provider: 'anthropic', label: 'Claude', monthlyUsd: null }, { provider: 'openai', label: 'ChatGPT', monthlyUsd: null }, { provider: 'google', label: 'Gemini', monthlyUsd: null }],
-    displayCurrency: 'USD', fxRate: 1, welcomed: false, others: [], updates: true, focusInvite: true, menuBar: 'cout', language: 'fr', quotaAntigravity: false, quotaChatgpt: false, quotaClaude: false, profile: { name: '', avatar: null, stamp: null, portrait: false, own: null },
+    displayCurrency: 'USD', fxRate: 1, welcomed: false, others: [], updates: true, focusInvite: true, menuBar: 'cout', language: 'fr', quotaAntigravity: false, quotaChatgpt: false, quotaClaude: false, quotaAlerts: true, profile: { name: '', avatar: null, stamp: null, portrait: false, own: null },
   });
   assert.equal((await s.get('overview')).totals.cost, 0);
   assert.equal((await s.get('sessions')).total, 0);
   assert.ok((await s.get('coverage')).items.length);
   assert.deepEqual(await s.get('limits'), []);
   assert.deepEqual(await s.get('total'), { openai: 0, anthropic: 0, google: 0, autre: 0, at: status.lastScan });
+});
+
+test('alertes de quota : dites à l’app, confirmées une fois, coupées par le réglage, gardées après une relance', async () => {
+  const s = await start('alertes'), row = (used) => ({ timestamp: new Date().toISOString(), type: 'event_msg', payload: { type: 'token_count', rate_limits: { limit_id: 'codex', primary: { used_percent: used, window_minutes: 10080, resets_at: Math.floor(Date.now() / 1000) + 2 * 86400 } } } });
+  await s.idle();
+  assert.deepEqual(await s.get('alertes'), []);
+  const day = join(s.home, '.codex/sessions/2026/12/28'), log = join(day, 'rollout-2026-12-28T04-00-00-0190aaaa-0000-7000-8000-000000000001.jsonl');
+  await mkdir(day, { recursive: true });
+  await writeFile(log, `${JSON.stringify(row(83))}\n`);
+  await s.call('POST', 'rescan');
+  const [a] = await s.until('alertes', (l) => l.length);
+  assert.match(a.title, /^ChatGPT\u00a0: 83\u00a0% de ta semaine$/);
+  assert.match(a.text, /^Remise à zéro \p{L}+ à \d\d:\d\d\.$/u);
+  await s.call('PUT', 'settings', { language: 'en' });
+  assert.equal((await s.get('alertes'))[0].title, 'ChatGPT: 83% of your week');
+  await s.call('PUT', 'settings', { language: 'fr', quotaAlerts: false });
+  assert.deepEqual(await s.get('alertes'), []);
+  await s.call('PUT', 'settings', { quotaAlerts: true });
+  for (const [id, ok] of [['x', false], [a.id, true]]) assert.deepEqual((await s.call('POST', 'alertes', { id })).data, { ok });
+  assert.deepEqual([await s.get('alertes'), (await s.call('POST', 'alertes', null)).data], [[], { ok: false }]);
+  await new Promise((r) => { s.child.once('exit', r); s.child.kill(); });
+  const again = await start('alertes');
+  await again.idle();
+  appendFileSync(log, `${JSON.stringify(row(96))}\n`);
+  await again.call('POST', 'rescan');
+  assert.deepEqual((await again.until('alertes', (l) => l.length)).map((x) => x.title), ['ChatGPT\u00a0: 96\u00a0% de ta semaine']);
 });
 
 test('langue : une installation neuve suit l’ordinateur, une base déjà là garde la sienne, le choix passe devant', async () => {
@@ -140,7 +166,7 @@ test('réglages : une clé absente garde sa valeur, une valeur fausse est refus�
   assert.deepEqual([r.subscriptions[1].monthlyUsd, (await put({ updates: false })).others.length, (await put({ others: [] })).others], [20, 2, []]);
   const before = await s.get('settings');
   for (const bad of [[], null, 'x', { subscriptions: {} }, { subscriptions: [{ provider: 'openai', monthlyUsd: -1 }] }, { subscriptions: [{ provider: 'openai', monthlyUsd: true }] },
-    { displayCurrency: 'BTC' }, { fxRate: 'abc' }, { welcomed: 'oui' }, { updates: 1 }, { focusInvite: 'non' }, { quotaAntigravity: 1 }, { quotaChatgpt: 'oui' }, { quotaClaude: 1 }, { menuBar: 'tout' }, { profile: 'x' }, { profile: { name: 4 } }, { profile: { avatar: 'jeton:8' } },
+    { displayCurrency: 'BTC' }, { fxRate: 'abc' }, { welcomed: 'oui' }, { updates: 1 }, { focusInvite: 'non' }, { quotaAntigravity: 1 }, { quotaChatgpt: 'oui' }, { quotaClaude: 1 }, { quotaAlerts: 'oui' }, { menuBar: 'tout' }, { profile: 'x' }, { profile: { name: 4 } }, { profile: { avatar: 'jeton:8' } },
     { profile: { avatar: '../x' } }, { profile: { avatar: 'carreaux:12:0' } }, { others: 'x' }, { others: [{ label: ' ', monthlyUsd: 5 }] }, { others: [{ label: 'Cursor' }] }, { others: [{ label: 'Cursor', monthlyUsd: -1 }] }, { profile: { avatar: 'photo' } }, { profile: { avatar: 'portrait' } }]) assert.equal((await s.call('PUT', 'settings', bad)).status, 400, JSON.stringify(bad));
   assert.equal((await s.call('PUT', 'settings', { profile: { name: 'x'.repeat(2e5) } })).status, 413);
   assert.deepEqual(await s.get('settings'), before);
@@ -209,7 +235,7 @@ test('port pris, ancien dossier de données et réglages d’avant', async () =>
   const s = await start('ancien', { TMT_DATA_DIR: '' });
   assert.deepEqual(await s.get('settings'), {
     subscriptions: [{ provider: 'anthropic', label: 'Claude Max', monthlyUsd: 100 }, { provider: 'openai', label: 'ChatGPT', monthlyUsd: null }, { provider: 'google', label: 'Gemini', monthlyUsd: null }],
-    displayCurrency: 'CHF', fxRate: 0.8, welcomed: true, others: [], updates: true, focusInvite: true, menuBar: 'cout', language: 'fr', quotaAntigravity: false, quotaChatgpt: false, quotaClaude: false, profile: { name: '', avatar: 'portrait', stamp: null, portrait: true, own: null },
+    displayCurrency: 'CHF', fxRate: 0.8, welcomed: true, others: [], updates: true, focusInvite: true, menuBar: 'cout', language: 'fr', quotaAntigravity: false, quotaChatgpt: false, quotaClaude: false, quotaAlerts: true, profile: { name: '', avatar: 'portrait', stamp: null, portrait: true, own: null },
   });
   if (!WINDOWS) assert.ok(!existsSync(join(support, 'Maxxed')));
   for (let i = 0; existsSync(left) && i < 100; i++) await wait(10);

@@ -308,6 +308,11 @@ test('quotas : une ligne courte, le détail à part', async () => {
   const fast = quotaText({ ...week, used: 80 }, now);
   assert.match(flat(fast.short), /^plein dans .+, à ce rythme$/);
   assert.deepEqual(fast.rows.map(([k]) => k), ['Remise à zéro', 'À ce rythme', 'Temps passé, le trait', 'Relevé']);
+  // Le rythme récent, donné par le service, passe devant la moyenne de la semaine.
+  assert.equal(flat(quotaText({ ...week, used: 80, full: null }, now).short), 'encore 4 jours');
+  const slow = quotaText({ ...week, used: 60, full: now + 192 * H }, now);
+  assert.deepEqual([flat(slow.short), flat(slow.rows[1][1])], ['encore 4 jours', '80 % d’ici là']);
+  assert.match(flat(quotaText({ ...week, used: 50, full: now + 48 * H }, now).short), /^plein dans 2 jours/);
   assert.deepEqual([quotaText({ ...week, resetsAt: now - H }, now).short, quotaText({ at: now }, now).short], ['remis à zéro', 'cloud compris']);
 });
 

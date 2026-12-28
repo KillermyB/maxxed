@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import ServiceManagement
+import UserNotifications
 import WebKit
 
 /// Panneau du widget : prend le clavier sans activer l'app, sur tous les bureaux et par-dessus le plein écran.
@@ -54,7 +55,7 @@ func failureText(started: Bool) -> (String, String) {
 }
 
 /// Fenêtre locale et élément de barre des menus autour du serveur Node embarqué.
-final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply, NSWindowDelegate, UNUserNotificationCenterDelegate {
     private var window: NSWindow!
     private var web: WKWebView!
     private var item: NSStatusItem!
@@ -69,9 +70,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     private var installing: Process?
     private var missed: String?
     private var unasked: [ObjectIdentifier: URL] = [:]
+    private var warned = Set<String>()
+    private var asking = false
+    /// « oui », « non » si macOS les bloque, « demande » s'il n'a pas encore posé la question. Relu à l'avance : la page ne doit jamais l'attendre.
+    private var alerts = "demande"
 
     func applicationDidFinishLaunching(_ n: Notification) {
         buildMenu()
+        UNUserNotificationCenter.current().delegate = self
+        readPermission()
         let config = WKWebViewConfiguration()
         config.applicationNameForUserAgent = "MaxxedApp/1.0"
         config.userContentController.add(self, name: "theme")
@@ -235,15 +242,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
             case "installer": try install(again: ask["encore"] as? Bool ?? false)
             case "ouverture": if ask["oui"] as? Bool == true { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             case "reglages" where ask["page"] as? String == "apps": NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles")!)
+            case "reglages" where ask["page"] as? String == "alertes": NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(Bundle.main.bundleIdentifier ?? "")")!)
             case "reglages": SMAppService.openSystemSettingsLoginItems()
             case "vu": missed = nil
             case "barre": refreshStatus()
             default: break
             }
         } catch { return replyHandler(nil, error.localizedDescription) }
+        // La question de macOS, posée une seule fois : la page attend la réponse de la personne.
+        if ask["action"] as? String == "alertes", alerts == "demande" { return allowAlerts { replyHandler(self.state(), nil) } }
+        replyHandler(state(), nil)
+    }
+    private func state() -> [String: Any] {
         let run = readJournal(), login = SMAppService.mainApp.status
-        replyHandler(["installe": Self.canInstall, "occupe": installing != nil, "part": run.part, "etape": run.step, "echec": missed ?? "",
-                      "ouverture": login == .enabled ? "oui" : login == .requiresApproval ? "attente" : "non"], nil)
+        return ["installe": Self.canInstall, "occupe": installing != nil, "part": run.part, "etape": run.step, "echec": missed ?? "",
+                      "ouverture": login == .enabled ? "oui" : login == .requiresApproval ? "attente" : "non", "alertes": alerts]
     }
 
     /// Le journal de l'installation. Un fichier et pas un tuyau : l'app se ferme au milieu, et le script doit pouvoir continuer d'écrire.
@@ -356,8 +369,58 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         }.resume()
     }
 
+    // MARK: Alertes de quota
+
+    /// Le service dit quoi annoncer, une fois par seuil et par semaine. Il l'oublie dès que la notification est partie.
+    private func warn() {
+        fetchList("/api/alertes") { list in
+            guard !list.isEmpty else { return }
+            self.readPermission {
+                if self.alerts == "oui" { list.forEach(self.announce) } else if self.alerts == "demande", !self.asking { self.allowAlerts { if self.alerts == "oui" { list.forEach(self.announce) } } }
+            }
+        }
+    }
+    private func announce(_ alert: [String: Any]) {
+        guard let id = alert["id"] as? String, let title = alert["title"] as? String, let text = alert["text"] as? String else { return }
+        guard warned.insert(id).inserted else { return confirm(id) }
+        let content = UNMutableNotificationContent()
+        (content.title, content.body) = (title, text)
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil)) { error in
+            DispatchQueue.main.async { if error == nil { self.confirm(id) } else { self.warned.remove(id) } }
+        }
+    }
+    private func confirm(_ id: String) {
+        guard let url = URL(string: "/api/alertes", relativeTo: base) else { return }
+        var r = URLRequest(url: url)
+        r.httpMethod = "POST"
+        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        r.httpBody = try? JSONSerialization.data(withJSONObject: ["id": id])
+        URLSession.shared.dataTask(with: r).resume()
+    }
+    private func readPermission(_ then: @escaping () -> Void = {}) {
+        UNUserNotificationCenter.current().getNotificationSettings { s in
+            let now = s.authorizationStatus == .notDetermined ? "demande" : s.authorizationStatus == .denied ? "non" : "oui"
+            DispatchQueue.main.async { self.alerts = now; then() }
+        }
+    }
+    /// Une demande à la fois. Refusée, elle ne revient plus : seuls les réglages du Mac la rouvrent.
+    private func allowAlerts(_ then: @escaping () -> Void) {
+        guard !asking else { return then() }
+        asking = true
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { _, error in
+            if let error { NSLog("Maxxed : notifications refusées (%@)", error.localizedDescription) }
+            DispatchQueue.main.async { self.asking = false; self.readPermission(then) }
+        }
+    }
+    /// De retour des réglages du Mac, peut-être.
+    func applicationDidBecomeActive(_ n: Notification) { readPermission() }
+    /// Affichée même si Maxxed est au premier plan. Un clic ouvre la fenêtre.
+    func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification, withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) { done([.banner, .list]) }
+    func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) { DispatchQueue.main.async { self.show(); done() } }
+
     private func refreshStatus() {
         guard base != nil else { return }
+        warn()
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"

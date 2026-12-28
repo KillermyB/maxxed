@@ -636,6 +636,11 @@ export const EN = {
     'Focus jour par jour. Flèches pour parcourir, Entrée pour voir une journée. {0} de focus en tout.': 'Focus day by day. Use the arrow keys to browse, Enter to see a day. {0} of focus in all.',
     'Mesure': 'Measure',
     // quotas.js
+    'Me prévenir à 80 % et 95 % de la semaine': 'Notify me at 80% and 95% of the week',
+    'Et plus tôt si, à ton rythme, tu tombes à court avant la remise à zéro.': 'And sooner if, at your pace, you’ll run out before the reset.',
+    'Les notifications de Maxxed sont coupées.': 'Maxxed’s notifications are turned off.',
+    'Autoriser les notifications': 'Allow notifications',
+    'Alertes et relevés': 'Alerts and readings',
     'Activé : le premier relevé arrive dans la minute.': 'On: the first reading arrives within a minute.',
     'Arrêté.': 'Off.',
     'Relever le {0}': 'Check the {0}',
@@ -1329,6 +1334,14 @@ export const EN = {
     'Codex a répondu sans quota.': 'Codex responded without a quota.',
     'Codex n’a pas répondu.': 'Codex didn’t respond.',
     'S’il est ancien, mets-le à jour.': 'If it’s an old version, update it.',
+    // Alertes de quota
+    '{0}\u00a0: {1}\u00a0% de ta semaine': '{0}: {1}% of your week',
+    '{0}\u00a0: à court avant la remise à zéro': '{0}: running out before the reset',
+    'À ce rythme, il sera plein {0} vers {1}.': 'At this pace, it’ll be full {0} around {1}.',
+    'Remise à zéro {0} à {1}.': 'Resets {0} at {1}.',
+    'Remise à zéro inconnue.': 'Reset time unknown.',
+    'aujourd’hui': 'today', 'demain': 'tomorrow',
+    'lundi': 'Monday', 'mardi': 'Tuesday', 'mercredi': 'Wednesday', 'jeudi': 'Thursday', 'vendredi': 'Friday', 'samedi': 'Saturday', 'dimanche': 'Sunday',
     // Notes des tarifs
     'Mode rapide retiré le 30 novembre 2026 ; son ancien prix n\'est plus publié : un appel rapide est compté au prix standard et marqué approximatif.': 'Fast mode removed on November 30, 2026; its old price is no longer published: a fast call is counted at the standard price and marked approximate.',
     'Lecture de cache passée de 0,20 à 0,10 USD le 7 octobre 2026 (notes de version Anthropic).': 'Cache read price cut from $0.20 to $0.10 on October 7, 2026 (Anthropic release notes).',
