@@ -387,7 +387,7 @@ async function share({ design = null, jour = null } = {}) {
 }
 $('partager').addEventListener('click', () => share({ design: state.vue === 'promethee' ? 'focus' : null }));
 const drawTheme = () => { const label = window.theme.dark ? 'Passer en mode clair' : 'Passer en mode sombre'; $('theme').setAttribute('aria-label', label); $('theme').title = label; };
-$('theme').addEventListener('click', () => changeTheme(window.theme.dark ? 'clair' : 'sombre', $('theme')));
+$('theme').addEventListener('click', () => changeTheme(window.theme.dark ? 'clair' : 'sombre'));
 addEventListener('theme', drawTheme);
 drawTheme();
 drawAnon();

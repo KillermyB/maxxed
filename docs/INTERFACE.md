@@ -50,7 +50,7 @@ Le langage visuel vient de killermy.ch : tuiles à légende basse, mots surlign�
 
 ## Gestes
 
-`public/js/gestes.js` et la fin de `public/css/app.css` portent les interactions : thème qui s'ouvre en cercle depuis le bouton, sections qui entrent et sortent dans le flou, chiffres lettre à lettre quand ils changent, fond qui s'ouvre sous la souris, onde au clic, points qui s'écartent. Aucune boucle JavaScript ne tourne au repos, et tout s'arrête avec « Réduire les animations ».
+`public/js/gestes.js` et la fin de `public/css/app.css` portent les interactions : thème qui se lève en fondu (opacité seulement, pour rester fluide dans WebKit), sections qui entrent et sortent dans le flou, chiffres lettre à lettre quand ils changent, fond qui s'ouvre sous la souris, onde au clic, points qui s'écartent. Aucune boucle JavaScript ne tourne au repos, et tout s'arrête avec « Réduire les animations ».
 
 ## Premier lancement
 
