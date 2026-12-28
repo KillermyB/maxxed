@@ -8,7 +8,7 @@ import { parseArgs } from 'node:util';
 const { values: opt, positionals: [version, out = 'dist/winget'] } = parseArgs({ allowPositionals: true, options: { base: { type: 'string', default: 'https://github.com/KillermyB/maxxed/releases' } } });
 if (!/^\d+\.\d+\.\d+$/.test(version ?? '')) throw new Error('Quelle version ? node windows/winget.mjs 1.18.0');
 
-const ID = 'KillermyB.Maxxed', SCHEMA = '1.28.0', REPO = 'https://github.com/KillermyB/maxxed', SITE = 'https://maxxed-app.vercel.app';
+const ID = 'KillermyB.Maxxed', SCHEMA = '1.28.0', REPO = 'https://github.com/KillermyB/maxxed', SITE = 'https://maxxed.ch';
 const from = `${opt.base}/download/v${version}`, zip = `Maxxed-${version}-win-x64.zip`;
 const answer = await fetch(`${from}/SHA256SUMS`);
 if (!answer.ok) throw new Error(`${from}/SHA256SUMS : ${answer.status}`);

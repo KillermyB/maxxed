@@ -38,7 +38,7 @@ const secret = () => randomBytes(32).toString('base64url');
 const digest = (s) => createHash('sha256').update(String(s)).digest();
 const isToken = (s) => typeof s === 'string' && /^[\x21-\x7e]{1,16000}$/.test(s);
 /** Une empreinte du compte, lue dans le jeton : sert seulement à ne pas mélanger les sessions de deux comptes. */
-const accountOf = (jwt) => { const sub = json(Buffer.from(jwt.split('.')[1] ?? '', 'base64url').toString())?.sub; return sub ? digest(sub).toString('hex').slice(0, 16) : null; };
+const accountOf = (jwt) => { const sub = json(Buffer.from(jwt.split('.')[1] ?? '', 'base64url').toString())?.sub; return typeof sub === 'string' && sub ? digest(sub).toString('hex').slice(0, 16) : null; };
 
 export function openAuth({ onNewAccount, where = place() }) {
   const file = () => join(dataDir(), 'promethee.json'), draft = () => `${file()}.neuf`;

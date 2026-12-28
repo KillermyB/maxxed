@@ -38,8 +38,8 @@ export async function detect({ roots } = {}) {
 // Le dossier d'un projet porte un nom court, ou l'empreinte de son chemin dans les anciennes versions
 async function projects({ gemini, home }, slugs) {
   const known = new Map();
-  const { projects: list = {} } = await readFile(join(gemini, 'projects.json'), 'utf8').then(JSON.parse).catch(() => ({}));
-  for (const [path, slug] of Object.entries(list)) known.set(slug, path).set(createHash('sha256').update(path).digest('hex'), path);
+  const list = await readFile(join(gemini, 'projects.json'), 'utf8').then((s) => JSON.parse(s).projects).catch(() => null);
+  for (const [path, slug] of Object.entries(list ?? {})) known.set(slug, path).set(createHash('sha256').update(path).digest('hex'), path);
   const out = new Map();
   for (const slug of new Set(slugs)) {
     const path = await readFile(join(gemini, 'tmp', slug, '.project_root'), 'utf8').then((s) => s.trim()).catch(() => null) || known.get(slug);
