@@ -12,7 +12,9 @@ import duel from './duel.js';
 import modeles from './modeles.js';
 import romans from './romans.js';
 
-export const DESSINS = [multiple, romans, duel, cadran, modeles, ticket, egaliseur, jours, resume, focus];
+export const DESSINS = [multiple, ticket, romans, resume, duel, modeles, egaliseur, jours, cadran, focus];
+/** Ce que chaque dessin raconte. Quatre au plus par thème : la fenêtre les montre tous sans défiler. */
+export const THEMES = [['total', 'Total'], ['outils', 'Outils'], ['rythme', 'Rythme']];
 /** Ceux que ces données permettent : un duel demande deux outils, le focus un compte Promethee relié et du temps de focus sur la période. */
 export const designs = (data) => { const F = facts(data); return DESSINS.filter((d) => !d.fits || d.fits(F)); };
 

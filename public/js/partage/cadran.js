@@ -12,7 +12,7 @@ export function peak(clock) {
 }
 
 export default {
-  id: 'cadran', name: 'Cadran', pitch: 'Les heures où mes agents travaillent', length: 7.5, ready: 3.6,
+  id: 'cadran', theme: 'rythme', name: 'Cadran', pitch: 'Les heures où mes agents travaillent', length: 7.5, ready: 3.6,
   fits: (F) => F.clock.filter((c) => c.cost > 0).length > 2,
   draw(s, F, t) {
     const { w, h, C, wide, format, g } = s, L = {

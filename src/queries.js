@@ -144,6 +144,12 @@ export function span(store, pricing) {
   return { version, firstEvent: Number.isFinite(first) ? first : null, lastEvent: last || null, imported, cloud: reports.length };
 }
 export const cloudReports = (store, pricing) => rollup(store, pricing).reports;
+/** Les fils cloud datés, par jour : Map(jour → lignes). Toujours la même tant que rien n'a changé. */
+export function cloudDays(store, pricing) {
+  const e = rollup(store, pricing);
+  if (e.dated?.of !== e.cloud) e.dated = { of: e.cloud, days: Map.groupBy(e.cloud.filter((r) => r.day), (r) => r.day) };
+  return e.dated.days;
+}
 
 // La boucle la plus chaude de l'app : les champs y sont écrits en toutes lettres.
 function totals(rows) {
@@ -189,9 +195,9 @@ export function readRange(q, now = new Date()) {
 }
 
 // Un fil cloud sans date connue n'a pas de jour : il n'entre que dans l'historique complet (cloud=1).
-// Les dates connues le sont à la semaine près : sous sept jours elles n'auraient pas de sens. cloud=0 écarte tout le cloud.
+// Une date connue à la semaine près n'a pas de sens sous sept jours ; à l'heure près (`exact`), si. cloud=0 écarte tout le cloud.
 const inDays = (r, range) => r.day >= range.from && r.day <= range.to;
-const inRange = (r, range, cloud) => (r.kind === 'cloud' && (cloud === '0' || range.days < 7) ? cloud === '1' && r.day === null : r.day === null ? cloud === '1' : inDays(r, range));
+const inRange = (r, range, cloud) => (r.kind === 'cloud' && (cloud === '0' || (range.days < 7 && !r.exact)) ? cloud === '1' && r.day === null : r.day === null ? cloud === '1' : inDays(r, range));
 const filter = (rows, q) => {
   const f = ['source', 'project', 'model'].filter((k) => q.get(k)).map((k) => [k, q.get(k)]);
   return f.length ? rows.filter((r) => f.every(([k, v]) => r[k] === v)) : rows;
@@ -214,6 +220,17 @@ export function overview(store, q, ctx) {
   return answers.get(key);
 }
 
+/** Les heures qu'un fil cloud a traversées dans sa journée : [[jour de semaine × 24 + heure, part]]. */
+function hoursOf({ start, end }) {
+  const out = [];
+  for (let a = start; ;) {
+    const d = new Date(a), b = Math.min(end, +new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours() + 1));
+    out.push([((d.getDay() + 6) % 7) * 24 + d.getHours(), end > start ? (b - a) / (end - start) : 1]);
+    if (b >= end || b <= a) return out;
+    a = b;
+  }
+}
+
 function compute(store, q, { settings, pricing, resolveModel }) {
   const { start, ...range } = readRange(q);
   const data = rollup(store, pricing), { cloud, reports, uses } = data;
@@ -230,6 +247,8 @@ function compute(store, q, { settings, pricing, resolveModel }) {
     const t = r.input + r.cacheRead + r.cacheWrite + r.output, s = (d.bySource[r.source] ??= { cost: 0, tokens: 0 });
     s.cost += r.cost; s.tokens += t; d.cost += r.cost; d.tokens += t;
     if (r.hour != null) { const h = r.wd * 24 + r.hour; heat.set(h, (heat.get(h) || 0) + r.cost); }
+    // Étalé sur la nuit comme sur le jour, un fil cloud brouillerait les habitudes : il n'a d'heures que dans une journée seule.
+    else if (r.exact && range.days === 1) for (const [h, share] of hoursOf(r)) heat.set(h, (heat.get(h) || 0) + r.cost * share);
   }
   const daily = Array.from({ length: range.days }, (_, i) => { const date = localDay(addDays(start, i)); return { date, ...(days.get(date) ?? { bySource: {}, cost: 0, tokens: 0 }) }; });
 
@@ -267,7 +286,8 @@ function compute(store, q, { settings, pricing, resolveModel }) {
     heatmap: [...heat].map(([i, cost]) => [Math.floor(i / 24), i % 24, cost]),
     subscriptions,
     cloud: { included: withCloud, projects: reports.length, cost: reports.reduce((n, r) => n + r.cost, 0), costLow: reports.reduce((n, r) => n + r.costLow, 0),
-      skipped: range.days < 7 && cloud.some((r) => r.day !== null && inDays(r, range)),
+      skipped: range.days < 7 && cloud.some((r) => r.day !== null && !r.exact && inDays(r, range)),
+      weekly: rows.reduce((n, r) => (r.kind === 'cloud' && r.day && !r.exact ? n + r.cost : n), 0), timed: rows.reduce((n, r) => (r.exact ? n + r.cost : n), 0),
       undated: cloud.reduce((n, r) => (r.day === null ? n + r.cost : n), 0) },
     filters: { sources: choices('source', sourceLabel), projects: choices('project'), models: choices('model', modelLabel) },
   };
@@ -294,5 +314,5 @@ export function sessions(store, q, { pricing }) {
   }).sort(q.get('sort') === 'recent' ? (a, b) => b.end - a.end : (a, b) => byCost(a, b) || b.end - a.end);
   const offset = int('offset', 0, 1e9);
   return { total: found.length, items: found.slice(offset, offset + int('limit', 50, 500)).map(({ session: { id, title, source }, g, end }) => ({
-    id, title, source, project: grouped(g, 'project')[0].key, models: uniq(g, 'model'), start: g.reduce((n, r) => Math.min(n, r.start), Infinity), end, ...totals(g) })) };
+    id, title, source, project: grouped(g, 'project')[0].key, models: uniq(g, 'model'), start: g.reduce((n, r) => Math.min(n, r.start), Infinity), end, ...(g[0].exact && { exact: true }), ...totals(g) })) };
 }

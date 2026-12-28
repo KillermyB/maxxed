@@ -46,7 +46,7 @@ function focusFacts(focus, from, oneDay) {
   const t = focus?.totals;
   if (!(t?.seconds >= 60)) return null;
   const midnight = +f.parseDay(from), clock = (ms) => Math.min(24, Math.max(0, (ms - midnight) / 36e5));
-  return { seconds: t.seconds, cost: t.cost, tokens: t.tokens, perHour: t.perHour, days: (focus.daily ?? []).map((d) => d.seconds), spans: oneDay ? (focus.sessions ?? []).map((s) => [clock(s.start), clock(s.end)]).filter(([a, z]) => z > a) : [] };
+  return { seconds: t.seconds, cost: t.cost, tokens: t.tokens, perHour: t.perHour, guessed: t.estimated > 0.5, days: (focus.daily ?? []).map((d) => d.seconds), spans: oneDay ? (focus.sessions ?? []).map((s) => [clock(s.start), clock(s.end)]).filter(([a, z]) => z > a) : [] };
 }
 
 /** jour : cette journée-là a été demandée, quelle que soit la période de la page. */

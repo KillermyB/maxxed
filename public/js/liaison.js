@@ -112,8 +112,11 @@ export function inviteTile(ctx) {
 export const wanted = (ctx) => !!ctx.promethee && (ctx.promethee.status !== 'off' || linked(ctx.promethee) || ctx.settings?.focusInvite !== false);
 
 const summary = (p) => (p.status === 'expire' ? 'relier de nouveau' : reading(p) ? 'première lecture' : linked(p) ? f.plural(p.sessions, 'session') : p.status === 'attente' ? 'en attente' : 'relier');
+// Reliée pour de bon : un point vert coché. Le nombre de sessions reste au survol.
+const joined = (p) => p.status === 'on' && !reading(p) && h('span', { class: 'pied-relie', title: f.plural(p.sessions, 'session') },
+  h('svg', { viewBox: '0 0 14 14', width: 14, height: 14, 'aria-hidden': 'true' }, h('circle', { cx: 7, cy: 7, r: 7 }), h('path', { d: 'M4 7.3l2.1 2.1L10 5.2' })), 'relié');
 /** Une ligne en bas de la colonne : toujours là, reliée ou non. */
-export const footLine = (ctx) => ctx.promethee && h('button', { type: 'button', class: 'lien-pied', onclick: () => ctx.goto('promethee') }, h('span', { class: 'avec-logo' }, flame(), 'Promethee'), h('span', null, summary(ctx.promethee)));
+export const footLine = (ctx) => ctx.promethee && h('button', { type: 'button', class: 'lien-pied', onclick: () => ctx.goto('promethee') }, h('span', { class: 'avec-logo' }, flame(), 'Promethee'), joined(ctx.promethee) || h('span', null, summary(ctx.promethee)));
 
 /** Dans les réglages : juste le chemin, tout se règle dans l'onglet. */
 export function prometheeTile(ctx) {

@@ -8,7 +8,7 @@ import { cell, cells, grid, niceStep } from './charts.js';
 import { columnsFor, page, spanLabel, steer, stepName, stepper, tickLabel } from './temps.js';
 import { sourceClass, sourceRank } from './sources.js';
 import { flame, badge, withLogo } from './flamme.js';
-import { allSessions, clocks, cloudNote, crest, hourly, hours, nothing, openFocus, perHour, price, sessionList, taskName, total, UNITS, withTotals } from './focus.js';
+import { allSessions, clocks, cloudNote, crest, guessed, hourly, hours, nothing, openFocus, perHour, price, sessionList, taskName, total, UNITS, withTotals } from './focus.js';
 import { accountLine, connection, linked, noteBox, reads } from './liaison.js';
 import { prometheeGuide } from './guides.js';
 import { caption, empty, tile } from './views.js';
@@ -61,7 +61,7 @@ function calendar(host, daily, onPick, onSize) {
       showTip(px ?? at.left + left(i) + bw / 2, py ?? at.top + 60, [
         h('strong', null, b.perHour != null ? perHour(b.perHour) : b.seconds ? hours(b.seconds) : 'Pas de focus'),
         h('span', { class: 'bulle-date' }, spanLabel(b)),
-        b.seconds > 0 && row('Focus', hours(b.seconds)), b.seconds > 0 && row('Tokens pendant ce temps', f.cost(b.cost)),
+        b.seconds > 0 && row('Focus', hours(b.seconds)), b.seconds > 0 && row('Tokens pendant ce temps', f.cost(b.cost)), b.estimated > 0.005 && row('dont estimé', f.cost(b.estimated)),
         h('span', { class: 'bulle-ligne' + (b.seconds ? ' bulle-cumul' : '') }, b.from === b.to ? 'Toute la journée' : 'Toute la période', h('b', null, f.cost(b.dayCost)))].filter(Boolean));
     };
     const leave = () => { near(false); current = -1; delete host.dataset.lecture; hideTip(); };
@@ -143,7 +143,7 @@ function dayTile(ctx, days, onPick) {
     let day;
     try { day = await dayData(picked); } catch (e) { if (me === run) { fill(body, empty(e.message, button('Réessayer', () => show(fresh)))); } return; }
     if (me !== run) return;
-    const t = day.focus.totals, bits = t.seconds > 0 ? [`${hours(t.seconds)} de focus`, t.tokens > 0 ? `${f.cost(t.cost)} pendant ce temps` : 'aucun token pendant ce temps', t.perHour != null && t.cost > 0 && perHour(t.perHour)].filter(Boolean) : ['Pas de focus ce jour-là'];
+    const t = day.focus.totals, bits = t.seconds > 0 ? [`${hours(t.seconds)} de focus`, t.tokens > 0 ? guessed(t, 'pendant ce temps') : 'aucun token pendant ce temps', t.perHour != null && t.cost > 0 && perHour(t.perHour)].filter(Boolean) : ['Pas de focus ce jour-là'];
     fill(title, h('h3', null, upper(f.dayFull(picked))), h('p', null, bits.map((b, n) => [n > 0 && ' · ', b])));
     share.hidden = !(t.seconds >= 60 && day.main.totals.tokens > 0);
     meta.textContent = `${f.cost(day.main.totals.cost)} en tout ce jour-là`;
@@ -168,7 +168,7 @@ function sessionsTile(ctx, focus) {
   };
   const sort = h('div', { class: 'segment', role: 'radiogroup', 'aria-label': 'Trier' }, [['recent', 'Récentes'], ['cost', 'Chères']].map(([v, l]) => h('label', null, h('input', { type: 'radio', name: 'tri-focus', value: v, checked: order === v, onchange: () => { order = v; draw(); } }), h('span', null, l))));
   draw();
-  return tile('', 'Le coût de chaque session', null, f.plural(focus.totals.sessions, 'session'), h('div', { class: 'promethee-tri' }, sort), list, focus.totals.sessions > 5 && button('Voir toutes les sessions', () => allSessions(ctx), ' discrete'));
+  return tile('', 'Le coût de chaque session', focus.totals.estimated > 0.005 ? 'Sur ce Mac, sans le cloud' : null, f.plural(focus.totals.sessions, 'session'), h('div', { class: 'promethee-tri' }, sort), list, focus.totals.sessions > 5 && button('Voir toutes les sessions', () => allSessions(ctx), ' discrete'));
 }
 
 /* L'exemple : la même journée inventée partout, 3 h 10 de focus pour 142 $. */
@@ -220,7 +220,7 @@ export function renderPromethee(host, { focus, main }, ctx, changed) {
   const pace = stepper(focus.daily, 'promethee'), told = (list) => pace?.mark(list.step);
   const tabs = h('div', { class: 'segment', role: 'radiogroup', 'aria-label': 'Mesure' }, Object.entries(MEASURES).map(([k, [label]]) => h('label', null, h('input', { type: 'radio', name: 'mesure-focus', value: k, checked: k === measure, 'data-fk': 'mesure' + k, onchange: () => { measure = k; calendar(chart, focus.daily, pick, told); chart.redraw(chart.clientWidth); } }), h('span', null, label))));
   const hero = tile('large focus', 'Le prix d’une heure de focus', upper(periodName()), t.dayCost > 0 && t.cost > 0 && `${f.pct(Math.min(1, t.cost / t.dayCost))} du coût part pendant le focus`,
-    crest(share), t.seconds > 0 ? h('div', { class: 'focus-tarif' }, price(t, 'promethee'), !one && h('div', { class: 'outils' }, pace, tabs)) : nothing(t, p), t.seconds > 0 && !one && chart, t.seconds > 0 && cloudNote(main));
+    crest(share), t.seconds > 0 ? h('div', { class: 'focus-tarif' }, price(t, 'promethee'), !one && h('div', { class: 'outils' }, pace, tabs)) : nothing(t, p), t.seconds > 0 && !one && chart, t.seconds > 0 && cloudNote(t, main));
   fill(host, h('div', { class: 'tuiles' }, hero, day?.el, t.sessions > 0 && sessionsTile(ctx, focus), kept.note, kept.link));
   kept.note.classList.toggle('large', !t.sessions);
   if (t.seconds > 0 && !one) calendar(chart, focus.daily, pick, told);

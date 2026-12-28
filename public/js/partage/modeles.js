@@ -23,7 +23,7 @@ const LEAST = 0.035;
 export const over = (color) => { const [r, g, b] = color.match(/\d+/g).map(Number); return 0.299 * r + 0.587 * g + 0.114 * b > 105 ? '#171714' : '#f6f4ee'; };
 
 export default {
-  id: 'modeles', name: 'Modèles', pitch: 'Qui fait le travail, à sa vraie taille', length: 7, ready: 3.2,
+  id: 'modeles', theme: 'outils', name: 'Modèles', pitch: 'Qui fait le travail, à sa vraie taille', length: 7, ready: 3.2,
   fits: (F) => F.models.filter(([, c]) => c > 0).length > 1,
   draw(s, F, t) {
     const { w, h, wide, format, g } = s, L = { large: { y: 116, high: 494, n: 7, top: 190, font: 30, min: 17, pad: 24, gap: 10 }, carre: { y: 180, high: 726, n: 7, top: 230, font: 36, min: 21, pad: 30, gap: 12 }, haut: { y: 270, high: 1390, n: 9, top: 330, font: 52, min: 28, pad: 40, gap: 16 } }[format];

@@ -11,7 +11,7 @@ import { inviteTile, linked, reading } from './liaison.js';
 import { sourceClass, sourceRank } from './sources.js';
 import { tile, empty } from './views.js';
 
-const FEW = 300; // sous cinq minutes de focus, un coût par heure ne veut rien dire
+const CLOUD = 'claude-cloud', FEW = 300; // sous cinq minutes de focus, un coût par heure ne veut rien dire
 export const hours = (s) => (s < 172800 ? f.duration(s * 1000).replace(/\u00a000$/, '') : `${f.int(s / 3600)}\u00a0h`);
 export const hourly = (usd) => (usd > 0 && f.fromUsd(usd) < 0.01 ? f.cost(usd) : f.axisCost(usd));
 export const perHour = (usd) => hourly(usd) + '/h';
@@ -23,7 +23,7 @@ export const UNITS = [5, 10, 15, 30, 60, 90, 120, 180, 300, 600, 1200, 3000, 600
 /** La valeur ronde d'une case, dans la devise affichée. */
 const coins = (max, rows) => { const rate = f.fromUsd(1); return max > 0 ? niceStep((max * rate) / rows) / rate : 1; };
 export const total = (days) => {
-  const t = { seconds: 0, cost: 0, dayCost: 0 };
+  const t = { seconds: 0, cost: 0, estimated: 0, dayCost: 0 };
   for (const d of days) for (const k in t) t[k] += d[k];
   return { ...t, perHour: t.seconds >= FEW ? t.cost / (t.seconds / 3600) : null };
 };
@@ -72,7 +72,7 @@ function plot(host, daily, names, onPick, onSize) {
       showTip(px ?? box.left + mid(i), py ?? box.top + top, [
         h('strong', null, b.perHour != null ? perHour(b.perHour) : b.seconds ? hours(b.seconds) : 'Pas de focus'),
         h('span', { class: 'bulle-date' }, spanLabel(b)),
-        b.seconds > 0 && line('Focus', hours(b.seconds)), b.seconds > 0 && line('Tokens pendant ce temps', f.cost(b.cost)), Object.entries(b.by).filter(([, v]) => v.cost > 0).sort(([x], [y]) => sourceRank(x) - sourceRank(y)).slice(0, 5).map(([key, v]) => line([h('i', { class: 'pastille ' + sourceClass(key) }), ' ', names[key] ?? key], f.cost(v.cost))),
+        b.seconds > 0 && line('Focus', hours(b.seconds)), b.seconds > 0 && line('Tokens pendant ce temps', f.cost(b.cost)), Object.entries(b.by).filter(([, v]) => v.cost > 0).sort(([x], [y]) => sourceRank(x) - sourceRank(y)).slice(0, 5).map(([key, v]) => line([h('i', { class: 'pastille ' + sourceClass(key) }), ' ', names[key] ?? key, key === CLOUD && ', estimé'], f.cost(v.cost))),
         h('span', { class: 'bulle-ligne' + (b.seconds ? ' bulle-cumul' : '') }, b.from === b.to ? 'Toute la journée' : 'Toute la période', h('b', null, f.cost(b.dayCost))),
       ].flat().filter(Boolean));
     };
@@ -85,9 +85,9 @@ function plot(host, daily, names, onPick, onSize) {
   });
 }
 
-const table = (rows) => h('div', { class: 'tableau-defile', tabindex: 0, role: 'region', 'aria-label': 'Focus dans le temps' }, h('table', { class: 'tableau' },
-  h('thead', null, h('tr', null, [{ jour: 'Jour', semaine: 'Semaine', mois: 'Mois' }[rows.step], 'Focus', 'Tokens pendant ce temps', 'Par heure', 'En tout'].map((x) => h('th', { scope: 'col' }, x)))),
-  h('tbody', null, rows.toReversed().map((d) => h('tr', null, h('th', { scope: 'row' }, d.from === d.to ? f.dayYear(d.from) : spanLabel(d)), [d.seconds ? hours(d.seconds) : '–', d.seconds ? f.cost(d.cost) : '–', d.perHour != null ? hourly(d.perHour) : '–', f.cost(d.dayCost)].map((x) => h('td', null, x)))))));
+const table = (rows, guess = rows.some((d) => d.estimated > 0)) => h('div', { class: 'tableau-defile', tabindex: 0, role: 'region', 'aria-label': 'Focus dans le temps' }, h('table', { class: 'tableau' },
+  h('thead', null, h('tr', null, [{ jour: 'Jour', semaine: 'Semaine', mois: 'Mois' }[rows.step], 'Focus', 'Tokens pendant ce temps', guess && 'dont estimé', 'Par heure', 'En tout'].filter(Boolean).map((x) => h('th', { scope: 'col' }, x)))),
+  h('tbody', null, rows.toReversed().map((d) => h('tr', null, h('th', { scope: 'row' }, d.from === d.to ? f.dayYear(d.from) : spanLabel(d)), [d.seconds ? hours(d.seconds) : '–', d.seconds ? f.cost(d.cost) : '–', guess && (d.estimated > 0 ? f.cost(d.estimated) : '–'), d.perHour != null ? hourly(d.perHour) : '–', f.cost(d.dayCost)].filter(Boolean).map((x) => h('td', null, x)))))));
 
 /** Une ligne de plus dans la bulle du grand graphique. */
 export const focusLine = (focus) => focus && ((b) => {
@@ -96,10 +96,12 @@ export const focusLine = (focus) => focus && ((b) => {
   return t.seconds > 0 && h('span', { class: 'bulle-ligne bulle-focus' }, 'Focus', h('b', null, hours(t.seconds) + (t.perHour != null ? `, ${perHour(t.perHour)}` : '')));
 });
 
+/** « 526 $ de tokens, dont 85 $ estimés », ou « 3 $ de tokens, estimés » quand rien n'est mesuré. */
+export const guessed = (t, what) => `${f.cost(t.cost)} ${what}${t.estimated > 0.005 ? (t.cost - t.estimated > 0.005 ? `, dont ${f.cost(t.estimated)} estimés` : ', estimés') : ''}`;
 /** Le grand nombre : ce que coûte une heure de focus, ou le temps quand il est trop court pour un prix. */
 export function price(t, key) {
   const big = (value, unit, ...text) => h('div', { class: `mot focus-prix${value.includes(',') ? ' decimale' : ''}` }, h('span', { class: 'mot-valeur' }, h('span', null, letters(key, value), unit && h('small', null, '\u00a0' + unit))), h('span', { class: 'mot-texte' }, text));
-  const spent = t.tokens > 0 ? `${f.cost(t.cost)} de tokens` : 'aucun token pendant ce temps';
+  const spent = t.tokens > 0 ? guessed(t, 'de tokens') : 'aucun token pendant ce temps';
   return t.perHour != null
     ? big(hourly(t.perHour).replace(/\u00a0[^\u00a0]+$/, ''), f.symbol(), h('b', null, 'par heure de focus'), h('span', null, `${hours(t.seconds)} de focus, ${spent}`))
     : big(hours(t.seconds), null, h('b', null, `de focus, ${spent}`), h('span', null, 'trop court pour un coût par heure'));
@@ -113,8 +115,13 @@ export const crest = (...tools) => h('div', { class: 'focus-tete' }, badge(), h(
 let arriving = false;
 /** Va à la liste complète des sessions de focus. */
 export const allSessions = (ctx) => { arriving = true; state.liste = 'focus'; ctx.goto('sessions'); };
-/** Les rapports du cloud n'ont pas d'heure : on ne sait pas ce qui en est parti pendant le focus. */
-export const cloudNote = (main) => main?.bySource.some((s) => s.key === 'claude-cloud' && s.cost > 0) && h('p', { class: 'note' }, 'Sans tes projets Claude du cloud : leurs rapports ne donnent pas l’heure.');
+/** Ce qui est mesuré, ce qui est estimé pour le cloud, et comment. */
+export function cloudNote(t, main) {
+  const c = main?.cloud, note = (...text) => h('p', { class: 'note' }, text);
+  if (!(t.estimated > 0.005)) return c?.skipped ? note('Mesuré sur ce Mac. Tes fils cloud datés à la semaine comptent à partir de 7 jours.') : null;
+  const where = c?.timed > 0.005 ? `entre son début et sa fin${c.weekly > 0.005 ? ', ou sur sa semaine de création' : ''}` : 'sur sa semaine de création';
+  return note(t.cost - t.estimated > 0.005 && `${f.cost(t.cost - t.estimated)} mesurés sur ce Mac. `, `${f.cost(t.estimated)} estimés pour le cloud : chaque fil est réparti ${where}, et seule la part tombée pendant ton focus compte.`);
+}
 export function focusTile({ focus, main }, ctx) {
   const p = ctx.promethee;
   if (!linked(p)) return inviteTile(ctx);
@@ -134,7 +141,7 @@ export function focusTile({ focus, main }, ctx) {
   const swap = button('Tableau', () => { asTable = !asTable; swap.setAttribute('aria-pressed', String(asTable)); swap.textContent = asTable ? 'Graphique' : 'Tableau'; draw(); }, ' discrete', { 'aria-pressed': 'false' });
   draw();
   return tile('large focus', 'Focus', hasFilter() ? 'Avec ce filtre' : 'Ce que coûte une heure', t.dayCost > 0 && t.cost > 0 && `${f.pct(Math.min(1, t.cost / t.dayCost))} du coût part pendant le focus`,
-    crest(pace, !one && swap, open), price(t, 'focus'), body, cloudNote(main), late, (!one || focus.sessions.length > 6) && button(hasFilter() ? 'Voir les sessions de focus' : t.sessions > 1 ? `Voir les ${f.int(t.sessions)} sessions de focus` : 'Voir la session de focus', () => allSessions(ctx), ' discrete', { 'data-fk': 'focus+' }));
+    crest(pace, !one && swap, open), price(t, 'focus'), body, cloudNote(t, main), late, (!one || focus.sessions.length > 6) && button(hasFilter() ? 'Voir les sessions de focus' : t.sessions > 1 ? `Voir les ${f.int(t.sessions)} sessions de focus` : 'Voir la session de focus', () => allSessions(ctx), ' discrete', { 'data-fk': 'focus+' }));
 }
 
 /* Sessions */
