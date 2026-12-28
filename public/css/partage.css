@@ -35,7 +35,7 @@
 /* Un thème, puis ses dessins : quatre vignettes au plus, toutes visibles, à la même taille d'un thème à l'autre. */
 .partage-themes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 14px; }
 .partage .partage-themes .note { margin: 0; }
-.partage-dessins { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.partage-dessins { display: grid; grid-template-columns: repeat(var(--vignettes, 4), minmax(0, 1fr)); gap: 14px; }
 .partage .partage-dessins { margin-top: 14px; }
 .partage-dessins label { position: relative; cursor: pointer; }
 .partage-dessins input { position: absolute; opacity: 0; pointer-events: none; }

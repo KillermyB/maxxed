@@ -19,9 +19,10 @@ import arcades from './arcades.js';
 import balance from './balance.js';
 import constellation from './constellation.js';
 import sablier from './sablier.js';
+import aqueduc from './aqueduc.js';
 
-export const DESSINS = [rang, ville, carte, multiple, ticket, romans, resume, duel, modeles, egaliseur, jours, cadran, focus, ...PALIERS, arcades, balance, constellation, sablier];
-/** Ce que chaque dessin raconte. Quatre au plus par thème : la fenêtre les montre tous sans défiler. */
+export const DESSINS = [rang, ville, carte, multiple, ticket, romans, resume, duel, modeles, egaliseur, jours, cadran, focus, ...PALIERS, arcades, balance, constellation, sablier, aqueduc];
+/** Ce que chaque dessin raconte. Quatre par thème, cinq pour Promethee : la fenêtre les montre tous sans défiler. */
 export const THEMES = [['records', 'Records'], ['semaine', 'Semaine'], ['total', 'Total'], ['outils', 'Outils'], ['rythme', 'Rythme'], ['promethee', 'Promethee']];
 /** Ceux que ces données permettent : les paliers viennent de la rubrique Records, les trois bilans de la semaine avec celui du lundi, un duel demande deux outils, le focus un compte Promethee relié et du temps de focus sur la période. */
 export const designs = (data) => { const F = facts(data); return DESSINS.filter((d) => !d.fits || d.fits(F)); };

@@ -86,14 +86,15 @@ export async function openShare(data) {
     // Chaque ouverture commence par une autre phrase du même dessin.
     if (!said.own) { said.at = turn % (said.list.mine || 1); words.value = said.list[said.at] ?? ''; }
   };
-  // Un thème à la fois, quatre vignettes au plus. Changer de thème montre tout de suite un de ses dessins, le dernier choisi s'il y en a un.
+  // Un thème à la fois, quatre ou cinq vignettes, sur une ligne. Changer de thème montre tout de suite un de ses dessins, le dernier choisi s'il y en a un.
   const themes = THEMES.filter(([k]) => DESSINS.some((x) => x.theme === k)), kept = {};
   const cards = DESSINS.map((x) => {
     const thumb = h('canvas', { width: 400, height: 225, 'aria-hidden': 'true' });
     return { x, thumb, label: h('label', null, h('input', { type: 'radio', name: 'partage-dessin', value: x.id, checked: x.id === choice.design, autofocus: x.id === choice.design, onchange: () => pick({ design: x.id }) }), thumb, h('span', null, x.name)) };
   });
+  const rail = h('fieldset', { class: 'partage-dessins' }, h('legend', { class: 'cache-visuel' }, 'Dessin'), cards.map((c) => c.label));
   const shelf = () => {
-    const { theme } = design();
+    const { theme } = design(); rail.style.setProperty('--vignettes', Math.max(4, DESSINS.filter((x) => x.theme === theme).length));
     for (const { x, thumb, label } of cards) {
       label.hidden = x.theme !== theme; label.firstChild.checked = x.id === choice.design;
       if (!label.hidden) scene(x, data, { ...options(), format: 'large' }).paint(thumb.getContext('2d'), x.length, thumb.width / 1280);
@@ -144,7 +145,7 @@ export async function openShare(data) {
     h('div', { class: 'partage-corps' },
       h('div', { class: 'partage-vue' }, stage, h('div', { class: 'partage-legende' }, facts, play),
         h('div', { class: 'partage-themes' }, themes.length > 1 && radios('Thème', 'partage-theme', themes, design().theme, turnTo, null, 'cache-visuel'), pitch),
-        h('fieldset', { class: 'partage-dessins' }, h('legend', { class: 'cache-visuel' }, 'Dessin'), cards.map((c) => c.label))),
+        rail),
       h('div', { class: 'partage-reglages' },
         radios('Fichier', 'partage-fichier', KINDS, choice.kind, (kind) => pick({ kind }), way ? null : 'video'),
         radios('Format', 'partage-format', FORMATS, choice.format, (format) => pick({ format })),

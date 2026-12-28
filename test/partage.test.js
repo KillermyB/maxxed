@@ -106,10 +106,10 @@ test('durées : la vidéo tient entre 6 et 10 s avec une fin posée, et la boucl
   }
 });
 
-test('chaque dessin a son thème, et un thème tient en quatre vignettes', () => {
+test('chaque dessin a son thème, et un thème tient sur une ligne : quatre vignettes, cinq pour Promethee', () => {
   const known = THEMES.map(([k]) => k);
   for (const d of DESSINS) assert.ok(known.includes(d.theme), d.id);
-  for (const k of known) { const n = DESSINS.filter((d) => d.theme === k).length; assert.ok(n > 0 && n <= 4, `${k} : ${n}`); }
+  for (const k of known) { const n = DESSINS.filter((d) => d.theme === k).length; assert.ok(n > 0 && n <= (k === 'promethee' ? 5 : 4), `${k} : ${n}`); }
 });
 
 test('nom du fichier : le dessin et la période, rien d’autre', () => {
@@ -398,9 +398,9 @@ test('l’image focus : seulement avec Promethee, aux bonnes heures, sans titre 
 
 test('les cartes Promethee : toujours de nuit, leurs deux noms, et jamais un partenariat annoncé', () => {
   const cards = DESSINS.filter((d) => d.theme === 'promethee'), focus = { totals: { seconds: 11400, cost: 142, tokens: 9e7, perHour: 44.8 }, sessions: [], daily: Array.from({ length: 30 }, (_, i) => ({ date: '', seconds: i % 3 ? 5000 : 0 })) };
-  assert.deepEqual(cards.map((d) => d.id), ['arcades', 'balance', 'constellation', 'sablier']);
-  // Le sablier demande un compte relié ; les trois autres, non.
-  assert.deepEqual([usage(), { ...usage(), focus }].map((data) => designs(data).filter((d) => cards.includes(d)).length), [3, 4]);
+  assert.deepEqual(cards.map((d) => d.id), ['arcades', 'balance', 'constellation', 'sablier', 'aqueduc']);
+  // Le sablier demande un compte relié ; les quatre autres, non.
+  assert.deepEqual([usage(), { ...usage(), focus }].map((data) => designs(data).filter((d) => cards.includes(d)).length), [4, 5]);
   for (const d of cards) for (const format in TAILLES) {
     const shown = [true, false].map((light) => { let ground = null; const g = context(); scene(d, { ...usage(), focus }, { format, light }).paint(new Proxy(g, { get: (t, k) => t[k], set: (t, k, v) => { if (k === 'fillStyle') ground ??= v; t[k] = v; return true; } }), d.length); return ground; });
     assert.deepEqual(shown, [d.palette.fond, d.palette.fond], d.id);

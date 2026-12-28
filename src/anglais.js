@@ -1040,8 +1040,13 @@ export const EN = {
     'le prix de mes abonnements': 'the price of my plans',
     'le prix de': 'the price of',
     'mes abonnements': 'my plans',
-    // partage/arcades.js, balance.js, constellation.js, sablier.js
+    // partage/arcades.js, balance.js, constellation.js, sablier.js, aqueduc.js
     'Arcades': 'Arches',
+    'Aqueduc': 'Aqueduct',
+    'Mes journées, en feux sur l’aqueduc': 'My days, burning on the aqueduct',
+    'Mes tokens': 'My tokens',
+    'Mes tokens au tarif API{0}': 'My tokens at API rates{0}',
+    ', estimés': ', estimated',
     'Mes tokens allument la planète': 'My tokens light up the planet',
     '1 lumière = {0}{1} tokens': '1 light = {0}{1} tokens',
     'Balance': 'Scales',
@@ -1212,6 +1217,7 @@ export const EN = {
     'L’autre, ils ont eu': 'They got the other one',
     '{0} jours d’affilée à parler à des IA. Mes plantes attendent leur tour.': '{0} days in a row talking to AIs. My plants are waiting their turn.',
     '{0} {1}. La nuit, on voit mes agents depuis l’espace.': '{0} {1}. At night, you can see my agents from space.',
+    '{0} {1}. J’ai laissé un feu allumé pour chaque journée.': '{0} {1}. I left a fire burning for every day.',
     'J’ai pesé mes abonnements contre mes tokens {0}. La balance n’a pas hésité.': 'I weighed my plans against my tokens {0}. The scales did not hesitate.',
     '{0} jours avec mes agents, reliés comme des étoiles. J’ai appelé ça la Grande Facture.': '{0} days with my agents, linked like stars. I named it the Big Spender.',
     'Mon équipe {0} : {1}. {2}, zéro réunion.': 'My team {0}: {1}. {2}, zero meetings.',
