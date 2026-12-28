@@ -33,7 +33,7 @@ const EN = {
   pf0: "New", pf1: "per hour of focus", pf2: "The cost of each session", pf3: "Redo the home page", pf4: "Fix the payment flow", pf5: "Write the tests", pf3m: "1h 20m", pf4m: "1h 05m", pf5m: "45m", pf6: "A recap in your daily note", pf7: "Add the recap",
   pf8: "Optional. In Maxxed, it all happens in the “Promethee” tab: “Relier mon compte” sends you to sign in from your browser, through Promethee’s MCP server.", pf9: "The sessions it reads stay on your computer. Unlink your account whenever you like: they get deleted.",
   pf10: "Once your account is linked, you can share your focus and tokens as an image, with no task or project names.", pf11: "Maxxed isn’t an official Promethee product.",
-  i1: "One line in the Terminal and it’s installed.", i1w: "One line in PowerShell and it’s installed.", copy: "Copy",
+  tel: "Maxxed installs on a computer. Send yourself the link, the line to copy is waiting there.", telb: "Send me the link", i1: "One line in the Terminal and it’s installed.", i1w: "One line in PowerShell and it’s installed.", copy: "Copy",
   i2: "Nothing else to set up: everything is in the app.",
   i3: "Maxxed isn’t notarized by Apple, which is why it installs from the Terminal. The code is open, so you can read it first.",
   c9: "For Apple Silicon and Intel Macs", ver: "Latest version on GitHub",
@@ -43,7 +43,7 @@ const EN = {
   f8: "What isn’t counted?", f8a: "Codex cloud sessions, because there’s no report to copy. For claude.ai and ChatGPT, Maxxed makes an estimate from their official export, always labelled as such.",
   f5: "Where do the quotas come from?", f5a: "Claude’s needs the Claude desktop app on your computer. ChatGPT’s dates from your last Codex use. Maxxed reads both locally, with no internet request. Antigravity’s can be read on Mac if you turn it on: Maxxed then runs Google’s official command, without reading any token.",
   f4: "What leaves my computer?", f4a: "Nothing about your usage, your name or your projects. Your logs, database and profile picture stay on your computer. At launch, then once a day, Maxxed reads two public files on GitHub: the prices and the latest version number. GitHub then sees your IP address, as with any visit. You can turn this off in the settings. A new version only downloads if you click “Installer”. If you link your own Promethee account, Maxxed reads your focus sessions there. If you also turn on the Promethee recap, off by default, it writes your focus time and some amounts in your own daily note. Maxxed isn’t an official Promethee product.",
-  f3: "What about Windows, Linux or English?", f3a: "Windows, yes, since version 1.16: it’s the same app. It isn’t signed, and hasn’t been tried on a personal PC yet. There’s no Linux version. The interface is in French.",
+  f3: "Which computers does it run on?", f3a: "Mac, from macOS 13.5, and Windows 10 and 11. It’s the same app. The Windows one isn’t signed, and hasn’t been tried on a personal PC yet. There’s no Linux version. The interface is in French.",
   g1: "Maxxed is an independent project. It isn’t affiliated with or endorsed by Anthropic, OpenAI or the other companies mentioned. Names and trademarks belong to their owners.",
   g2: "Amounts are estimates at public API rates, not bills. The figures on this page are examples.", g3: " · Free, MIT license",
   c11: "Maxxed in 30 seconds", c11b: "From the line you copy to the image you share. The video is in French, this line translates it.", vs: "Turn sound on",
@@ -443,6 +443,15 @@ once($("#promethee"), () => { $("#promethee").classList.add("in"); focusSay(); p
 const post = $("#installer");
 if (/Windows/.test(navigator.userAgent)) { post.dataset.machine = "win"; $$("#machine button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.m === "win")); }
 segment($("#machine"), (b) => { post.dataset.machine = b.dataset.m; });
+/* Sur un téléphone, la ligne ne sert à rien : le lien part vers l'ordinateur par le partage du téléphone, ou se copie. */
+if (/Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) post.dataset.tel = "";
+$("#envoyer").addEventListener("click", async (e) => {
+  const b = e.currentTarget, url = `${location.origin}${location.pathname}#installer`;
+  if (navigator.share) { try { await navigator.share({ title: "Maxxed", url }); } catch { /* partage refermé */ } return; }
+  try { await navigator.clipboard.writeText(url); } catch { return; }
+  b.textContent = t().copied; play("copied");
+  setTimeout(() => { b.innerHTML = (lang === "fr" ? FR : EN).telb; }, 1800);
+});
 $("#copier").addEventListener("click", async (e) => {
   const b = e.currentTarget, line = $(`.term code.${post.dataset.machine}`);
   try { await navigator.clipboard.writeText(line.textContent); } catch { getSelection().selectAllChildren(line); return; }

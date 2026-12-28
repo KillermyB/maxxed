@@ -83,8 +83,8 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
       <button class="theme son" id="son" type="button" aria-pressed="false" aria-label="Turn sound on"><span class="theme-face son-face" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
       <div class="lang" role="group" aria-label="Langue / Language">
         <span class="lang-thumb" aria-hidden="true"></span>
-        <button type="button" lang="fr" aria-label="Français" data-lang-set="fr" aria-pressed="false"><span class="long">Français</span><span class="court">FR</span></button>
-        <button type="button" lang="en" aria-label="English" data-lang-set="en" aria-pressed="true"><span class="long">English</span><span class="court">EN</span></button>
+        <button type="button" lang="fr" data-lang-set="fr" aria-pressed="false"><span class="long">Français</span><span class="court" aria-hidden="true">FR</span></button>
+        <button type="button" lang="en" data-lang-set="en" aria-pressed="true"><span class="long">English</span><span class="court" aria-hidden="true">EN</span></button>
       </div>
       <button class="theme" id="theme" type="button" aria-label="Change theme">
         <span class="theme-face" aria-hidden="true">
@@ -329,6 +329,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
       <div class="seg deux machine" id="machine" role="group" aria-label="Your computer"><span class="seg-mark" aria-hidden="true"></span><button type="button" aria-pressed="true" data-m="mac">Mac</button><button type="button" aria-pressed="false" data-m="win">Windows</button></div>
       <p class="big mac" data-t="i1">One line in the Terminal and it’s installed.</p>
       <p class="big win" data-t="i1w">One line in PowerShell and it’s installed.</p>
+      <div class="envoi"><p data-t="tel">Maxxed installs on a computer. Send yourself the link, the line to copy is waiting there.</p><button class="xb" id="envoyer" type="button" data-t="telb">Send me the link</button></div>
       <div class="term"><div class="term-haut"><span class="mono mac">Terminal</span><span class="mono win">PowerShell</span><button class="chipbtn" id="copier" type="button" data-t="copy">Copy</button></div><code class="mac">curl -fsSL https://raw.githubusercontent.com/KillermyB/maxxed/main/install.sh | bash</code><code class="win">irm https://raw.githubusercontent.com/KillermyB/maxxed/main/install.ps1 | iex</code></div>
       <ul class="faits">
         <li data-t="i2">Nothing else to set up: everything is in the app.</li>
@@ -351,7 +352,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
     <details name="faq"><summary data-t="f8">What isn’t counted?</summary><p data-t="f8a">Codex cloud sessions, because there’s no report to copy. For claude.ai and ChatGPT, Maxxed makes an estimate from their official export, always labelled as such.</p></details>
     <details name="faq"><summary data-t="f5">Where do the quotas come from?</summary><p data-t="f5a">Claude’s needs the Claude desktop app on your computer. ChatGPT’s dates from your last Codex use. Maxxed reads both locally, with no internet request. Antigravity’s can be read on Mac if you turn it on: Maxxed then runs Google’s official command, without reading any token.</p></details>
     <details name="faq"><summary data-t="f4">What leaves my computer?</summary><p data-t="f4a">Nothing about your usage, your name or your projects. Your logs, database and profile picture stay on your computer. At launch, then once a day, Maxxed reads two public files on GitHub: the prices and the latest version number. GitHub then sees your IP address, as with any visit. You can turn this off in the settings. A new version only downloads if you click “Installer”. If you link your own Promethee account, Maxxed reads your focus sessions there. If you also turn on the Promethee recap, off by default, it writes your focus time and some amounts in your own daily note. Maxxed isn’t an official Promethee product.</p></details>
-    <details name="faq"><summary data-t="f3">What about Windows, Linux or English?</summary><p data-t="f3a">Windows, yes, since version 1.16: it’s the same app. It isn’t signed, and hasn’t been tried on a personal PC yet. There’s no Linux version. The interface is in French.</p></details>
+    <details name="faq"><summary data-t="f3">Which computers does it run on?</summary><p data-t="f3a">Mac, from macOS 13.5, and Windows 10 and 11. It’s the same app. The Windows one isn’t signed, and hasn’t been tried on a personal PC yet. There’s no Linux version. The interface is in French.</p></details>
   </section>
 
   <section class="card" id="retour" data-enter>
