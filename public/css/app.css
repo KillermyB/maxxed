@@ -80,7 +80,7 @@ small { font-size: 12px; }
 .mot-maxxed .envol { animation-delay: 380ms; animation-duration: 760ms; }
 @keyframes pousse { from { transform: scaleY(0); } }
 .identite h1 { font-size: 20px; font-weight: 500; letter-spacing: -.02em; line-height: 1.3; }
-#etat { display: flex; align-items: center; gap: 8px; color: var(--sourdine); font-variant-numeric: tabular-nums; }
+#etat { display: flex; align-items: center; gap: 8px; white-space: nowrap; color: var(--sourdine); font-variant-numeric: tabular-nums; }
 #etat::before { content: ""; width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--vert); }
 #etat[data-etat="erreur"]::before { background: var(--ambre); }
 #etat[data-etat="analyse"]::before { background: var(--signal); box-shadow: 0 0 0 1px var(--lisere); }
@@ -147,7 +147,7 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
   .abos ul .mono { grid-column: 2; grid-row: 2; }
   .abos ul li > b { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
 }
-.abo-nom { min-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.abo-nom { min-width: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .abos .mono { flex: none; min-width: 0; overflow: hidden; color: var(--sourdine); text-overflow: ellipsis; white-space: nowrap; }
 .conduite { flex: 1 1 16px; min-width: 16px; border-bottom: 1px dotted var(--pale); }
 
@@ -338,6 +338,7 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 @starting-style { .fiche[open], .fiche[open]::backdrop { opacity: 0; } .fiche[open] { transform: translateY(8px) scale(.97); filter: blur(8px); } }
 .fiche-corps { position: relative; padding: 28px 30px 30px; }
 .fiche .rond { position: absolute; top: 14px; right: 14px; }
+.fiche-corps > :is(h2:first-child, .rond:first-child + h2) { margin-top: -5px; padding-right: 40px; } /* la première ligne du titre est à la hauteur de la croix */
 .fiche-prix { font-size: 44px; font-weight: 600; letter-spacing: -.05em; line-height: 1.1; }
 .fiche h2 { margin-top: 8px; font-size: 17px; font-weight: 500; letter-spacing: -.01em; line-height: 1.35; overflow-wrap: anywhere; }
 .fiche dl { display: grid; gap: 9px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--filet); font-size: 13px; }
@@ -363,7 +364,7 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 .temoin.measured { border-color: var(--vert); background: var(--vert); }
 .temoin.estimated { border-color: var(--ambre); background: linear-gradient(90deg, var(--ambre) 50%, transparent 50%); }
 
-.formulaire { display: grid; gap: 18px; } #mac :is(.message, .actions):empty { display: none; }
+.formulaire { display: grid; gap: 18px; } :is(#mac .actions, .formulaire > .message):empty { display: none; }
 .formulaire legend { padding: 0; margin-bottom: 8px; font-weight: 500; }
 .choix-liste { display: flex; flex-wrap: wrap; gap: 6px; }
 .choix input { position: absolute; opacity: 0; pointer-events: none; }
@@ -543,6 +544,8 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
   .constats, .constat-un { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .mois-ligne, .ecart { grid-template-columns: minmax(0, 1fr) max-content minmax(46px, max-content); gap: 6px 12px; padding: 9px 0; } .mois-ligne .bande, .ecart .bande { grid-column: 1 / -1; grid-row: 2; }
   .ecart { grid-template-columns: minmax(0, 1fr) max-content; } .ecart small { grid-column: 1 / -1; grid-row: 3; text-align: left; }
+  .tete #etat { font-size: 12px; }
+  .brefs { flex-wrap: nowrap; gap: 0; margin: 6px -6px 0; } .bref { padding: 0 6px; }
   .cle { flex-wrap: wrap; } .filtres:empty { display: none; } .barre > #partager { flex: none; margin-left: 0; padding: 0 14px; } .rapport-fin { flex-wrap: wrap; }
   .recherche { flex-direction: column; align-items: stretch; } .champ { min-height: 40px; font-size: 16px; }
   .couverture li { grid-template-columns: auto minmax(0, 1fr); } .couverture li > :nth-child(3) { grid-column: 2; justify-self: start; margin-top: 6px; }
@@ -622,3 +625,4 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after, ::backdrop { transition-duration: 1ms !important; transition-delay: 0s !important; animation: none !important; }
 }
+@media (max-width: 380px) { #etat { white-space: normal; } }

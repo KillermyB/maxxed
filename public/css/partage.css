@@ -84,3 +84,4 @@
   .partage-dessins { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .partage-fin { margin: 0 -18px -18px; padding-inline: 18px; }
 }
+@media (max-width: 720px) { .fiche-corps.partage > .rond:first-child + h2 { margin-top: 1px; } }

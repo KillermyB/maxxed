@@ -34,7 +34,7 @@
 .bloc rect { fill: var(--encre); } .bloc text { fill: var(--fond); font: 500 11.5px var(--donnees); }
 
 [data-entree] .bloc { animation: case 320ms var(--sortie) var(--d) backwards; } [data-entree] .montee { animation: case 320ms var(--sortie) var(--d) backwards; }
-.promethee-tri { margin-bottom: 8px; } .promethee-tri + .sessions-hote .session { grid-template-columns: minmax(0, 1fr) auto; }
+.promethee-tri { margin-bottom: 18px; } .promethee-tri + .sessions-hote .session { grid-template-columns: minmax(0, 1fr) auto; }
 .promethee + .note { margin-top: 16px; } .note + .revoir { margin-top: 18px; }
 
 /* Liaison */

@@ -166,7 +166,7 @@ function threadDates(s) {
 }
 function sessionList(items, ctx) {
   return h('ul', { class: 'sessions' }, items.map((s) => h('li', null, h('button', { type: 'button', class: 'session', 'data-fk': 'ses' + s.id, onclick: () => openSession(s, ctx) },
-    h('span', { class: 'session-titre' }, h('span', { class: 'surligne' }, sessionTitle(s))),
+    h('span', { class: 'session-titre' }, h('span', { class: 'surligne', title: sessionTitle(s) }, sessionTitle(s))),
     h('b', { title: s.estimatedCost > 0 && 'Montant estimé' }, s.estimatedCost > 0 && [h('span', { class: 'cache-visuel' }, 'environ '), h('span', { class: 'environ', 'aria-hidden': 'true' }, '≈')], f.cost(s.cost)),
     h('small', null, h('i', { class: 'pastille ' + sourceClass(s.source) }), h('span', null, f.project(s.project) ?? 'Sans projet')),
     h('small', null, `${threadDates(s)} · ${f.tokens(s.tokens)}`)))));

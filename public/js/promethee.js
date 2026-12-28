@@ -50,7 +50,7 @@ function calendar(host, daily, onPick, onSize) {
     const svg = h('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' },
       h('text', { class: 'etage', x: 0, y: 11 }, `Une case = ${say(unit)}`, `, une colonne ${stepName(all)}`),
       grid(data.map((_, i) => left(i)), rows, floor, pitch, pitch - ch, bw, r), columns,
-      data.map((b, i) => (data.length - 1 - i) % every ? null : h('text', { class: 'gradue', x: Math.max(18, Math.min(W - 20, left(i) + bw / 2)), y: H - 5, 'text-anchor': 'middle' }, tickLabel(b, data, daily.length))));
+      data.map((b, i) => (data.length - 1 - i) % every ? null : h('text', { class: 'gradue', x: Math.max(18, Math.min(W - 24, left(i) + bw / 2)), y: H - 5, 'text-anchor': 'middle' }, tickLabel(b, data, daily.length))));
     fill(host, svg);
 
     let current = -1;

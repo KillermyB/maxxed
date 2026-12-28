@@ -152,8 +152,8 @@ const span = (s) => `${f.dayShort(f.iso(new Date(s.start)))}, ${clocks(s)}`;
 const rateText = (s) => (!(s.tokens > 0) ? 'aucun token' : s.perHour != null ? perHour(s.perHour) : 'trop court');
 export function sessionList(items, when = span) {
   return h('ul', { class: 'sessions' }, items.map((s) => h('li', null, h('button', { type: 'button', class: 'session', 'data-fk': 'foc' + s.id, onclick: () => openFocus(s) },
-    h('span', { class: 'session-titre' }, h('span', { class: 'surligne' }, taskName(s))), h('b', null, f.cost(s.cost)),
-    h('small', { class: 'focus-detail' }, h('span', null, `${when(s)} · ${hours(s.seconds)}`), s.sources.length > 0 && h('span', { class: 'focus-avec' }, h('span', { class: 'sources' }, s.sources.map((x) => h('i', { class: 'pastille ' + sourceClass(x.key) }))), h('span', { class: 'cache-visuel' }, s.sources.map((x) => x.label).join(', ')), h('span', null, s.projects.map((x) => f.project(x.label) || 'Sans projet').join(', ')))),
+    h('span', { class: 'session-titre' }, h('span', { class: 'surligne', title: taskName(s) }, taskName(s))), h('b', null, f.cost(s.cost)),
+    h('small', { class: 'focus-detail' }, h('span', { title: `${when(s)} · ${hours(s.seconds)}` }, `${when(s)} · ${hours(s.seconds)}`), s.sources.length > 0 && h('span', { class: 'focus-avec' }, h('span', { class: 'sources' }, s.sources.map((x) => h('i', { class: 'pastille ' + sourceClass(x.key) }))), h('span', { class: 'cache-visuel' }, s.sources.map((x) => x.label).join(', ')), h('span', null, s.projects.map((x) => f.project(x.label) || 'Sans projet').join(', ')))),
     h('small', null, rateText(s))))));
 }
 
