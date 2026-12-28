@@ -329,6 +329,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
             }
         }
         do { try server.run() } catch { fail(tr("Le moteur ne se lance pas : ", "The engine won't start: ") + error.localizedDescription) }
+        // macOS vérifie une app neuve avant de la laisser partir : sur un Mac chargé, la fenêtre resterait vide sans rien dire.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+            guard let self, self.base == nil else { return }
+            self.web.loadHTMLString("""
+            <!doctype html><meta charset="utf-8"><style>:root { color-scheme: light dark } body { font: 15px/1.5 -apple-system; height: 100vh; margin: 0; display: grid; place-content: center; text-align: center } p { margin: 0 } p + p { opacity: .6 }</style>
+            <p role="status">\(tr("Maxxed démarre…", "Maxxed is starting…"))</p><p>\(tr("La première ouverture peut être plus longue : macOS vérifie l'app.", "The first launch can take longer: macOS checks the app."))</p>
+            """, baseURL: nil)
+        }
     }
 
     private func received(_ text: String) {
