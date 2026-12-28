@@ -15,6 +15,7 @@ export const versions = [
       "**Vidéos partagées** : leur vignette est l’image finie, plus une image vide.",
       "**1.18.1** : les réglages tiennent en quatre rubriques, Général, Abonnements, Données et Mises à jour.",
       "**1.18.2** : de petits défauts d’affichage sont corrigés, dont le bouton Partager du widget et les titres des fenêtres.",
+      "**1.18.3** : un seul effet au survol sur chaque bouton, sur l’avatar et dans le widget.",
     ] },
     en: { titre: "Your week in review", points: [
       "**Weekly review**: on Monday, your week as an animated image, ready to share. Three designs take turns: Rank, City and Card.",
@@ -23,6 +24,7 @@ export const versions = [
       "**Shared videos**: their thumbnail is the finished image, no longer a blank one.",
       "**1.18.1**: settings now fit in four sections, General, Plans, Data and Updates.",
       "**1.18.2**: small display flaws are fixed, including the widget’s Share button and dialog titles.",
+      "**1.18.3**: a single hover effect on each button, on the avatar and in the widget.",
     ] },
   },
   {
