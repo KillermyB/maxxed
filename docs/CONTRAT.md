@@ -185,6 +185,15 @@ T = { cost, input, cacheRead, cacheWrite, output, reasoning, tokens, calls, sess
 `subscriptions` ne compte que les outils payés par l'abonnement (`COVERED` dans `src/queries.js`) : Claude Code, claude.ai et le cloud de Claude ; Codex et ChatGPT ; Gemini CLI. Une source à clé API ou à plusieurs fournisseurs (`opencode`…) reste dans les totaux et les graphiques, jamais dans le ratio. Les autres abonnements (`settings.others`) suivent, avec `provider: 'autre'` : leur prix compte toujours, leur multiple seulement si l'outil tient un journal lisible (`OTHERS`).
 
 `GET /api/sessions?…mêmes filtres&limit=50&offset=0&sort=cost|recent&q=` → `{ total, items: [{ id, title, source, project, models: [], start, end, ...T }] }`
+`GET /api/raisons?…mêmes filtres&limit=5` → voir « Raisons » :
+```js
+{ cost /* des sessions dont les appels se lisent un par un */, aside /* le reste : cloud, imports, outils à cumul */, spared /* évitable, tout corrigé à la fois */,
+  causes: [{ id: 'contexte'|'cache'|'rapide'|'modele', usd, sessions, pause? }], // recalculées chacune seule : elles se recoupent. `modele` n'est jamais dans spared
+  items: [{ ...session, why: W }] } // les plus chères d'abord
+W = { main /* une cause, ou null : rien à redire */, saved /* USD, pour main */, spared, causes: { contexte, cache, rapide }, alt /* null | { model, id, label, kind: 'recent'|'cran', usd, cost } */,
+  calls, over /* appels au-delà de 150 k */, back /* reprises après une pause */, swap /* changements de modèle */, pause /* la pause pèse plus que les changements */, fast, context /* moyen */, peak }
+```
+Avec `session=<id>&de=<source>` : le `W` de cette session, ou `null`.
 `GET /api/coverage` → `{ items: [CoverageItem], imported, firstEvent, lastEvent }`. L'inventaire est refait en tâche de fond après chaque analyse, la requête rend le dernier connu.
 `GET /api/limits` → `[{ provider, minutes, used: 0..100, resetsAt: ms | null, at: ms, model?, label?, full? }]` (`model` : quota propre à un modèle ; `label` : nom à afficher à la place de celui du fournisseur), dernier relevé de quota de chaque abonnement. `full`, pour une semaine : l'heure où le quota sera plein au rythme des derniers jours, `null` s'il ne le sera pas, absent quand les relevés ne permettent pas de le dire.
 `GET /api/alertes` → `[{ id, title, text }]`, ce que l'app doit annoncer maintenant, dans la langue réglée ; vide si `quotaAlerts` est coupé. `POST /api/alertes` : `{ id }` → `{ ok }`, une fois la notification partie : elle ne revient plus. Voir « Alertes de quota ».
@@ -258,6 +267,18 @@ Mesuré, plus la part des fils cloud datés qui tombe pendant le focus (`cloud=0
 - **Relevé périmé** : muet après une heure, après 15 minutes si la remise à zéro est inconnue, et dès que la remise à zéro est passée.
 - **Prévision** : la hausse des deux derniers jours, ou du dernier, donc des jours entiers, nuit comprise. Elle se tait s'il manque un relevé près du début de ces jours, sans remise à zéro connue, ou avant un jour de recul. Seule, elle n'est dite qu'à partir de 50 % et si le quota finit au moins six heures trop tôt ; sinon elle complète l'alerte des 80 %.
 - **App** : elle demande `GET /api/alertes` chaque minute, affiche, puis confirme. Sans autorisation de macOS, rien n'est confirmé : l'alerte attend, puis se périme. Sous Windows, une bulle envoyée en « Ne pas déranger » est perdue, centre de notifications compris, et rien ne le signale à l'app.
+
+## Raisons
+
+`src/raisons.js` dit pourquoi une session a coûté cher. Il relit ses appels un par un dans la base, et chaque économie est le même appel repassé dans `costOf` sans le défaut. Rien n'est supposé sur le travail fait.
+
+- **Contexte trop long** : au-delà de 150 000 tokens, la relecture en trop, tarif « contexte long » compris. L'estimation est prudente : un fil relancé repart de bien plus bas que ce plafond, ce qui compense son redémarrage.
+- **Cache perdu** : le fil continue (contexte à 80 % au moins du précédent), mais 20 % ou plus de ce qui était en cache est payé de nouveau. Compté après une pause plus longue que la durée du cache, ou après un changement de modèle. Durée : 1 h ou 5 min pour Claude, selon le cache réellement écrit, 30 min pour OpenAI, 1 h ailleurs ([Claude Code](https://code.claude.com/docs/en/prompt-caching), [OpenAI](https://developers.openai.com/api/docs/guides/prompt-caching)). Une perte sans pause vient du fournisseur : elle n'est pas comptée.
+- **Mode rapide** : l'écart avec le tarif normal.
+- **Modèle** : les mêmes tokens avec le plus récent de la famille s'il coûte moins, sinon un cran en dessous (Opus vers Sonnet, Astra vers Sol), jamais vers un petit modèle. C'est un choix, pas un gaspillage : toujours à part. **Dans `pricing.json`, le modèle le plus récent d'une famille vient en premier.**
+- **Raison principale** : la plus grosse économie, si elle dépasse 10 % du coût. Un cran en dessous ne passe devant que si rien d'autre n'atteint ces 10 %. Sous 3 %, rien à redire.
+- **Sans raison** : le cloud, les imports, et les outils qui ne notent qu'un cumul (`SUMMED` dans `src/queries.js`). Les événements `cc-hidden:*` ne sont pas jugés.
+- **Coût du calcul** : aucun tant que la vue Sessions ou une fiche n'est pas ouverte. Ensuite, dans un fil à part (`src/raisons-worker.js`), et seulement pour les sessions qui ont bougé. Environ une seconde pour 130 000 appels la première fois, quelques millisecondes après. Rien n'est écrit dans la base.
 
 ## Résumé par jour
 

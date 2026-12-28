@@ -29,6 +29,7 @@ export const mask = {
     return o;
   },
   sessions(r) {
+    for (const s of r.items) s.ref = s.id; // pour redemander cette session au service
     if (active) for (const s of r.items) { const n = number(`${s.source}:${s.id}`); Object.assign(s, { id: String(n), title: `Session ${n}`, project: alias(s.project) }); }
     return r;
   },

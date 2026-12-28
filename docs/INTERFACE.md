@@ -10,6 +10,7 @@ HTML, CSS et modules ES servis tels quels depuis `public/`, sans build ni dépen
 | `js/state.js` | période, filtres et vue, conservés dans l'URL |
 | `js/views.js` | synthèse, aperçu, sessions, couverture, réglages |
 | `js/analyse.js` | vue Analyse : à retenir, mois par mois, hausses et baisses, rendement des modèles |
+| `js/raisons.js` | « Où partent tes tokens », en tête de la vue Sessions, et la raison en tête d'une fiche de session |
 | `js/bandes.js` | rangées de cases des vues Analyse et Couverture : parts d'un tout, niveaux jour par jour, écarts de part et d'autre d'un axe |
 | `js/anon.js` | mode anonyme : remplace projets et titres dès la réponse du service, donc aussi dans l'adresse et les bulles |
 | `js/partage.js`, `js/partage/`, `css/partage.css` | fenêtre de partage : treize dessins animés, en vidéo, GIF ou image ; chargée au premier clic |
@@ -134,6 +135,7 @@ Changer de pas (jour, semaine, mois) empile les colonnes de départ dans celle q
 
 - **Analyse.** Un constat principal, puis six autres, chacun avec sa rangée de cases. « Ce qui bouge » est une seule liste autour d'un axe : les hausses à droite, les baisses à gauche. Un mois se choisit d'un clic, et un second clic revient à 30 jours.
 - **Couverture.** La première tuile dit quelle part du montant est lue et quelle part est estimée ; elle n'affiche jamais 100 % s'il reste une estimation. Les sources se rangent en quatre groupes : mesuré, estimé, à ajouter (il y a un bouton pour le compter), non couvert.
+- **Où partent tes tokens.** La part évitable, une astuce par cause, puis les cinq sessions les plus chères : en plein, ce que la raison principale a coûté. L'astuce de chaque session est au survol et dans sa fiche. Une recherche cache la tuile. Règles de calcul : « Raisons » dans `CONTRAT.md`. `outils/demo.mjs --longues` donne de quoi la voir.
 - **Colonne de gauche.** Les cases du calendrier grandissent avec la hauteur libre, de 13 à 30 px. Quand la colonne déborde, son bas s'efface pour dire qu'elle continue. Le pied tient en une ligne (version, sources, Promethee, signalement) : `brief()` dans `dom.js` met le détail dans la bulle, au survol comme au clavier. Seule une nouvelle version y ajoute une ligne entière.
 
 ## Clavier et lecteur d'écran

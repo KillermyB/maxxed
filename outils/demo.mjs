@@ -1,6 +1,7 @@
 // Maxxed sur des données inventées : un faux dossier personnel, trois mois de journaux, puis le vrai service dessus.
-//   node outils/demo.mjs [dossier] [--port 4755] [--neuf | --vide] [--promethee] [--graine mot] [--jours 92] [--fin 2026-12-27T17:40] [--fichiers]
+//   node outils/demo.mjs [dossier] [--port 4755] [--neuf | --vide] [--promethee] [--longues] [--graine mot] [--jours 92] [--fin 2026-12-27T17:40] [--fichiers]
 // --neuf : premier lancement (journaux trouvés, rien de réglé). --vide : aucun agent. --promethee : relié à un faux Promethee.
+// --longues : des fils au contexte très long, repris après de longues pauses. Pour voir « Où partent tes tokens ».
 // --fichiers : écrit les journaux sans lancer le service.
 // Même graine et même fin, même usage.
 import { spawn } from 'node:child_process';
@@ -16,7 +17,7 @@ import { zstdCompressSync } from 'node:zlib';
 
 const { values: opt, positionals } = parseArgs({ allowPositionals: true, options: {
   port: { type: 'string', default: '4755' }, graine: { type: 'string', default: 'lumen' }, jours: { type: 'string', default: '92' },
-  fin: { type: 'string' }, neuf: { type: 'boolean' }, vide: { type: 'boolean' }, promethee: { type: 'boolean' }, fichiers: { type: 'boolean' },
+  fin: { type: 'string' }, neuf: { type: 'boolean' }, vide: { type: 'boolean' }, promethee: { type: 'boolean' }, longues: { type: 'boolean' }, fichiers: { type: 'boolean' },
 } });
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const WINDOWS = process.platform === 'win32';
@@ -83,13 +84,16 @@ function sittings(agent, perDay) {
 
 /** Les appels d'une séance : le contexte grossit, puis se compacte. [ts, déjà en cache, ajouté, sortie, dont réflexion] */
 function calls({ d, start, calls: n, until = end - MIN }, { base, limit, pace, write }) {
-  const out = [];
+  const out = [], rest = opt.longues && dice(`pauses/${start}`); // un hasard à part : sans l'option, rien ne change
+  if (rest) limit *= 2;
   let ts = start, context = 0;
   for (let i = 0; i < n; i++) {
-    ts += 4000 + d.exp(pace);
+    const back = rest && context > 6e4 && rest.chance(0.012);
+    ts += 4000 + d.exp(pace) + (back ? rest.int(80, 500) * MIN : 0);
     if (ts > until) break;
     const added = context ? Math.round(300 + d.exp(5200)) : base + d.int(0, 9000), output = Math.round(60 + d.exp(write));
-    out.push([Math.round(ts), context, added, output, Math.round(output * d.next() * 0.5)]);
+    const held = back ? Math.round(base * 0.6) : context; // après une longue pause, seul le début est encore en cache
+    out.push([Math.round(ts), held, added + context - held, output, Math.round(output * d.next() * 0.5)]);
     context = context + added > limit ? base : context + added + output;
   }
   return out;

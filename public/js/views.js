@@ -9,6 +9,7 @@ import { wave, dayTable, hourDots } from './charts.js';
 import { stepName, stepper } from './temps.js';
 import { balance, ofAgents, present, providerClass, providerName, sides, sourceClass, sourceRank } from './sources.js';
 import { isOn } from './anon.js';
+import { reasonsTile, whyBlock } from './raisons.js';
 import { focusLine, focusTile, listSwitch } from './focus.js';
 import { prometheeTile } from './liaison.js';
 import { languageForm, themeForm, groupBox, subscriptionForm, currencyForm, importBox, priceTable } from './forms.js';
@@ -157,7 +158,7 @@ export function renderOverview(host, data, ctx) {
 }
 
 /* Sessions */
-const sessionTitle = (s) => s.title || 'Session sans titre';
+export const sessionTitle = (s) => s.title || 'Session sans titre';
 /** Un fil cloud dit ce qu'on sait de ses dates : ses deux heures, sa semaine de création, la période de son projet, ou le jour du relevé. */
 function threadDates(s) {
   const from = f.dayShort(f.iso(new Date(s.start))), to = f.dayShort(f.iso(new Date(s.end)));
@@ -172,12 +173,12 @@ function sessionList(items, ctx) {
     h('small', null, `${threadDates(s)} · ${f.tokens(s.tokens)}`)))));
 }
 
-function openSession(s, ctx) {
+export function openSession(s, ctx) {
   const d = $('fiche'), row = (k, v) => h('div', null, h('dt', null, k), h('dd', null, v));
   const model = (id) => ctx.modelLabels[id] ?? id, src = ctx.sourceLabels[s.source] ?? s.source;
   fill(d, h('div', { class: 'fiche-corps' },
     h('button', { type: 'button', class: 'rond', 'aria-label': 'Fermer', onclick: () => d.close() }, h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: 'M6 6l12 12M18 6L6 18' }))),
-    h('p', { class: 'fiche-prix' }, f.cost(s.cost)), h('h2', { id: 'fiche-titre' }, sessionTitle(s)),
+    h('p', { class: 'fiche-prix' }, f.cost(s.cost)), h('h2', { id: 'fiche-titre' }, sessionTitle(s)), whyBlock(s, ctx),
     h('dl', null, row('Projet', f.project(s.project) ?? 'Sans projet'), row('Source', src), row(s.models.length > 1 ? 'Modèles' : 'Modèle', s.models.map(model).join(', ')), ...(s.calls ? [row('Début', f.stamp(s.start)), row('Durée', f.duration(s.end - s.start)), row('Appels', f.int(s.calls))] : s.loose ? [row('Date', `Inconnue, réparti du ${f.dayShort(f.iso(new Date(s.start)))} au ${f.dayShort(f.iso(new Date(s.end)))} comme son projet`)] : s.exact ? [row('Début', f.stamp(s.start)), row('Dernière activité', f.stamp(s.end))] : [s.end > s.start ? row('Semaine de création', `${f.dayShort(f.iso(new Date(s.start)))} au ${f.dayShort(f.iso(new Date(s.end)))}`) : row('Cumul relevé', f.stamp(s.start))])),
     h('dl', null, row('Cache relu', `${f.tokens(s.cacheRead)} · ${f.cost(s.costParts.cacheRead)}`), row('Cache écrit', `${f.tokens(s.cacheWrite)} · ${f.cost(s.costParts.cacheWrite)}`), row('Entrée', `${f.tokens(s.input)} · ${f.cost(s.costParts.input)}`), row('Sortie', `${f.tokens(s.output)} · ${f.cost(s.costParts.output)}`), s.reasoning > 0 && row('dont raisonnement', f.tokens(s.reasoning)), s.costParts.other > 0 && row('Recherches web et autres', f.cost(s.costParts.other))),
     s.estimatedCost > 0 && h('p', { class: 'note' }, s.calls ? `${f.cost(s.estimatedCost)} estimés d’après la longueur des textes.` : `Montant estimé : le rapport arrondit les tokens et ne dit ni la version exacte du modèle ni la durée du cache.${s.exact && !s.loose ? ' Il ne dit pas non plus à quelle heure ils sont partis : le montant est réparti entre ces deux moments.' : ''}`),
@@ -208,9 +209,10 @@ export function renderSessions(host, ctx) {
   let timer;
   const search = h('input', { type: 'search', class: 'champ', hidden: isOn(), placeholder: 'Titre ou projet', 'aria-label': 'Rechercher une session', value: state.q, oninput: () => { clearTimeout(timer); timer = setTimeout(() => { if (state.vue === 'sessions') { set({ q: search.value.trim() }, { replace: true }); items = []; load(); } }, 220); } });
   const sort = h('div', { class: 'segment', role: 'radiogroup', 'aria-label': 'Trier' }, [['cost', 'Coût'], ['recent', 'Récentes']].map(([v, l]) => h('label', null, h('input', { type: 'radio', name: 'tri', value: v, checked: state.tri === v, onchange: () => { set({ tri: v }, { replace: true }); items = []; load(); } }), h('span', null, l))));
-  fill(host, h('div', { class: 'tuiles' }, h('section', { class: 'tuile large' }, h('div', { class: 'plaque' }, h('div', { class: 'recherche' }, listSwitch(ctx), search, sort), list), h('div', { class: 'legende' }, h('h2', null, 'Sessions', name), count))));
-  load();
-  return { refresh: () => load(), sync: () => { if (search.value.trim() !== state.q) search.value = state.q; sort.querySelector(`[value=${state.tri}]`).checked = true; items = []; load(); } };
+  const why = reasonsTile(ctx);
+  fill(host, h('div', { class: 'tuiles' }, why.el, h('section', { class: 'tuile large' }, h('div', { class: 'plaque' }, h('div', { class: 'recherche' }, listSwitch(ctx), search, sort), list), h('div', { class: 'legende' }, h('h2', null, 'Sessions', name), count))));
+  load(); why.load();
+  return { refresh: () => { load(); why.load(); }, sync: () => { why.load(); if (search.value.trim() !== state.q) search.value = state.q; sort.querySelector(`[value=${state.tri}]`).checked = true; items = []; load(); } };
 }
 
 /* Couverture */
