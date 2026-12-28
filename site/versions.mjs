@@ -1,5 +1,5 @@
 /* Les versions de l'app, la plus récente en premier. Pour en ajouter une : un bloc en haut de la liste, puis `node site/build-nouveautes.mjs`.
-   titre : ce qui change pour la personne, en quelques mots. points : quatre lignes au plus, **gras** sur le premier mot si besoin.
+   titre : ce qui change pour la personne, en quelques mots. points : quatre lignes au plus, **gras** sur le premier mot si besoin, [texte](https:…) pour un lien.
    Une petite version (1.18.1) n'a pas son bloc : une ligne « **1.18.1** : … » dans celui de la version précédente.
    visuel (facultatif) : { genre: "capture", nom } prend assets/versions/<nom>-clair.webp et <nom>-sombre.webp, et sur la page anglaise <nom>-en-clair.webp et <nom>-en-sombre.webp s'ils existent ;
    { genre: "compare", nom, avant, apres } prend <nom>-avant.webp et <nom>-apres.webp ; { genre: "dessins", ids } reprend les vidéos de la galerie ;
@@ -11,12 +11,12 @@ export const versions = [
     fr: { titre: "De nouvelles cartes à partager", points: [
       "**Quatre cartes pour Promethee** : Arcades, Balance, Constellation et Aqueduc. Elles se dessinent avec tes chiffres, en vidéo, en GIF ou en image.",
       "**Sablier** : une cinquième, si ton compte Promethee est relié. Elle montre ce que coûte une heure de focus.",
-      "**WSL, sous Windows** : Maxxed y lit aussi Claude Code et Codex, tant que WSL tourne. Rien à régler, et rien n’y est écrit. Merci à Shiido123, qui l’a proposé et en a écrit la première version.",
+      "**WSL, sous Windows** : Maxxed y lit aussi Claude Code et Codex, tant que WSL tourne. Rien à régler, et rien n’y est écrit. Merci à [@Shiido123](https://promethee.io/shiido), qui l’a proposé et en a écrit la première version.",
     ] },
     en: { titre: "New cards to share", points: [
       "**Four cards for Promethee**: Arches, Scales, Constellation and Aqueduct. They are drawn with your own figures, as a video, a GIF or an image.",
       "**Hourglass**: a fifth one, if your Promethee account is linked. It shows what an hour of focus costs.",
-      "**WSL, on Windows**: Maxxed also reads Claude Code and Codex there, while WSL is running. Nothing to set up, and nothing is written there. Thanks to Shiido123, who suggested it and wrote the first version.",
+      "**WSL, on Windows**: Maxxed also reads Claude Code and Codex there, while WSL is running. Nothing to set up, and nothing is written there. Thanks to [@Shiido123](https://promethee.io/shiido), who suggested it and wrote the first version.",
     ] },
   },
   {
