@@ -14,9 +14,10 @@ HTML, CSS et modules ES servis tels quels depuis `public/`, sans build ni dépen
 | `js/partage.js`, `js/partage/`, `css/partage.css` | fenêtre de partage : six dessins animés, en vidéo, GIF ou image ; chargée au premier clic |
 | `js/theme.js` | clair (par défaut), sombre ou comme le Mac ; pose `data-theme` avant l'affichage, et la fenêtre Mac suit |
 | `js/portrait.js` | l'avatar de l'en-tête : photo, jeton ou portrait animé ; il s'endort après 22 s sans geste, puis se réveille |
-| `js/jeton.js` | les huit avatars « jeton », dessinés en SVG |
+| `js/jeton.js` | les huit avatars « jeton » et ceux qu'on compose, dessinés en SVG |
 | `js/avatar.js` | le même avatar dessiné dans un canvas, pour le partage |
-| `js/profil.js` | choix de l'avatar, recadrage de la photo, prénom |
+| `js/profil.js` | choix de l'avatar, prénom |
+| `js/atelier.js` | éditeur de photo (cadrage, zoom, rotation, miroir, rendus) et avatar à peindre case par case |
 | `js/charts.js` | égaliseur par jour, calendrier de points, heures |
 | `js/promethee.js`, `css/focus.css` | onglet Promethee : focus jour par jour, une journée heure par heure, coût de chaque session, bilan, liaison ; sans compte relié, ce que ça donnera |
 | `js/focus.js` | ce que l'aperçu et l'onglet Sessions montrent du focus, et les briques partagées avec l'onglet |
@@ -77,9 +78,13 @@ Un dessin (`multiple`, `ticket`, `egaliseur`, `jours`, `resume`, `focus`) est `{
 
 La tuile des réglages montre la version, la date des tarifs et la ligne d'installation à copier. Une nouvelle version ajoute une ligne au pied de la synthèse, rien de plus. `pricing.error` est une information, jamais une alerte : les tarifs déjà là continuent de servir.
 
+## Jamais de flèche
+
+Ni dans un bouton, ni après un lien, ni dans un guide : un lien se souligne et dit « S'ouvre dans ton navigateur » au survol, un jour se change avec « Avant » et « Après », le guide montre un rond. Le contour d'une tuile se devine au repos et se marque au survol ou au clavier.
+
 ## Dollars ajoutés
 
-`public/js/gain.js` garde le dernier total mesuré, par fournisseur, et le compare à `GET /api/total` après une actualisation. Le « +23 $ » est donc un vrai écart, jamais une estimation du cloud ; s'il n'y a rien, l'en-tête dit « Rien de nouveau depuis… » sans animation. Avec les animations réduites, seul le texte s'affiche.
+`public/js/gain.js` garde le dernier total mesuré, par fournisseur, et le compare à `GET /api/total` après une actualisation. Le « +23 $ » est donc un vrai écart, jamais une estimation du cloud ; s'il n'y a rien, l'en-tête dit « Rien de nouveau depuis… » sans animation. Des carreaux marqués de la devise, à la couleur de leur outil et selon sa part, tombent dans le total ; au premier qui touche, les chiffres roulent (`letters()` dans `gestes.js`) et une pastille citron compte ce qui arrive. Avec les animations réduites, seul le texte s'affiche.
 
 ## Widget de la barre des menus
 
@@ -121,4 +126,4 @@ Facultatif : sans liaison, l'onglet montre ce que ça donnera, avec des chiffres
 - **Sessions.** « Agents » et « Focus » sont deux listes du même onglet : une session de focus peut couvrir plusieurs fils. Un filtre porte sur le coût, jamais sur le temps de focus, que Promethee ne relie à aucun outil.
 - **Encre seulement.** Le focus n'a pas de couleur à lui ; les pastilles restent celles des outils.
 - **Liaison.** L'état est relu toutes les 2 s pendant l'attente et la première lecture, toutes les 30 s ensuite. Expirée, elle laisse affiché ce qui a déjà été lu. Aucun bouton n'est désactivé pendant une action : il perdrait le focus du clavier.
-- **Mode anonyme.** Les titres de tâches deviennent « Tâche 1 », « Tâche 2 », dans `js/anon.js` comme les projets.
+- **Mode anonyme.** Les titres des sessions de focus deviennent « Session 1 », « Session 2 », dans `js/anon.js` comme les projets.

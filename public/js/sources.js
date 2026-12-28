@@ -31,10 +31,12 @@ export function present({ agents, sources, settings }) {
   const has = new Set([...(agents ?? []).filter((a) => a.found).map((a) => a.provider), ...(sources ?? []).map(providerOf), ...(settings?.subscriptions ?? []).filter((s) => s.monthlyUsd > 0).map((s) => s.provider)]);
   return Object.keys(PROVIDERS).filter((p) => has.has(p));
 }
-/** Ce que rapportent les abonnements payés. Un outil sans abonnement (clé API) reste dans les totaux, pas dans le multiple. */
+/** Ce que rapportent les abonnements payés. Un outil sans abonnement (clé API) reste dans les totaux, pas dans le multiple.
+ *  apart : payés, mais l'usage n'est pas lisible ici. Ils comptent dans ce qu'on paie, jamais dans le multiple. */
 export function balance(subscriptions) {
-  const paying = (subscriptions ?? []).filter((s) => s.monthlyUsd > 0), paid = paying.reduce((n, s) => n + s.periodUsd, 0), covered = paying.reduce((n, s) => n + s.apiCost, 0);
-  return { paying, paid, covered, ratio: paid > 0 ? covered / paid : null };
+  const all = (subscriptions ?? []).filter((s) => s.monthlyUsd > 0), paying = all.filter((s) => s.readable !== false), sum = (list, k) => list.reduce((n, s) => n + s[k], 0);
+  const paid = sum(paying, 'periodUsd'), covered = sum(paying, 'apiCost');
+  return { paying, paid, covered, ratio: paid > 0 ? covered / paid : null, apart: sum(all, 'periodUsd') - paid };
 }
 /** « de Claude Code et d’OpenCode » : les agents trouvés, pour une phrase. */
 export function ofAgents(agents) {

@@ -42,7 +42,7 @@ async function look() {
   plan();
 }
 
-export const reads = 'Maxxed lit tes sessions de focus (tâche, horaires, durée) et les garde sur ce Mac. Il n’écrit rien dans Promethee, sauf un bilan dans ta note du jour si tu l’actives.';
+export const reads = 'Maxxed lit tes sessions de focus (titre, horaires, durée) et les garde sur ce Mac. Il n’écrit rien dans Promethee, sauf un bilan dans ta note du jour si tu l’actives.';
 const when = (ms) => (f.iso(new Date(ms)) === f.iso(new Date()) ? `à ${f.clock(ms)}` : `le ${f.stamp(ms)}`);
 
 /** Un bloc qui montre l'état et le tient à jour. draw(p, act, msg) rend son contenu ; act entoure une action, msg dit ce qui s'est mal passé. */
@@ -80,6 +80,13 @@ export const connection = (ctx, off) => live(h('div', { class: 'promethee', id: 
     !reading(p) && button('Relire', act(() => api.syncPromethee()), ' discrete', { 'data-fk': 'relire' }), bye()), msg];
   if (p.status === 'expire') return [line('estimated', 'Connexion expirée', p.sessions > 0 ? `Tes ${f.int(p.sessions)} sessions déjà lues restent affichées, mais plus rien n’arrive.` : 'Relie Promethee de nouveau pour lire tes sessions.', button(withLogo('Relier de nouveau'), connect, ' pleine', { 'data-fk': 'relier' }), bye()), msg];
   return [off(connect), msg];
+});
+
+/** La même chose en une ligne, une fois relié. Une connexion perdue rouvre le bloc entier. */
+export const accountLine = (ctx) => live(h('summary', { 'data-fk': 'gerer' }), ctx, (p, act, msg) => {
+  const late = p.status !== 'on' || !!p.error;
+  return [h('i', { class: 'temoin ' + (late ? 'estimated' : 'measured') }), h('b', null, p.status !== 'on' ? 'Promethee à relier' : late ? 'Promethee : dernière lecture manquée' : 'Promethee relié'),
+    h('span', { class: 'relie-etat' }, reading(p) ? 'première lecture en cours' : `${f.plural(p.sessions, 'session')}${p.lastSync ? `, lues ${when(p.lastSync)}` : ''}`), h('span', { class: 'relie-gerer' }, 'Gérer')];
 });
 
 /** Le bilan du jour : l'interrupteur, et le texte exact qui partirait. */

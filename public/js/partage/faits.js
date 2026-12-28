@@ -41,7 +41,7 @@ export function rhythm(days, oneDay) {
   return { unit: oneDay ? 'heure' : weekly ? 'semaine' : 'jour', days: shown, apart: apart && !weekly, active: list.filter((d) => d.cost > 0).length, of: list.length, streak: streak(list).n, best };
 }
 
-/** Le focus, réduit à des durées : ni titre de tâche, ni nom de projet. spans : débuts et fins en heures du jour, pour une journée seule. */
+/** Le focus, réduit à des durées : ni titre de session, ni nom de projet. spans : débuts et fins en heures du jour, pour une journée seule. */
 function focusFacts(focus, from, oneDay) {
   const t = focus?.totals;
   if (!(t?.seconds >= 60)) return null;
@@ -68,7 +68,7 @@ export function facts({ main, base, hours, focus, jour }, { amounts = true } = {
     bars: (max) => (oneDay ? days.map((d) => ({ by: d.by })) : bins(main.daily, max)),
     rhythm: rhythm(days, oneDay), when: (d) => (oneDay ? `${d.hour} h` : f.dayShort(d.date)),
     projects: main.byProject.map((p) => [p.key ? anonymous(p) : 'Sans projet', p.cost]), models: main.byModel.map((m) => [m.label, m.cost]),
-    guessed: t.estimatedCost > 0.5 ? t.estimatedCost : 0, focus: focusFacts(focus, from, oneDay), alone: !!jour,
+    guessed: t.estimatedCost > 0.5 ? t.estimatedCost : 0, focus: focusFacts(focus, from, oneDay), alone: !!jour, cloud: main.bySource.some((s) => s.key === CLOUD && s.cost > 0),
   };
 }
 

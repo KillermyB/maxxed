@@ -8,6 +8,11 @@ export const SOURCES = { ...Object.fromEntries(readers.map((r) => [r.id, r.agent
 const COVERED = { anthropic: ['claude-code', 'claude-ai', CLOUD], openai: ['codex', 'chatgpt'], google: ['gemini-cli', 'antigravity'] };
 // Antigravity fait aussi tourner Claude et GPT, sur l'abonnement de Google : seul l'outil compte, pas le fabricant du modèle.
 const pays = (provider, r) => COVERED[provider]?.includes(r.source) && (r.provider === provider || r.source === 'antigravity');
+<<<<<<< HEAD
+=======
+// Les autres abonnements dont l'outil tient un journal lisible ici.
+const OTHERS = { copilot: ['copilot-cli'], kimi: ['kimi'], mistral: ['mistral-vibe'], factory: ['droid'] };
+>>>>>>> a4d9fde5ae50fe607fc4fe06ee6341732ad79698
 const KINDS = { main: 'Conversations', subagent: 'Sous-agents', review: 'Revues automatiques', cloud: 'Fils cloud' };
 export const DAYS_PER_MONTH = 365.25 / 12;
 
@@ -118,7 +123,7 @@ const matches = (q) => {
 /** La même question sur les mêmes données a la même réponse : la page en repose plusieurs à chaque changement. */
 export function overview(store, q, ctx) {
   const { answers } = rollup(store, ctx.pricing);
-  const key = JSON.stringify([[...q].sort(), localDay(new Date()), ctx.settings.subscriptions]);
+  const key = JSON.stringify([[...q].sort(), localDay(new Date()), ctx.settings.subscriptions, ctx.settings.others]);
   if (!answers.has(key)) {
     if (answers.size >= 60) answers.delete(answers.keys().next().value);
     answers.set(key, compute(store, q, ctx));
@@ -151,18 +156,26 @@ function compute(store, q, { settings, pricing, resolveModel }) {
   for (const r of rows) if (r.day && r.hour != null) heat.set(r.wd * 24 + r.hour, (heat.get(r.wd * 24 + r.hour) || 0) + r.cost);
 
   // La rentabilité porte sur tout l'usage du fournisseur, quels que soient les filtres projet/modèle.
+<<<<<<< HEAD
   const subscriptions = settings.subscriptions.map((s) => {
     const covered = (r) => pays(s.provider, r);
+=======
+  const others = (settings.others ?? []).map((o) => ({ ...o, provider: 'autre', readable: all.some((r) => OTHERS[o.id]?.includes(r.source)) }));
+  const subscriptions = [...settings.subscriptions, ...others].map((s) => {
+    const covered = s.provider === 'autre' ? (r) => OTHERS[s.id]?.includes(r.source) : (r) => pays(s.provider, r);
+>>>>>>> a4d9fde5ae50fe607fc4fe06ee6341732ad79698
     const spent = (test) => everything.reduce((n, r) => (covered(r) && test(r) ? n + r.cost : n), 0);
     // Les rapports cloud n'ont pas de date : leur part est donnée à côté pour que l'interface le signale.
     const apiCost = spent(() => true), undatedCost = spent((r) => !r.day);
     const set = typeof s.monthlyUsd === 'number';
     // Pas d'abonnement compté avant le premier usage connu : « Tout » commence au premier appel, tous fournisseurs confondus.
     // Seulement des rapports sans dates : rien ne dit quand l'usage a commencé, la période entière compte.
-    const first = all.reduce((d, r) => (covered(r) && r.day && !(r.day >= d) ? r.day : d), undefined) ?? (undatedCost > 0 ? range.from : range.to);
+    // Un abonnement dont l'usage n'est pas lisible ici suit la période, sans jamais donner de multiple.
+    const blind = s.readable === false;
+    const first = all.reduce((d, r) => ((blind || covered(r)) && r.day && !(r.day >= d) ? r.day : d), undefined) ?? (undatedCost > 0 ? range.from : range.to);
     const days = first > range.from ? Math.round((parseDay(range.to) - parseDay(first)) / 864e5) + 1 : range.days;
     const periodUsd = set ? (s.monthlyUsd * days) / DAYS_PER_MONTH : null;
-    return { ...s, days, periodUsd, apiCost, undatedCost, ratio: periodUsd ? apiCost / periodUsd : null, saved: set ? apiCost - periodUsd : null };
+    return { ...s, days, periodUsd, apiCost, undatedCost, ratio: periodUsd && !blind ? apiCost / periodUsd : null, saved: set && !blind ? apiCost - periodUsd : null };
   });
 
   const sourceLabel = (k) => ({ label: SOURCES[k] || k });

@@ -1,4 +1,4 @@
-import { h, fill, link, safeUrl, $ } from './dom.js';
+import { h, fill, link, safeUrl, showTip, hideTip, $ } from './dom.js';
 import { calm, grow, letters } from './gestes.js';
 import * as f from './format.js';
 import * as api from './api.js';
@@ -55,28 +55,41 @@ export function index(kind, items, stateKey, { extra = () => null, limit = 8 } =
 }
 
 /** Quotas des abonnements : ce qui est déjà utilisé, face au temps passé. Indépendant de la période choisie. */
-const WINDOW = (m) => (m === 10080 ? 'de la semaine' : m < 1440 ? `des ${m / 60} heures` : `des ${Math.round(m / 1440)} jours`);
+const WINDOW = (m) => (m === 10080 ? 'semaine' : m < 1440 ? `${m / 60} heures` : `${Math.round(m / 1440)} jours`);
+/** short : la seule chose écrite sous la barre. rows : le détail, dans la bulle. */
 export function quotaText(l, now = Date.now()) {
-  const read = `Relevé ${f.iso(new Date(l.at)) === f.iso(new Date(now)) ? '' : `le ${f.dayShort(f.iso(new Date(l.at)))} `}à ${f.clock(l.at)}`;
-  if (!l.resetsAt) return { note: `${read}, cloud compris.`, spent: null };
-  // Un chiffre qui date le dit : un quota n'est relevé que quand l'app du fournisseur s'en sert.
-  const old = now - l.at > 15 * 60000 ? ` ${read}.` : '';
-  if (l.resetsAt <= now) return { note: `Remis à zéro le ${f.dayShort(f.iso(new Date(l.resetsAt)))} à ${f.clock(l.resetsAt)}, pas encore de nouveau relevé.`, spent: null, done: true };
-  const span = l.minutes * 60000, start = l.resetsAt - span, since = l.at - start, spent = (now - start) / span;
-  const when = (t) => `${f.WEEKDAYS[(new Date(t).getDay() + 6) % 7]} ${f.dayShort(f.iso(new Date(t)))} à ${f.clock(t)}`, full = l.used > 0 ? start + (since * 100) / l.used : Infinity;
+  const day = (t) => f.iso(new Date(t)), read = ['Relevé', `${day(l.at) === day(now) ? '' : `${f.dayShort(day(l.at))}, `}${f.clock(l.at)}`];
+  if (!l.resetsAt) return { short: 'cloud compris', rows: [read], spent: null };
+  const when = (t) => `${f.WEEKDAYS[(new Date(t).getDay() + 6) % 7]} ${f.dayShort(day(t))}, ${f.clock(t)}`, reset = ['Remise à zéro', when(l.resetsAt)];
+  if (l.resetsAt <= now) return { short: 'remis à zéro', rows: [reset, read], spent: null, done: true };
+  const span = l.minutes * 60000, start = l.resetsAt - span, since = l.at - start, spent = (now - start) / span, full = l.used > 0 ? start + (since * 100) / l.used : Infinity;
   // Un dixième de la fenêtre au moins : avant, le rythme ne veut rien dire.
-  const pace = l.used >= 100 ? ' Quota plein.' : since / span < 0.1 || !l.used ? '' : full < l.resetsAt ? ` À ce rythme, plein ${when(full)}.` : ` À ce rythme, ${f.pct(l.used / 100 / (since / span))} d’ici là.`;
-  return { note: `Remise à zéro ${when(l.resetsAt)}.${pace}${old}`, spent };
+  const paced = l.used < 100 && l.used > 0 && since / span >= 0.1, soon = paced && full < l.resetsAt && full > now;
+  return {
+    short: soon ? `plein dans ${f.duration(full - now)}, à ce rythme` : `encore ${f.duration(l.resetsAt - now)}`, soon,
+    rows: [reset, paced && ['À ce rythme', full < l.resetsAt ? `plein ${when(full)}` : `${f.pct(l.used / 100 / (since / span))} d’ici là`], ['Temps passé, le trait', f.pct(spent)], read].filter(Boolean), spent,
+  };
 }
 export function quotaTile(limits) {
   if (!limits?.length) return null;
   const list = limits.toSorted((a, b) => b.provider.localeCompare(a.provider) || b.minutes - a.minutes || !!a.model - !!b.model);
+<<<<<<< HEAD
   return tile('large', 'Quotas', 'Part déjà utilisée en ce moment', list.some((l) => l.resetsAt > Date.now()) && 'Le trait marque le temps passé', h('ul', { class: 'quotas' }, list.map((l) => {
     const { note, spent, done } = quotaText(l), used = done ? 0 : Math.min(100, l.used), cls = providerClass(l.provider);
     return h('li', null, h('h3', null, h('i', { class: 'pastille ' + cls }), `${l.label ?? providerName(l.provider) + (l.model ? ' ' + l.model : '')}, quota ${WINDOW(l.minutes)}`, used >= 100 && h('span', { class: 'jeton signal' }, 'Maxxé')),
       h('strong', null, done ? '–' : f.pct(used / 100)),
       h('div', { class: 'jauge ' + cls, 'aria-hidden': 'true' }, h('span', null, used > 0 && grow(h('i', { vars: { width: `${used}%` } }), 'quota' + l.provider + l.minutes + (l.model ?? ''), used / 100)), spent != null && h('b', { vars: { left: `${spent * 100}%` }, title: 'Temps passé' })),
       h('p', null, note));
+=======
+  return tile('large', 'Quotas', 'Déjà utilisé', null, h('ul', { class: 'quotas' }, list.map((l) => {
+    const { short, rows, spent, done } = quotaText(l), used = done ? 0 : Math.min(100, l.used), cls = providerClass(l.provider), name = l.label ?? providerName(l.provider) + (l.model ? ' ' + l.model : ''), value = done ? '–' : f.pct(used / 100);
+    const tell = (x, y) => showTip(x, y, [h('strong', null, `${name}, ${WINDOW(l.minutes)}`), ...rows.map(([k, v]) => h('span', { class: 'bulle-ligne' }, k, h('b', null, v)))]);
+    const bar = h('div', { class: 'jauge ' + cls }, h('span', null, used > 0 && grow(h('i', { vars: { width: `${used}%` } }), 'quota' + l.provider + l.minutes + (l.model ?? ''), used / 100)), spent != null && h('b', { vars: { left: `${spent * 100}%` } }));
+    return h('li', { tabindex: 0, 'data-fk': 'quota' + l.provider + l.minutes + (l.model ?? ''), 'aria-label': `${name}, quota ${WINDOW(l.minutes)} : ${value}. ${rows.map((r) => r.join(' : ')).join('. ')}.`,
+      onpointermove: (e) => tell(e.clientX, e.clientY), onpointerleave: hideTip, onblur: hideTip, onfocus: () => { const r = bar.getBoundingClientRect(); if (r.width) tell(r.left, r.top); } },
+    h('h3', null, h('i', { class: 'pastille ' + cls }), name, h('span', { class: 'quota-duree' }, WINDOW(l.minutes)), used >= 100 && h('span', { class: 'jeton signal' }, 'Maxxé')),
+    h('strong', null, value), bar, h('p', null, short));
+>>>>>>> a4d9fde5ae50fe607fc4fe06ee6341732ad79698
   })));
 }
 
@@ -251,7 +264,7 @@ export function renderVerdict({ main, base }, ctx) {
   const { cloud } = main, cloudIn = main.bySource.find((s) => s.key === 'claude-cloud')?.cost ?? 0, undated = (base.subscriptions ?? []).find((s) => s.undatedCost > 0);
   const t = main.totals, days = main.range.days, subs = base.subscriptions ?? [];
   // « Aucun » est une réponse : elle compte comme réglée, sans rien payer.
-  const known = subs.filter((s) => s.monthlyUsd != null), { paying, paid, covered, ratio } = balance(subs), won = ratio >= 1;
+  const known = subs.filter((s) => s.monthlyUsd != null), { paying, paid, covered, ratio, apart } = balance(subs), won = ratio >= 1;
   const change = delta(t, main.previous, days);
   const guessed = t.estimatedCost - (hasFilter() ? 0 : cloudIn);
   const outside = !hasFilter() && paid > 0 ? f.gap(t.cost, covered) : 0;
@@ -261,9 +274,9 @@ export function renderVerdict({ main, base }, ctx) {
     line('valeur', f.amount(t.cost), f.symbol(), h('b', null, 'au tarif API'), h('span', null, `${f.tokens(t.tokens)} tokens`)),
     hasFilter()
       ? h('p', { class: 'phrase' }, 'Ce filtre pèse ', h('span', { class: 'jeton signal' }, base.totals.cost ? f.pct(t.cost / base.totals.cost) : '0 %'), ` de l’usage de la période, qui vaut ${f.cost(base.totals.cost)}. `, ratio != null && `Tous usages confondus, tes abonnements sont remboursés ${f.times(ratio).replace(/^×./, '')}\u00a0fois.`)
-      : paying.length > 0 && [
-        line('paye', f.amount(paid), f.symbol(), h('b', null, 'd’abonnements'), h('span', null, days === 1 ? 'pour la journée' : paying.some((x) => x.days !== days) ? 'au prorata des jours suivis' : `au prorata de ${days} jours`)),
-        ratio != null && line(won ? 'gagne' : 'perdu', f.times(ratio), null, h('b', null, won ? 'rentabilisés' : 'pas encore rentables'), h('span', null, won ? `${f.cost(f.gap(covered, paid))} économisés` : `il manque ${f.cost(f.gap(paid, covered))}`)),
+      : (paying.length > 0 || apart > 0) && [
+        line('paye', f.amount(paid + apart), f.symbol(), h('b', null, 'd’abonnements'), h('span', null, apart > 0 ? `dont ${f.cost(apart)} pour des services non lus` : days === 1 ? 'pour la journée' : paying.some((x) => x.days !== days) ? 'au prorata des jours suivis' : `au prorata de ${days} jours`)),
+        ratio != null && line(won ? 'gagne' : 'perdu', f.times(ratio), null, h('b', null, won ? 'rentabilisés' : 'pas encore rentables'), h('span', null, (won ? `${f.cost(f.gap(covered, paid))} économisés` : `il manque ${f.cost(f.gap(paid, covered))}`) + (apart > 0 ? `, sur ${f.cost(paid)} payés pour ${f.list(paying.map((s) => s.provider === 'autre' ? s.label : providerName(s.provider)))}` : ''))),
       ],
     (change || notes.length > 0) && h('p', { class: 'nota' }, [change, ...notes].filter(Boolean).join(' · ')));
   const button = (label, onclick) => h('button', { type: 'button', class: 'lien', onclick }, label), here = present({ agents: ctx.agents, sources: main.filters.sources.map((s) => s.key), settings: ctx.settings });
@@ -278,7 +291,7 @@ export function renderVerdict({ main, base }, ctx) {
 
   const host = $('abos');
   // Un fournisseur dont rien n'est lu et rien n'est payé ne prend pas de place.
-  const shown = subs.filter((s) => here.includes(s.provider));
+  const shown = subs.filter((s) => (s.provider === 'autre' ? s.monthlyUsd > 0 : here.includes(s.provider)));
   if (!known.length && shown.length && !hasFilter()) {
     if (!host.querySelector('form')) fill(host, h('h2', null, shown.length > 1 ? 'Est-ce que tes abonnements sont rentables ?' : 'Est-ce que ton abonnement est rentable ?'), h('p', { class: 'phrase' }, 'Choisis ce que tu paies, la réponse s’affiche ici.'), subscriptionForm({ ctx, id: 'invite', onSaved: ctx.onSettings }));
     return;
@@ -286,5 +299,6 @@ export function renderVerdict({ main, base }, ctx) {
   fill(host, h('ul', null, shown.map((s) => h('li', null, h('i', { class: 'pastille ' + providerClass(s.provider) }),
     h('span', { class: 'abo-nom', title: s.label || null }, s.monthlyUsd > 0 && s.label ? s.label : providerName(s.provider), s.provider === 'anthropic' && cloud.projects > 0 && !(cloudIn > 0.005) && !hasFilter() && ', hors cloud'), h('i', { class: 'conduite' }),
     s.monthlyUsd == null ? [h('span', { class: 'mono' }, f.cost(s.apiCost)), h('button', { type: 'button', class: 'lien', onclick: () => ctx.goto('reglages', 'abonnements') }, 'saisir le prix')]
+      : s.readable === false ? h('span', { class: 'mono', title: 'Maxxed ne sait pas lire l’usage de ce service : il compte dans ce que tu paies, pas dans le multiple.' }, `${f.cost(s.periodUsd)}, usage non lu`)
       : [h('span', { class: 'mono' }, s.periodUsd > 0 ? `${f.cost(s.apiCost)} pour ${f.cost(s.periodUsd)}` : `${f.cost(s.apiCost)}, sans abonnement`), s.ratio != null && h('b', null, f.times(s.ratio))]))));
 }

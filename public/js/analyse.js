@@ -35,7 +35,7 @@ export function movers(now, prior) {
 export function renderAnalysis(host, { main, base, past, prior }) {
   const t = main.totals, days = main.range.days;
   if (!t.tokens) return fill(host, empty('Rien à analyser sur cette sélection.', h('button', { type: 'button', class: 'pilule', onclick: () => set({ periode: 'tout', source: '', projet: '', modele: '' }) }, 'Voir tout l’historique')));
-  const subs = (base.subscriptions ?? []).filter((s) => s.monthlyUsd > 0), months = monthly(past.daily, subs);
+  const subs = (base.subscriptions ?? []).filter((s) => s.monthlyUsd > 0 && s.provider !== 'autre'), months = monthly(past.daily, subs);
   const constat = (value, key, ...text) => h('li', null, h('strong', { class: key && 'cle-constat' }, value), h('p', null, text));
   const strong = (s) => h('b', null, s);
 

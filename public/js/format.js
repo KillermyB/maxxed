@@ -48,7 +48,7 @@ export const plural = (n, one, many = one + 's') => int(n) + SP + (Math.abs(n) <
 
 const D = (o) => new Intl.DateTimeFormat('fr-CH', o);
 const short = D({ day: 'numeric', month: 'short' }), full = D({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const withYear = D({ day: 'numeric', month: 'short', year: 'numeric' }), month = D({ month: 'short', year: 'numeric' });
+const withYear = D({ day: 'numeric', month: 'short', year: 'numeric' }), month = D({ month: 'short', year: 'numeric' }), monthOnly = D({ month: 'short' });
 const time = D({ hour: '2-digit', minute: '2-digit' });
 export const parseDay = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -56,6 +56,7 @@ export const addDays = (s, n) => { const d = parseDay(s); d.setDate(d.getDate() 
 export const dayShort = (s) => short.format(parseDay(s));
 export const dayFull = (s) => full.format(parseDay(s));
 export const dayYear = (s) => withYear.format(parseDay(s));
+export const monthShort = (s) => monthOnly.format(parseDay(s));
 export const monthYear = (s) => month.format(parseDay(s));
 export const clock = (ms) => time.format(new Date(ms));
 export const stamp = (ms) => `${withYear.format(new Date(ms))}, ${clock(ms)}`;

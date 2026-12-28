@@ -40,12 +40,18 @@ export function roll(button) {
   button.replaceChildren(h('span', { class: 'roule', 'aria-hidden': 'true' }, [...text].map((c, i) => h('span', { vars: { '--l': i } }, c))));
 }
 
-/** Texte qui sort du flou lettre à lettre, seulement quand il vient de changer. */
+/** Texte qui sort du flou lettre à lettre, seulement quand il vient de changer. De la même longueur que l'ancien : ses chiffres roulent, unités d'abord. */
 const shown = new Map();
+const DIGIT = /^\d$/;
+function reel(from, to, i) {
+  const steps = (to - from + 10) % 10, roll = h('span', { class: null, vars: { '--n': steps, '--l': i } }, String(to), Array.from({ length: steps }, (_, k) => h('i', { vars: { '--k': k + 1 } }, String((to - k - 1 + 10) % 10))));
+  roll.addEventListener('animationend', () => roll.replaceChildren(String(to)), { once: true });
+  return h('span', { class: 'bobine' }, roll);
+}
 export function letters(key, text) {
-  const old = shown.get(key), fresh = old !== text, same = old?.length === text.length;
+  const old = shown.get(key), fresh = old !== text, same = old?.length === text.length, rolls = same && fresh && !calm();
   shown.set(key, text);
-  return [h('span', { class: 'cache-visuel' }, text), h('span', { class: 'lettres', 'aria-hidden': 'true' }, [...text].map((c, i) => h('span', { class: fresh && !(same && old[i] === c) ? 'neuve' : null, vars: { '--l': same ? 0 : i } }, c)))];
+  return [h('span', { class: 'cache-visuel' }, text), h('span', { class: 'lettres', 'aria-hidden': 'true' }, [...text].map((c, i) => (rolls && old[i] !== c && DIGIT.test(c) && DIGIT.test(old[i]) ? reel(+old[i], +c, text.length - 1 - i) : h('span', { class: fresh && !(same && old[i] === c) ? 'neuve' : null, vars: { '--l': same ? 0 : i } }, c))))];
 }
 
 export function enter(host, items) {
@@ -149,7 +155,7 @@ export function lens(svg, dots, { reach = 56, push = 7, grow = 0.7 } = {}) {
       const still = Math.abs(d.vx) + Math.abs(d.vy) < 0.004 && d.e < 0.01;
       if (still && d.still) continue;
       d.still = still; moving = true;
-      d.el.setAttribute('cx', d.px.toFixed(2)); d.el.setAttribute('cy', d.py.toFixed(2)); d.el.setAttribute('r', (d.r * (1 + d.e * grow)).toFixed(2));
+      d.el.setAttribute('transform', `translate(${d.px.toFixed(2)} ${d.py.toFixed(2)}) scale(${(1 + d.e * grow).toFixed(3)})`);
     }
     if (moving || ring) frame = requestAnimationFrame(draw); else { frame = 0; last = 0; }
   };

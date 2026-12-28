@@ -31,7 +31,7 @@ export function planFields({ ctx, id, providers }) {
       h('input', { type: 'radio', name: `${id}-${provider}`, value, checked: current === value, onchange: () => { freeBox.hidden = value !== 'libre'; if (value === 'libre') free.focus(); } }),
       h('span', null, label, price != null && h('small', null, f.usd(price))));
     const box = h('fieldset', null, h('legend', null, name), h('div', { class: 'choix-liste' },
-      plans.map((p) => choice(p.id, short(p.label), p.monthlyUsd)), choice('0', 'Aucun'), choice('libre', 'Autre montant')), freeBox);
+      plans.map((p) => choice(p.id, short(p.label), p.monthlyUsd)), choice('0', 'Aucun'), choice('libre', 'Autre prix')), freeBox);
     const read = () => {
       const v = box.querySelector('input:checked')?.value;
       if (v === undefined) return null;
@@ -46,20 +46,60 @@ export function planFields({ ctx, id, providers }) {
     };
     return { box, read };
   });
-  return { boxes: groups.map((g) => g.box), read() {
-    const mine = groups.map((g) => g.read()).filter(Boolean);
-    if (!mine.length && groups.length) throw new Error('Choisis au moins une formule, ou « Aucun ».');
+  const others = otherFields({ ctx, id });
+  return { boxes: [...groups.map((g) => g.box), others.box], read() {
+    const mine = groups.map((g) => g.read()).filter(Boolean), more = others.read();
+    if (!mine.length && !more.length && groups.length) throw new Error('Choisis au moins une formule, ou « Aucun ».');
     // Un fournisseur sans choix garde son réglage ; un éventuel second abonnement aussi.
     const old = ctx.settings.subscriptions ?? [];
-    return [...mine, ...old.filter((s) => !mine.some((m) => m.provider === s.provider && old.find((o) => o.provider === s.provider) === s))];
+    return { subscriptions: [...mine, ...old.filter((s) => !mine.some((m) => m.provider === s.provider && old.find((o) => o.provider === s.provider) === s))], others: more };
   } };
+}
+
+/** Tout ce que la personne paie d'autre : autant de lignes qu'elle veut, un nom et un prix par mois. */
+function otherFields({ ctx, id }) {
+  const services = ctx.pricing?.services ?? [], saved = ctx.settings.others ?? [], rows = new Map(), list = h('ul', { class: 'autres-lignes' });
+  let count = 0;
+  const amount = (usd) => (usd == null ? '' : String(+f.fromUsd(usd).toFixed(2)).replace('.', ','));
+  function add(service, { label = service?.label ?? '', monthlyUsd = null } = {}, focus = false) {
+    const key = service?.id ?? `libre-${++count}`, plans = service?.plans ?? [];
+    // Un prix publié est gardé tel quel, en dollars : l'arrondi du taux de change ne le déplace pas.
+    let exact = monthlyUsd;
+    const name = service ? null : h('input', { class: 'champ', type: 'text', maxlength: 40, placeholder: 'Nom de l’abonnement', 'aria-label': 'Nom de l’abonnement', value: label });
+    const price = h('input', { class: 'champ court', type: 'text', inputmode: 'decimal', placeholder: '0', 'aria-label': `Prix par mois${service ? ` de ${label}` : ''}`, value: amount(monthlyUsd), oninput: () => { exact = null; sync(); } });
+    const picks = plans.map((p) => h('button', { type: 'button', class: 'prix-connu', onclick: () => { exact = p.monthlyUsd; price.value = amount(exact); sync(); } }, /^\d/.test(p.label) ? null : p.label, h('small', null, f.usd(p.monthlyUsd))));
+    const sync = () => picks.forEach((b, i) => b.setAttribute('aria-pressed', String(exact === plans[i].monthlyUsd)));
+    const row = h('li', null, name ?? h('b', null, label), h('span', { class: 'autres-prix' }, picks, h('span', { class: 'libre' }, price, ' ', h('span', { class: 'unite' }, f.symbol()), ' par mois')),
+      h('button', { type: 'button', class: 'rond', 'aria-label': `Retirer ${label || 'cette ligne'}`, onclick: () => { rows.delete(key); row.remove(); draw(); toggle.focus(); } }, h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: 'M6 6l12 12M18 6L6 18' }))));
+    rows.set(key, { id: service?.id, name, price, label, usd: () => exact ?? (number(price.value) === null ? null : f.toUsd(number(price.value))) });
+    list.append(row); sync(); draw();
+    if (focus) (name ?? picks[0] ?? price).focus();
+  }
+  const chips = h('div', { class: 'choix-liste', id: `${id}-autres`, hidden: true });
+  const toggle = h('button', { type: 'button', class: 'pilule', 'aria-expanded': 'false', 'aria-controls': chips.id, onclick: () => { chips.hidden = !chips.hidden; draw(); if (!chips.hidden) chips.querySelector('button')?.focus({ preventScroll: true }); } });
+  const chip = (label, onclick) => h('button', { type: 'button', class: 'choix-bouton', onclick }, label);
+  function draw() {
+    toggle.setAttribute('aria-expanded', String(!chips.hidden));
+    toggle.textContent = !chips.hidden ? 'Fermer la liste' : rows.size ? 'En ajouter un autre' : 'J’en paie d’autres';
+    fill(chips, services.filter((s) => !rows.has(s.id)).map((s) => chip(s.label, () => add(s, {}, true))), chip('Un autre, à nommer', () => add(null, {}, true)));
+    list.hidden = !rows.size;
+  }
+  const box = h('fieldset', { class: 'autres-abos' }, h('legend', null, 'Autres'), list, toggle, chips);
+  for (const o of saved) add(services.find((s) => s.id === o.id), o);
+  draw();
+  return { box, read: () => [...rows.values()].map((r) => {
+    const label = r.name ? r.name.value.trim() : r.label, monthlyUsd = r.usd();
+    if (!label) { r.name.focus(); throw new Error('Donne un nom à cet abonnement.'); }
+    if (monthlyUsd === null) { r.price.focus(); throw new Error(`Indique le prix de ${label}.`); }
+    return { id: r.id, label, monthlyUsd };
+  }) };
 }
 export function subscriptionForm({ ctx, onSaved, id }) {
   const msg = h('p', { class: 'message', role: 'status' }), here = present({ agents: ctx.agents, sources: ctx.sources(), settings: ctx.settings }).filter((p) => SELLERS.includes(p));
   const fields = planFields({ ctx, id, providers: here.length ? SELLERS.filter((p) => here.includes(p)) : SELLERS });
   const form = h('form', { class: 'formulaire' }, fields.boxes, h('div', { class: 'actions' }, h('button', { class: 'pilule pleine', type: 'submit' }, 'Enregistrer'), msg));
   sender(form, msg, async () => {
-    const saved = await api.saveSettings({ subscriptions: fields.read() });
+    const saved = await api.saveSettings(fields.read());
     msg.textContent = 'Enregistré';
     onSaved(saved);
   });

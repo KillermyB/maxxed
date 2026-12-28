@@ -28,7 +28,7 @@ export async function openShare(data) {
   const [way] = await Promise.all([videoWay(), prepareAvatar(), ...['500 40px Geist', '600 40px Geist', '700 40px Geist', '500 40px "Geist Mono"'].map((x) => document.fonts.load(x))]);
   // Choisis exprès, l'avatar et le prénom sont proposés d'office ; ils se retirent d'un clic.
   turn++;
-  const DESSINS = designs(data), profile = currentProfile(), choice = { ...memory, design: [data.design, memory.design].find((id) => DESSINS.some((x) => x.id === id)) ?? DESSINS[0].id, avatar: /^(photo|jeton)/.test(profile?.avatar), name: profile?.name || null, light: !window.theme.dark };
+  const DESSINS = designs(data), profile = currentProfile(), choice = { ...memory, design: [data.design, memory.design].find((id) => DESSINS.some((x) => x.id === id)) ?? DESSINS[0].id, avatar: /^(photo|jeton|carreaux)/.test(profile?.avatar), name: profile?.name || null, light: !window.theme.dark };
   if (!way && choice.kind === 'video') choice.kind = 'gif';
   const options = () => ({ format: choice.format, light: choice.light, amounts: choice.amounts, avatar: choice.avatar, name: choice.name });
   const design = () => DESSINS.find((x) => x.id === choice.design), moving = () => choice.kind !== 'image', seconds = () => (choice.kind === 'gif' ? loopLength(design()) : design().length);

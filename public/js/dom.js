@@ -33,7 +33,7 @@ export function safeUrl(url) {
 
 export const link = (url, label, cls) => {
   const href = safeUrl(url);
-  return href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer', class: cls ?? 'lien' }, label, ' ↗') : h('span', null, label);
+  return href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer', class: cls ?? 'lien', title: 'S’ouvre dans ton navigateur' }, label) : h('span', null, label);
 };
 
 const bulle = $('bulle');

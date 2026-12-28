@@ -40,9 +40,10 @@ function tell(seen) {
   return status.error ?? hurt ?? notice;
 }
 function saveCopy() { try { keepCopy(store); } catch (e) { if (e.kind === 'abimee') hurt = e.message; else if (!e.kind) console.error(e); } }
-/** quiet : lecture automatique, que l'interface ne signale pas. */
-function rescan(quiet = false) {
-  if (status.scanning) { if (!quiet) status.quiet = false; return; }
+let again = false;
+/** quiet : lecture automatique, que l'interface ne signale pas. after : une lecture en cours a pu commencer trop tôt, une autre la suit. */
+function rescan(quiet = false, after = false) {
+  if (status.scanning) { if (!quiet) status.quiet = false; again ||= after; return; }
   if (store.alone) { status.error = PHRASES[0]; return; } // disque plein à l'ouverture : la base est en lecture jusqu'à la relance
   Object.assign(status, { scanning: true, progress: 0, quiet });
   const w = new Worker(new URL('./scan-worker.js', import.meta.url), { workerData: { db: join(dataDir(), 'data.db') } });
@@ -55,6 +56,7 @@ function rescan(quiet = false) {
     if (!error) try { store.set('lastScan', now); } catch (e) { error = e.message; }
     Object.assign(status, { scanning: false, error: PHRASES.find((p) => error?.includes(p)) ?? error }); // une seule cause, répétée par chaque lecteur
     if (!error) { status.progress = 1; status.lastScan = now; if (!status.quiet || now - took > 55_000) { took = now; setTimeout(() => { takeInventory(); saveCopy(); }, 1500); } }
+    if (again) { again = false; rescan(true); }
   };
   w.on('message', (m) => { if (m.done) end(m.error); else status.progress = m.progress; });
   w.on('error', (e) => { console.error(e); end(e.message); });
@@ -151,7 +153,7 @@ async function agents() {
 const updates = () => updatesState(store, settings().updates, pricing);
 async function lookForUpdates() {
   // Nouveaux tarifs : l'analyse suivante recalcule les coûts, voir scan-worker.js.
-  if (await checkUpdates(store, pricing)) { pricing = loadPricing(); if (!process.env.TMT_NO_SCAN) rescan(true); }
+  if (await checkUpdates(store, pricing)) { pricing = loadPricing(); if (!process.env.TMT_NO_SCAN) rescan(true, true); }
   return updates();
 }
 /** Sans que personne ne l'ait demandé : seulement si le réglage le permet. */

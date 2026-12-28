@@ -73,6 +73,18 @@ test('le ratio ne compte que les outils payés par l’abonnement, les totaux co
   assert.deepEqual(measured(s, ctx.pricing), { openai: 2, anthropic: 0, google: 2, autre: 1 });
 });
 
+test('autres abonnements : un multiple seulement quand l’usage du service est lisible ici', () => {
+  const s = openStore(':memory:');
+  s.commit('x', { file: file('/a'), events: [ev('1', '2026-12-10'), ev('2', '2026-12-11', { source: 'copilot-cli', provider: 'openai' })] }, price);
+  const settings = { subscriptions: [{ provider: 'openai', monthlyUsd: 100 }], others: [{ id: 'copilot', label: 'GitHub Copilot', monthlyUsd: 10 }, { id: 'cursor', label: 'Cursor', monthlyUsd: 20 }, { id: null, label: 'Raycast', monthlyUsd: 8 }] };
+  const [codex, copilot, cursor, raycast] = overview(s, new URLSearchParams({ from: '2026-12-01', to: '2026-12-12' }), { ...ctx, settings }).subscriptions;
+  assert.deepEqual([codex.apiCost, codex.readable], [1, undefined]);
+  assert.deepEqual([copilot.readable, copilot.apiCost, copilot.days, copilot.ratio > 0], [true, 1, 2, true]);
+  // Un service non lu compte dans ce qu'on paie depuis le premier usage connu, sans multiple.
+  assert.deepEqual([cursor, raycast].map((x) => [x.provider, x.readable, x.apiCost, x.days, x.ratio, x.saved]), [['autre', false, 0, 3, null, null], ['autre', false, 0, 3, null, null]]);
+  assert.ok(Math.abs(cursor.periodUsd - (20 * 3 * 12) / 365.25) < 1e-9);
+});
+
 test('nouveaux tarifs : seuls les appels et les jours concernés sont réécrits', () => {
   const s = openStore(':memory:');
   s.commit('codex', { file: file('/a'), events: Array.from({ length: 5200 }, (_, i) => ev(`e${i}`, i ? '2026-12-10' : '2026-12-12', { model: i ? 'm' : 'n' })) }, price);

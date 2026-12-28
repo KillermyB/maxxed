@@ -27,13 +27,19 @@ export function readSettings(store) {
     subscriptions, displayCurrency: s.displayCurrency ?? 'USD', fxRate: s.fxRate ?? 1,
     // Réglages d'avant l'écran d'accueil : un abonnement rempli suffit à dire que la personne connaît l'app.
     welcomed: s.welcomed ?? subscriptions.some((x) => x.monthlyUsd !== null),
+<<<<<<< HEAD
     updates: s.updates ?? true, focusInvite: s.focusInvite ?? true, menuBar: s.menuBar ?? 'cout',
+=======
+    others: s.others ?? [], updates: s.updates ?? true, focusInvite: s.focusInvite ?? true, menuBar: s.menuBar ?? 'cout',
+>>>>>>> a4d9fde5ae50fe607fc4fe06ee6341732ad79698
     quotaAntigravity: s.quotaAntigravity ?? false,
     profile: { name: s.profile?.name ?? '', avatar: (avatar === 'photo' && !image) || (avatar === 'portrait' && !animated) ? null : avatar,
-      stamp: image ? Math.round(image.mtimeMs) : null, portrait: animated },
+      stamp: image ? Math.round(image.mtimeMs) : null, portrait: animated, own: s.profile?.own ?? null },
   };
 }
 
+/** Un nom sur une ligne, quarante signes au plus. */
+const line = (s) => [...s.replace(/\p{Cc}+/gu, ' ').trim()].slice(0, 40).join('').trim();
 const number = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim()) ? Number(v) : NaN);
 
 /** N'écrit que ce que contient patch : une clé absente garde sa valeur. */
@@ -47,6 +53,16 @@ export function changeSettings(store, patch) {
       const usd = monthlyUsd === null || monthlyUsd === '' ? null : number(monthlyUsd);
       if (usd !== null && !(usd >= 0 && usd < 100000)) throw fail(400, `Prix invalide pour ${d.label}.`);
       return { provider: d.provider, label: String(label || d.label).slice(0, 80), monthlyUsd: usd };
+    });
+  }
+  // Les autres abonnements : la liste envoyée remplace l'ancienne.
+  if (patch.others !== undefined) {
+    if (!Array.isArray(patch.others) || patch.others.length > 30) throw fail(400, 'Liste des autres abonnements illisible.');
+    next.others = patch.others.map((o) => {
+      const label = typeof o?.label === 'string' ? line(o.label) : '', usd = number(o?.monthlyUsd);
+      if (!label) throw fail(400, 'Donne un nom à chaque abonnement.');
+      if (!(usd >= 0 && usd < 100000)) throw fail(400, `Indique le prix de ${label}.`);
+      return { id: /^[a-z0-9-]{1,40}$/.test(o.id) ? o.id : null, label, monthlyUsd: usd };
     });
   }
   if (patch.displayCurrency !== undefined) {
@@ -69,13 +85,15 @@ export function changeSettings(store, patch) {
     const { name, avatar } = patch.profile;
     if (name !== undefined) {
       if (typeof name !== 'string') throw fail(400, 'Nom illisible.');
-      next.profile.name = [...name.replace(/\p{Cc}+/gu, ' ').trim()].slice(0, 40).join('');
+      next.profile.name = line(name);
     }
     if (avatar !== undefined) {
-      if (avatar !== null && !/^(photo|portrait|jeton:[0-7])$/.test(avatar)) throw fail(400, 'Avatar inconnu.');
+      if (avatar !== null && !/^(photo|portrait|jeton:[0-7]|carreaux:[0-4]{91}:[0-5])$/.test(avatar)) throw fail(400, 'Avatar inconnu.');
       if (avatar === 'photo' && !known.stamp) throw fail(400, 'Choisis d’abord une photo.');
       if (avatar === 'portrait' && !known.portrait) throw fail(400, 'Aucun portrait sur ce Mac.');
       next.profile.avatar = avatar;
+      // Celui qu'on a composé reste au choix quand on en prend un autre.
+      if (avatar?.startsWith('carreaux:')) next.profile.own = avatar;
     }
   }
   store.set('settings', next);
