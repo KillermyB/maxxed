@@ -11,6 +11,7 @@ import { copilotCli } from './copilot-cli.js';
 import { goose } from './goose.js';
 import { kimi } from './kimi.js';
 import { openclaw } from './openclaw.js';
+import { droid, hermes, vibe, zed } from './cumuls.js';
 
 export const readers = [claudeCode, codex, geminiCli, antigravity, opencode, qwenCode, pi,
-  copilotCli, cline, rooCode, kiloCode, kilo, goose, kimi, openclaw, ohMyPi];
+  copilotCli, cline, rooCode, kiloCode, kilo, goose, kimi, openclaw, ohMyPi, droid, vibe, zed, hermes];

@@ -17,6 +17,10 @@ Formats établis en décembre 2026 d'après le code publié par chaque outil, et
 | Goose | `goose` | `sessions/sessions.db` dans `~/.local/share/goose` ou `~/Library/Application Support/Block/goose` | `GOOSE_PATH_ROOT` |
 | Kimi | `kimi` | `~/.kimi/sessions/` (Kimi CLI) et `~/.kimi-code/sessions/` (Kimi Code) | `KIMI_SHARE_DIR`, `KIMI_CODE_HOME` |
 | OpenClaw | `openclaw` | `~/.openclaw/agents/<agent>/agent/openclaw-agent.sqlite`, avant `sessions/*.jsonl` | `OPENCLAW_STATE_DIR` |
+| Droid | `droid` | `~/.factory/sessions/**/*.settings.json` | |
+| Mistral Vibe | `mistral-vibe` | `~/.vibe/logs/session/` | `VIBE_HOME` |
+| Zed | `zed` | `~/Library/Application Support/Zed/threads/threads.db` | `XDG_DATA_HOME` (Linux) |
+| Hermes | `hermes` | `~/.hermes/state.db` et `~/.hermes/profiles/*/state.db` | `HERMES_HOME` |
 
 Les extensions sont cherchées dans VS Code, VS Code Insiders, VSCodium, Cursor, Windsurf, Trae, Kiro et Antigravity.
 
@@ -38,7 +42,8 @@ Dans l'app, l'entrée exclut le cache et la sortie comprend la réflexion.
 | Copilot CLI, Goose, Cline au nouveau moteur | compris dans l'entrée, comme le cache écrit : retirés | comprise dans la sortie |
 | Cline | à part | comprise dans la sortie |
 | Roo Code, Kilo Code | compris dans l'entrée depuis le 2 novembre 2025 (Roo Code 3.29.5) : retiré. Avant, à part, sauf pour les API d'OpenAI | comprise dans la sortie |
-| Kimi, OpenClaw, Oh My Pi | à part | comprise dans la sortie |
+| Kimi, OpenClaw, Oh My Pi, Droid, Zed, Hermes | à part | comprise dans la sortie |
+| Mistral Vibe | compris dans l'entrée : retiré | comprise dans la sortie |
 | OpenCode, Kilo CLI | à part depuis la 1.0.62 d'OpenCode. Avant : compris, sauf pour Anthropic et Bedrock | à part depuis la 1.3.16. Avant : comprise, sauf chez Google. `total`, noté depuis la 1.1.57, tranche |
 
 ## Gemini CLI
@@ -126,14 +131,28 @@ La base d'OpenCode, sous un autre nom : même lecteur, mêmes limites.
 
 Le format de Pi. Les sous-agents sont dans un dossier au nom de leur session.
 
+## Droid, Mistral Vibe, Zed et Hermes
+
+Ces outils ne gardent qu'un total par session (par fil chez Zed, par session et par modèle chez Hermes). Le total est juste, sa date l'est moins :
+
+- la première lecture place tout au dernier moment où la session a été écrite ;
+- ensuite, seule la hausse est comptée, à la date de la nouvelle écriture. Tant que Maxxed tourne, l'écart est de quelques minutes ;
+- un total qui baisse, après une remise à zéro, ne retire rien.
+
+Particularités :
+
+- **Droid** : un seul modèle par session, celui choisi en dernier. En mode automatique, le dernier pris par le routeur.
+- **Mistral Vibe** : les versions récentes gardent un journal dont les vieux morceaux s'effacent. Le plus grand du journal et du cumul de la session compte.
+- **Zed** : les fils importés sont ignorés. Les agents externes (Claude Code, Codex…) lancés dans Zed ont leurs propres journaux.
+- **Hermes** : pas de projet.
+
 ## Agents laissés de côté
 
 Mieux vaut un agent absent qu'un total faux. État relevé en décembre 2026 dans le code des outils, de [tokscale](https://github.com/junhoyeo/tokscale) et de [ccusage](https://github.com/ccusage/ccusage).
 
 | Agent | Raison |
 |---|---|
-| Droid, Zed, Mistral Vibe, Hermes | Un cumul par session, sans le détail ni la date des appels |
-| Grok | Une ligne par tour terminé, qui regroupe plusieurs appels. Tours interrompus absents |
+| Grok | Plusieurs journaux qui se recoupent en partie, aucun complet : compter l'un oublie des appels, les additionner en compte deux fois |
 | Crush | Le coût est noté, pas le détail des tokens |
 | Copilot dans VS Code | Un décompte par question, sans la part de cache, et rien ne dit si les appels intermédiaires d'un agent y sont |
 | Cursor, Amp, Warp, Trae, Devin | Le décompte est sur leur serveur. Le lire demanderait le jeton de connexion de la personne |
@@ -146,4 +165,4 @@ Mieux vaut un agent absent qu'un total faux. État relevé en décembre 2026 dan
 - Pi : [types des compteurs](https://github.com/earendil-works/pi/blob/main/packages/ai/src/types.ts), [gestion des sessions](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/core/session-manager.ts)
 - Cline : [calcul des compteurs](https://github.com/cline/cline/blob/main/apps/vscode/src/shared/getApiMetrics.ts), [messages du nouveau moteur](https://github.com/cline/cline/blob/main/sdk/packages/shared/src/llms/messages.ts)
 - Goose : [gestion des sessions](https://github.com/block/goose/blob/main/crates/goose/src/session/session_manager.rs)
-- Copilot CLI, Kimi, OpenClaw, Oh My Pi, Kilo CLI : [lecteurs de tokscale](https://github.com/junhoyeo/tokscale/tree/main/crates/tokscale-core/src/sessions) (MIT), comparés au code de chaque outil quand il est public
+- Copilot CLI, Kimi, OpenClaw, Oh My Pi, Kilo CLI, Droid, Mistral Vibe, Zed, Hermes : [lecteurs de tokscale](https://github.com/junhoyeo/tokscale/tree/main/crates/tokscale-core/src/sessions) (MIT), comparés au code de chaque outil quand il est public

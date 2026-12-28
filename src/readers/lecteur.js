@@ -3,7 +3,7 @@ import { stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { modelOf, gaps, lastUse, num, openBase, plural, providerOf, scanJournals, skippedBy } from './commun.js';
 
-const BASE = /\.(db|sqlite)$/;
+const BASE = /\.(db|sqlite)$/, COUNTERS = ['input', 'read', 'write', 'output', 'reasoning'];
 
 // Une base et ses écritures en attente ne font qu'un
 async function whole(f) {
@@ -14,9 +14,11 @@ async function whole(f) {
 /**
  * find(r, closed) : les fichiers à lire ; r contient home, dir (roots[id] ou where(home)) et known, les chemins trouvés.
  * wanted, start, consume : voir scanJournals ; consume reçoit aussi r. base(db, carry, r, push) lit une base SQLite et rend ce qu'il faut pour reprendre.
+ * totals(f, r) : pour un outil qui ne note que le cumul de chaque session. Rend ces cumuls, avec une clé fixe ; seule la hausse depuis la dernière lecture compte.
+ * stamp(f) : taille et date d'un fichier lu avec d'autres.
  * count(files) : nombre de sessions, un fichier par défaut. push reçoit { key, ts, sid, model, provider, project, input, read, write, output… }.
  */
-export function lecteur({ id, label, url, surface = 'CLI', one = 'session', many = 'sessions', note = 'tous fournisseurs confondus.', count = (l) => l.length, where, find, wanted = [], start, consume, base }) {
+export function lecteur({ id, label, url, surface = 'CLI', one = 'session', many = 'sessions', note = 'tous fournisseurs confondus.', count = (l) => l.length, where, find, wanted = [], start, consume, base, totals, stamp = whole }) {
   const place = (roots) => {
     if (typeof roots === 'string') roots = { [id]: roots };
     const home = roots?.home ?? homedir();
@@ -41,7 +43,7 @@ export function lecteur({ id, label, url, surface = 'CLI', one = 'session', many
     async* scan({ files = new Map(), roots, onProgress = () => {}, onSkip = () => {} } = {}) {
       const r = place(roots), list = await find(r);
       r.known = new Set(list.map((f) => f.path));
-      for (const found of list.filter((f) => BASE.test(f.path))) {
+      for (const found of list.filter((f) => base && BASE.test(f.path))) {
         const f = await whole(found), old = files.get(f.path), events = [];
         if (old?.size === f.size && old.mtimeMs === f.mtimeMs) continue;
         let db, carry;
@@ -50,7 +52,21 @@ export function lecteur({ id, label, url, surface = 'CLI', one = 'session', many
         const now = await stat(f.path).then((s) => whole({ path: f.path, size: s.size, mtimeMs: s.mtimeMs }), () => null);
         if (now?.size === f.size && now.mtimeMs === f.mtimeMs) yield { file: { path: f.path, size: f.size, mtimeMs: f.mtimeMs, offset: 0, carry }, reset: false, events };
       }
-      yield* scanJournals({
+      for (const found of totals ? list : []) {
+        const old = files.get(found.path), events = [], seen = { ...old?.carry?.seen };
+        let f;
+        try {
+          f = await stamp(found);
+          if (old?.size === f.size && old.mtimeMs === f.mtimeMs) continue;
+          for (const row of await totals(f, r)) {
+            const was = seen[row.key] ?? [], now = COUNTERS.map((k, i) => Math.max(num(row[k]), was[i] ?? 0));
+            seen[row.key] = now;
+            pushTo((e) => events.push(e))({ ...row, key: `${row.key}:${now.reduce((a, b) => a + b, 0)}`, ...Object.fromEntries(COUNTERS.map((k, i) => [k, now[i] - (was[i] ?? 0)])) });
+          }
+        } catch { onSkip(); continue; }
+        yield { file: { path: f.path, size: f.size, mtimeMs: f.mtimeMs, offset: 0, carry: { seen } }, reset: false, events };
+      }
+      if (!totals) yield* scanJournals({
         files, list: list.filter((f) => !BASE.test(f.path)), onProgress, onSkip, wanted,
         start: (f) => start(f, r), consume: (d, c, push) => consume(d, c, pushTo(push), r),
       });

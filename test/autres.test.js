@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { zstdCompressSync } from 'node:zlib';
 import { copilotCli } from '../src/readers/copilot-cli.js';
+import { droid, hermes, vibe, zed } from '../src/readers/cumuls.js';
 import { goose } from '../src/readers/goose.js';
 import { readers } from '../src/readers/index.js';
 import { kimi } from '../src/readers/kimi.js';
@@ -178,6 +179,66 @@ test('Oh My Pi : le format de Pi, titres et sous-agents en plus', async (t) => {
   s.put('sessions/--a--/1_s1/Relecture.jsonl', lines(head('s1-Relecture'), reply(2, 5)));
   assert.deepEqual((await s.run()).map((e) => [e.source, e.sessionTitle, ...counts(e), e.kind]), [['oh-my-pi', 'Un titre', 10, 60, 2, 20, 'main'], ['oh-my-pi', null, 10, 60, 2, 5, 'subagent']]);
   assert.equal((await ohMyPi.detect({ roots: s.roots })).sessions, 1);
+});
+
+test('Droid : la hausse du cumul depuis la dernière lecture, jamais une baisse', async (t) => {
+  const s = sandbox(t, droid), usage = (inputTokens, cacheReadTokens, cacheCreationTokens, outputTokens, thinkingTokens) => ({ inputTokens, cacheReadTokens, cacheCreationTokens, outputTokens, thinkingTokens });
+  s.put('--a--/s1.jsonl', lines({ type: 'session_start', id: 's1', title: 'Range le code', cwd: CWD }));
+  const save = (tokenUsage) => s.put('--a--/s1.settings.json', { model: 'custom:Claude-Essai-4.5-[Anthropic]-0', providerLock: 'anthropic', tokenUsage });
+  save(usage(10, 60, 2, 20, 5));
+  const [e] = await s.run();
+  assert.deepEqual([e.id, e.provider, e.model, ...counts(e), e.reasoning, e.project, e.sessionTitle], ['droid:s1:97', 'anthropic', 'claude-essai-4-5', 10, 60, 2, 20, 5, 'Alpha', 'Range le code']);
+  assert.equal((await s.run()).length, 0);
+  save(usage(15, 60, 2, 28, 5));
+  assert.deepEqual((await s.run()).map((x) => [x.id, ...counts(x)]), [['droid:s1:110', 5, 0, 0, 8]]);
+  save(usage(1, 0, 0, 1, 0));
+  assert.equal((await s.run()).length, 0);
+  save(usage(16, 60, 2, 28, 5));
+  assert.deepEqual((await s.run()).map(counts), [[1, 0, 0, 0]]);
+});
+
+test('Mistral Vibe : cumul de la session, ancien et nouveau rangement', async (t) => {
+  const s = sandbox(t, vibe);
+  s.put('session_1/meta.json', { session_id: 's1', title: 'Un titre', environment: { working_directory: CWD }, config: { active_model: 'mistral-essai' }, stats: { session_prompt_tokens: 100, session_cached_tokens: 60, session_completion_tokens: 20 } });
+  s.put('unified/s2/meta.json', { session_id: 's2', config: { active_model: '', models: { 'autre-essai': {} } } });
+  const done = (input_tokens, output_tokens) => ({ type: 'action_result', payload: { result: { type: 'completion_succeeded', result: { usage: { input_tokens, cached_input_tokens: 10, cache_write_tokens: 5, output_tokens, reasoning_tokens: 1 } } } } });
+  s.put('unified/s2/journal/001.jsonl', lines(done(50, 5), done(60, 6)));
+  const by = (l) => Object.fromEntries(l.map((e) => [e.sessionId, [e.model, ...counts(e), e.project]]));
+  assert.deepEqual(by(await s.run()), { s1: ['mistral-essai', 40, 60, 0, 20, 'Alpha'], s2: ['autre-essai', 80, 20, 10, 11, 'Sans projet'] });
+  // Le premier morceau est effacé, son compte est passé dans le cumul de la session
+  s.put('unified/s2/CURRENT', { generation: '2' });
+  s.put('unified/s2/generations/2/projection-state.json', { snapshot: { session: { tokenUsage: { inputTokens: 200, outputTokens: 30, cachedInputTokens: 40 } } } });
+  s.put('unified/s2/journal/001.jsonl', lines(done(10, 1)));
+  assert.deepEqual((await s.run()).map((e) => [e.sessionId, ...counts(e)]), [['s2', 75, 20, 0, 19]]);
+});
+
+test('Zed : ses fils, sans ceux importés', async (t) => {
+  const s = sandbox(t, zed);
+  const db = s.base('threads/threads.db', 'CREATE TABLE threads (id TEXT PRIMARY KEY, summary TEXT, updated_at TEXT, folder_paths TEXT, data_type TEXT, data BLOB)');
+  const use = (o) => ({ input_tokens: 10, cache_read_input_tokens: 60, cache_creation_input_tokens: 2, output_tokens: 20, ...o }), model = { provider: 'zed.dev', model: 'claude-essai-4-5' };
+  const add = (id, d, packed) => db.prepare('INSERT OR REPLACE INTO threads VALUES (?,?,?,?,?,?)').run(id, '', iso(1), `${CWD}\n/tmp/autre`, packed ? 'zstd' : 'json', packed ? zstdCompressSync(JSON.stringify(d)) : Buffer.from(JSON.stringify(d)));
+  add('f1', { title: 'Un titre', model, request_token_usage: { a: use(), b: use() } }, true);
+  add('f2', { model, imported: true, request_token_usage: { a: use() } });
+  add('f3', { model: { provider: 'openai-subscribed', model: 'gpt-essai' }, request_token_usage: { a: use() }, cumulative_token_usage: use({ output_tokens: 90 }) });
+  assert.deepEqual((await s.run()).map((e) => [e.sessionId, e.provider, e.model, ...counts(e), e.ts, e.project, e.sessionTitle]),
+    [['f1', 'autre', 'claude-essai-4-5', 20, 120, 4, 40, T(1), 'Alpha', 'Un titre'], ['f3', 'openai', 'gpt-essai', 10, 60, 2, 90, T(1), 'Alpha', null]]);
+  add('f1', { model, request_token_usage: { a: use(), b: use(), c: use() } });
+  assert.deepEqual((await s.run()).map((e) => [e.sessionId, ...counts(e)]), [['f1', 10, 60, 2, 20]]);
+  db.close();
+});
+
+test('Hermes : un cumul par session et par modèle, profils compris', async (t) => {
+  const s = sandbox(t, hermes), columns = 'input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER, reasoning_tokens INTEGER';
+  const db = s.base('state.db', `CREATE TABLE sessions (id TEXT PRIMARY KEY, title TEXT, started_at REAL, ended_at REAL, model TEXT, billing_provider TEXT, ${columns});
+    CREATE TABLE session_model_usage (session_id TEXT, model TEXT, billing_provider TEXT, task TEXT, last_seen REAL, ${columns})`);
+  db.prepare('INSERT INTO sessions VALUES (?,?,?,?,?,?,?,?,?,?,?)').run('s1', 'Un titre', T(0) / 1000, null, 'claude-essai-4-5', 'anthropic', 999, 999, 0, 0, 0);
+  for (const [model, task, min, out] of [['claude-essai-4-5', 'a', 1, 20], ['claude-essai-4-5', 'b', 2, 5], ['gpt-essai', 'a', 3, 7]]) db.prepare('INSERT INTO session_model_usage VALUES (?,?,?,?,?,?,?,?,?,?)').run('s1', model, null, task, T(min) / 1000, 10, out, 60, 2, 1);
+  db.close();
+  const old = s.base('profiles/essai/state.db', `CREATE TABLE sessions (id TEXT PRIMARY KEY, started_at REAL, model TEXT, billing_provider TEXT, ${columns})`);
+  old.prepare('INSERT INTO sessions VALUES (?,?,?,?,?,?,?,?,?)').run('s2', T(4) / 1000, 'gpt-essai', 'openai', 1, 2, 3, 4, 0);
+  old.close();
+  assert.deepEqual((await s.run()).map((e) => [e.sessionId, e.provider, e.model, ...counts(e), e.ts, e.sessionTitle]),
+    [['s1', 'autre', 'claude-essai-4-5', 20, 120, 4, 25, T(2), 'Un titre'], ['s1', 'autre', 'gpt-essai', 10, 60, 2, 7, T(3), 'Un titre'], ['s2', 'openai', 'gpt-essai', 1, 3, 4, 2, T(4), null]]);
 });
 
 test('base illisible : sautée et dite, sans arrêter les autres', async (t) => {
