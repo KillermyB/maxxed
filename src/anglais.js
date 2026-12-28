@@ -845,6 +845,9 @@ export const EN = {
     'Surtout sur': 'Mostly on',
     // partage/bilan.js
     'Le bilan de ta semaine': 'Your week in review',
+    'Mettre le film en pause': 'Pause the film',
+    'Reprendre le film': 'Resume the film',
+    'Revoir le film': 'Replay the film',
     'Comme la semaine d’avant': 'Same as the week before',
     '{0}{1} par rapport à la semaine d’avant': '{0}{1} compared with the week before',
     'estimé, sans jour précis': 'estimated, exact day unknown',

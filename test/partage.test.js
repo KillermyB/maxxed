@@ -11,7 +11,7 @@ function context() {
 const element = (tag) => ({ tag, append() {}, remove() {}, setAttribute() {}, addEventListener() {}, style: { setProperty() {} }, getContext: context });
 const store = new Map();
 Object.assign(globalThis, {
-  document: { createElement: element, createElementNS: (_, tag) => element(tag), getElementById: () => null, querySelectorAll: () => [], addEventListener() {}, body: element('body'), documentElement: element('html') },
+  document: { createElement: element, createElementNS: (_, tag) => element(tag), getElementById: (id) => (id === 'fiche' ? element('dialog') : null), querySelectorAll: () => [], addEventListener() {}, body: element('body'), documentElement: element('html') },
   window: { theme: { dark: false } }, getComputedStyle: () => ({ color: 'rgb(1, 2, 3)' }), matchMedia: () => ({ matches: false, addEventListener() {} }), Path2D: class {},
   ResizeObserver: class { observe() {} }, IntersectionObserver: class { observe() {} unobserve() {} }, localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
 });
@@ -24,6 +24,7 @@ const { TAILLES } = await import('../public/js/partage/toile.js');
 const { boxes: places } = await import('../public/js/partage/rang.js');
 const { BILANS, ofWeek, rank } = await import('../public/js/partage/semaine.js');
 const { due, lastWeek } = await import('../public/js/semaine.js');
+const { pace } = await import('../public/js/partage/bilan.js');
 const { peak } = await import('../public/js/partage/cadran.js');
 const { duel } = await import('../public/js/partage/duel.js');
 const { perBook, shelve, ROMAN } = await import('../public/js/partage/romans.js');
@@ -312,6 +313,16 @@ test('le bilan : il change chaque semaine, et pas le même pour tout le monde', 
     const zones = d.zones(format, facts(data)), [w, h] = TAILLES[format];
     assert.deepEqual(zones.map(([k]) => k).filter((k) => k !== 'rang'), data.main.cloud.weekly ? [0, 1, 2, 3, 4, 5, 6, 'cloud'] : [0, 1, 2, 3, 4, 5, 6], d.id);
     for (const [k, b] of zones) assert.ok(b.w > 0 && b.h > 0 && b.x >= 0 && b.y >= 0 && b.x + b.w <= w && b.y + b.h <= h, `${d.id} ${format} ${k}`);
+  }
+});
+
+test('le bilan : son film part de zéro, ne saute jamais, se pose sur l’image finale, et se rejoue', () => {
+  for (const d of DESSINS.filter((x) => BILANS.includes(x.id))) {
+    let now = { at: 0, back: 0 }, n = 0;
+    const play = () => { while (now.back > 0 || now.at < d.length) { const was = now; now = pace(d, was, 1 / 60); if (!was.back) assert.ok(now.at > was.at && now.at - was.at < 0.017); else assert.ok(now.back < was.back && now.at <= d.ready); assert.ok(n++ < 1500, d.id); } };
+    play(); assert.equal(now.at, d.length); assert.ok(n / 60 < d.length + 1.2);
+    now = { at: now.at, back: 1 }; n = 0; play(); assert.equal(now.at, d.length);
+    for (const format in TAILLES) scene(d, weekly(), { format }).paint(context(), 0);
   }
 });
 
