@@ -42,6 +42,7 @@ export function bare(bytes) {
 export async function image(design, data, o) {
   const s = scene(design, data, o), c = canvasOf(...SIZES.image[o.format]);
   const g = c.getContext('2d', { willReadFrequently: true }), about = { ext: 'png', width: c.width, height: c.height, F: s.F };
+  await design.prepare?.(o.format, 2);
   s.paint(g, s.length, 2);
   const light = await png(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
   if (light) return { ...about, blob: new Blob(light, { type: 'image/png' }) };
@@ -85,6 +86,7 @@ export async function video(design, data, o, { onProgress = () => {}, signal } =
   const s = scene(design, data, o); let k = 1, settings = null;
   if (fine(o)) { settings = await codec('hd', ...sizeOf('video', o)); if (settings) k = HD; }
   settings ??= await codec(o.format, s.w, s.h);
+  await design.prepare?.(o.format, k);
   let c = canvasOf(s.w * k, s.h * k), g = c.getContext('2d'); const about = () => ({ ext: 'mp4', width: c.width, height: c.height, seconds: s.length, F: s.F });
   // Trois chemins : l'encodeur du Mac, le même sans la carte graphique, puis l'enregistrement pendant que le dessin joue.
   for (const extra of settings ? [{}, { hardwareAcceleration: 'prefer-software' }] : []) {
@@ -93,7 +95,7 @@ export async function video(design, data, o, { onProgress = () => {}, signal } =
   }
   if (!recordable()) throw new Error('Ce Mac ne sait pas fabriquer de vidéo MP4. Le GIF et l’image marchent quand même.');
   // Enregistré en vrai temps, le dessin doit suivre : il reste en 720p.
-  if (k > 1) { c = canvasOf(s.w, s.h); g = c.getContext('2d'); }
+  if (k > 1) { await design.prepare?.(o.format, 1); c = canvasOf(s.w, s.h); g = c.getContext('2d'); }
   return { ...about(), blob: await record(c, g, s, design, o.format, onProgress, signal) };
 }
 
@@ -131,6 +133,7 @@ export async function gifFilm(design, data, o, { onProgress = () => {}, signal }
   const shot = (t) => { s.paint(g, t, k); return g.getImageData(0, 0, w, h).data; };
   // Les images qui se répètent sont regroupées : une seule, plus longue.
   const plan = []; for (let i = 0; i < n; i++) { const t = loopTime(design, i / fps); if (plan.at(-1)?.t === t) plan.at(-1).delay += 100 / fps; else plan.push({ t, delay: 100 / fps }); }
+  await design.prepare?.(o.format, k); stopped(signal);
   const work = await studio();
   try {
     await work.open({ samples: [s.length, START, 0.6, 1, design.ready * 0.5, design.ready * 0.75].map(shot), width: w, height: h });

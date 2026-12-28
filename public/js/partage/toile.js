@@ -3,14 +3,14 @@ import { h } from '../dom.js';
 import { dessineAvatar } from '../avatar.js';
 import { CARREAUX, PEAK } from '../logo.js';
 import { zones } from './habillage.js';
+import { clamp, mix } from './nombres.js';
 
 export const TAILLES = { large: [1280, 720], carre: [1080, 1080], haut: [1080, 1920] };
 export const PIC = '#d0ff41', SUR_PIC = '#171714', LIEN = 'maxxed.ch';
 export const NUIT = { fond: '#0a0a0a', encre: '#f2f0e9', sourd: '#9b9b99', eteint: '#1a1a1a', puce: '#1c1c1c', barre: '#525252' };
 export const JOUR = { fond: '#ffffff', encre: '#171714', sourd: '#6e6d66', eteint: '#f0f0ed', puce: '#f2f2f0', barre: '#c9c7bf' };
 
-export const clamp = (x, a = 0, z = 1) => Math.min(z, Math.max(a, x));
-export const mix = (a, z, k) => a + (z - a) * k;
+export { clamp, mix };
 /** Avancement de a à z, en secondes. */
 export const seg = (t, a, z) => clamp((t - a) / (z - a));
 export const out = (x) => 1 - (1 - x) ** 4;

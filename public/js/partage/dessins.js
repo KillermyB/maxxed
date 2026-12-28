@@ -27,13 +27,14 @@ export const THEMES = [['records', 'Records'], ['semaine', 'Semaine'], ['total',
 /** Ceux que ces données permettent : les paliers viennent de la rubrique Records, les trois bilans de la semaine avec celui du lundi, un duel demande deux outils, le focus un compte Promethee relié et du temps de focus sur la période. */
 export const designs = (data) => { const F = facts(data); return DESSINS.filter((d) => !d.fits || d.fits(F)); };
 
-/** Prépare un dessin : { w, h, length, F, paint(g, t, échelle) }. Le même instant donne toujours la même image. */
-export function scene(design, data, { format = 'large', light = true, amounts = true, avatar = false, name = null, place = false } = {}) {
+/** Prépare un dessin : { w, h, length, F, paint(g, t, échelle) }. Le même instant donne toujours la même image.
+ *  later : pour un aperçu seulement. Un décor long à calculer se fait à côté, et later est appelé quand il est prêt à être peint. */
+export function scene(design, data, { format = 'large', light = true, amounts = true, avatar = false, name = null, place = false, later = null } = {}) {
   const F = facts(data, { amounts }), [w, h] = TAILLES[format];
   const classes = new Set([...F.who, ...F.subs, ...F.share].map((x) => x.cls).concat(F.models.map(([, , cls]) => cls)).concat('s-claudecloud', 's-tiers'));
   // Une carte Promethee a sa propre palette, toujours de nuit ; et sur Promethee, le pseudo et le rapport s'écrivent en blanc.
   if (design.palette || place) light = false;
-  const s = toile({ format, light, ink: inks(light, classes), avatar, name, palette: design.palette, place }); s.end = design.length;
+  const s = toile({ format, light, ink: inks(light, classes), avatar, name, palette: design.palette, place }); s.end = design.length; s.later = later;
   return { w, h, F, length: design.length, still: design.length, paint(g, t, k = 1) {
     s.use(g, k); g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; s.box(0, 0, w, h, 0, s.C.fond); design.draw(s, F, t); g.setTransform(1, 0, 0, 1, 0, 0);
   } };

@@ -2,6 +2,8 @@
 import { FORME } from '../flamme.js';
 import { chance, clamp, LIEN, mix, out, seg, spring } from './toile.js';
 import { dessineAvatar } from '../avatar.js';
+import { dice, noise } from './nombres.js';
+export { noise };
 
 export const DA = { fond: '#04050a', encre: '#f1efe9', sourd: '#b9b8bd', eteint: '#1c1d1d', puce: '#111212', barre: '#55554f' };
 export const BRAISE = '#e9996d';
@@ -9,12 +11,6 @@ const craie = (a) => `rgb(241 239 233 / ${clamp(a)})`;
 
 // --- La matière ---------------------------------------------------------------
 
-const dice = (x, y) => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
-/** Bruit doux, de 0 à 1. */
-export function noise(x, y) {
-  const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
-  return mix(mix(dice(i, j), dice(i + 1, j), a), mix(dice(i, j + 1), dice(i + 1, j + 1), a), b);
-}
 const keep = (map, key, most, make) => { if (!map.has(key)) { if (map.size >= most) map.delete(map.keys().next().value); map.set(key, make()); } return map.get(key); };
 
 const skies = new Map();

@@ -98,14 +98,16 @@ export async function openShare(data) {
   const rail = h('fieldset', { class: 'partage-dessins' }, h('legend', { class: 'cache-visuel' }, 'Dessin'), cards.map((c) => c.label));
   const shelf = () => {
     const { theme } = design(); rail.style.setProperty('--vignettes', Math.max(4, DESSINS.filter((x) => x.theme === theme).length));
-    for (const { x, thumb, label } of cards) {
+    for (const c of cards) {
+      const { x, thumb, label } = c;
       label.hidden = x.theme !== theme; label.firstChild.checked = x.id === choice.design;
-      if (!label.hidden) scene(x, data, { ...options(), format: 'large' }).paint(thumb.getContext('2d'), x.length, thumb.width / 1280);
+      c.film = null; if (label.hidden) continue;
+      const show = () => { if (c.film === own) own.paint(thumb.getContext('2d'), x.length, thumb.width / 1280); }, own = c.film = scene(x, data, { ...options(), format: 'large', later: () => show() }); show();
     }
   };
   const turnTo = (theme) => pick({ design: kept[theme] ?? DESSINS.find((x) => x.theme === theme).id }, { all: true });
   const refresh = ({ all = false } = {}) => {
-    film = scene(design(), data, options()); msg.textContent = '';
+    const own = film = scene(design(), data, { ...options(), later: () => { if (film === own && !frame && d.open) paint(); } }); msg.textContent = '';
     kept[design().theme] = choice.design; fond.hidden = !!design().palette || choice.place; dress.hidden = hint.hidden = !choice.place; if (all) shelf();
     describe(); fit(); run(); speak(choice.design + choice.amounts);
   };

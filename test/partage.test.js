@@ -466,6 +466,25 @@ test('arcades : autant de lumières que la légende en promet, et chaque outil a
   }
 });
 
+test('arcades : l’aperçu n’attend pas son décor, il le demande à côté ; une fabrication l’a toujours en entier', async () => {
+  const { default: arcades } = await import('../public/js/partage/arcades.js?neuf'), sent = [], real = globalThis.Worker; let called = 0, worker;
+  const images = (o, k) => { const list = [], g = new Proxy(context(), { get: (c, m) => (m === 'drawImage' ? (img) => list.push(img.width) : c[m]), set: (c, m, v) => { c[m] = v; return true; } }); scene(arcades, usage(), o).paint(g, arcades.length, k); return list; };
+  globalThis.Worker = class { constructor() { worker = this; } postMessage(m) { sent.push(m); } terminate() { this.closed = true; } };
+  try {
+    const later = () => { called++; };
+    for (let i = 0; i < 2; i++) assert.equal(images({ format: 'haut', later }, 1.31).some((w) => w === 270 || w > 1000), false); // rien de prêt : ni calcul, ni attente
+    assert.deepEqual(sent.map((m) => m.name).sort(), ['galerie', 'globe', 'rais']); // demandé une seule fois
+    const ready = arcades.prepare('haut', 1.31); let done = false; ready.then(() => { done = true; });
+    for (const { id } of sent.slice()) { assert.equal(done, false); worker.onmessage({ data: { id, W: 97, H: 4, data: new Uint8ClampedArray(4 * 97 * 4) } }); await null; }
+    await ready;
+    assert.deepEqual([called, worker.closed, images({ format: 'haut', later }, 1.31).filter((w) => w === 97).length, sent.length], [3, true, 4, 3]);
+    // Pas de worker ici : la page s'en charge, et rien ne reste en attente.
+    images({ format: 'carre', later }, 0.31); worker.onerror({ preventDefault() {} });
+    assert.ok(images({ format: 'carre', later }, 0.31).includes(432));
+    await arcades.prepare('carre', 0.31);
+  } finally { globalThis.Worker = real; }
+});
+
 test('avatar composé : ses cases, ses colonnes et ses yeux se relisent, le reste retombe sur un jeton', async () => {
   const { EYES, JETONS, jetonOf, tint } = await import('../public/js/jeton.js');
   const cells = Array(91).fill(0); cells[3 * 13 + 4] = 3; cells[3 * 13] = 1;
