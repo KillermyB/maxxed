@@ -200,7 +200,7 @@ export function priceTable(pricing) {
     h('tbody', null, pricing.models.map((m) => {
       const p = m.periods.at(-1);
       return [
-        row([m.label, m.approx && h('span', { class: 'jeton', title: m.note }, 'approx.'), m.note && h('small', null, m.note), m.periods.length > 1 && h('small', null, `${m.periods.length} tarifs successifs, le dernier est affiché`)], p, '', link(m.source, 'Tarif')),
+        row([m.label, m.approx && h('span', { class: 'jeton', title: m.note }, 'approx.'), m.note && h('small', null, m.note), m.periods.length > 1 && h('small', null, `${m.periods.length} tarifs successifs, le dernier est affiché`)], p, '', Object.assign(link(m.source, 'Tarif'), { ariaLabel: `Tarif de ${m.label}` })),
         p.longContext && row(`au-delà de ${f.tokens(p.longContext.above)} en entrée`, p.longContext, 'variante'),
         p.fast && row('mode rapide', p.fast, 'variante'),
       ];

@@ -1,5 +1,6 @@
 import { h, fill, link, safeUrl, showTip, hideTip, $ } from './dom.js';
 import { calm, grow, letters } from './gestes.js';
+import { band, shares } from './bandes.js';
 import * as f from './format.js';
 import * as api from './api.js';
 import { state, set, range, filters, hasFilter, periodName } from './state.js';
@@ -202,7 +203,14 @@ export function renderSessions(host, ctx) {
 }
 
 /* Couverture */
-const STATUS = [['measured', 'Mesuré', 'Tokens lus dans les journaux'], ['estimated', 'Estimé', 'Calculé d’après des textes ou des cumuls'], ['uncovered', 'Non couvert', 'Usage absent des montants']];
+const STATUS = [
+  ['measured', 'Mesuré', 'Tokens lus dans les journaux', (i) => i.status === 'measured'],
+  ['estimated', 'Estimé', 'Calculé d’après des textes ou des cumuls', (i) => i.status === 'estimated'],
+  ['uncovered', 'À ajouter', 'Absent des montants, mais tu peux le compter', (i) => i.status === 'uncovered' && addable(i)],
+  ['uncovered', 'Non couvert', 'Aucun décompte à lire', (i) => i.status === 'uncovered' && !addable(i)],
+];
+/** Un lien mène ailleurs ; les autres actions font entrer l'usage dans les montants. */
+const addable = (i) => !!i.action && !i.action.url;
 /** Un rapport collé n'a pas de dates : c'est dans « Tout » qu'on le voit. */
 const seeAll = () => set({ periode: 'tout', vue: 'apercu' });
 
@@ -217,15 +225,38 @@ export function coverageCounts(items) {
 }
 /** Les autres lecteurs suivent le code de chaque outil, sans avoir été comparés à de vrais journaux : la couverture le dit. */
 const PROVEN = new Set(['claude-code', 'codex']);
-export function renderCoverage(host, cov, ctx) {
+/** Ce que valent les montants affichés : la part lue appel par appel, et celle qui est estimée. */
+function trustTile(main, cov) {
+  const seen = cov.firstEvent && h('p', { class: 'note' }, `Premier appel connu le ${f.stamp(cov.firstEvent)}, dernier le ${f.stamp(cov.lastEvent)}.`);
+  const t = main?.totals;
+  if (!(t?.cost > 0)) return tile('large', 'Fiabilité', 'Ce qui est lu, ce qui est estimé', null, h('p', { class: 'phrase' }, 'Aucun montant sur cette période.'), seen);
+  const guess = Math.min(t.cost, t.estimatedCost), read = t.cost - guess, raw = read / t.cost;
+  // Un arrondi ne doit pas annoncer « 100 % lu » quand une part est estimée.
+  const part = guess > 0.005 ? Math.min(raw, 0.99) : 1;
+  const parts = sides(main.bySource.map((s) => ({ ...s, cost: s.cost - (s.estimatedCost ?? 0) }))).map((s) => ({ value: s.cost, cls: s.cls }));
+  return tile('large', 'Fiabilité', 'Ce qui est lu, ce qui est estimé', periodName(), h('div', { class: 'constat-un seule' },
+    h('div', null, h('strong', { class: 'cle-constat' }, f.pct(part)), h('p', null, 'du montant est lu dans tes journaux, appel par appel')),
+    h('div', { class: 'face' }, h('div', { class: 'seul' }, band(shares([...parts, { value: guess, cls: 'doute' }], t.cost, 48), 'fiable'), h('b', null, f.cost(t.cost))), h('p', null, guess > 0.005 ? `${f.cost(read)} lus, ${f.cost(guess)} estimés.` : 'Rien d’estimé.'))), seen);
+}
+export function renderCoverage(host, cov, ctx, main) {
   if (!cov) return fill(host, empty('Inventaire des sources en cours.'));
   const list = covered(ctx), fresh = (i) => i.status === 'measured' && !PROVEN.has(i.id) && ctx.agents.some((a) => a.id === i.id);
-  const action = (a) => !a ? null : a.url && safeUrl(a.url) ? link(a.url, a.label, 'pilule discrete')
-    : h('button', { type: 'button', class: 'pilule discrete', onclick: () => (a.kind === 'rescan' ? ctx.rescan() : a.kind === 'reglage' ? api.saveSettings(a.patch).then((s) => { ctx.settings = s; return ctx.rescan(); }) : a.kind === 'cloud' ? openCloud({ onImported: ctx.onImported, onSee: seeAll }) : ctx.goto('reglages', a.kind === 'import' ? a.kind : null)) }, a.label);
-  fill(host, h('div', { class: 'tuiles' }, STATUS.map(([key, title, sub]) => {
-    const items = list.filter((i) => i.status === key);
-    return items.length > 0 && tile('large', title, sub, f.plural(items.length, 'source'), h('ul', { class: 'couverture' }, items.map((i) => h('li', null, h('i', { class: 'temoin ' + key }), h('div', null, h('b', null, i.label, fresh(i) && h('span', { class: 'jeton' }, 'nouveau')), h('p', null, i.detail, fresh(i) && ' Lecture nouvelle, à comparer avec le compteur de l’outil.')), action(i.action)))));
-  }), h('p', { class: 'note large' }, cov.firstEvent ? `Premier appel connu le ${f.stamp(cov.firstEvent)}, dernier le ${f.stamp(cov.lastEvent)}.` : 'Aucun appel enregistré pour l’instant.')));
+  const act = async (a, told) => {
+    if (a.kind === 'rescan') return ctx.rescan();
+    if (a.kind === 'cloud') return openCloud({ onImported: ctx.onImported, onSee: seeAll });
+    if (a.kind !== 'reglage') return ctx.goto('reglages', a.kind === 'import' ? a.kind : null);
+    try { ctx.settings = await api.saveSettings(a.patch); await ctx.rescan(); } catch (e) { told.textContent = `Le réglage n’a pas été enregistré. ${e.message}`; }
+  };
+  const row = (i, key) => {
+    const a = i.action, told = h('p', { class: 'message', role: 'alert', 'data-erreur': '' });
+    return h('li', null, h('i', { class: `temoin ${key} ${providerClass(i.provider)}`, 'aria-hidden': 'true' }), h('div', null, h('b', null, i.label, fresh(i) && h('span', { class: 'jeton' }, 'nouveau')), h('p', null, i.detail), told),
+      a && (safeUrl(a.url) ? link(a.url, a.label, 'pilule discrete') : h('button', { type: 'button', class: 'pilule discrete', 'data-fk': 'agir' + i.id, onclick: () => act(a, told) }, a.label)));
+  };
+  fill(host, h('div', { class: 'tuiles' }, trustTile(main, cov), STATUS.map(([key, title, sub, test]) => {
+    const items = list.filter(test);
+    return items.length > 0 && tile('large', title, sub, f.plural(items.length, 'source'), h('ul', { class: 'couverture' }, items.map((i) => row(i, key))),
+      items.some(fresh) && h('p', { class: 'note' }, '« nouveau » : lecture récente, à comparer avec le compteur de l’outil.'));
+  }), !cov.firstEvent && h('p', { class: 'note large' }, 'Aucun appel enregistré pour l’instant.')));
 }
 
 /* Réglages */

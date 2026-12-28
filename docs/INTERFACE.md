@@ -10,6 +10,7 @@ HTML, CSS et modules ES servis tels quels depuis `public/`, sans build ni dépen
 | `js/state.js` | période, filtres et vue, conservés dans l'URL |
 | `js/views.js` | synthèse, aperçu, sessions, couverture, réglages |
 | `js/analyse.js` | vue Analyse : à retenir, mois par mois, hausses et baisses, rendement des modèles |
+| `js/bandes.js` | rangées de cases des vues Analyse et Couverture : parts d'un tout, niveaux jour par jour, écarts de part et d'autre d'un axe |
 | `js/anon.js` | mode anonyme : remplace projets et titres dès la réponse du service, donc aussi dans l'adresse et les bulles |
 | `js/partage.js`, `js/partage/`, `css/partage.css` | fenêtre de partage : six dessins animés, en vidéo, GIF ou image ; chargée au premier clic |
 | `js/theme.js` | clair (par défaut), sombre ou comme le Mac ; pose `data-theme` avant l'affichage, et la fenêtre Mac suit |
@@ -95,6 +96,22 @@ Ni dans un bouton, ni après un lien, ni dans un guide : un lien se souligne et 
 
 `climb()` (`public/js/gestes.js`) fait monter les colonnes cellule par cellule avec un léger rebond : depuis zéro à l'ouverture et au retour dans l'Aperçu, depuis la hauteur du moment quand la période ou un filtre change, même en plein mouvement. `grow()` fait la même chose pour les barres horizontales, quand elles arrivent à l'écran. Rien ne bouge si « Réduire les animations » est activé, et une mise à jour de fond ne relance pas l'entrée.
 
+Changer de pas (jour, semaine, mois) empile les colonnes de départ dans celle qui les contient, ou les en fait ressortir (`pile()` dans `charts.js`). Les anciennes colonnes sont des copies `.passage`, retirées à la fin du mouvement.
+
+`band()` (`js/bandes.js`) allume une rangée case par case à sa première apparition, puis se souvient de ce qui était allumé : un redessin ne rejoue rien, il ne bouge que ce qui change.
+
+## Analyse et couverture
+
+- **Analyse.** Un constat principal, puis six autres, chacun avec sa rangée de cases. « Ce qui bouge » est une seule liste autour d'un axe : les hausses à droite, les baisses à gauche. Un mois se choisit d'un clic, et un second clic revient à 30 jours.
+- **Couverture.** La première tuile dit quelle part du montant est lue et quelle part est estimée ; elle n'affiche jamais 100 % s'il reste une estimation. Les sources se rangent en quatre groupes : mesuré, estimé, à ajouter (il y a un bouton pour le compter), non couvert.
+- **Colonne de gauche.** Les cases du calendrier grandissent avec la hauteur libre, de 13 à 30 px. Quand la colonne déborde, son bas s'efface pour dire qu'elle continue.
+
+## Clavier et lecteur d'écran
+
+Les flèches, Début et Fin parcourent les onglets ; Échap ferme une bulle. `#dit` annonce le total une fois quand la période ou un filtre change ; un gain en direct n'est pas annoncé. Un élément qui reçoit le focus ne passe pas sous la barre collante (`scroll-padding`).
+
+Quand le service ne répond plus, l'état passe à « Service injoignable », les chiffres pâlissent s'ils ne sont plus ceux de la sélection, et tout se recharge au retour du service.
+
 ## Logo
 
 Un jeton rond découpé dans une grille d'égaliseur : cellules éteintes pour le disque, courbe d'usage blanche et orange, pic citron. Dans l'image à partager, il est en une seule encre, avec la colonne du sommet en lime. Sa grille y passe de 13 à 9 rangs, pour que les carreaux se comptent encore à vingt-cinq pixels (`CARREAUX` dans `public/js/logo.js`, `brand/maxxed-signature-*`). Dans la barre des menus, macOS le teint lui-même : il reste d'une seule couleur.
@@ -109,7 +126,7 @@ La tuile « Quotas » montre la part déjà utilisée de chaque abonnement, sans
 
 ## Dollars en direct
 
-Fenêtre ou widget à l'écran, le service lit les journaux toutes les 10 s (`/api/status?vue=1`), sans l'annoncer. Ce qui s'ajoute s'affiche en pastille ; les pièces ne tombent qu'à partir d'un dollar. Une bulle du graphique ouverte retient le redessin.
+Fenêtre ou widget à l'écran, le service lit les journaux toutes les 10 s (`/api/status?vue=1`), sans l'annoncer. Ce qui s'ajoute s'affiche en pastille ; sous un dollar, une seule pièce tombe et la pastille est petite et brève ; à partir d'un dollar, c'est l'averse. Une bulle du graphique ouverte retient le redessin.
 
 ## Guides animés
 

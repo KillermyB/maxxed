@@ -99,3 +99,9 @@
   .invite-corps { grid-template-columns: auto minmax(0, 1fr); }
   .invite-corps .actions { grid-column: 1 / -1; }
 }
+
+/* Très étroit, ou zoomé : le dessin passe au-dessus de son texte. */
+@media (max-width: 460px) {
+  .visite-scenes > li { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+  .visite-scenes .visite-scene { grid-row: auto; }
+}
