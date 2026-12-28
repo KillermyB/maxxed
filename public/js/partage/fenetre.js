@@ -7,6 +7,7 @@ import { FABRIQUES, SIZES, videoWay } from './fabrique.js';
 import { facts as gather, fileName } from './faits.js';
 import { copyText, phrases } from './phrases.js';
 import * as api from '../api.js';
+import { inApp, inWindows, mac } from '../mac.js';
 import { english } from '../format.js';
 import { filters, state } from '../state.js';
 
@@ -20,6 +21,7 @@ const icon = (d) => h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h(
 
 // L'adresse du dernier fichier vit jusqu'au suivant : l'app Mac peut encore attendre qu'on choisisse où l'enregistrer.
 let url = null;
+const base64 = (blob) => new Promise((ok, ko) => { const f = new FileReader(); f.onload = () => ok(f.result.slice(f.result.indexOf(',') + 1)); f.onerror = ko; f.readAsDataURL(blob); });
 function deliver(blob, name) { if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); h('a', { href: url, download: name }).click(); }
 
 /** Les heures de chaque outil : la page ne les charge que pour une journée. Sans elles, le cadran se dessine d'une seule encre. */
@@ -124,8 +126,13 @@ export async function openShare(data) {
   }
   async function copyImage() {
     // Safari veut la promesse dans le geste, pas l'image après coup.
-    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': FABRIQUES.image(design(), data, options()).then((r) => r.blob) })]); msg.textContent = 'Image copiée.'; }
-    catch { msg.textContent = 'La copie est refusée ici, enregistre plutôt l’image.'; }
+    const image = FABRIQUES.image(design(), data, options()).then((r) => r.blob);
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': image })]); msg.textContent = 'Image copiée.'; }
+    catch {
+      // Un Mac très occupé peut la refuser : l'app la pose alors elle-même.
+      try { if (!inApp || inWindows) throw new Error(); await mac('image', { png: await base64(await image) }); msg.textContent = 'Image copiée.'; }
+      catch { msg.textContent = 'La copie est refusée ici, enregistre plutôt l’image.'; }
+    }
   }
 
   const radios = (legend, name, list, value, apply, off, cls = null) => h('fieldset', null, h('legend', { class: cls }, legend), h('div', { class: 'segment' }, list.map(([k, label]) => h('label', null, h('input', { type: 'radio', name, value: k, checked: k === value, disabled: k === off, onchange: () => apply(k) }), h('span', null, label)))));

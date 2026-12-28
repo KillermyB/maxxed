@@ -11,18 +11,20 @@ function context() {
 const element = (tag) => ({ tag, append() {}, remove() {}, setAttribute() {}, addEventListener() {}, style: { setProperty() {} }, getContext: context });
 const store = new Map();
 Object.assign(globalThis, {
-  document: { createElement: element, createElementNS: (_, tag) => element(tag), getElementById: () => null, querySelectorAll: () => [], addEventListener() {}, body: element('body'), documentElement: element('html') },
+  document: { createElement: element, createElementNS: (_, tag) => element(tag), getElementById: (id) => (id === 'fiche' ? element('dialog') : null), querySelectorAll: () => [], addEventListener() {}, body: element('body'), documentElement: element('html') },
   window: { theme: { dark: false } }, getComputedStyle: () => ({ color: 'rgb(1, 2, 3)' }), matchMedia: () => ({ matches: false, addEventListener() {} }), Path2D: class {},
   ResizeObserver: class { observe() {} }, IntersectionObserver: class { observe() {} unobserve() {} }, localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
 });
-const { DESSINS, designs, loopLength, loopTime, scene, START, THEMES } = await import('../public/js/partage/dessins.js');
+const { DESSINS, designs, filmTime, loopLength, loopTime, scene, START, THEMES } = await import('../public/js/partage/dessins.js');
 const { slices } = await import('../public/js/partage/focus.js');
 const { facts, fileName, rhythm, streak } = await import('../public/js/partage/faits.js');
 const { phrases } = await import('../public/js/partage/phrases.js');
 const { grid, place } = await import('../public/js/partage/jours.js');
 const { TAILLES } = await import('../public/js/partage/toile.js');
-const { boxes: places, rank } = await import('../public/js/partage/semaine.js');
+const { boxes: places } = await import('../public/js/partage/rang.js');
+const { BILANS, ofWeek, rank } = await import('../public/js/partage/semaine.js');
 const { due, lastWeek } = await import('../public/js/semaine.js');
+const { pace } = await import('../public/js/partage/bilan.js');
 const { peak } = await import('../public/js/partage/cadran.js');
 const { duel } = await import('../public/js/partage/duel.js');
 const { perBook, shelve, ROMAN } = await import('../public/js/partage/romans.js');
@@ -85,12 +87,13 @@ test('vie privée : aucun vrai nom de projet, aucun montant masqué, prénom seu
 });
 
 test('dessins : le même instant donne la même image', () => {
-  for (const data of [CASES.mois, CASES.bilan]) every((d, o, label) => { const s = scene(d, data, o); const a = spoken(() => s.paint(context(), 1)); s.paint(context(), 5); assert.equal(spoken(() => s.paint(context(), 1)), a, label); }, data);
+  for (const data of [CASES.mois, CASES.bilan]) every((d, o, label) => { const s = scene(d, data, o); s.paint(context(), 1); /* ce qui ne bouge pas n'est écrit qu'une fois */ const a = spoken(() => s.paint(context(), 1)); s.paint(context(), 5); assert.equal(spoken(() => s.paint(context(), 1)), a, label); }, data);
 });
 
 test('durées : la vidéo tient entre 6 et 10 s avec une fin posée, et la boucle du GIF se referme', () => {
   for (const d of DESSINS) {
     assert.ok(d.length >= 6 && d.length <= 10 && d.length - d.ready >= 2, d.id);
+    assert.deepEqual([0, 1, 60].map((i) => filmTime(d, i / 60)), [d.length, START + 1 / 60, START + 1], 'la vidéo : l’image finie en vignette, puis le film');
     const end = loopLength(d);
     assert.equal(loopTime(d, 0), d.length); assert.equal(loopTime(d, end - 0.01), d.length);
     for (let t = 0; t < end; t += 0.04) assert.ok(loopTime(d, t) >= START - 1e-9 && loopTime(d, t) <= d.length);
@@ -263,7 +266,7 @@ test('la phrase à partager : des chiffres de la période, jamais un projet, auc
   const month = usage(), focus = { totals: { seconds: 11400, cost: 142, tokens: 9e7, perHour: 44.8, dayCost: 180 } };
   state.periode = '30j';
   for (const design of DESSINS.map((x) => x.id)) for (const amounts of [true, false]) {
-    const data = design === 'semaine' ? weekly({ k: 9 }) : month, days = data.main.range.days;
+    const data = BILANS.includes(design) ? weekly({ k: 9 }) : month, days = data.main.range.days;
     const alone = phrases(facts(data, { amounts }), { design, days }), linked = phrases(facts(data, { amounts }), { design, focus, days });
     assert.ok(alone.length >= 8 && linked.length === alone.length + (amounts ? 6 : 2), design);
     assert.equal(new Set(linked).size, linked.length);
@@ -295,11 +298,57 @@ test('le bilan : la semaine finie, du lundi au dimanche, une seule fois', () => 
 
 test('le bilan : le rang ne suit que le multiple, et les jours actifs sans abonnement', () => {
   const W = facts(weekly()).week, at = (ratio) => { const r = rank({ ratio, week: W }); return r.glyph + (r.plus ? '+' : ''); };
-  assert.deepEqual([28, 10, 9.99, 5, 4.9, 3, 2.9, 1.5, 1.49, 1, 0.99, 0.01].map(at), ['S+', 'S+', 'S', 'S', 'A', 'A', 'B', 'B', 'C', 'C', 'D', 'D']);
+  assert.deepEqual([28, 10, 9.96, 9.94, 5, 4.9, 3, 2.9, 1.5, 1.44, 1, 0.996, 0.99, 0.01, 0.001].map(at), ['S+', 'S+', 'S+', 'S', 'S', 'A', 'A', 'B', 'B', 'C', 'C', 'C', 'D', 'D', 'D']);
   const free = rank(facts(CASES['bilan sans abonnement']));
   assert.deepEqual([free.days, free.glyph], [true, String(W.days.filter((d) => d.cost > 0).length)]);
   assert.ok(rank({ ratio: 28, week: W }).reach > rank({ ratio: 2, week: W }).reach);
+  assert.equal(at(null).length, 1);
+  assert.deepEqual((({ glyph, plus }) => [glyph, plus])(rank({ ratio: null, week: { days: W.days.map((d) => ({ ...d, cost: 0 })) } })), ['1', true]);
   for (let n = 1; n <= 7; n++) assert.equal(rank({ ratio: null, week: { days: W.days.map((d, i) => ({ ...d, cost: i < n ? 1 : 0 })) } }).glyph, String(n));
+});
+
+test('le bilan : il change chaque semaine, et pas le même pour tout le monde', () => {
+  const mondays = Array.from({ length: 60 }, (_, i) => new Date(Date.UTC(2026, 9, 5 + 7 * i)).toISOString().slice(0, 10)), who = Array.from({ length: 300 }, (_, i) => 1.75e12 + i * 86461e3);
+  for (const w of who.slice(0, 20)) { const seen = mondays.map((m) => ofWeek(m, w)); assert.ok(seen.every((x, i) => BILANS.includes(x) && x !== seen[i - 1])); assert.deepEqual(new Set(seen.slice(0, 3)), new Set(BILANS)); }
+  for (const id of BILANS) { const n = who.filter((w) => ofWeek(mondays[0], w) === id).length; assert.ok(n > 60 && n < 140, `${id} : ${n}`); }
+  assert.ok(BILANS.includes(ofWeek(mondays[0], undefined)));
+  for (const d of DESSINS.filter((x) => BILANS.includes(x.id))) for (const format in TAILLES) for (const data of [weekly(), weekly({ weekly: 900 })]) {
+    const zones = d.zones(format, facts(data)), [w, h] = TAILLES[format];
+    assert.deepEqual(zones.map(([k]) => k).filter((k) => k !== 'rang'), data.main.cloud.weekly ? [0, 1, 2, 3, 4, 5, 6, 'cloud'] : [0, 1, 2, 3, 4, 5, 6], d.id);
+    for (const [k, b] of zones) assert.ok(b.w > 0 && b.h > 0 && b.x >= 0 && b.y >= 0 && b.x + b.w <= w && b.y + b.h <= h, `${d.id} ${format} ${k}`);
+  }
+});
+
+test('le rang : la fin du film est exactement le début du calme, la boucle ne saute pas', () => {
+  const rang = DESSINS.find((x) => x.id === 'rang');
+  for (const format in TAILLES) {
+    const s = scene(rang, weekly({ k: 9 }), { format, name: 'Camille' });
+    const drawn = (t) => { const list = [], blank = context(); s.paint(new Proxy(blank, { get: (g, k) => (k === 'measureText' ? g[k] : (...args) => { list.push([String(k), ...args.map((v) => (typeof v === 'number' ? Math.round(v * 1e3) / 1e3 + 0 : ''))].join(' ')); }), set: () => true }), t); return list; };
+    assert.deepEqual(drawn(rang.length), drawn(rang.ready), format);
+    assert.notDeepEqual(drawn((rang.length + rang.ready) / 2), drawn(rang.ready), format);
+  }
+});
+
+test('la ville : la hauteur d’une tour est la dépense du jour, et un jour vide n’en a pas', () => {
+  const ville = DESSINS.find((d) => d.id === 'ville');
+  for (const data of [weekly(), weekly({ weekly: 900 }), weekly({ k: 90000 })]) for (const format in TAILLES) {
+    const F = facts(data), { days, best } = F.week, high = ville.zones(format, F).filter(([k]) => typeof k === 'number').map(([, b]) => b.h), top = high[days.indexOf(best)], none = Math.min(...high);
+    assert.ok(days.some((d) => !d.cost) || none < top);
+    // Le nom du jour est compris dans chaque boîte : l'écart entre deux tours suit l'écart entre leurs dépenses.
+    const tall = days.map((d, i) => [d.cost / best.cost, high[i]]).filter(([part]) => part > 0.3), [a, z] = [tall[0], tall.at(-1)], scale = (z[1] - a[1]) / (z[0] - a[0] || 1);
+    for (const [part, h] of tall) assert.ok(Math.abs(h - a[1] - scale * (part - a[0])) < 0.01, `${format} ${part}`);
+    assert.equal(Math.max(...high), top);
+  }
+});
+
+test('le bilan : son film part de zéro, ne saute jamais, se pose sur l’image finale, et se rejoue', () => {
+  for (const d of DESSINS.filter((x) => BILANS.includes(x.id))) {
+    let now = { at: 0, back: 0 }, n = 0;
+    const play = () => { while (now.back > 0 || now.at < d.length) { const was = now; now = pace(d, was, 1 / 60); if (!was.back) assert.ok(now.at > was.at && now.at - was.at < 0.017); else assert.ok(now.back < was.back && now.at <= d.ready); assert.ok(n++ < 1500, d.id); } };
+    play(); assert.equal(now.at, d.length); assert.ok(n / 60 < d.length + 1.2);
+    now = { at: now.at, back: 1 }; n = 0; play(); assert.equal(now.at, d.length);
+    for (const format in TAILLES) scene(d, weekly(), { format }).paint(context(), 0);
+  }
 });
 
 test('le bilan : son meilleur jour, et le cloud sans jour précis à part', () => {
@@ -315,7 +364,7 @@ test('le bilan : son meilleur jour, et le cloud sans jour précis à part', () =
   Object.assign(state, { periode: 'tout', source: 'codex' });
   const F = facts(weekly()); Object.assign(state, { periode: '30j', source: '' });
   assert.ok(!F.filtered && F.ratio > 0 && F.period === F.dates);
-  assert.ok(designs(weekly()).some((d) => d.id === 'semaine') && !designs(usage({ days: 7 })).some((d) => d.id === 'semaine'));
+  assert.ok(designs(weekly()).some((d) => BILANS.includes(d.id)) && !designs(usage({ days: 7 })).some((d) => BILANS.includes(d.id)));
   for (const format in TAILLES) for (const n of [7, 8]) { const B = places(format, n), z = B.list.at(-1); assert.ok(B.list.length === n && z.x + z.w <= B.x + B.w + 1e-6); }
 });
 

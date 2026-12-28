@@ -10,6 +10,7 @@ import { tellSkipped } from './readers/commun.js';
 const { db, stay = false } = workerData;
 const store = openStore(db);
 store.stretch();
+const SHARE = { 'claude-code': 5, codex: 3 }; // les deux plus gros, presque toujours
 const known = new Map(); // lecteur → l'état de ses journaux, tel que la base le garde. Seul ce fil y écrit.
 const statesOf = (id) => known.get(id) ?? known.set(id, store.files(id)).get(id);
 
@@ -20,18 +21,15 @@ async function analyse() {
     store.reprice(price);
     store.set('pricingHash', hash);
   }
-  const errors = [], progress = {};
-  const report = () => {
-    const p = Object.values(progress);
-    const total = p.reduce((s, x) => s + x.total, 0);
-    parentPort.postMessage({ progress: total ? p.reduce((s, x) => s + x.done, 0) / total : 0 });
-  };
+  // Chaque lecteur ne connaît sa taille qu'en commençant : une part fixe chacun, pour que l'avancée ne recule jamais.
+  const errors = [], share = (r) => SHARE[r.id] ?? 0.2, all = readers.reduce((s, r) => s + share(r), 0);
+  let past = 0;
   let batches = 0;
   for (const reader of readers) {
     let skipped = 0;
     const files = statesOf(reader.id), fresh = [];
     try {
-      const onProgress = (p) => { progress[reader.id] = p; report(); }, onSkip = () => { skipped++; };
+      const onProgress = ({ done, total }) => parentPort.postMessage({ progress: (past + (total ? share(reader) * Math.min(1, done / total) : 0)) / all }), onSkip = () => { skipped++; };
       for await (const batch of reader.scan({ files, onProgress, onSkip })) {
         // Un journal aux valeurs impossibles est sauté ; une base verrouillée ou pleine arrête tout, elle.
         if (++batches % 500 === 0) store.stretch(); // première analyse : la base grossit en route
@@ -47,6 +45,7 @@ async function analyse() {
       console.error(e);
       errors.push(`${reader.id} : ${e.message}`);
     }
+    past += share(reader);
   }
   store.refresh();
   return errors.join(' ; ') || null;

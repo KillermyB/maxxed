@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -31,7 +31,13 @@ function sandbox(t, reader, inside = (dir) => dir) {
   const path = (rel) => { const p = join(dir, rel); mkdirSync(dirname(p), { recursive: true }); return p; };
   return {
     dir, roots, path, files,
-    put(rel, data) { writeFileSync(path(rel), typeof data === 'string' ? data : JSON.stringify(data)); return join(dir, rel); },
+    // Windows date parfois deux écritures du même instant : la seconde, de même longueur, passerait inaperçue.
+    put(rel, data) {
+      const p = path(rel), was = statSync(p, { throwIfNoEntry: false })?.mtimeMs;
+      writeFileSync(p, typeof data === 'string' ? data : JSON.stringify(data));
+      if (was >= statSync(p).mtimeMs) utimesSync(p, new Date(), new Date(was + 20));
+      return p;
+    },
     base(rel, sql) { const db = new DatabaseSync(path(rel)); db.exec(sql); return db; },
     async run(onSkip) {
       const events = [];

@@ -5,7 +5,7 @@ import { LIEN } from './toile.js';
 import { peak } from './cadran.js';
 import { duel } from './duel.js';
 import { ROMAN } from './romans.js';
-import { rank as weekRank } from './semaine.js';
+import { BILANS, rank as weekRank } from './semaine.js';
 
 const SIGNE = `Compté sur mon Mac avec Maxxed : https://${LIEN}`;
 const upper = (s) => s[0].toUpperCase() + s.slice(1);
@@ -84,7 +84,7 @@ const whole = (n) => f.int(Math.floor(n));
 /** Toutes les phrases possibles, celles du dessin choisi d'abord, puis le focus quand Promethee est relié. mine : combien sont faites pour ce dessin. */
 export function phrases(F, { design, focus = null, days }) {
   const t = focus?.totals, seen = { F, days, when: span(F, days), about: F.guessed ? 'environ ' : '', focus: !F.filtered && t?.seconds >= 300 ? t : null, near: t?.estimated > 0.5 ? 'environ ' : '' };
-  const rank = (k) => (k === design ? 0 : k === 'focus' ? 1 : 2);
+  const rank = (k) => (k === design || (k === 'semaine' && BILANS.includes(design)) ? 0 : k === 'focus' ? 1 : 2);
   const list = PHRASES.map(([k, write]) => [rank(k), write(seen)]).filter(([, text]) => text).sort((a, b) => a[0] - b[0]);
   return Object.assign(list.map(([, text]) => `${text.replace('..', '.')}\n\n${SIGNE}`), { mine: list.filter(([r]) => !r).length }); // « le 2 déc. » finit déjà par un point
 }

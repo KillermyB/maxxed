@@ -1,5 +1,5 @@
 // La fabrique : image, vidéo ou GIF, calculés dans la page, image par image et sans attendre l'horloge.
-import { scene, loopLength, loopTime, START } from './dessins.js';
+import { filmTime, scene, loopLength, loopTime, START } from './dessins.js';
 import { mp4, undate } from './mp4.js';
 import { png } from './png.js';
 import { TAILLES } from './toile.js';
@@ -51,7 +51,7 @@ const STALLED = 12000;
 class Stalled extends Error {}
 
 /** Tout le film dans un encodeur. Lance Stalled s'il se bloque. */
-async function encode(c, g, s, settings, onProgress, signal) {
+async function encode(c, g, s, design, settings, onProgress, signal) {
   const n = Math.round(s.length * FPS), samples = []; let head = null, failed = null, alive = performance.now(), wake = () => {};
   const encoder = new VideoEncoder({
     output(chunk, meta) { alive = performance.now(); if (meta?.decoderConfig?.description) head ??= meta.decoderConfig; const bytes = new Uint8Array(chunk.byteLength); chunk.copyTo(bytes); samples.push({ data: bytes, key: chunk.type === 'key', frame: Math.round((chunk.timestamp * FPS) / 1e6) }); wake(); },
@@ -64,7 +64,7 @@ async function encode(c, g, s, settings, onProgress, signal) {
     encoder.configure(settings);
     let slice = performance.now();
     for (let i = 0; i < n; i++) {
-      s.paint(g, START + i / FPS);
+      s.paint(g, filmTime(design, i / FPS));
       const frame = new VideoFrame(c, { timestamp: Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS), alpha: 'discard' });
       encoder.encode(frame, { keyFrame: i % KEY === 0 }); frame.close();
       if (encoder.encodeQueueSize > 8 || performance.now() - slice > 14) { await breathe(); while (encoder.encodeQueueSize > 8) { await next(); check(); } slice = performance.now(); onProgress((i + 1) / n); }
@@ -83,22 +83,22 @@ export async function video(design, data, o, { onProgress = () => {}, signal } =
   const settings = await codec(o.format, s.w, s.h);
   // Trois chemins : l'encodeur du Mac, le même sans la carte graphique, puis l'enregistrement pendant que le dessin joue.
   for (const extra of settings ? [{}, { hardwareAcceleration: 'prefer-software' }] : []) {
-    try { return { ...about, blob: await encode(c, g, s, { ...settings, ...extra }, onProgress, signal) }; }
+    try { return { ...about, blob: await encode(c, g, s, design, { ...settings, ...extra }, onProgress, signal) }; }
     catch (e) { if (signal?.aborted) throw e; if (!(e instanceof Stalled) && extra.hardwareAcceleration) break; onProgress(0); }
   }
   if (!recordable()) throw new Error('Ce Mac ne sait pas fabriquer de vidéo MP4. Le GIF et l’image marchent quand même.');
-  return { ...about, blob: await record(c, g, s, o.format, onProgress, signal) };
+  return { ...about, blob: await record(c, g, s, design, o.format, onProgress, signal) };
 }
 
 /** Sans WebCodecs : le dessin joue une fois, en vrai temps, et le navigateur l'enregistre. */
-async function record(canvas, g, s, format, onProgress, signal) {
-  s.paint(g, START);
+async function record(canvas, g, s, design, format, onProgress, signal) {
+  s.paint(g, filmTime(design, 0));
   const stream = canvas.captureStream(FPS), recorder = new MediaRecorder(stream, { mimeType: recordable(), videoBitsPerSecond: RATE[format] }), parts = [];
   recorder.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
   const done = new Promise((ok, no) => { recorder.onstop = ok; recorder.onerror = (e) => no(e.error ?? new Error('L’enregistrement a échoué.')); });
   try {
     recorder.start(); const start = performance.now();
-    await new Promise((ok, no) => { const tick = () => { const t = (performance.now() - start) / 1000; if (signal?.aborted) return no(signal.reason); s.paint(g, START + Math.min(t, s.length)); onProgress(Math.min(1, t / s.length)); if (t < s.length) requestAnimationFrame(tick); else ok(); }; tick(); });
+    await new Promise((ok, no) => { const tick = () => { const t = (performance.now() - start) / 1000; if (signal?.aborted) return no(signal.reason); s.paint(g, filmTime(design, Math.min(t, s.length))); onProgress(Math.min(1, t / s.length)); if (t < s.length) requestAnimationFrame(tick); else ok(); }; tick(); });
   } finally { if (recorder.state !== 'inactive') recorder.stop(); await done; for (const t of stream.getTracks()) t.stop(); }
   return new Blob([undate(new Uint8Array(await new Blob(parts).arrayBuffer()))], { type: 'video/mp4' });
 }

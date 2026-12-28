@@ -69,7 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     private var outside: [Any] = []
     private var installing: Process?
     private var missed: String?
-    private var unasked: [ObjectIdentifier: URL] = [:]
+    private var written: [ObjectIdentifier: URL] = [:]
     private var warned = Set<String>()
     private var asking = false
     /// « oui », « non » si macOS les bloque, « demande » s'il n'a pas encore posé la question. Relu à l'avance : la page ne doit jamais l'attendre.
@@ -247,6 +247,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
             case "reglages": SMAppService.openSystemSettingsLoginItems()
             case "vu": missed = nil
             case "barre": refreshStatus()
+            case "image": // WebKit a refusé la copie : l'app la fait elle-même
+                NSPasteboard.general.clearContents()
+                guard let text = ask["png"] as? String, let data = Data(base64Encoded: text), NSPasteboard.general.setData(data, forType: .png) else { throw CocoaError(.fileWriteUnknown) }
             default: break
             }
         } catch { return replyHandler(nil, error.localizedDescription) }
@@ -543,30 +546,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     func webViewWebContentProcessDidTerminate(_ w: WKWebView) { w.reload() }
     // Image ou vidéo à partager : l'emplacement est choisi par la personne.
     func webView(_ w: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
+    /// D'abord dans un dossier provisoire, où WebKit peut toujours écrire : le panneau vient ensuite, et s'il manque le fichier est déjà là.
     func download(_ d: WKDownload, decideDestinationUsing r: URLResponse, suggestedFilename name: String,
                   completionHandler: @escaping (URL?) -> Void) {
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = name
-        var answered = false
-        func done(_ url: URL?) { if !answered { answered = true; completionHandler(url) } }
-        // Accroché à la fenêtre : un clic à côté ne peut pas le faire passer derrière.
-        panel.beginSheetModal(for: window) { answer in
-            guard answer == .OK, let url = panel.url, !answered else { return done(nil) }
-            // WebKit refuse d'écrire sur un fichier existant ; le remplacement vient d'être confirmé dans le panneau.
-            try? FileManager.default.removeItem(at: url)
-            done(url)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString)/Maxxed"), file = folder.appendingPathComponent((name as NSString).lastPathComponent)
+        guard (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)) != nil else { completionHandler(nil); return unsaved() }
+        written[ObjectIdentifier(d)] = file
+        completionHandler(file)
+    }
+    func downloadDidFinish(_ d: WKDownload) { if let file = written.removeValue(forKey: ObjectIdentifier(d)) { place(file) } }
+    func download(_ d: WKDownload, didFailWithError e: Error, resumeData: Data?) {
+        if let file = written.removeValue(forKey: ObjectIdentifier(d)) { try? FileManager.default.removeItem(at: file.deletingLastPathComponent().deletingLastPathComponent()); unsaved() }
+    }
+    private func unsaved() {
+        let a = NSAlert()
+        a.messageText = tr("Le fichier n’a pas pu être enregistré.", "The file couldn’t be saved.")
+        a.informativeText = tr("Vérifie qu’il reste de la place sur le disque, puis réessaie.", "Check that there’s space left on the disk, then try again.")
+        a.beginSheetModal(for: window)
+    }
+    /// L'emplacement est choisi par la personne, accroché à la fenêtre : un clic à côté ne peut pas le faire passer derrière.
+    private func place(_ file: URL) {
+        let files = FileManager.default, folder = file.deletingLastPathComponent().deletingLastPathComponent()
+        var at = file, answered = false
+        func move(to url: URL) -> Bool {
+            if url.standardizedFileURL == at.standardizedFileURL { return true }
+            try? files.removeItem(at: url) // le remplacement vient d'être confirmé dans le panneau
+            guard (try? files.moveItem(at: at, to: url)) != nil else { return false }
+            at = url; try? files.removeItem(at: folder); return true
         }
-        // Il arrive que macOS n'affiche jamais ce panneau et ne le dise pas : le fichier va dans Téléchargements, et le Finder le montre.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [self] in
-            guard !answered, window.attachedSheet == nil, !panel.isVisible, let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first else { return }
-            let file = URL(fileURLWithPath: name), base = file.deletingPathExtension().lastPathComponent
-            let names = [name] + (2...99).map { "\(base) \($0).\(file.pathExtension)" }
-            guard let free = names.map(folder.appendingPathComponent).first(where: { !FileManager.default.fileExists(atPath: $0.path) }) else { return done(nil) }
-            unasked[ObjectIdentifier(d)] = free
-            done(free)
+        // Il arrive que macOS n'affiche jamais ce panneau, sans le dire, surtout sur un Mac très occupé : le fichier va dans Téléchargements, et le Finder le montre.
+        // Prévu avant de créer le panneau, qui peut bloquer ou échouer ; compté une fois qu'il a rendu la main.
+        DispatchQueue.main.async { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [self] in
+            guard !answered, window.attachedSheet == nil else { return }
+            if let downloads = files.urls(for: .downloadsDirectory, in: .userDomainMask).first {
+                let base = file.deletingPathExtension().lastPathComponent, names = [file.lastPathComponent] + (2...99).map { "\(base) \($0).\(file.pathExtension)" }
+                if let free = names.map(downloads.appendingPathComponent).first(where: { !files.fileExists(atPath: $0.path) }) { _ = move(to: free) }
+            }
+            NSWorkspace.shared.activateFileViewerSelecting([at])
+        } }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = file.lastPathComponent
+        panel.beginSheetModal(for: window) { answer in
+            answered = true
+            if answer == .OK, let url = panel.url { if !move(to: url) { NSWorkspace.shared.activateFileViewerSelecting([at]) } }
+            else if at == file { try? files.removeItem(at: folder) }
         }
     }
-    func downloadDidFinish(_ d: WKDownload) { if let file = unasked.removeValue(forKey: ObjectIdentifier(d)) { NSWorkspace.shared.activateFileViewerSelecting([file]) } }
     private func openExternal(_ url: URL?) {
         if let url, url.scheme == "https" { NSWorkspace.shared.open(url) }
     }
