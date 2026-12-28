@@ -37,9 +37,9 @@ export async function offerWeek(ctx) {
   if (ctx.settings.semaineVue >= week.from) return stay();
   if (!due(week, { seen: ctx.settings.semaineVue, status: ctx.status })) return;
   stay();
-  // Une autre fenêtre l'a peut-être déjà montré.
-  const [now, main] = await Promise.all([api.settings(), get(week)]).catch(() => []);
-  if (!main || now.semaineVue >= week.from || !(main.totals.tokens > 0) || $('fiche').open) return;
+  // Une autre fenêtre l'a peut-être déjà montré. La page finit d'arriver avant d'être couverte.
+  const [now, main] = await Promise.all([api.settings(), get(week), import('./partage/bilan.js'), new Promise((r) => setTimeout(r, 800))]).catch(() => []);
+  if (!main || now.semaineVue >= week.from || !(main.totals.tokens > 0) || $('fiche').open || !watched()) return;
   if (await openWeek(ctx)) markSeen(ctx);
 }
 
