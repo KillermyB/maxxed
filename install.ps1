@@ -101,7 +101,9 @@ function Installer-Maxxed([bool]$Retirer) {
     Dire "Téléchargement de Maxxed $version" "Downloading Maxxed $version"
     $archive = Join-Path $tmp $zip
     try { Charger "$base/download/v$version/$zip" $archive } catch { Stop "téléchargement interrompu. Rien n'a changé, réessaie." "download interrupted. Nothing changed, try again." }
-    if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $somme) { Stop "fichier refusé, sa somme SHA-256 est différente. Rien n'a changé, réessaie." "file rejected, its SHA-256 checksum doesn't match. Nothing changed, try again." }
+    # Par .NET : lancé depuis PowerShell 7, Windows PowerShell hérite de ses modules et ne trouve plus Get-FileHash.
+    $flux = [IO.File]::OpenRead($archive); try { $lue = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($flux)).Replace('-', '') } finally { $flux.Dispose() }
+    if ($lue -ne $somme) { Stop "fichier refusé, sa somme SHA-256 est différente. Rien n'a changé, réessaie." "file rejected, its SHA-256 checksum doesn't match. Nothing changed, try again." }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $neuve = Join-Path $tmp 'Maxxed'
     try { [IO.Compression.ZipFile]::ExtractToDirectory($archive, $tmp) } catch { Stop "archive abîmée. Rien n'a changé." "damaged archive. Nothing changed." }

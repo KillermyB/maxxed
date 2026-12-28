@@ -34,12 +34,15 @@ if (isNew && process.env.TMT_LANGUE === 'en') try { store.set('settings', { lang
 let pricing = loadPricing();
 const settings = () => readSettings(store);
 const english = () => { try { return settings().language === 'en'; } catch { return false; } };
-/** La page en anglais : chaque fichier est traduit une fois, puis gardé tant qu'il ne change pas. */
+/**
+ * La page en anglais : chaque fichier est traduit une fois, puis gardé tant qu'il ne change pas. Ses scripts ont leur propre adresse, /en/js/ :
+ * WebKit garde les modules importés d'un chargement à l'autre, même sous no-store, et resservait les français après le changement de langue.
+ */
 const said = new Map();
 async function inEnglish(path, name, mtimeMs) {
   if (said.get(path)?.mtimeMs !== mtimeMs) {
     const text = await readFile(path, 'utf8');
-    said.set(path, { mtimeMs, text: extname(path) === '.js' ? traduireJs(text, name) : traduireHtml(text, name) });
+    said.set(path, { mtimeMs, text: extname(path) === '.js' ? traduireJs(text, name) : traduireHtml(text, name).replaceAll('"/js/', '"/en/js/') });
   }
   return said.get(path).text;
 }
@@ -296,10 +299,11 @@ const server = createServer(async (req, res) => {
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') throw fail(405, 'Méthode refusée.');
     const root = await realpath(PUBLIC);
-    const path = await realpath(join(root, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname))).catch(() => null);
+    const own = url.pathname.startsWith('/en/js/'), asked = own ? url.pathname.slice(3) : url.pathname;
+    const path = await realpath(join(root, decodeURIComponent(asked === '/' ? '/index.html' : asked))).catch(() => null);
     const info = path?.startsWith(root + sep) && await stat(path);
     if (!info || !info.isFile()) throw fail(404, 'Page introuvable.');
-    const body = req.method === 'HEAD' ? undefined : /\.(js|html)$/.test(path) && english() ? await inEnglish(path, relative(root, path).split(sep).join('/'), info.mtimeMs) : await readFile(path);
+    const body = req.method === 'HEAD' ? undefined : (own ? path.endsWith('.js') : path.endsWith('.html') && english()) ? await inEnglish(path, relative(root, path).split(sep).join('/'), info.mtimeMs) : await readFile(path);
     res.writeHead(200, { ...headers, 'Content-Type': TYPES[extname(path)] || 'application/octet-stream' });
     res.end(body);
   } catch (err) {

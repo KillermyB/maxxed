@@ -31,6 +31,7 @@ const EN = {
   a1: "Most expensive day", a1v: "Wednesday 14", a2: "Busiest slot", a2v: "Sunday, 9 pm", a3: "Cache reads", a3v: "44% of cost", a4: "Heaviest project", a4v: "Online store", a5: "Month end, at this pace",
   c8: "Where your tokens go", s10: "With Promethee", c12: "The price of an hour of focus", c12b: "Connect Promethee over MCP: Maxxed counts the tokens spent while you concentrate, day by day, then hour by hour.",
   pf0: "New", pf1: "per hour of focus", pf2: "The cost of each session", pf3: "Redo the home page", pf4: "Fix the payment flow", pf5: "Write the tests", pf3m: "1h 20m", pf4m: "1h 05m", pf5m: "45m", pf6: "A recap in your daily note", pf7: "Add the recap",
+  pfp: "Show more", pfm: "Show less",
   pf8: "Optional. In Maxxed, it all happens in the “Promethee” tab: “Relier mon compte” sends you to sign in from your browser, through Promethee’s MCP server.", pf9: "The sessions it reads stay on your computer. Unlink your account whenever you like: they get deleted.",
   pf10: "Once your account is linked, you can share your focus and tokens as an image, with no task or project names.", pf11: "Maxxed isn’t an official Promethee product.",
   tel: "Maxxed installs on a computer. Send yourself the link, the line to copy is waiting there.", telb: "Send me the link", i1: "One line in the Terminal and it’s installed.", i1w: "One line in PowerShell and it’s installed.", copy: "Copy",
@@ -459,7 +460,7 @@ $("#copier").addEventListener("click", async (e) => {
   setTimeout(() => { b.classList.remove("ok"); b.innerHTML = (lang === "fr" ? FR : EN).copy; }, 1800);
 });
 
-$$(".faq summary").forEach((el) => el.addEventListener("click", () => play("fold", !el.parentElement.open)));
+$$(".faq summary, .voirplus summary").forEach((el) => el.addEventListener("click", () => play("fold", !el.parentElement.open)));
 
 /* ---------------------------------------------------------------- Retours : une idée ou un problème, envoyé par mail */
 const note = $("#retour-form"), noteText = $("#retour-texte"), noteMail = $("#retour-email"), noteSend = $("#retour-envoi"), noteState = $("#retour-etat"), noteThanks = $("#retour-merci"), noteBars = $("#retour-barres"), BARS = 40, TALL = 6;
