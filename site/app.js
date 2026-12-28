@@ -631,8 +631,8 @@ const VIEW = { x: 6, w: 1959.64 };
 /* Quand on tire le d, les autres lettres suivent de moins en moins, de droite à gauche. */
 const REACH = [0.05, 0.09, 0.16, 0.28, 0.52, 1];
 
-/** Anime un mot. `rest(i, now)` donne la hauteur de repos de la lettre i, ou null tant qu'elle attend son tour. */
-function wordmark(host, from, rest) {
+/** Anime un mot. `rest(i, now)` donne la hauteur de repos de la lettre i, ou null tant qu'elle attend son tour. `melt` : le mot fond, voir plus bas. */
+function wordmark(host, from, rest, melt) {
   const svg = $("svg", host), handle = $(".tire", host), label = $(".haut", host), title = $(".titre", host.parentElement);
   const bars = [...$$(".lettres > .lettre", svg), $(".envol", svg)].map((el, i) => ({ el, i, s: from, v: 0, x: 0, w: 1 }));
   const d = bars[5], set = (l) => { l.el.style.transform = `scaleY(${Math.max(0.01, l.s).toFixed(4)})`; };
@@ -662,6 +662,7 @@ function wordmark(host, from, rest) {
     return busy;
   }
   const go = () => act(move);
+  if (melt) { melt.heat = (x) => (near === null || held ? 0 : clamp(1 - Math.abs(near - box.left - (x + VIEW.x) * (box.width / VIEW.w)) / (box.width * 0.16))); melt.height = (i) => bars[i].s; }
   /* Chaque lettre a sa note : passer sur le mot, c'est jouer du xylophone. */
   const ring = (x) => {
     const i = bars.findIndex((l) => Math.abs(x - l.x) < l.w / 2);
@@ -691,7 +692,7 @@ function wordmark(host, from, rest) {
   const drop = () => {
     if (!held) return;
     held = false; play("release", pull, side(d.x));
-    if (pull > 0.08) { spray(box.left + box.width * 0.97, box.top - scrollY + box.height * (1 - d.s) + 30, clamp(box.width / 80, 7, 16)); }
+    if (pull > 0.08) { melt?.shake(); spray(box.left + box.width * 0.97, box.top - scrollY + box.height * (1 - d.s) + 30, clamp(box.width / 80, 7, 16)); }
     pull = 0; go();
   };
   handle.addEventListener("pointerup", drop); handle.addEventListener("pointercancel", drop);
@@ -736,14 +737,55 @@ logo.classList.add("pret");
 /* Le prix d'un abonnement à 100 $, au fil des secondes passées sur la page. */
 const tally = () => { $("#fil").textContent = usd((100 / (30.44 * 86400)) * (performance.now() / 1000), 4); };
 setInterval(() => { if (!document.hidden && scrollY < innerHeight * 1.5) tally(); }, 200);
-/* En bas, elles repoussent au défilement. */
+/* En bas, elles repoussent au défilement, puis elles fondent : le mot devient liquide, coule, goutte, et se reforme. */
+const melting = still ? undefined : (() => {
+  const melt = { heat: () => 0, height: () => 1, shake: () => {} }, svg = $("svg", endHost), cv = document.createElement("canvas");
+  let wax = null, asked = false, seen = false, hot = false, on = false, clock = 0, nap = 0, q = Math.min(2, devicePixelRatio || 1), slow = 0;
+  cv.className = "fonte"; cv.hidden = true; svg.after(cv);
+  async function load() {
+    asked = true;
+    const { fonte, FRAME } = await import("./fonte.js");
+    Object.assign(cv.style, { left: `${((FRAME.x + VIEW.x) / VIEW.w) * 100}%`, width: `${(FRAME.w / VIEW.w) * 100}%`, aspectRatio: `${FRAME.w} / ${FRAME.h}`, transform: `translateY(${((FRAME.y + 6) / FRAME.h) * 100}%)` });
+    wax = await fonte(cv, $$(".lettre, .pic", svg).map((el) => el.getAttribute("d")));
+    if (seen) rest(1200);
+  }
+  cv.addEventListener("webglcontextlost", () => { wax = null; hot = false; show(false); });
+  /* Le canevas ne remplace les lettres que pendant qu'elles fondent. */
+  function show(v) { if (on === v) return; on = v; cv.hidden = !v; svg.classList.toggle("fondu", v); }
+  function fit() { const w = Math.round(cv.clientWidth * q), h = Math.round(cv.clientHeight * q); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
+  function begin() {
+    if (!wax || hot || !seen || grown.filter(Boolean).length < 6) return;
+    hot = true; clock = 0; act(frame);
+  }
+  function rest(ms) { clearTimeout(nap); nap = setTimeout(begin, ms); }
+  function frame(now, dt) {
+    if (!wax) return false;
+    clock += dt;
+    if (hot && (clock > 9 || !seen)) { hot = false; if (seen) play("letter", 3, 0, 0.4); }
+    const alive = wax.step(dt, { hot, heat: melt.heat, tall: melt.height, onDrop: (f) => { const b = svg.getBoundingClientRect(); play("drip", f.i, side(b.left + ((f.x + VIEW.x) / VIEW.w) * b.width), 0.6); } });
+    if (!alive) { show(false); if (seen) rest(4200); return false; }
+    show(true);
+    /* Si la machine peine, on dessine moins fin plutôt que moins vite. */
+    slow = dt > 0.022 ? slow + 1 : Math.max(0, slow - 0.5);
+    if (slow > 24 && q > 1) { q = Math.max(1, q * 0.75); slow = 0; }
+    fit();
+    wax.draw({ ink: getComputedStyle(svg).color.match(/[\d.]+/g).slice(0, 3).map((v) => v / 255), tip: [208 / 255, 1, 65 / 255], tall: melt.height });
+    return true;
+  }
+  /* Le pointeur chauffe : les lettres fondent sous lui. Le d lâché secoue le mot. */
+  if (fine) endHost.addEventListener("pointermove", () => { if (seen && wax) act(frame); }, { passive: true });
+  melt.shake = () => { if (hot) wax?.shake(); else { clearTimeout(nap); begin(); } };
+  new IntersectionObserver(([e]) => { if (e.isIntersecting && !asked) load().catch(() => {}); }, { rootMargin: "700px" }).observe(endHost);
+  new IntersectionObserver(([e]) => { seen = e.intersectionRatio >= 0.55; if (seen && !hot) rest(1200); }, { threshold: [0, 0.55] }).observe(svg);
+  return melt;
+})();
 const grown = [];
 const regrow = wordmark(endHost, still ? 1 : 0.03, (i, now, box) => {
   const h = clamp(clamp((innerHeight + scrollY - box.top - box.height * 0.3) / (box.height * 0.75)) * 1.5 - i * 0.1, 0.03, 1);
   if (h > 0.7 && !grown[i]) play("letter", i, side(box.left + (box.width * (i + 0.5)) / 6), 0.45);
   grown[i] = h > (grown[i] ? 0.3 : 0.7);
   return h;
-});
+}, melting);
 let growing = 0;
 new IntersectionObserver(([e]) => { growing = e.isIntersecting; regrow(); }, { rootMargin: "200px" }).observe(endHost);
 addEventListener("scroll", () => { if (growing) regrow(); }, { passive: true });

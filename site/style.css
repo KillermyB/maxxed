@@ -80,6 +80,8 @@ i.g,i.c{display:inline-block;width:7px;height:7px;border-radius:50%;background:v
 .fin{max-width:1440px;margin:0 auto;padding:110px var(--gutter) var(--gutter);container-type:inline-size}
 .fin-haut{display:flex;flex-direction:column;align-items:flex-start;gap:26px;position:relative;z-index:1}
 .fin .affiche{margin-top:-11cqw}.fin .affiche svg{width:100%;height:auto;display:block;overflow:visible;color:var(--ink)}
+/* Sous le mot qui fond : la place des coulures et des gouttes. */
+.fin .affiche{padding-bottom:10.5cqw}.fin .tire{height:27%}.fonte{position:absolute;top:0;pointer-events:none}.fonte[hidden]{display:none}.fondu{visibility:hidden}
 .fin .foot{display:grid;grid-template-columns:repeat(12,1fr);gap:20px;align-items:start;margin-top:clamp(34px,4cqw,56px)}
 .foot>p{grid-column:1/span 5;font-size:15px;line-height:1.55;color:var(--muted);text-wrap:pretty}.foot>p+p{grid-column:9/-1}
 .signe{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;gap:20px;margin-top:clamp(14px,2cqw,28px);font-size:16px;font-weight:500}.signe p a{margin-left:16px;text-decoration:underline;text-underline-offset:3px}
@@ -367,3 +369,4 @@ html.swap::view-transition-new(root){animation:reveal 600ms cubic-bezier(.25,.1,
 /* Écran en hauteur : le titre prend la largeur, la page ne s'étire pas */
 @media(max-aspect-ratio:1/1){.hero{min-height:0}.une{margin-top:clamp(48px,11vw,110px)}.titre{font-size:10.3cqw}.affiche,.fin .affiche{margin-top:7cqw}.article{padding-bottom:36px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:1ms!important;animation-delay:0ms!important;animation-iteration-count:1!important;transition-duration:1ms!important;transition-delay:0ms!important}}
+@media(prefers-reduced-motion:reduce){.fin .affiche{padding-bottom:0}}

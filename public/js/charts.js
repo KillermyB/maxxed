@@ -90,7 +90,7 @@ export function wave(host, { daily, hours, undated, measure, labels, onPick, onS
     const crowded = side.columns && slot * side.columns < 80;
     const tick = (b) => b.tick ?? tickLabel(b, data, daily.length);
     const ticks = data.map((b, i) => (data.length - 1 - i) % every || (crowded && mid(i) > end - 40) ? null : h('text', { class: 'gradue', x: Math.min(end - 3.3 * tick(b).length, mid(i)), y: H - 6, 'text-anchor': 'middle' }, tick(b)));
-    const wide = slot * side.columns, sideLabel = side.columns && h('text', { class: 'gradue', x: right - wide / 2, y: H - 6, 'text-anchor': 'middle' }, wide > 120 ? undated.label : 'sans date');
+    const wide = slot * side.columns, sideLabel = side.columns && h('text', { class: 'gradue', x: Math.min(right - 30, right - wide / 2), y: H - 6, 'text-anchor': 'middle' }, wide > 170 ? undated.label : 'sans date');
     const svg = h('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' }, grid(data.map((_, i) => mid(i) - bw / 2), rows, bottom, pitch, 2.2, bw, r), columns, average, marks, ticks, sideLabel, peak);
     fill(host, svg);
 
