@@ -24,7 +24,7 @@
 .g-choisi { fill: none; stroke: var(--encre); stroke-width: 1.5; } .g-surligne { fill: var(--pic); opacity: .6; }
 .g-encre, .g-bouton { fill: var(--encre); } .g-pic { fill: var(--pic); } .g-claude { fill: var(--claude); }
 .g-touche { fill: var(--fond); stroke: var(--pale); }
-.g-pastille { fill: #171714; stroke: rgb(255 255 255 / .12); } .g-flamme { fill: #f2f0e9; } .g-bouton ~ .g-flamme { fill: var(--fond); }
+.g-pastille { fill: #141414; stroke: rgb(255 255 255 / .12); } .g-flamme { fill: #f2f0e9; } .g-bouton ~ .g-flamme { fill: var(--fond); }
 .g-coche { fill: none; stroke: var(--fond); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .g-coche.g-sombre { stroke: var(--sur-pic); }
 .g-mot { fill: var(--encre); font: 400 11.5px var(--texte); } .g-fort { font-weight: 600; } .g-inverse { fill: var(--fond); font-weight: 500; } .g-doux { fill: var(--sourdine); } .g-petit { font-size: 10.5px; }
 .g-code { font: 400 10.5px var(--donnees); } .g-gros { font-size: 26px; font-weight: 600; letter-spacing: -.04em; }

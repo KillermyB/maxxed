@@ -71,7 +71,7 @@ export default {
     g.restore();
     // La fente : le papier en sort, l'encre la referme.
     const lip = { large: 8, carre: 12, haut: 14 }[format], over = 26 * P.k, open = out(seg(t, 0, 0.25)) * (1 - inout(seg(t, cut + 0.1, cut + 0.6)));
-    s.box(px - over * open + (pw / 2) * (1 - open), P.slot - lip / 2, (pw + 2 * over) * open, lip, lip / 2, light ? C.encre : '#45443d');
+    s.box(px - over * open + (pw / 2) * (1 - open), P.slot - lip / 2, (pw + 2 * over) * open, lip, lip / 2, light ? C.encre : '#3c3c3c');
 
     s.head(F.period, t, { side: wide ? 'left' : 'right' });
     const big = { large: 178, carre: 190, haut: 240 }[format], o = { size: big, weight: 600, tight: -0.055 }, room = wide ? P.x - s.mx - 20 : w - 2 * s.mx, size = s.fit(F.hero, room, o), dip = s.dip(F.hero, size), cap = { large: 34, carre: 38, haut: 48 }[format], base = { large: 316, carre: 302, haut: 440 }[format];
