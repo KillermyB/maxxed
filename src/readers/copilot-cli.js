@@ -7,7 +7,7 @@ import { lecteur } from './lecteur.js';
 const FIELDS = ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'reasoningTokens'];
 
 export const copilotCli = lecteur({
-  id: 'copilot-cli', label: 'Copilot CLI', url: 'https://github.com/features/copilot/cli', note: 'compris dans ton abonnement GitHub.',
+  id: 'copilot-cli', label: 'Copilot CLI', url: 'https://github.com/features/copilot/cli', note: 'usage compris dans ton abonnement GitHub.',
   where: (home) => process.env.COPILOT_HOME || join(home, '.copilot'),
   find: ({ dir }, closed) => listFiles(join(dir, 'session-state'), /^[^/]+\/events\.jsonl$/, { closed }),
   wanted: ['"type":"session.', '"type":"user.message"'],

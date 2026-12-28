@@ -80,7 +80,7 @@ export function quotaTile(limits) {
   })));
 }
 
-export const sourceDots = (sources) => h('span', { class: 'sources' }, sources.toSorted((a, b) => sourceRank(a) - sourceRank(b)).map((s) => h('i', { class: 'pastille ' + sourceClass(s), title: s })));
+export const sourceDots = (sources) => h('span', { class: 'sources' }, [...new Set(sources.toSorted((a, b) => sourceRank(a) - sourceRank(b)).map(sourceClass))].map((cls) => h('i', { class: 'pastille ' + cls })));
 
 export function renderOverview(host, data, ctx) {
   const { main, projects, models, top, hours: bySrc } = data, t = main.totals;
@@ -108,12 +108,16 @@ export function renderOverview(host, data, ctx) {
     wave(plot, { daily: main.daily, hours, undated, measure: one ? 'cout' : state.mesure, labels, extra: focusLine(data.focus), onPick: (from, to) => set({ periode: 'dates', du: from, au: to }),
       onSize: (n) => { if (!one) daily.querySelector('h2').firstChild.data = n === 1 ? 'Par jour' : n === 7 ? 'Par semaine' : `Par tranche de ${n / 7} semaines`; } });
   };
-  const legend = main.bySource.map((s) => h('button', { type: 'button', class: 'cle', 'data-fk': 'src' + s.key, 'aria-pressed': String(state.source === s.key), onclick: () => toggle('source', s.key) },
-    h('i', { class: 'pastille ' + sourceClass(s.key) }), h('span', { class: 'surligne' }, s.label), h('span', { class: 'mono' }, state.mesure === 'tokens' ? f.tokens(s.tokens) : f.cost(s.cost)), s.key === 'claude-cloud' ? chip(undated && !(datedCloud.cost > 0.005) ? 'estimé, sans date' : 'estimé', 'Le rapport donne un cumul par fil, placé dans sa semaine de création quand elle est connue') : s.estimatedCost > 0 && chip('estimé')));
+  // Au-delà de huit agents, les plus petits se replient.
+  const many = main.bySource.length > 8, unfold = () => { opened.has('sources') ? opened.delete('sources') : opened.add('sources'); drawKeys(); };
+  const key = (s) => h('button', { type: 'button', class: 'cle', 'data-fk': 'src' + s.key, 'aria-pressed': String(state.source === s.key), onclick: () => toggle('source', s.key) },
+    h('i', { class: 'pastille ' + sourceClass(s.key) }), h('span', { class: 'surligne' }, s.label), h('span', { class: 'mono' }, state.mesure === 'tokens' ? f.tokens(s.tokens) : f.cost(s.cost)), s.key === 'claude-cloud' ? chip(undated && !(datedCloud.cost > 0.005) ? 'estimé, sans date' : 'estimé', 'Le rapport donne un cumul par fil, placé dans sa semaine de création quand elle est connue') : s.estimatedCost > 0 && chip('estimé'));
+  const keys = h('div', { class: 'cles' }), drawKeys = () => { const all = !many || opened.has('sources'); fill(keys, (all ? main.bySource : main.bySource.slice(0, 6)).map(key), many && h('button', { type: 'button', class: 'cle lien', 'data-fk': 'src+', 'aria-expanded': String(all), onclick: unfold }, all ? 'Réduire' : `et ${main.bySource.length - 6} autres`)); };
+  drawKeys();
   const seg = (value, label) => h('button', { type: 'button', 'data-fk': 'mes' + value, 'aria-pressed': String(state.mesure === value), onclick: () => set({ mesure: value }, { replace: true }) }, label);
   const tableBtn = h('button', { type: 'button', class: 'pilule discrete', 'aria-pressed': 'false', onclick: () => { table = !table; tableBtn.setAttribute('aria-pressed', String(table)); tableBtn.textContent = table ? 'Graphique' : 'Tableau'; drawBody(); } }, 'Tableau');
   const daily = tile('large', one ? 'Par heure' : 'Par jour', stack.length > 2 ? `De bas en haut : ${stack.map((s) => s.name).join(', ')}` : stack.length > 1 ? `${stack[0].name} en bas, ${stack[1].name} au-dessus` : dated.map((s) => s.label).join(', '), one ? f.dayFull(main.range.from) : datedCloud.cost > 0.005 ? 'Claude cloud placé à la semaine près' : peakDay[by] > 0 && `Pic le ${f.dayShort(peakDay.date)}, ${by === 'cost' ? f.cost(peakDay.cost) : f.tokens(peakDay.tokens) + ' tokens'}`,
-    h('div', { class: 'onde-tete' }, h('div', { class: 'cles' }, legend), h('div', { class: 'outils' }, !one && h('div', { class: 'segment' }, seg('cout', 'Coût'), seg('tokens', 'Tokens')), tableBtn)), body);
+    h('div', { class: 'onde-tete' }, keys, h('div', { class: 'outils' }, !one && h('div', { class: 'segment' }, seg('cout', 'Coût'), seg('tokens', 'Tokens')), tableBtn)), body);
 
   // Postes de coût
   const p = t.costParts, parts = [

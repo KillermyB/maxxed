@@ -118,9 +118,11 @@ export function wave(host, { daily, hours, undated, measure, labels, onPick, onS
       const box = svg.getBoundingClientRect();
       if (i === data.length) return showTip(px ?? right - wide / 2 + box.left, py ?? box.top + 80, [h('strong', null, show(undated[field])), h('span', { class: 'bulle-date' }, undated.label), h('span', { class: 'bulle-ligne bulle-cumul' }, undated.note)]);
       const b = data[i], parts = Object.entries(b.by).filter(([, v]) => v[field] > 0).sort((a, z) => z[1][field] - a[1][field]);
+      const less = parts.length > 7 ? parts.splice(6) : [];
       showTip(px ?? box.left + mid(i), py ?? box.top + 80, [
         h('strong', null, show(b.total)), h('span', { class: 'bulle-date' }, binLabel(b)),
         ...parts.map(([key, v]) => h('span', { class: 'bulle-ligne' }, h('i', { class: 'trait ' + sourceClass(key) }), labels[key] ?? key, h('b', null, show(v[field])))),
+        less.length > 0 && h('span', { class: 'bulle-ligne' }, h('i', { class: 'trait s-tiers' }), `${less.length} autres`, h('b', null, show(less.reduce((n, [, v]) => n + v[field], 0)))),
         extra?.(b),
         data.length > 1 && h('span', { class: 'bulle-ligne bulle-cumul' }, 'Cumul', h('b', null, show(cumul[i]))),
       ].filter(Boolean));

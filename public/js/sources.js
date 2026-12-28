@@ -39,5 +39,6 @@ export function balance(subscriptions) {
 /** « de Claude Code et d’OpenCode » : les agents trouvés, pour une phrase. */
 export function ofAgents(agents) {
   const names = agents.filter((a) => a.found).map((a) => (/^[aeiouyh]/i.test(a.label) ? 'd’' : 'de ') + a.label);
+  if (names.length > 4) names.splice(3, names.length, `de ${names.length - 3} autres agents`);
   return names.length ? new Intl.ListFormat('fr').format(names) : 'de tes agents';
 }
