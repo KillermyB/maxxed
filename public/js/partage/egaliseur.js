@@ -43,11 +43,13 @@ export default {
     const y0 = { large: 312, carre: 480, haut: 760 }[format], y1 = { large: 604, carre: 890, haut: 1630 }[format], rows = { large: 22, carre: 26, haut: 40 }[format];
     const arrive = (i, n) => 0.02 + (WAVE * i) / n;
     const again = (i, n) => { const q = t - 2.9 - (0.7 * i) / n; return q > 0 && q < 0.55 ? Math.sin((Math.PI * q) / 0.55) : 0; };
+    // Le morceau repart pour deux mesures, puis chaque jour retrouve sa hauteur.
+    const beat = (i) => { const q = t - 4.5; return q > 0 && q < 1.7 ? rows * 0.13 * Math.sin((Math.PI * q) / 1.7) * (Math.sin(q * 12 + i * 1.9) + 0.6 * Math.sin(q * 7.4 + i * 0.8)) : 0; };
     const k = columns(s, F, { x: 0, y: y0, w, h: y1 - y0, rows, max: wide ? 92 : 64, t, air: 0.2, bw: 200, level(i, n, goal) {
       const q = t - arrive(i, n), top = crest(i, goal, rows);
       if (q < 0) return 0;
       if (q < 0.2) return top * out(q / 0.2);
-      return clamp(goal + (top - goal) * (1 - spring(q - 0.2)) + again(i, n) * (goal ? Math.min(3, rows - goal) : 0), 0, rows);
+      return clamp(goal + (top - goal) * (1 - spring(q - 0.2)) + again(i, n) * (goal ? Math.min(3, rows - goal) : 0) + (goal ? beat(i) : 0), 0, rows);
     } });
     // Les crêtes : elles restent en l'air un instant, puis tombent sur leur colonne et s'y fondent.
     const caps = [];

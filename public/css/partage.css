@@ -94,5 +94,5 @@
 }
 @media (max-width: 720px) { .fiche-corps.partage > .rond:first-child + h2 { margin-top: 1px; } }
 
-/* La police des cartes Maxxed × Promethee, chargée avec la fenêtre de partage. */
+/* La police des cartes Promethee × Maxxed, chargée avec la fenêtre de partage. */
 @font-face { font-family: "DM Sans"; font-weight: 400 600; src: url("/fonts/dm-sans.woff2") format("woff2"); }

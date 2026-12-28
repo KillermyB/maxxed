@@ -4,7 +4,7 @@
 
 ## Signaler une faille
 
-N'ouvre pas d'issue publique : écris depuis [le formulaire du site](https://maxxed-app.vercel.app/#retour), ou depuis l'insecte en bas de la colonne de l'app. Dis ce que tu as vu, sur quelle version, et laisse ton e-mail pour avoir une réponse. Seule la dernière version publiée est corrigée.
+N'ouvre pas d'issue publique : écris depuis [le formulaire du site](https://maxxed.ch/#retour), ou depuis l'insecte en bas de la colonne de l'app. Dis ce que tu as vu, sur quelle version, et laisse ton e-mail pour avoir une réponse. Seule la dernière version publiée est corrigée.
 
 ## Ce que Maxxed ne fait jamais
 
@@ -20,6 +20,6 @@ N'ouvre pas d'issue publique : écris depuis [le formulaire du site](https://max
 
 ## In English
 
-Please don't open a public issue for a vulnerability. Use [the form on the website](https://maxxed-app.vercel.app/en#retour) or the bug icon in the app, and leave your email if you want an answer. Only the latest release gets fixes.
+Please don't open a public issue for a vulnerability. Use [the form on the website](https://maxxed.ch/en#retour) or the bug icon in the app, and leave your email if you want an answer. Only the latest release gets fixes.
 
 Maxxed is only distributed through [this repository's releases](https://github.com/KillermyB/maxxed/releases). It never asks for a password or an API key. If a comment, an issue or a message offers you a script or a file, it isn't ours: don't run it.

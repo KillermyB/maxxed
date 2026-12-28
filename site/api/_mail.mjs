@@ -1,6 +1,6 @@
 /* Le mail reçu quand quelqu'un écrit depuis le site ou depuis l'app : son texte en grand, et chaque mot devenu une barre, comme sur la page.
    Tout est en tableaux et en styles sur place, pour Gmail, Apple Mail et Outlook. Le tiret bas du nom de fichier évite que Vercel en fasse une page. */
-const SITE = "https://maxxed-app.vercel.app", BARS = 32, TALL = 6;
+const SITE = "https://maxxed.ch", BARS = 32, TALL = 6;
 export const KINDS = { idee: ["Idée", "#d0ff41", "#171714"], probleme: ["Problème", "#d97757", "#171714"], autre: ["Message", "#f2f0e9", "#171714"] };
 const FONT = "font-family:Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;";
 /* Dans un lien mailto, « ? » et « & » ajouteraient un destinataire ou un texte : seule l'arobase reste telle quelle. */
