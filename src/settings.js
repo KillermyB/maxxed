@@ -28,7 +28,7 @@ export function readSettings(store) {
     // Réglages d'avant l'écran d'accueil : un abonnement rempli suffit à dire que la personne connaît l'app.
     welcomed: s.welcomed ?? subscriptions.some((x) => x.monthlyUsd !== null),
     others: s.others ?? [], updates: s.updates ?? true, focusInvite: s.focusInvite ?? true, menuBar: s.menuBar ?? 'cout', language: s.language ?? 'fr',
-    quotaAntigravity: s.quotaAntigravity ?? false, quotaChatgpt: s.quotaChatgpt ?? false, quotaClaude: s.quotaClaude ?? false,
+    quotaAntigravity: s.quotaAntigravity ?? false, quotaChatgpt: s.quotaChatgpt ?? false, quotaClaude: s.quotaClaude ?? false, semaineVue: s.semaineVue ?? null,
     profile: { name: s.profile?.name ?? '', avatar: (avatar === 'photo' && !image) || (avatar === 'portrait' && !animated) ? null : avatar,
       stamp: image ? Math.round(image.mtimeMs) : null, portrait: animated, own: s.profile?.own ?? null },
   };
@@ -74,6 +74,10 @@ export function changeSettings(store, patch) {
   if (patch.language !== undefined) {
     if (!['fr', 'en'].includes(patch.language)) throw fail(400, 'Langue inconnue.');
     next.language = patch.language;
+  }
+  if (patch.semaineVue !== undefined) {
+    if (typeof patch.semaineVue !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(patch.semaineVue)) throw fail(400, 'Semaine illisible.');
+    next.semaineVue = patch.semaineVue;
   }
   for (const k of ['welcomed', 'updates', 'focusInvite', 'quotaAntigravity', 'quotaChatgpt', 'quotaClaude']) {
     if (patch[k] === undefined) continue;
