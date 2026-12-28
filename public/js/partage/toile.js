@@ -143,7 +143,7 @@ export function toile({ format, light, ink, avatar, name, palette, place = false
           });
         }
       }
-      const all = lead + slots.reduce((n, o) => n + o.adv, 0) - pull, z = all > 0 ? clamp(((before ? 1.35 : 1.08) * (lead + m.w)) / all, 0.5) : 1; let at = x - (align === 'right' ? all : align === 'center' ? all / 2 : 0);
+      const all = lead + slots.reduce((n, o) => n + o.adv, 0) - pull, z = all > 0 ? clamp(((before ? 1.35 : 1.03) * (lead + m.w)) / all, 0.5) : 1; let at = x - (align === 'right' ? all : align === 'center' ? all / 2 : 0);
       if (t <= 0) return all * z;
       const shown = out(seg(t, 0, 0.3));
       // En route, des chiffres larges peuvent dépasser la place du nombre fini : le tout se resserre un peu.
