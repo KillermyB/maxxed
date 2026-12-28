@@ -56,6 +56,8 @@ jobs:
             Stop-Process -Name WWAHost, CloudExperienceHostBroker, UserOOBEBroker, explorer -Force -ErrorAction SilentlyContinue; Start-Sleep 8
             if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 8 }
           }
+          # La machine ouvre parfois une fenêtre WSL, qui passe devant l'app et prend les clics
+          Stop-Process -Name wsl, wslhost, wslsettings -Force -ErrorAction SilentlyContinue
           Get-Process | Where-Object MainWindowTitle | Format-Table Name, MainWindowTitle
       - name: Essai
         shell: powershell
