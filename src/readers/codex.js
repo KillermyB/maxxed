@@ -36,7 +36,8 @@ async function listRollouts(codex, closed) {
       if (!found.has(key) || !f.path.endsWith('.zst')) found.set(key, { ...f, archived: folder !== 'sessions' });
     }
   }
-  return [...found.values()].sort((a, b) => (basename(a.path) < basename(b.path) ? 1 : -1)); // le plus récent d'abord
+  // Le plus récent d'abord. Le nom est cherché une fois par fichier, pas à chaque comparaison.
+  return [...found.values()].map((f) => [basename(f.path), f]).sort(([a], [b]) => (a < b ? 1 : -1)).map(([, f]) => f);
 }
 
 /** Sessions lancées par la personne : la base de Codex les distingue des sous-agents et des revues ; sans elle, un journal vaut une session. */

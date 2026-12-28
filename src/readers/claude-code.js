@@ -240,10 +240,20 @@ async function appTitles(app) {
   return titles;
 }
 
+// Ces fichiers pèsent parfois plusieurs Mo et sont relus à chaque analyse : tant qu'un fichier n'a pas bougé, ses trois champs utiles suffisent.
+const appFiles = new Map(); // fichier -> { key, session }
 async function appSessions(app) {
-  const dir = join(app, 'claude-code-sessions');
-  const all = await Promise.all((await listFiles(dir, /(^|\/)local_[^/]*\.json$/)).map((f) => readJson(f.path)));
-  return all.filter((s) => s?.cliSessionId);
+  const list = await listFiles(join(app, 'claude-code-sessions'), /(^|\/)local_[^/]*\.json$/);
+  const all = [];
+  for (const { path, size, mtimeMs } of list) {
+    const key = `${size}:${mtimeMs}`, hit = appFiles.get(path);
+    if (hit?.key === key) { all.push(hit.session); continue; }
+    const s = await readJson(path);
+    const session = s?.cliSessionId ? { cliSessionId: s.cliSessionId, title: s.title, bridgeSessionIds: s.bridgeSessionIds } : null;
+    if (s) appFiles.set(path, { key, session }); // illisible : en cours d'écriture, il sera relu
+    all.push(session);
+  }
+  return all.filter(Boolean);
 }
 
 export async function* scan({ files = new Map(), roots, onProgress = () => {}, onSkip = () => {} } = {}) {
