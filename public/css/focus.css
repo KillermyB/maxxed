@@ -1,5 +1,8 @@
 /* Focus, avec Promethee : tout est en encre, la couleur reste aux fournisseurs. */
-.focus .onde-tete { margin-bottom: 22px; }
+.focus-tete { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 20px; } .focus-tete .outils { flex-wrap: wrap; margin-left: auto; }
+.focus-tete .visite-logo { width: 44px; height: 44px; border-radius: 12px; } .focus-tete .flamme { width: 27px; height: 27px; }
+.focus-nom { font-size: 20px; font-weight: 600; letter-spacing: -.03em; }
+.focus-prix { margin-bottom: 22px; }
 .focus-prix .mot-valeur { font-size: 56px; }
 .focus-corps .sessions { margin-top: -4px; }
 .focus-rien { font-size: 17px; font-weight: 500; letter-spacing: -.01em; }
@@ -23,6 +26,22 @@
 .focus-detail > span, .focus-avec .sources { flex: none; max-width: 100%; }
 .session .focus-avec { display: flex; align-items: center; gap: 7px; flex: 0 1 auto; min-width: 0; }
 
+/* L'onglet Promethee */
+.focus-tarif { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 0 24px; } .focus-tarif .segment { margin: 8px 0 18px; }
+.relier .promethee { margin-bottom: 26px; } .relier .ensuite { margin-top: 24px; }
+.calendrier, .ligne-jour { outline-offset: 8px; }
+.colonne.prise .temps { fill: var(--pic); stroke: var(--lisere); stroke-width: .75; }
+.jour-tete { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; margin-bottom: 20px; } .jour-tete .outils { margin-left: auto; }
+.jour-titre h3, .visite-tete h3 { margin: 0; }
+.jour-titre h3 { font-size: 20px; font-weight: 600; letter-spacing: -.03em; } .jour-titre p { margin-top: 2px; color: var(--sourdine); font-variant-numeric: tabular-nums; }
+.jour-tete .rond { width: 34px; height: 34px; } .jour-tete .rond:disabled { opacity: .35; cursor: default; }
+.jour-corps { min-height: 214px; }
+.bloc rect { fill: var(--encre); } .bloc text { fill: var(--fond); font: 500 11.5px var(--donnees); }
+
+[data-entree] .bloc { animation: case 320ms var(--sortie) var(--d) backwards; } [data-entree] .montee { animation: case 320ms var(--sortie) var(--d) backwards; }
+.promethee-tri { margin-bottom: 8px; } .promethee-tri + .sessions-hote .session { grid-template-columns: minmax(0, 1fr) auto; }
+.promethee + .note { margin-top: 16px; } .note + .revoir { margin-top: 18px; }
+
 /* Liaison */
 .promethee { display: grid; gap: 18px; }
 .promethee .message:empty { display: none; }
@@ -31,7 +50,7 @@
 .liaison { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; }
 .liaison b { font-size: 15px; } .liaison p { max-width: 52ch; color: var(--sourdine); text-wrap: pretty; }
 .liaison .actions { gap: 6px; }
-.bilan-choix { display: grid; gap: 6px; padding-top: 18px; border-top: 1px solid var(--filet); }
+.bilan-choix { display: grid; gap: 6px; }
 .temoin.attend { border-color: var(--encre); animation: attend 1.2s ease-in-out infinite alternate; }
 @keyframes attend { from { opacity: .25; } }
 .bilan { margin: 0; }
@@ -41,7 +60,7 @@
 /* Le bouton avec le logo de Promethee, et la proposition dans l'aperçu */
 .flamme { width: 18px; height: 18px; flex: none; fill: currentColor; stroke: none; }
 .pilule:has(> .flamme) { gap: 9px; padding-left: 14px; }
-.avec-logo { display: inline-flex; align-items: center; gap: 7px; } .avec-logo .flamme { width: 14px; height: 14px; }
+.avec-logo { display: inline-flex; align-items: center; gap: 7px; } .avec-logo .flamme { width: 14px; height: 14px; } .onglets .avec-logo { display: flex; justify-content: center; }
 .visite-logo { display: grid; place-items: center; width: 52px; height: 52px; flex: none; border-radius: 14px; background: #171714; color: #f2f0e9; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .09); }
 .visite-logo .flamme { width: 32px; height: 32px; }
 .invite-corps { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px 18px; }
@@ -49,9 +68,9 @@
 .invite-corps .actions { gap: 6px; }
 
 /* La visite */
-.fiche .visite-tete .note { margin-top: 2px; }
-.visite-tete { display: flex; align-items: center; gap: 16px; padding-right: 48px; }
-.fiche .visite-tete h2 { margin: 0; font-size: 20px; }
+.visite-tete .note { margin-top: 2px; }
+.visite-tete { display: flex; align-items: center; gap: 16px; }
+.visite-tete h3 { font-size: 20px; font-weight: 600; letter-spacing: -.03em; }
 .visite-scenes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 16px; margin: 24px 0 0; padding: 0; list-style: none; }
 .visite-scenes > li { display: grid; grid-template-rows: auto auto 1fr; gap: 3px; min-width: 0; }
 .visite-scenes > li > b { font-size: 15px; font-weight: 500; } .visite-scenes > li > p { color: var(--sourdine); font-size: 13px; text-wrap: pretty; }
@@ -63,10 +82,6 @@
 .visite-sessions b { overflow: hidden; font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; } .visite-sessions small { color: var(--sourdine); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; } .visite-sessions small:last-child { text-align: right; }
 .visite-scene:has(.visite-note) { align-content: center; }
 .visite-note { padding: 14px 16px; border-radius: 10px; background: var(--fond); } .visite-note small { color: var(--sourdine); font-size: 12px; } .visite-note p { margin-top: 5px; font-size: 13px; line-height: 1.5; }
-.visite-exemple { margin-top: 12px; color: var(--sourdine); font-size: 12px; }
-.visite-suite { margin-top: 20px; padding-top: 22px; border-top: 1px solid var(--filet); }
-.visite-guide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 40px; } .visite-guide .pas { gap: 14px; } .visite-guide .ensuite { margin: 0; padding: 0; border: 0; align-content: start; }
-.fiche .visite-suite .actions { margin-top: 0; } .fiche .visite-suite > .actions { display: flex; gap: 8px; }
 .joue .visite-cases .temps { animation: case 260ms var(--sortie) var(--d) backwards; }
 .joue .visite-prix, .joue .visite-sessions li { animation: pose 420ms var(--sortie) var(--d, 420ms) backwards; }
 .joue .visite-note span { animation: mot 160ms linear var(--d) backwards; }
@@ -80,7 +95,6 @@
   .visite-scenes { grid-template-columns: minmax(0, 1fr); }
   .visite-scenes > li { grid-template-columns: minmax(0, 220px) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 3px 18px; }
   .visite-scenes .visite-scene { grid-row: 1 / 3; height: 178px; margin: 0; padding: 12px 14px; } .visite-scenes > li > b { align-self: end; }
-  .visite-guide { grid-template-columns: minmax(0, 1fr); }
   .invite-corps { grid-template-columns: auto minmax(0, 1fr); }
   .invite-corps .actions { grid-column: 1 / -1; }
 }

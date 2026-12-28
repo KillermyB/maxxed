@@ -41,7 +41,16 @@ export function rhythm(days, oneDay) {
   return { unit: oneDay ? 'heure' : weekly ? 'semaine' : 'jour', days: shown, apart: apart && !weekly, active: list.filter((d) => d.cost > 0).length, of: list.length, streak: streak(list).n, best };
 }
 
-export function facts({ main, base, hours }, { amounts = true } = {}) {
+/** Le focus, réduit à des durées : ni titre de tâche, ni nom de projet. spans : débuts et fins en heures du jour, pour une journée seule. */
+function focusFacts(focus, from, oneDay) {
+  const t = focus?.totals;
+  if (!(t?.seconds >= 60)) return null;
+  const midnight = +f.parseDay(from), clock = (ms) => Math.min(24, Math.max(0, (ms - midnight) / 36e5));
+  return { seconds: t.seconds, cost: t.cost, tokens: t.tokens, perHour: t.perHour, days: (focus.daily ?? []).map((d) => d.seconds), spans: oneDay ? (focus.sessions ?? []).map((s) => [clock(s.start), clock(s.end)]).filter(([a, z]) => z > a) : [] };
+}
+
+/** jour : cette journée-là a été demandée, quelle que soit la période de la page. */
+export function facts({ main, base, hours, focus, jour }, { amounts = true } = {}) {
   const t = main.totals, filtered = hasFilter(), oneDay = main.range.days === 1;
   const { paying, paid, covered, ratio } = filtered ? { paying: [], paid: 0, covered: 0, ratio: null } : balance(base.subscriptions);
   const days = oneDay ? byHour({ main, hours }) : main.daily.map((d) => ({ date: d.date, by: d.bySource ?? {}, cost: d.cost }));
@@ -51,7 +60,7 @@ export function facts({ main, base, hours }, { amounts = true } = {}) {
   const money = (v) => (amounts ? f.cost(v) : f.pct(v / (t.cost || 1)));
   return {
     amounts, filtered, oneDay, days, who, ratio, paid, covered, saved: f.gap(covered, paid), outside: paid > 0 ? Math.max(0, f.gap(t.cost, covered)) : 0, loose: loose > 0.005 ? loose : 0, total: t.cost,
-    period: state.periode === 'dates' ? dates : periodName(), dates, from, to,
+    period: jour ? (from === f.iso(new Date()) ? 'aujourd’hui' : dates) : state.periode === 'dates' ? dates : periodName(), dates, from, to,
     tokens: f.tokens(t.tokens), rawTokens: t.tokens, calls: t.calls, hero: amounts ? f.cost(t.cost) : f.tokens(t.tokens), unit: amounts ? 'au tarif API' : 'tokens',
     names: f.list(who.map((s) => s.name)), money,
     subs: paying.filter((s) => s.apiCost > 0).map((s) => ({ cls: providerClass(s.provider), name: providerName(s.provider), cost: s.apiCost, ratio: s.ratio })),
@@ -59,12 +68,12 @@ export function facts({ main, base, hours }, { amounts = true } = {}) {
     bars: (max) => (oneDay ? days.map((d) => ({ by: d.by })) : bins(main.daily, max)),
     rhythm: rhythm(days, oneDay), when: (d) => (oneDay ? `${d.hour} h` : f.dayShort(d.date)),
     projects: main.byProject.map((p) => [p.key ? anonymous(p) : 'Sans projet', p.cost]), models: main.byModel.map((m) => [m.label, m.cost]),
-    guessed: t.estimatedCost > 0.5 ? t.estimatedCost : 0,
+    guessed: t.estimatedCost > 0.5 ? t.estimatedCost : 0, focus: focusFacts(focus, from, oneDay), alone: !!jour,
   };
 }
 
 /** « maxxed-ticket-30-jours » : dit ce que c'est, sans montant ni nom. */
 export function fileName(design, F) {
   const { periode } = state, days = { jour: 'aujourd-hui', '7j': '7-jours', '30j': '30-jours', mois: F.from.slice(0, 7), tout: 'tout' };
-  return `maxxed-${design}-${days[periode] ?? (F.from === F.to ? F.from : `${F.from}-au-${F.to}`)}`;
+  return `maxxed-${design}-${(!F.alone && days[periode]) || (F.from === F.to ? F.from : `${F.from}-au-${F.to}`)}`;
 }

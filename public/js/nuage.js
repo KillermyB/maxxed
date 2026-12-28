@@ -1,22 +1,12 @@
 // Les projets Claude du cloud, ajoutés à la main : où trouver leur rapport d'usage, où le coller, ce qui s'affiche ensuite.
-// Le chemin dans Claude vient de https://code.claude.com/docs/en/claude-projects (réglages du projet, section Usage).
-import { h, fill, link, $ } from './dom.js';
+// Le chemin dans Claude vient de https://code.claude.com/docs/en/claude-projects (réglages du projet, section Usage) ; ses dessins sont dans guides.js.
+import { h, fill, $ } from './dom.js';
 import * as f from './format.js';
 import * as api from './api.js';
 import { sender } from './forms.js';
+import { cloudGuide } from './guides.js';
 
-const PROJECTS = 'https://claude.ai/code/projects/browse';
 const START = /Project usage report \(/g;
-const key = (t) => h('b', { class: 'touche' }, t);
-
-function steps() {
-  const step = (title, ...text) => h('li', null, h('b', null, title), h('p', null, text));
-  return h('ol', { class: 'pas' },
-    step('Ouvre ton projet', 'Dans l’app Claude, onglet ', key('Code'), ', ou sur claude.ai/code\u00a0: clique sur ', key('Projects'), ' à gauche, puis sur le projet. Il peut être rangé dans le menu ', key('More'), '. ', link(PROJECTS, 'Voir mes projets', 'lien')),
-    step('Ouvre ses réglages', 'Clique sur la roue dentée, en haut du projet.'),
-    h('li', null, h('b', null, 'Copie son rapport'), h('p', null, 'Va dans ', key('Usage'), ' et copie le rapport en entier. C’est un texte en anglais qui commence ainsi :'),
-      h('pre', { class: 'extrait' }, 'Project usage report (…)\nProject: Mon projet\nThreads: 12')));
-}
 const after = () => h('ul', { class: 'ensuite' }, [
   'Chaque projet s’ajoute à tes totaux au tarif API, marqué comme estimé. Ses fils lancés sur ce Mac ne sont pas comptés deux fois.',
   'Le rapport ne donne pas de dates : un nouveau projet compte dans « Tout », pas dans les 30 derniers jours.',
@@ -25,9 +15,9 @@ const after = () => h('ul', { class: 'ensuite' }, [
 /** Le guide, le cadre où coller et les projets déjà importés. onSee : aller voir le résultat, quand l'app est ouverte derrière. */
 export function cloudBox({ onImported, onSee, seeLabel = 'Les voir dans Tout', id = 'rapport', open = false }) {
   const msg = h('p', { class: 'message', role: 'status' }), list = h('ul', { class: 'couverture rapports' });
-  const area = h('textarea', { class: 'champ zone', id, rows: 5, spellcheck: 'false', placeholder: 'Project usage report (…)' });
+  const area = h('textarea', { class: 'champ zone', id, rows: 5, spellcheck: 'false', placeholder: 'Project usage report (…)', 'data-vise': true });
   const see = onSee && h('button', { type: 'button', class: 'pilule', hidden: true, onclick: onSee }, seeLabel);
-  const guide = h('details', { class: 'guide', open }, h('summary', null, 'Où trouver ce rapport, étape par étape'), steps());
+  const guide = h('details', { class: 'guide', open }, h('summary', null, 'Où trouver ce rapport, étape par étape'), cloudGuide());
   let touched = false;
   guide.firstElementChild.addEventListener('click', () => { touched = true; });
   const draw = ({ reports }) => {
@@ -47,8 +37,7 @@ export function cloudBox({ onImported, onSee, seeLabel = 'Les voir dans Tout', i
     msg.textContent = n ? `${f.plural(n, 'rapport reconnu', 'rapports reconnus')}, prêt${n > 1 ? 's' : ''} à importer` : wrong ? 'Ce n’est pas un rapport d’usage : il commence par « Project usage report ».' : '';
   });
   const form = h('form', { class: 'formulaire nuage' }, guide,
-    h('div', { class: 'coller' }, h('ol', { class: 'pas', start: 4 }, h('li', null, h('label', { for: id }, 'Colle-le ici'), h('p', null, 'Tu peux en coller plusieurs à la suite, un par projet.'))),
-      area, h('div', { class: 'actions' }, h('button', { class: 'pilule pleine', type: 'submit' }, 'Importer'), see), msg, after()), list);
+    h('div', { class: 'coller' }, h('div', { class: 'collage' }, h('label', { for: id }, 'Colle ton rapport ici'), area, h('div', { class: 'actions' }, h('button', { class: 'pilule pleine', type: 'submit' }, 'Importer'), see), msg), after()), list);
   sender(form, msg, async () => {
     if (!area.value.trim()) { area.focus(); throw new Error('Colle d’abord un rapport.'); }
     const { imported } = await api.importCloud(area.value);

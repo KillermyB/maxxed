@@ -26,6 +26,12 @@ const binLabel = (b) => b.label ?? (b.from === b.to ? f.dayFull(b.from) : `${f.d
 
 export const cell = (x, y, w, hh, r) => `M${x + r} ${y}h${w - 2 * r}q${r} 0 ${r} ${r}v${hh - 2 * r}q0 ${r} ${-r} ${r}h${2 * r - w}q${-r} 0 ${-r} ${-r}v${2 * r - hh}q0 ${-r} ${r} ${-r}z`;
 
+/** Les cellules éteintes, une colonne à la fois. Pas de motif répété : WebKit arrondit sa maille au pixel, et la grille se décale des colonnes. */
+export function grid(lefts, rows, floor, pitch, gap, w, r) {
+  let d = ''; for (let n = 1; n <= rows; n++) d += cell(0, floor - n * pitch + gap / 2, w, pitch - gap, r);
+  return lefts.map((x) => h('path', { class: 'eteinte', d, transform: `translate(${x} 0)` }));
+}
+
 /** Répartit une colonne en cellules : [clé, première, dernière], dans l'ordre des sources. */
 export function cells(by, field, unit) {
   const parts = Object.entries(by).filter(([, v]) => v[field] > 0).sort(([a], [z]) => sourceRank(a) - sourceRank(z));
@@ -70,7 +76,6 @@ export function wave(host, { daily, hours, undated, measure, labels, onPick, onS
     const pitch = (bottom - top) / rows, ch = pitch - 2.2, r = Math.min(2, ch / 2, bw / 3);
     const y = (v) => bottom - (v / max) * (bottom - top), mid = (i) => x0 + slot * (i + 0.5);
 
-    const matrix = h('pattern', { id: 'cellules', x: x0, y: bottom, width: slot, height: pitch, patternUnits: 'userSpaceOnUse' }, h('rect', { class: 'eteinte', x: (slot - bw) / 2, y: 1.1, width: bw, height: ch, rx: r }));
     const lit = data.map((b) => cells(b.by, field, unit)), paths = lit.map((c) => c.map(([key]) => h('path', { class: sourceClass(key) })));
     const columns = paths.map((p) => h('g', { class: 'colonne' }, p));
     const stack = (i, from, to) => { let d = ''; for (let n = from; n < to; n++) d += cell(mid(i) - bw / 2, bottom - (n + 1) * pitch + 1.1, bw, ch, r); return d; };
@@ -99,7 +104,7 @@ export function wave(host, { daily, hours, undated, measure, labels, onPick, onS
     const tick = (b) => b.tick ?? (daily.length > 200 ? f.monthYear(b.from) : f.dayShort(b.from));
     const ticks = data.map((b, i) => (data.length - 1 - i) % every || (crowded && mid(i) > end - 40) ? null : h('text', { class: 'gradue', x: Math.min(end - 3.3 * tick(b).length, mid(i)), y: H - 6, 'text-anchor': 'middle' }, tick(b)));
     const wide = slot * side.columns, sideLabel = side.columns && h('text', { class: 'gradue', x: right - wide / 2, y: H - 6, 'text-anchor': 'middle' }, wide > 120 ? undated.label : 'sans date');
-    const svg = h('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' }, h('defs', null, matrix), h('rect', { x: x0, y: top, width: end - x0, height: bottom - top, fill: 'url(#cellules)' }), columns, average, marks, ticks, sideLabel, peak);
+    const svg = h('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' }, grid(data.map((_, i) => mid(i) - bw / 2), rows, bottom, pitch, 2.2, bw, r), columns, average, marks, ticks, sideLabel, peak);
     fill(host, svg);
 
     let current = -1;

@@ -15,7 +15,8 @@ Object.assign(globalThis, {
   window: { theme: { dark: false } }, getComputedStyle: () => ({ color: 'rgb(1, 2, 3)' }), matchMedia: () => ({ matches: false, addEventListener() {} }), Path2D: class {},
   ResizeObserver: class { observe() {} }, IntersectionObserver: class { observe() {} unobserve() {} }, localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
 });
-const { DESSINS, loopLength, loopTime, scene, START } = await import('../public/js/partage/dessins.js');
+const { DESSINS, designs, loopLength, loopTime, scene, START } = await import('../public/js/partage/dessins.js');
+const { slices } = await import('../public/js/partage/focus.js');
 const { facts, fileName, rhythm, streak } = await import('../public/js/partage/faits.js');
 const { phrases } = await import('../public/js/partage/phrases.js');
 const { grid, place } = await import('../public/js/partage/jours.js');
@@ -43,7 +44,7 @@ function usage({ days = 30, k = 1, paid = [20, 100], only = false } = {}) {
 }
 const CASES = { mois: usage(), jour: usage({ days: 1 }), semaine: usage({ days: 7 }), trimestre: usage({ days: 90 }), annee: usage({ days: 365 }), 'montants énormes': usage({ k: 90000 }), 'sous le prix payé': usage({ k: 0.2 }), 'sans abonnement': usage({ paid: [null, null] }), 'un seul fournisseur': usage({ only: true, paid: [null, 100] }), 'presque rien': usage({ days: 1, k: 0.0004 }) };
 const spoken = (paint) => { said.length = 0; paint(); return said.join('').replace(/\s/g, ''); };
-const every = (fn) => { for (const d of DESSINS) for (const format in TAILLES) for (const light of [true, false]) fn(d, { format, light }, `${d.id}, ${format}, ${light ? 'clair' : 'sombre'}`); };
+const every = (fn) => { for (const d of DESSINS.filter((x) => !x.fits)) for (const format in TAILLES) for (const light of [true, false]) fn(d, { format, light }, `${d.id}, ${format}, ${light ? 'clair' : 'sombre'}`); };
 
 test('dessins : chaque cas limite se dessine, à tout instant, sans nombre impossible', () => {
   for (const [name, data] of Object.entries(CASES)) every((d, o, label) => {
@@ -215,13 +216,38 @@ test('la phrase à partager : des chiffres de la période, jamais un projet, auc
   state.periode = '30j';
   for (const design of DESSINS.map((x) => x.id)) for (const amounts of [true, false]) {
     const alone = phrases(facts(data, { amounts }), { design, days }), linked = phrases(facts(data, { amounts }), { design, focus, days });
-    assert.ok(alone.length >= 3 && linked.length === alone.length + 1, design);
-    assert.match(linked[0], /3\sh\s10 de focus/);
+    assert.ok(alone.length >= 8 && linked.length === alone.length + (amounts ? 6 : 2), design);
+    assert.equal(new Set(linked).size, linked.length);
+    assert.ok(linked.mine > 0, design);
+    if (design === 'focus') assert.match(linked[0], /3\sh\s10 de focus/);
     for (const text of [...alone, ...linked]) {
-      assert.ok(text.endsWith('https://maxxed-app.vercel.app') && !/undefined|NaN|null|Infinity/.test(text), text);
+      assert.ok(text.endsWith('\n\nCompté sur mon Mac avec Maxxed : https://maxxed-app.vercel.app') && !/undefined|NaN|null|Infinity/.test(text), text);
+      assert.ok(text.indexOf('\n') < 125, `trop longue : ${text}`);
       assert.ok(!SECRETS.some((s) => text.includes(s)), text);
       if (!amounts) assert.ok(!text.includes('$'), text);
     }
   }
   assert.match(phrases(facts(data), { design: 'ticket', days })[0], /^L’addition/);
+});
+
+test('l’image focus : seulement avec Promethee, aux bonnes heures, sans titre de tâche', () => {
+  const task = 'Appeler le notaire', at = (d, hr) => +new Date(2026, 0, d, hr), totals = { seconds: 11400, cost: 142, tokens: 9e7, perHour: 44.8, dayCost: 180, sessions: 2 };
+  const sessions = [{ id: 'b', task, start: at(1, 14), end: at(1, 16), seconds: 6600 }, { id: 'a', task, start: at(1, 9), end: +new Date(2026, 0, 1, 10, 30), seconds: 4800 }];
+  const spread = (days) => Array.from({ length: days }, (_, i) => ({ date: '', seconds: i % 3 ? 5000 : 0 }));
+  const one = { ...usage({ days: 1 }), focus: { totals, sessions, daily: [{ date: '', seconds: 11400 }] } }, month = { ...usage(), focus: { totals, sessions, daily: spread(30) } };
+  const parse = (d) => { d.main.range.from = d.main.range.to = '2026-01-01'; return d; }; parse(one);
+  assert.ok(!designs(usage()).some((d) => d.id === 'focus'));
+  assert.ok(!designs({ ...usage(), focus: { totals: { ...totals, seconds: 0 }, sessions: [], daily: spread(30) } }).some((d) => d.id === 'focus'));
+  assert.deepEqual(facts(one).focus.spans, [[14, 16], [9, 10.5]]);
+  assert.deepEqual([slices(facts(one), 90).a, slices(facts(one), 90).z], [9, 17]);
+  assert.equal(slices(facts({ ...usage({ days: 365 }), focus: { totals, sessions, daily: spread(365) } }), 60).list.reduce((n, b) => n + b.seconds, 0), spread(365).reduce((n, d) => n + d.seconds, 0));
+  for (const data of [one, month]) {
+    const focus = designs(data).find((d) => d.id === 'focus');
+    for (const format in TAILLES) for (const amounts of [true, false]) for (const t of [0, START, 0.8, 1.6, 2.6, focus.ready, focus.length]) {
+      const text = spoken(() => scene(focus, data, { format, amounts, name: 'Camille' }).paint(context(), t));
+      assert.ok(!text.includes(task.replace(/\s/g, '')) && !SECRETS.some((x) => text.includes(x)), text);
+      if (!amounts) assert.ok(!text.includes('$'), text);
+      if (t === focus.length) assert.ok(text.includes('defocus') && text.includes('3h10') && text.includes('Promethee'), text);
+    }
+  }
 });
