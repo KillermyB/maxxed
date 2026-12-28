@@ -160,7 +160,7 @@ export function toile({ format, light, ink, avatar, name, palette, place = false
     link(o) { const at = LIEN.indexOf('.'); s.text(LIEN.slice(0, at), w - mx, line - o.size * 0.2, { ...o, align: 'right' }); s.text(LIEN.slice(at), w - mx, line + o.size * 0.95, { ...o, align: 'right' }); },
     /** Haut : qui, et quelle période. Pour Promethee, tout se lit à droite du bandeau. */
     head(period, t, { side: where = 'right', from = 0, edge = w - mx } = {}) {
-      const side = wide ? 64 : 88, y = place ? { large: 54, carre: 86, haut: 142 }[format] - side / 2 : my, x0 = place ? lead : mx, size = wide ? 24 : 32, k = out(seg(t, 0, 0.4));
+      const side = wide ? (place ? 64 : 52) : 88, y = place ? { large: 54, carre: 86, haut: 142 }[format] - side / 2 : my, x0 = place ? lead : mx, size = wide ? 24 : 32, k = out(seg(t, 0, 0.4));
       if (avatar) {
         const blink = [1.35, 1.6, 4.4].reduce((n, at) => Math.min(n, Math.abs(t - at) < 0.09 ? Math.abs(t - at) / 0.09 : 1), 1);
         g.save(); g.translate(x0 + side / 2, y + side / 2); g.scale(mix(0.7, 1, spring(t + 0.1)), mix(0.7, 1, spring(t + 0.1)));
