@@ -48,9 +48,9 @@ C'est la [marche à suivre d'Apple](https://support.apple.com/fr-fr/guide/mac-he
 
 ## Ce que l'app montre
 
-<a href="https://maxxed-app.vercel.app/#film"><img src="docs/images/film.webp" alt="Voir la vidéo : Maxxed en 29 secondes, de la ligne à copier jusqu'à l'image à partager." width="640"></a>
+<a href="https://maxxed-app.vercel.app/#film"><img src="docs/images/film.webp" alt="Voir la vidéo : Maxxed en 30 secondes, de la ligne à copier jusqu'à l'image à partager." width="640"></a>
 
-<sub>La vidéo de 29 secondes, sur le site.</sub>
+<sub>La vidéo de 30 secondes, sur le site.</sub>
 
 <img src="docs/images/widget.webp" alt="Le widget de la barre des menus : le coût du jour, les sept derniers jours et les quotas de la semaine." width="300" align="right">
 
@@ -97,13 +97,13 @@ Au lancement puis une fois par jour, Maxxed lit deux fichiers publics sur GitHub
 
 Tes données sont dans `~/Library/Application Support/Maxxed`.
 
-### Prométhée, si tu l'utilises
+### Promethee, si tu l'utilises
 
-Tu peux relier Maxxed à ton compte [Prométhée](https://www.promethee.io), l'app de focus, pour voir ce que coûte une heure de focus. C'est facultatif : sans ça, aucune requête ne part vers Prométhée.
+Tu peux relier Maxxed à ton compte [Promethee](https://www.promethee.io), l'app de focus, pour voir ce que coûte une heure de focus. C'est facultatif : sans ça, aucune requête ne part vers Promethee.
 
 Maxxed lit tes sessions de focus (tâche, horaires, durée) et les garde sur ton Mac. Il n'écrit rien, sauf si tu actives le bilan : une ligne par jour dans ta note, avec ton temps de focus et des montants, sans projet ni titre. Il lit alors tes notes des trois derniers jours, pour ne pas l'écrire deux fois. « Délier », dans les réglages, efface la connexion et les sessions gardées. Tout est décrit dans [docs/PROMETHEE.md](docs/PROMETHEE.md).
 
-Ce lien n'est pas un produit officiel de Prométhée.
+Ce lien n'est pas un produit officiel de Promethee.
 
 ## Désinstaller
 
@@ -146,6 +146,6 @@ Maxxed n'est lié ni à Anthropic, ni à OpenAI, ni à Google.
 
 Maxxed is a small Mac app that counts the tokens your coding agents use (Claude Code, Codex, Gemini CLI, OpenCode, Qwen Code and Pi) and compares what they would cost at public API prices with what you pay for your Claude and ChatGPT subscriptions. The interface is in French.
 
-It reads local logs, never changes them, and keeps your data on your Mac, unless you choose to link a Prométhée account and turn on its daily note. At launch and then once a day, it fetches two public files from GitHub, the price list and the latest version number. Amounts are an API equivalent, not a bill, and Claude cloud usage has to be pasted in by hand.
+It reads local logs, never changes them, and keeps your data on your Mac, unless you choose to link a Promethee account and turn on its daily note. At launch and then once a day, it fetches two public files from GitHub, the price list and the latest version number. Amounts are an API equivalent, not a bill, and Claude cloud usage has to be pasted in by hand.
 
 Install or update with the `curl` line [above](#installer). It needs macOS 13.5 or later, on Apple silicon or Intel.

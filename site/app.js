@@ -38,11 +38,11 @@ const EN = {
   f7: "Can I share my number?", f7a: "Yes, as an MP4 video, a GIF or an image, with five designs, three formats, light or dark. It’s all made on your Mac. Your project names never appear, and you choose whether amounts are visible.",
   f2: "What isn’t counted automatically?", f2a: "Whatever runs in the cloud. For Claude projects, you paste their usage report into the app and the amount stays an estimate. Codex cloud sessions aren’t covered.",
   f5: "Where do the quotas come from?", f5a: "Claude’s needs the Claude desktop app on your Mac. ChatGPT’s dates from your last Codex use. Maxxed reads both locally, with no internet request.",
-  f4: "What leaves my Mac?", f4a: "Nothing about your usage, your name or your projects. Your logs, database and profile picture stay on your Mac. At launch, then once a day, Maxxed reads two public files on GitHub: the prices and the latest version number. GitHub then sees your IP address, as with any visit. You can turn this off in the settings.",
+  f4: "What leaves my Mac?", f4a: "Nothing about your usage, your name or your projects. Your logs, database and profile picture stay on your Mac. At launch, then once a day, Maxxed reads two public files on GitHub: the prices and the latest version number. GitHub then sees your IP address, as with any visit. You can turn this off in the settings. If you link your own Promethee account, Maxxed reads your focus sessions there. If you also turn on the Promethee recap, off by default, it writes your focus time and some amounts in your own daily note. Maxxed isn’t an official Promethee product.",
   f3: "What about Windows, Linux or English?", f3a: "Maxxed only exists on Mac, and its interface is in French.",
   g1: "Maxxed is an independent project. It isn’t affiliated with or endorsed by Anthropic, OpenAI or the other companies mentioned. Names and trademarks belong to their owners.",
   g2: "Amounts are estimates at public API rates, not bills. The figures on this page are examples.", g3: " · Free, MIT license",
-  c11: "Maxxed in 29 seconds", c11b: "From the line you copy to the image you share. The video is in French, this line translates it.", vs: "Turn sound on",
+  c11: "Maxxed in 30 seconds", c11b: "From the line you copy to the image you share. The video is in French, this line translates it.", vs: "Turn sound on",
   s9: "Got an idea?", r1: "Idea", r2: "Problem", r3: "Other", r4: "Your message", r5: "Your email, if you’d like a reply", r6: "Send", r7: "Sent. Thank you!", r8: "Write something else",
   r9: "An idea, a problem?", r9b: "Say it here, it goes straight to Myrak. Only your text and your email, if you leave one, are sent.",
   c0: "All your usage, at a glance",
@@ -199,9 +199,9 @@ cols.addEventListener("pointerleave", unpoint);
 segment($("#periodes"), (b) => { unpoint(); preview(+b.dataset.n); });
 
 /* ---------------------------------------------------------------- La vidéo : muette au départ, chargée seulement à son approche */
-const film = $("#film-v"), filmGo = $("#film-go"), filmSon = $("#film-son"), filmRange = $("#film-range"), LAST = 28;
+const film = $("#film-v"), filmGo = $("#film-go"), filmSon = $("#film-son"), filmRange = $("#film-range"), LAST = 29;
 /* Les textes de la vidéo sont en français : sur la page anglaise, la légende les traduit au fil des scènes. */
-const CUES = [[0, "How much do you get out of your AI plan?"], [3, "One line to copy from the site."], [5.4, "It’s installed."], [6.4, "Maxxed finds your agents on its own."], [10.4, "Pick what you pay."], [13.4, "And at API rates?"], [15.9, "Your plans give you 11 times their price back."], [18.4, "Five ways to show it."], [21.4, "As a video, a GIF or an image."], [23.9, "Your projects stay anonymous."], [26.6, "Free, on Mac."]];
+const CUES = [[0, "How much do you get out of your AI plan?"], [3, "One line to copy from the site."], [5.4, "It’s installed."], [6.4, "Maxxed finds your agents on its own."], [9.9, "Pick what you pay."], [12.4, "And at API rates?"], [14.9, "Your plans give you 11 times their price back."], [17.3, "Five ways to show it."], [20.3, "As a video, a GIF or an image."], [22.4, "Connect Promethee over MCP."], [24.2, "What an hour of focus costs."], [27.8, "Free, on Mac."]];
 /* La vidéo part seule quand elle arrive à l'écran, sauf mouvement réduit, économie de données ou pause demandée. */
 let rolls = !still && !navigator.connection?.saveData, second = -1;
 $("#film-cells").append(...Array.from({ length: LAST + 1 }, () => document.createElement("i")));
@@ -223,7 +223,7 @@ function filmState() {
 const filmStart = () => film.play().catch(() => {});
 const filmToggle = () => { if (film.paused || film.ended) { rolls = true; filmStart(); } else { rolls = false; film.pause(); } play("press", 0); };
 film.muted = true;
-new IntersectionObserver(([e], io) => { if (e.isIntersecting) { io.disconnect(); film.poster = "assets/film.webp"; } }, { rootMargin: "900px 0px" }).observe(film);
+new IntersectionObserver(([e], io) => { if (e.isIntersecting) { io.disconnect(); film.poster = "assets/film-v6.webp"; } }, { rootMargin: "900px 0px" }).observe(film);
 new IntersectionObserver(([e]) => { if (document.fullscreenElement) return; if (e.isIntersecting) { if (rolls) filmStart(); } else film.pause(); }, { threshold: 0.45 }).observe(film);
 for (const n of ["play", "pause", "ended", "volumechange"]) film.addEventListener(n, filmState);
 film.addEventListener("ended", () => { rolls = false; });
