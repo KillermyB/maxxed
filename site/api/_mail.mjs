@@ -1,4 +1,4 @@
-/* Le mail reçu quand quelqu'un écrit depuis le site : son texte en grand, et chaque mot devenu une barre, comme sur la page.
+/* Le mail reçu quand quelqu'un écrit depuis le site ou depuis l'app : son texte en grand, et chaque mot devenu une barre, comme sur la page.
    Tout est en tableaux et en styles sur place, pour Gmail, Apple Mail et Outlook. Le tiret bas du nom de fichier évite que Vercel en fasse une page. */
 const SITE = "https://maxxed-app.vercel.app", BARS = 32, TALL = 6;
 export const KINDS = { idee: ["Idée", "#d0ff41", "#171714"], probleme: ["Problème", "#d97757", "#171714"], autre: ["Message", "#f2f0e9", "#171714"] };
@@ -12,11 +12,14 @@ function bars(words) {
   return `<table role="presentation" aria-hidden="true" width="100%" cellpadding="0" cellspacing="3" border="0" style="table-layout:fixed;border-collapse:separate;border-spacing:3px">${Array.from({ length: TALL }, (_, i) => row(TALL - i)).join("")}</table>`;
 }
 
-export function mail({ kind, text, email, lang }) {
+/** app : { version, system } quand le message vient de l'app, sinon null. */
+export function mail({ kind, text, email, lang, app = null }) {
   const [name, color, ink] = KINDS[kind], words = text.split(/\s+/).filter(Boolean), title = words.join(" ");
   const short = title.length > 70 ? `${title.slice(0, 69).trimEnd()}…` : title;
   const size = text.length < 140 ? "28px;line-height:34px;letter-spacing:-.8px" : text.length < 420 ? "21px;line-height:29px;letter-spacing:-.4px" : "17px;line-height:26px;letter-spacing:-.1px";
-  const from = `Écrit depuis la page ${lang === "en" ? "anglaise" : "française"} de Maxxed, ${words.length} mot${words.length > 1 ? "s" : ""}.`;
+  const count = `${words.length} mot${words.length > 1 ? "s" : ""}`, facts = app ? [["App", `Maxxed ${app.version}`], ...(app.system ? [["Système", app.system]] : []), ["Langue", lang === "en" ? "Anglais" : "Français"]] : [];
+  const from = app ? `Envoyé depuis l’app, ${count}.` : `Écrit depuis la page ${lang === "en" ? "anglaise" : "française"} de Maxxed, ${count}.`;
+  const sheet = facts.length ? `<tr><td colspan="2" style="padding-bottom:18px"><table role="presentation" cellpadding="0" cellspacing="0" border="0">${facts.map(([k, v]) => `<tr><td class="doux" style="${FONT}padding:2px 22px 2px 0;font-size:16px;line-height:23px;color:#6e6d66">${k}</td><td class="lien" style="${FONT}padding:2px 0;font-size:16px;line-height:23px;font-weight:600;color:#171714;word-break:break-word">${safe(v)}</td></tr>`).join("")}</table></td></tr>` : "";
   const answer = email
     ? `<td class="qui" style="${FONT}font-size:16px;line-height:23px;color:#171714;word-break:break-word"><span class="doux" style="color:#6e6d66">Une réponse est attendue à</span><br><a href="mailto:${safe(email)}" class="lien" style="color:#171714;font-weight:600;text-decoration:none">${safe(email)}</a></td>
           <td class="bouton" align="right" width="130"><a href="mailto:${safe(email)}?subject=${encodeURIComponent(lang === "en" ? "Re: your message about Maxxed" : "Re: ton message sur Maxxed")}" style="${FONT}display:inline-block;padding:12px 22px;border-radius:99px;background:#d0ff41;color:#171714;font-size:15px;line-height:20px;font-weight:600;text-decoration:none">Répondre</a></td>`
@@ -36,9 +39,9 @@ export function mail({ kind, text, email, lang }) {
       <div style="margin:0 -3px">${bars(words)}</div>
     </td></tr>
     <tr><td height="10" style="font-size:0;line-height:0">&nbsp;</td></tr>
-    <tr><td class="marge bas" style="padding:22px 32px;border-radius:20px;background:#ffffff"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${answer}</tr></table></td></tr>
+    <tr><td class="marge bas" style="padding:22px 32px;border-radius:20px;background:#ffffff"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${sheet}<tr>${answer}</tr></table></td></tr>
     <tr><td class="doux" align="center" style="${FONT}padding:20px 12px 0;color:#6e6d66;font-size:14px;line-height:21px">${from}</td></tr>
   </table>
 </td></tr></table></body></html>`;
-  return { subject: `Maxxed · ${name} : ${short}`, html, text: `${text}\n\n--\n${email ? `Réponds à ce mail pour écrire à ${email}.` : "Aucune adresse laissée, donc pas de réponse possible."}\n${from}` };
+  return { subject: `Maxxed${app ? ` ${app.version}` : ""} · ${name} : ${short}`, html, text: `${text}\n\n--\n${email ? `Réponds à ce mail pour écrire à ${email}.` : "Aucune adresse laissée, donc pas de réponse possible."}\n${from}${facts.map(([k, v]) => `\n${k} : ${v}`).join("")}` };
 }

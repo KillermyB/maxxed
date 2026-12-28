@@ -90,6 +90,10 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
 .pilule.nue { padding: 0 12px; background: none; color: var(--sourdine); }
 :is(.pilule, .onglets > button, .segment > button):active:not(:disabled) { transform: scale(.97); }
 .rond:active:not(:disabled) { transform: scale(.94); }
+/* Actualiser : un demi-tour au survol, et l'icône tourne tant que les journaux se lisent. Le dessin est le même à l'endroit et à l'envers. */
+#relancer svg { transition: transform 520ms var(--sortie); } #relancer:disabled { opacity: 1; } #relancer:disabled svg { animation: relance 700ms linear infinite; }
+@keyframes relance { to { transform: rotate(180deg); } }
+@media (hover: hover) { #relancer:hover:not(:disabled) svg { transform: rotate(180deg); } }
 .lien { color: inherit; font-size: 13px; text-decoration: underline; text-decoration-color: var(--pale); text-underline-offset: 3px; }
 
 /* Interrupteurs : la piste et le curseur des onglets du site */
@@ -582,12 +586,17 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 .bulle { animation: bulle 220ms cubic-bezier(.16, 1, .3, 1); }
 @keyframes bulle { from { opacity: 0; filter: blur(9px); translate: 0 6px; scale: .96; } }
 
-/* Les couleurs basculent d'un coup : c'est le cercle qui fait la transition. */
+/* Les couleurs basculent d'un coup : c'est le fondu qui fait la transition. */
 :root[data-bascule] *, :root[data-bascule] ::before, :root[data-bascule] ::after { transition: none !important; }
+:root[data-bascule] #theme svg { view-transition-name: astre; }
 :root[data-bascule]::view-transition { pointer-events: none; }
 :root[data-bascule]::view-transition-old(root) { z-index: 1; animation: none; mix-blend-mode: normal; }
-:root[data-bascule]::view-transition-new(root) { z-index: 2; mix-blend-mode: normal; animation: bascule 600ms ease both; }
-@keyframes bascule { from { clip-path: circle(0 at var(--tx) var(--ty)); } 94%, to { clip-path: circle(var(--tr) at var(--tx) var(--ty)); } }
+:root[data-bascule]::view-transition-new(root) { z-index: 2; mix-blend-mode: normal; animation: leve 380ms cubic-bezier(.45, 0, .4, 1) both; }
+:root[data-bascule]::view-transition-old(astre) { mix-blend-mode: normal; animation: couche 200ms ease-in both; }
+:root[data-bascule]::view-transition-new(astre) { mix-blend-mode: normal; animation: monte 420ms 80ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes leve { from { opacity: 0; } }
+@keyframes couche { to { opacity: 0; transform: rotate(70deg) scale(.6); } }
+@keyframes monte { from { opacity: 0; transform: rotate(-70deg) scale(.6); } }
 
 @media (hover: hover) and (pointer: fine) {
   .portrait:hover img { transform: scale(1.035); }
