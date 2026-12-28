@@ -341,7 +341,8 @@ test('disque plein : l’app reste ouverte, démarre quand même et le dit', asy
     await journal(join(dir, 'plein'), 'S3', Array.from({ length: 3000 }, (_, i) => `p${i}`));
     plein();
     s = await open();
-    assert.match((await s.get('status')).error, full);
+    // Ouverte de justesse, l'app ne le dit qu'à la fin de sa première lecture.
+    assert.match((await s.until('status', (x) => !x.scanning && x.error)).error, full);
     assert.equal(await calls(s), 3001);
     await stop(s);
     await vide();
