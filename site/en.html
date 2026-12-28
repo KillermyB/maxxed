@@ -144,7 +144,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
 
 <section class="vitrine" id="film">
   <div class="tile film">
-    <video id="film-v" src="assets/film-v8.mp4" width="1600" height="900" muted playsinline preload="none" aria-describedby="film-mot"></video>
+    <video id="film-v" width="1600" height="900" muted playsinline preload="none" aria-describedby="film-mot"><source src="assets/film-v8-tel.mp4" type="video/mp4" media="(max-width:600px)"><source src="assets/film-v8.mp4" type="video/mp4"></video>
     <div class="film-barre">
       <button class="theme" id="film-go" type="button" aria-label="Play the video"><span class="theme-face" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="lire" d="M8.5 5.8v12.4L18.6 12Z"/><path class="pause" d="M7.5 6h3v12h-3zM13.5 6h3v12h-3z"/></svg></span></button>
       <div class="film-temps"><div class="film-cells" id="film-cells" aria-hidden="true"></div><input type="range" id="film-range" min="0" max="29" step="1" value="0" aria-label="Position in the video"></div>
@@ -167,7 +167,8 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
     <a href="#methode"><span data-t="s1">How it works</span><i></i></a>
     <a href="#multiple"><span data-t="s2">The multiple</span><i></i></a>
     <a href="#bureau"><span data-t="s3">Today’s cost</span><i></i></a>
-    <a href="#quotas"><span data-t="s4">Quotas and sharing</span><i></i></a>
+    <a href="#quotas"><span data-t="s4">Quotas</span><i></i></a>
+    <a href="#partage"><span data-t="s11">Sharing</span><i></i></a>
     <a href="#analyse"><span data-t="s5">Analysis</span><i></i></a>
     <a href="#promethee"><span data-t="s10">With Promethee</span><i></i></a>
     <a href="#lancement"><span data-t="s8">First launch</span><i></i></a>
@@ -265,6 +266,18 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
     </section>
   </div>
 
+  <section class="card" id="partage" data-enter>
+    <div class="tile galerie">
+      <div class="galerie-haut">
+        <div class="seg" id="galerie-themes" role="group" aria-label="Design theme"><span class="seg-mark" aria-hidden="true"></span><button type="button" aria-pressed="true" data-g="total" data-t="g5">Total</button><button type="button" aria-pressed="false" data-g="outils" data-t="g6">Tools</button><button type="button" aria-pressed="false" data-g="rythme" data-t="g7">Rhythm</button></div>
+        <button class="theme lecteur" id="galerie-go" type="button" aria-label="Play the designs"><span class="theme-face" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="lire" d="M8.5 5.8v12.4L18.6 12Z"/><path class="pause" d="M7.5 6h3v12h-3zM13.5 6h3v12h-3z"/></svg></span></button>
+      </div>
+      <div class="galerie-scene" id="galerie-scene"></div>
+      <div class="galerie-rang" id="galerie-rang" role="group" aria-label="Designs"></div>
+    </div>
+    <div class="caption"><div><h2 data-t="c14">Ten ways to show it</h2><p data-t="c14b">As a video, a GIF or an image, made on your computer. Focus joins in once you link Promethee.</p></div><span data-t="ex">Sample figures</span></div>
+  </section>
+
   <section class="card" data-enter>
     <div class="tile index" id="analyse">
       <ul>
@@ -301,9 +314,10 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
       <details class="voirplus">
         <summary><span data-t="pfp">Show more</span><span data-t="pfm">Show less</span></summary>
         <ul class="faits">
-          <li data-t="pf8">Optional. In Maxxed, it all happens in the “Promethee” tab: “Relier mon compte” sends you to sign in from your browser, through Promethee’s MCP server.</li>
+          <li data-t="pf8">Optional. In Maxxed, it all happens in the “Promethee” tab: “Link my account” sends you to sign in from your browser, through Promethee’s MCP server.</li>
           <li data-t="pf9">The sessions it reads stay on your computer. Unlink your account whenever you like: they get deleted.</li>
           <li data-t="pf10">Once your account is linked, you can share your focus and tokens as an image, with no task or project names.</li>
+          <li data-t="pf12">Tokens from your Claude cloud projects count too, as an estimate shown separately.</li>
           <li data-t="pf11">Maxxed isn’t an official Promethee product.</li>
         </ul>
       </details>
@@ -333,7 +347,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
       <p class="big mac" data-t="i1">One line in the Terminal and it’s installed.</p>
       <p class="big win" data-t="i1w">One line in PowerShell and it’s installed.</p>
       <div class="envoi"><p data-t="tel">Maxxed installs on a computer. Send yourself the link, the line to copy is waiting there.</p><button class="xb" id="envoyer" type="button" data-t="telb">Send me the link</button></div>
-      <div class="term"><div class="term-haut"><span class="mono mac">Terminal</span><span class="mono win">PowerShell</span><button class="chipbtn" id="copier" type="button" data-t="copy">Copy</button></div><code class="mac">curl -fsSL https://raw.githubusercontent.com/KillermyB/maxxed/main/install.sh | bash</code><code class="win">irm https://raw.githubusercontent.com/KillermyB/maxxed/main/install.ps1 | iex</code></div>
+      <div class="term"><div class="term-haut"><span class="mono mac">Terminal</span><span class="mono win">PowerShell</span><button class="chipbtn" id="copier" type="button" data-t="copy">Copy</button></div><code class="mac" data-t="cmd">curl -fsSL https://raw.githubusercontent.com/KillermyB/maxxed/main/install.sh | MAXXED_LANGUE=en bash</code><code class="win" data-t="cmdw">$env:MAXXED_LANGUE='en'; irm https://raw.githubusercontent.com/KillermyB/maxxed/main/install.ps1 | iex</code></div>
       <ul class="faits">
         <li data-t="i2">Nothing else to set up: everything is in the app.</li>
         <li class="mac" data-t="i4">The script checks the downloaded file and never uses sudo.</li>
@@ -350,12 +364,12 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
   <section class="faq" id="questions" data-enter>
     <details name="faq"><summary data-t="f1">Am I really saving that money?</summary><p data-t="f1a">No, it’s a comparison. Maxxed estimates what the same usage would have cost at public API rates. It isn’t a bill.</p></details>
     <details name="faq"><summary data-t="f6">Which agents does it read?</summary><p data-t="f6a">Twenty. Claude Code and Codex have been checked against real logs. The others are new and have only been tried on made-up logs: Gemini CLI, OpenCode, Qwen Code, Pi, Antigravity, Copilot CLI, Cline, Roo Code, Kilo Code, Kilo CLI, Goose, Kimi, OpenClaw and Oh My Pi. Droid, Mistral Vibe, Zed and Hermes only log a total per session, so its date is approximate.</p></details>
-    <details name="faq"><summary data-t="f7">Can I share my number?</summary><p data-t="f7a">Yes, as an MP4 video, a GIF or an image, with five designs, three formats, light or dark. A sixth one, “Focus”, appears once you link Promethee. It’s all made on your computer. Your project names never appear, and you choose whether amounts are visible. A short sentence written with your figures comes with it, ready to copy.</p></details>
-    <details name="faq"><summary data-t="f2">What about my Claude cloud projects?</summary><div class="rep" data-t="f2a"><p>Yes, by hand: a cloud project leaves nothing on your computer, but Claude gives you a usage report to paste into Maxxed.</p><ol><li>Open your project, in the Code tab of the Claude app or at claude.ai/code. <a href="https://claude.ai/code/projects/browse" target="_blank" rel="noopener">See my projects</a></li><li>Click the gear icon at the top of the project.</li><li>Go to “Usage” and copy the whole report. It starts with “Project usage report”.</li><li>In Maxxed, click “Les ajouter” in the overview and paste it. You can paste several in a row, one per project.</li></ol><p>Each project is added to your totals and marked as an estimate. The report has no dates: a new project counts in “Tout” (all time), not in the last 30 days. For fresh figures, paste it again and it replaces the old one.</p></div></details>
+    <details name="faq"><summary data-t="f7">Can I share my number?</summary><p data-t="f7a">Yes, as an MP4 video, a GIF or an image, with nine designs, three formats, light or dark. A tenth one, “Focus”, appears once you link Promethee. <a href='#partage'>See them</a>. It’s all made on your computer. Your project names never appear, and you choose whether amounts are visible. A short sentence written with your figures comes with it, ready to copy.</p></details>
+    <details name="faq"><summary data-t="f2">What about my Claude cloud projects?</summary><div class="rep" data-t="f2a"><p>Yes, by hand: a cloud project leaves nothing on your computer, but Claude gives you a usage report to paste into Maxxed.</p><ol><li>Open your project, in the Code tab of the Claude app or at claude.ai/code. <a href="https://claude.ai/code/projects/browse" target="_blank" rel="noopener">See my projects</a></li><li>Click the gear icon at the top of the project.</li><li>Go to “Usage” and copy the whole report. It starts with “Project usage report”.</li><li>In Maxxed, click “Add your Claude cloud projects” in the overview and paste it. You can paste several in a row, one per project.</li></ol><p>Each project is added to your totals and marked as an estimate. The report has no dates: say when the project started, and its amount is spread over its days. Otherwise it only counts in “All”. For fresh figures, paste it again and it replaces the old one.</p></div></details>
     <details name="faq"><summary data-t="f8">What isn’t counted?</summary><p data-t="f8a">Codex cloud sessions, because there’s no report to copy. For claude.ai and ChatGPT, Maxxed makes an estimate from their official export, always labelled as such.</p></details>
-    <details name="faq"><summary data-t="f5">Where do the quotas come from?</summary><p data-t="f5a">Claude’s needs the Claude desktop app on your computer. ChatGPT’s dates from your last Codex use. Maxxed reads both locally, with no internet request. Antigravity’s can be read on Mac if you turn it on: Maxxed then runs Google’s official command, without reading any token.</p></details>
-    <details name="faq"><summary data-t="f4">What leaves my computer?</summary><p data-t="f4a">Nothing about your usage, your name or your projects. Your logs, database and profile picture stay on your computer. At launch, then once a day, Maxxed reads two public files on GitHub: the prices and the latest version number. GitHub then sees your IP address, as with any visit. You can turn this off in the settings. A new version only downloads if you click “Installer”. If you link your own Promethee account, Maxxed reads your focus sessions there. If you also turn on the Promethee recap, off by default, it writes your focus time and some amounts in your own daily note. Maxxed isn’t an official Promethee product.</p></details>
-    <details name="faq"><summary data-t="f3">Which computers does it run on?</summary><p data-t="f3a">Mac, from macOS 13.5, and Windows 10 and 11. It’s the same app. The Windows one isn’t signed, and hasn’t been tried on a personal PC yet. There’s no Linux version. The interface is in French.</p></details>
+    <details name="faq"><summary data-t="f5">Where do the quotas come from?</summary><p data-t="f5a">Claude’s needs the Claude desktop app on your computer. ChatGPT’s dates from your last Codex use. Maxxed reads both locally, with no internet request. If you turn it on, Maxxed also asks Codex or Claude Code for a reading every 30 minutes; the tool does the connecting, Maxxed never sees a token. Antigravity’s can be read on Mac if you turn it on: Maxxed then runs Google’s official command, without reading any token.</p></details>
+    <details name="faq"><summary data-t="f4">What leaves my computer?</summary><p data-t="f4a">Nothing about your usage, your name or your projects. Your logs, database and profile picture stay on your computer. At launch, then once a day, Maxxed reads two public files on GitHub: the prices and the latest version number. GitHub then sees your IP address, as with any visit. You can turn this off in the settings. A new version only downloads if you click “Install”. Quota readings through Codex or Claude Code are off by default. If you report a problem from the app, it sends your text, your email if you leave it, its version and your system’s. If you link your own Promethee account, Maxxed reads your focus sessions there. If you also turn on the Promethee recap, off by default, it writes your focus time and some amounts in your own daily note. Maxxed isn’t an official Promethee product.</p></details>
+    <details name="faq"><summary data-t="f3">Which computers does it run on?</summary><p data-t="f3a">Mac, from macOS 13.5, and Windows 10 and 11. It’s the same app. The Windows one isn’t signed, and hasn’t been tried on a personal PC yet. There’s no Linux version. A new install follows your computer’s language, French or English. To change it, open Settings, then Language (Réglages, then Langue).</p></details>
   </section>
 
   <section class="card" id="retour" data-enter>

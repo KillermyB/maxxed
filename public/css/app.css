@@ -16,11 +16,11 @@
 }
 :root[data-theme="sombre"], [data-couleurs="sombre"] {
   color-scheme: dark;
-  --fond: #131311; --encre: #f2f0e9; --sourdine: #9d9a91; --pale: #55534b; --puce: #262622; --puce-forte: #35342e; --filet: #2a2a26;
-  --signal: #f2f0e9; --sur-signal: #131311; --survol: #35342e;
+  --fond: #0a0a0a; --encre: #f2f0e9; --sourdine: #9b9b99; --pale: #525252; --puce: #1c1c1c; --puce-forte: #2b2b2b; --filet: #212121;
+  --signal: #f2f0e9; --sur-signal: #0a0a0a; --survol: #2b2b2b;
   --ambre: #d9bd6a; --rouge: #ff8f80;
-  --codex: #10a37f; --chatgpt: #0b6b54; --claude: #d97757; --claudeai: #7d4736; --claudecloud: #a85f48; --eteinte: #35342e;
-  --google: #c4c1b6; --antigravity: #57544a; --autre: #77746a; --tiers: #9d9a8f;
+  --codex: #10a37f; --chatgpt: #0b6b54; --claude: #d97757; --claudeai: #7d4736; --claudecloud: #a85f48; --eteinte: #2b2b2b;
+  --google: #c3c3c1; --antigravity: #555555; --autre: #757575; --tiers: #9b9b99;
   --lisere: transparent;
   --ombre: 0 0 0 1px var(--filet), 0 12px 28px -14px rgb(0 0 0 / .7);
 }
@@ -101,7 +101,7 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
 .segment > button, .segment > label > span { display: grid; place-items: center; min-height: 28px; padding: 0 12px; border-radius: 999px; color: var(--sourdine); font: 500 12px var(--donnees); white-space: nowrap; cursor: pointer; transition: color 200ms ease, background-color 200ms ease, transform 140ms var(--sortie); }
 .segment input { position: absolute; opacity: 0; pointer-events: none; }
 .segment > button[aria-pressed="true"], .segment input:checked + span { color: var(--encre); background: var(--fond); }
-:root[data-theme="sombre"] :is(.segment:not(.glisse) > button[aria-pressed="true"], .segment input:checked + span) { background: #45443d; }
+:root[data-theme="sombre"] :is(.segment:not(.glisse) > button[aria-pressed="true"], .segment input:checked + span) { background: #3c3c3c; }
 .segment input:focus-visible + span { outline: 2px solid var(--encre); outline-offset: 2px; }
 .glisse { display: grid; }
 .glisse > button { padding: 0 4px; min-height: 32px; }
@@ -324,7 +324,7 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 .dates .champ { padding: 0 10px; font: 400 12px var(--donnees); }
 
 .fiche { width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 72px); padding: 0; border: 1px solid var(--filet); border-radius: 22px; background: var(--fond); color: var(--encre); overflow-y: auto; box-shadow: 0 24px 100px rgb(0 0 0 / .2); }
-.fiche::backdrop { background: rgb(18 19 15 / .38); }
+.fiche::backdrop { background: rgb(0 0 0 / .42); }
 /* Barres de défilement toujours visibles (souris branchée) : celle du système couvrirait les coins arrondis. */
 [data-barres] .fiche::-webkit-scrollbar { width: 14px; } [data-barres] .fiche::-webkit-scrollbar-track { margin: 18px 0; background: none; }
 [data-barres] .fiche::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 999px; background: var(--pale) content-box; }

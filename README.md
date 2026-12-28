@@ -70,8 +70,9 @@ Télécharge l'archive `win-x64` de la [dernière version](https://github.com/Ki
 - **Ton multiple.** Ce que ton usage aurait coûté à l'API, divisé par le prix de tes abonnements.
 - **Où partent tes tokens.** Par jour, par semaine ou par mois, puis par projet, par modèle et par session.
 - **Le coût du jour, dans la barre des menus du Mac.** Un clic, ou ⌃⌥T, ouvre le résumé. Tu peux y afficher les tokens, ton quota ou l'icône seule à la place, et ouvrir Maxxed avec le Mac. Sur Windows, le même résumé s'ouvre depuis l'icône près de l'horloge, ou avec Ctrl+Alt+T.
-- **Tes quotas de la semaine.** D'après le dernier relevé gardé par l'app Claude et par Codex. Celui d'Antigravity se lit sur Mac, si tu l'actives : Maxxed lance alors la commande officielle de Google, sans lire de jeton.
+- **Tes quotas de la semaine.** D'après le dernier relevé gardé par l'app Claude et par Codex. Si tu l'actives, Maxxed demande aussi un relevé à Codex ou à Claude Code toutes les 30 minutes ; c'est l'outil qui se connecte, Maxxed ne voit aucun jeton. Celui d'Antigravity se lit sur Mac, si tu l'actives : Maxxed lance alors la commande officielle de Google, sans lire de jeton.
 - **Un mode anonyme.** Il masque les noms de tes projets.
+- **En français ou en anglais.** À l'installation, l'app prend la langue de ton ordinateur. Tu peux en changer dans les Réglages, tuile « Langue ».
 
 <br clear="right">
 
@@ -100,11 +101,11 @@ Un projet Claude tourne sur les serveurs d'Anthropic : Maxxed ne peut pas le lir
 1. Ouvre ton projet, dans l'onglet « Code » de l'app Claude ou sur claude.ai/code. « Projects » est à gauche, parfois rangé dans « More ». [Voir mes projets](https://claude.ai/code/projects/browse).
 2. Clique sur la roue dentée, en haut du projet.
 3. Va dans « Usage » et copie le rapport en entier. Il commence par « Project usage report ».
-4. Dans Maxxed, clique sur « Les ajouter » dans l'aperçu, ou va dans Réglages > Projets Claude dans le cloud, et colle-le. Un rapport par projet, plusieurs à la suite si tu veux.
+4. Dans Maxxed, clique sur « Ajouter tes projets Claude du cloud » dans l'aperçu, ou va dans Réglages > Projets Claude dans le cloud, et colle-le. Un rapport par projet, plusieurs à la suite si tu veux.
 
 Dans l'app, un schéma animé montre chaque étape à côté de son texte.
 
-Chaque projet s'ajoute à tes totaux au tarif API, marqué comme estimé. Ses fils lancés sur ce Mac ne comptent pas deux fois. Le rapport n'a pas de dates : un nouveau projet compte dans « Tout », pas dans les 30 derniers jours. Il ne se met pas à jour seul : le recoller remplace l'ancien.
+Chaque projet s'ajoute à tes totaux au tarif API, marqué comme estimé. Ses fils lancés sur ce Mac ne comptent pas deux fois. Le rapport n'a pas de dates : dis quand le projet a commencé, et son montant se répartit sur ses jours. Sinon, il ne compte que dans « Tout ». Il ne se met pas à jour seul : le recoller remplace l'ancien.
 
 ## Ce qu'il faut savoir
 
@@ -118,7 +119,7 @@ Chaque projet s'ajoute à tes totaux au tarif API, marqué comme estimé. Ses fi
 
 Tes journaux, ta base et ta photo restent sur ton ordinateur. Pas de compte à créer, pas de mesure d'audience. La page de l'app n'est servie qu'à ton ordinateur, sans mot de passe : une autre session ouverte sur la même machine pourrait la lire.
 
-Au lancement puis une fois par jour, Maxxed lit deux fichiers publics sur GitHub : les tarifs et le numéro de la dernière version. Rien sur toi ni sur ton usage n'est envoyé ; GitHub voit ton adresse IP, comme pour n'importe quelle page. Pour arrêter ces lectures : Réglages > Mises à jour, puis éteins « Vérifier tout seul, une fois par jour ». Ensuite, seul un clic sur « Vérifier les mises à jour » les relance. Une nouvelle version ne se télécharge que si tu cliques sur « Installer ».
+Au lancement puis une fois par jour, Maxxed lit deux fichiers publics sur GitHub : les tarifs et le numéro de la dernière version. Rien sur toi ni sur ton usage n'est envoyé ; GitHub voit ton adresse IP, comme pour n'importe quelle page. Pour arrêter ces lectures : Réglages > Mises à jour, puis éteins « Vérifier tout seul, une fois par jour ». Ensuite, seul un clic sur « Vérifier les mises à jour » les relance. Une nouvelle version ne se télécharge que si tu cliques sur « Installer ». Les relevés de quota par Codex ou Claude Code sont éteints par défaut. Si tu signales un problème depuis l'app, elle envoie ton texte, ton e-mail si tu le laisses, sa version et celle de ton système.
 
 L'insecte au bas de la colonne sert à écrire un problème ou une idée. Au clic sur « Envoyer », et jamais avant, ton message part par le site de Maxxed avec ton e-mail si tu le laisses, la version de l'app et celle de ton système.
 

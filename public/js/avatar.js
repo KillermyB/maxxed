@@ -14,7 +14,7 @@ const sources = () => ({ photo: () => [photoUrl(profile)], portrait: () => ['cla
 /** À attendre une fois avant de dessiner. false : photo ou portrait illisible, dessineAvatar rend alors un jeton. */
 export const prepareAvatar = () => Promise.all(sources().map(load)).then(() => true, () => false);
 
-const INKS = { clair: { fond: '#f2f2f0', encre: '#171714' }, sombre: { fond: '#262622', encre: '#f2f0e9' } };
+const INKS = { clair: { fond: '#f2f2f0', encre: '#171714' }, sombre: { fond: '#1c1c1c', encre: '#f2f0e9' } };
 const TONES = { 's-claude': '#d97757', 's-codex': '#10a37f', pic: '#d0ff41' };
 /** Dessine l'avatar dans un carré arrondi de côté taille, tout de suite. theme : 'clair' ou 'sombre'.
  *  Pour animer un jeton : part (0 à 1) fait monter ses colonnes, yeux (0 fermés à 1 ouverts) le fait cligner. */
