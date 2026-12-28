@@ -2,6 +2,7 @@
 #   irm https://raw.githubusercontent.com/KillermyB/maxxed/main/install.ps1 | iex
 # Rien ne demande les droits d'administrateur : l'app va dans ton dossier personnel.
 # Pour l'essayer sans GitHub : MAXXED_BASE (adresse des versions), MAXXED_DEST (dossier de l'app), MAXXED_OUVRIR=non.
+# En anglais : MAXXED_LANGUE=en. Chaque phrase est écrite dans les deux langues, côte à côte ; l'app lit leurs premiers mots.
 # Le bouton « Installer » de l'app lance ce même fichier, avec MAXXED_APP=oui ; MAXXED_FORCER=oui remet la version déjà en place.
 # Désinstaller : Paramètres, Applications, Maxxed. Les données restent dans %LOCALAPPDATA%\Maxxed.
 param([switch]$Retirer)
@@ -19,18 +20,19 @@ function Installer-Maxxed([bool]$Retirer) {
   $tmp = $null
   $utf8 = New-Object Text.UTF8Encoding $false
 
-  function Dire($texte) { Write-Host $texte; if ($env:MAXXED_JOURNAL) { [IO.File]::AppendAllText($env:MAXXED_JOURNAL, "$texte`n", $utf8) } }
-  function Stop($texte) { throw "Maxxed : $texte" }
+  function Choisir($francais, $anglais) { if ($env:MAXXED_LANGUE -eq 'en') { $anglais } else { $francais } }
+  function Dire($francais, $anglais) { $texte = Choisir $francais $anglais; Write-Host $texte; if ($env:MAXXED_JOURNAL) { [IO.File]::AppendAllText($env:MAXXED_JOURNAL, "$texte`n", $utf8) } }
+  function Stop($francais, $anglais) { throw (Choisir "Maxxed : $francais" "Maxxed: $anglais") }
   function Version($chemin) { if (Test-Path -LiteralPath $chemin) { ([Version](Get-Item -LiteralPath $chemin).VersionInfo.FileVersion).ToString(3) } }
   # Les programmes ouverts depuis CE dossier, et eux seuls.
   function Ouverts { @(Get-Process -Name Maxxed, node -ErrorAction SilentlyContinue | Where-Object { try { $_.Path -and $_.Path.StartsWith("$dest\", 'OrdinalIgnoreCase') } catch { $false } }) }
   function Ouvrir { if ($env:MAXXED_OUVRIR -ne 'non') { Start-Process -FilePath $exe -WorkingDirectory $env:USERPROFILE } }
   function Quitter {
     if (-not (Ouverts)) { return $false }
-    Dire 'Maxxed est ouvert : je lui demande de quitter.'
+    Dire 'Maxxed est ouvert : je lui demande de quitter.' "Maxxed is open: asking it to quit."
     try { $signal = [Threading.EventWaitHandle]::OpenExisting('Local\Maxxed-quitter'); [void]$signal.Set(); $signal.Dispose() } catch { }
     for ($i = 0; $i -lt 60; $i++) { if (-not (Ouverts)) { return $true }; Start-Sleep -Milliseconds 250 }
-    Stop "l'app ne se ferme pas. Quitte-la depuis son icône près de l'horloge, puis réessaie. Rien n'a changé."
+    Stop "l'app ne se ferme pas. Quitte-la depuis son icône près de l'horloge, puis réessaie. Rien n'a changé." "the app won't close. Quit it from its icon near the clock, then try again. Nothing changed."
   }
   # Un antivirus ou l'Explorateur tient parfois un dossier une seconde de trop.
   function Deplacer($de, $vers) {
@@ -41,7 +43,7 @@ function Installer-Maxxed([bool]$Retirer) {
     $demande = [Net.HttpWebRequest]::Create($url); $demande.UserAgent = 'maxxed-install'; $demande.Timeout = 20000; $demande.ReadWriteTimeout = 30000
     $reponse = $demande.GetResponse()
     try {
-      if (-not $env:MAXXED_BASE -and $reponse.ResponseUri.Scheme -ne 'https') { Stop 'adresse de téléchargement refusée.' }
+      if (-not $env:MAXXED_BASE -and $reponse.ResponseUri.Scheme -ne 'https') { Stop 'adresse de téléchargement refusée.' "download address refused." }
       $taille = $reponse.ContentLength; $lu = 0; $dernier = -1; $tampon = New-Object byte[] 262144
       $entree = $reponse.GetResponseStream(); $sortie = [IO.File]::Create($vers)
       try {
@@ -63,17 +65,17 @@ function Installer-Maxxed([bool]$Retirer) {
       if (Test-Path -LiteralPath $menu) { Remove-Item -LiteralPath $menu }
       Remove-Item $fiche -Recurse -ErrorAction SilentlyContinue
       Effacer $dest
-      Dire "Maxxed est désinstallé. Tes données restent dans $env:LOCALAPPDATA\Maxxed : supprime ce dossier pour tout effacer."
+      Dire "Maxxed est désinstallé. Tes données restent dans $env:LOCALAPPDATA\Maxxed : supprime ce dossier pour tout effacer." "Maxxed is uninstalled. Your data stays in $env:LOCALAPPDATA\Maxxed. Delete that folder to erase everything."
       return 0
     }
 
-    if ([Environment]::OSVersion.Platform -ne 'Win32NT') { Stop "ce script est fait pour Windows. Sur Mac, utilise install.sh." }
+    if ([Environment]::OSVersion.Platform -ne 'Win32NT') { Stop "ce script est fait pour Windows. Sur Mac, utilise install.sh." "this script is made for Windows. On a Mac, use install.sh." }
     $win = [Environment]::OSVersion.Version
-    if ($win.Build -lt 17763) { Stop 'il faut Windows 10 (1809) ou plus récent.' }
+    if ($win.Build -lt 17763) { Stop 'il faut Windows 10 (1809) ou plus récent.' "Windows 10 (1809) or later is needed." }
     # Un PC à puce ARM fait tourner l'app par l'émulation x64, présente depuis Windows 11.
     $puce = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment').PROCESSOR_ARCHITECTURE
-    if ($puce -eq 'x86' -or ($puce -eq 'ARM64' -and $win.Build -lt 22000)) { Stop "pas d'app pour cette puce ($puce) sous cette version de Windows." }
-    if ([int](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full' -ErrorAction SilentlyContinue).Release -lt 528040) { Stop 'il manque .NET Framework 4.8. Mets Windows à jour, puis réessaie.' }
+    if ($puce -eq 'x86' -or ($puce -eq 'ARM64' -and $win.Build -lt 22000)) { Stop "pas d'app pour cette puce ($puce) sous cette version de Windows." "no app for this chip ($puce) on this version of Windows." }
+    if ([int](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full' -ErrorAction SilentlyContinue).Release -lt 528040) { Stop 'il manque .NET Framework 4.8. Mets Windows à jour, puis réessaie.' ".NET Framework 4.8 is missing. Update Windows, then try again." }
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
     $parent = Split-Path $dest
@@ -86,34 +88,34 @@ function Installer-Maxxed([bool]$Retirer) {
     }
 
     $tmp = Join-Path $parent ('.Maxxed.' + [Guid]::NewGuid().ToString('N').Substring(0, 6))
-    try { [void](New-Item -ItemType Directory -Path $tmp); (Get-Item -LiteralPath $tmp -Force).Attributes = 'Directory, Hidden' } catch { $tmp = $null; Stop "impossible d'écrire dans $parent." }
+    try { [void](New-Item -ItemType Directory -Path $tmp); (Get-Item -LiteralPath $tmp -Force).Attributes = 'Directory, Hidden' } catch { $tmp = $null; Stop "impossible d'écrire dans $parent." "can't write to $parent." }
     $sommes = Join-Path $tmp 'SHA256SUMS'
-    try { Charger "$base/latest/download/SHA256SUMS" $sommes } catch { Stop 'impossible de lire la dernière version. Vérifie ta connexion, puis réessaie.' }
+    try { Charger "$base/latest/download/SHA256SUMS" $sommes } catch { Stop 'impossible de lire la dernière version. Vérifie ta connexion, puis réessaie.' "can't read the latest version. Check your connection, then try again." }
     $ligne = [regex]::Match([IO.File]::ReadAllText($sommes), '(?m)^([0-9a-f]{64})  (Maxxed-(\d+\.\d+\.\d+)-win-x64\.zip)\r?$')
-    if (-not $ligne.Success) { Stop "pas d'app pour Windows dans la dernière version." }
+    if (-not $ligne.Success) { Stop "pas d'app pour Windows dans la dernière version." "no app for Windows in the latest version." }
     $somme = $ligne.Groups[1].Value; $zip = $ligne.Groups[2].Value; $version = $ligne.Groups[3].Value
 
     $ancienne = Version $exe
-    if ($env:MAXXED_FORCER -ne 'oui' -and $ancienne -eq $version) { Dire "Maxxed $version est déjà à jour."; Effacer $tmp; Ouvrir; return 0 }
+    if ($env:MAXXED_FORCER -ne 'oui' -and $ancienne -eq $version) { Dire "Maxxed $version est déjà à jour." "Maxxed $version is already up to date."; Effacer $tmp; Ouvrir; return 0 }
 
-    Dire "Téléchargement de Maxxed $version"
+    Dire "Téléchargement de Maxxed $version" "Downloading Maxxed $version"
     $archive = Join-Path $tmp $zip
-    try { Charger "$base/download/v$version/$zip" $archive } catch { Stop "téléchargement interrompu. Rien n'a changé, réessaie." }
-    if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $somme) { Stop "fichier refusé, sa somme SHA-256 est différente. Rien n'a changé, réessaie." }
+    try { Charger "$base/download/v$version/$zip" $archive } catch { Stop "téléchargement interrompu. Rien n'a changé, réessaie." "download interrupted. Nothing changed, try again." }
+    if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $somme) { Stop "fichier refusé, sa somme SHA-256 est différente. Rien n'a changé, réessaie." "file rejected, its SHA-256 checksum doesn't match. Nothing changed, try again." }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $neuve = Join-Path $tmp 'Maxxed'
-    try { [IO.Compression.ZipFile]::ExtractToDirectory($archive, $tmp) } catch { Stop "archive abîmée. Rien n'a changé." }
-    if ((Version (Join-Path $neuve 'Maxxed.exe')) -ne $version -or -not (Test-Path -LiteralPath (Join-Path $neuve 'node.exe'))) { Stop "archive abîmée. Rien n'a changé." }
+    try { [IO.Compression.ZipFile]::ExtractToDirectory($archive, $tmp) } catch { Stop "archive abîmée. Rien n'a changé." "damaged archive. Nothing changed." }
+    if ((Version (Join-Path $neuve 'Maxxed.exe')) -ne $version -or -not (Test-Path -LiteralPath (Join-Path $neuve 'node.exe'))) { Stop "archive abîmée. Rien n'a changé." "damaged archive. Nothing changed." }
 
     $fermee = Quitter
     if (Test-Path -LiteralPath $dest) {
-      try { Deplacer $dest (Join-Path $tmp 'ancienne') } catch { Stop "Windows refuse de remplacer l'app. Ferme les fenêtres ouvertes sur son dossier, puis réessaie." }
+      try { Deplacer $dest (Join-Path $tmp 'ancienne') } catch { Stop "Windows refuse de remplacer l'app. Ferme les fenêtres ouvertes sur son dossier, puis réessaie." "Windows won't let the app be replaced. Close any window open on its folder, then try again." }
     }
-    try { Deplacer $neuve $dest } catch { Stop "impossible d'installer l'app dans $dest." }
+    try { Deplacer $neuve $dest } catch { Stop "impossible d'installer l'app dans $dest." "can't install the app in $dest." }
 
     # Menu Démarrer, et la ligne de désinstallation dans Paramètres, Applications.
     $lien = (New-Object -ComObject WScript.Shell).CreateShortcut($menu)
-    $lien.TargetPath = $exe; $lien.WorkingDirectory = $env:USERPROFILE; $lien.Description = 'Tes tokens Claude et ChatGPT, au tarif API'; $lien.Save()
+    $lien.TargetPath = $exe; $lien.WorkingDirectory = $env:USERPROFILE; $lien.Description = Choisir 'Tes tokens Claude et ChatGPT, au tarif API' 'Your Claude and ChatGPT tokens, at API rates'; $lien.Save()
     $retrait = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $dest 'install.ps1')`" -Retirer"
     [void](New-Item $fiche -Force)
     $valeurs = @{ DisplayName = 'Maxxed'; DisplayVersion = $version; DisplayIcon = $exe; Publisher = 'Maxxed'; InstallLocation = $dest; UninstallString = $retrait; URLInfoAbout = "https://github.com/$depot" }
@@ -121,20 +123,20 @@ function Installer-Maxxed([bool]$Retirer) {
     foreach ($nom in 'NoModify', 'NoRepair') { Set-ItemProperty $fiche -Name $nom -Value 1 -Type DWord }
     Set-ItemProperty $fiche -Name EstimatedSize -Value ([int]((Get-ChildItem -LiteralPath $dest -Recurse -File | Measure-Object Length -Sum).Sum / 1KB)) -Type DWord
 
-    if (-not $ancienne -or $ancienne -eq $version) { Dire "Maxxed $version est installé dans $dest." } else { Dire "Maxxed est passé de $ancienne à $version." }
-    if (-not $env:MAXXED_APP) { Dire "Il est dans le menu Démarrer. Son icône attend près de l'horloge : si elle est cachée derrière la flèche, glisse-la à côté." }
+    if (-not $ancienne -or $ancienne -eq $version) { Dire "Maxxed $version est installé dans $dest." "Maxxed $version is installed in $dest." } else { Dire "Maxxed est passé de $ancienne à $version." "Maxxed went from $ancienne to $version." }
+    if (-not $env:MAXXED_APP) { Dire "Il est dans le menu Démarrer. Son icône attend près de l'horloge : si elle est cachée derrière la flèche, glisse-la à côté." "It's in the Start menu. Its icon waits near the clock: if it's hidden behind the arrow, drag it out." }
     Ouvrir
     Effacer $tmp
     return 0
   } catch {
     $dit = $_.Exception.Message
-    if ($dit -notlike 'Maxxed : *') { $dit = "Maxxed : l'installation s'est arrêtée. $dit" }
+    if ($dit -notmatch '^Maxxed ?: ') { $dit = Choisir "Maxxed : l'installation s'est arrêtée. $dit" "Maxxed: the installation stopped. $dit" }
     if ($env:MAXXED_JOURNAL) { [IO.File]::AppendAllText($env:MAXXED_JOURNAL, "$dit`n", $utf8) }
     Write-Host $dit -ForegroundColor Red
     # Quoi qu'il arrive pendant l'échange, l'ancienne app revient à sa place, et à l'écran si elle a été fermée pour rien.
     if ($tmp) {
       $vieille = Join-Path $tmp 'ancienne'
-      if ((Test-Path -LiteralPath $vieille) -and -not (Test-Path -LiteralPath $exe)) { try { Deplacer $vieille $dest } catch { Write-Host "Maxxed : l'ancienne app est gardée dans $vieille"; return 1 } }
+      if ((Test-Path -LiteralPath $vieille) -and -not (Test-Path -LiteralPath $exe)) { try { Deplacer $vieille $dest } catch { Write-Host (Choisir "Maxxed : l'ancienne app est gardée dans $vieille" "Maxxed: the previous app is kept in $vieille"); return 1 } }
       Effacer $tmp
     }
     if ($fermee -and (Test-Path -LiteralPath $exe)) { Ouvrir }

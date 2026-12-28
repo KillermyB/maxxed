@@ -17,10 +17,20 @@ const SAID = [
   ['⌃⌥T', 'Ctrl+Alt+T'],
   [/⌘([A-Z])/g, 'Ctrl+$1'],
   ['\'⌘\'', '\'Ctrl\''],
+  // La version anglaise (src/anglais.js) : ses phrases françaises suivent les règles d'au-dessus, ses réponses celles-ci.
+  ['macOS is waiting for your approval in System Settings, Login Items.', 'Opening Maxxed is turned off in Windows Settings, Apps, Startup.'],
+  ['macOS refused', 'Windows refused'],
+  ['Open Mac settings', 'Open Windows settings'],
+  ['Open Maxxed with the Mac', 'Open Maxxed with Windows'],
+  ['Like the Mac', 'Like Windows'],
+  ['Video needs macOS 13.3 or later.', 'Video needs a more recent WebView2: update Windows.'],
+  ['Menu bar and startup', 'Startup and shortcut'],
+  ['It then waits in the menu bar without opening its window.', 'It then waits near the clock without opening its window.'],
+  ['into Terminal', 'into PowerShell'],
   [/(?<!app )\bMac\b/g, 'PC'],
 ];
 // Ce que seule l'app Mac montre : le choix de la barre des menus, et le refus de macOS pendant une mise à jour.
-const LEFT = /⌘|⌥|⌃|Finder|\bMac\b|macOS|Réglages Système|[Bb]arre des menus|le Terminal/, FINE = /reglage-mac|Dans la barre des menus|Choix inconnu pour la barre des menus|needsConsent/;
+const LEFT = /⌘|⌥|⌃|Finder|\bMac\b|macOS|Réglages Système|[Bb]arre des menus|le Terminal|System Settings|[Mm]enu bar|into Terminal/, FINE = /reglage-mac|Dans la barre des menus|Choix inconnu pour la barre des menus|needsConsent/;
 
 const files = (dir) => readdirSync(dir).flatMap((n) => { const p = join(dir, n); return statSync(p).isDirectory() ? files(p) : /\.(js|html)$/.test(n) ? [p] : []; });
 const left = [];
