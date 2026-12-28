@@ -1,8 +1,8 @@
 // La base au démarrage : réparée si elle est abîmée, lue sans rien écrire si le disque est plein. Et une copie de secours par jour.
 import { DatabaseSync } from 'node:sqlite';
-import { constants, copyFileSync, linkSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
+import { constants, copyFileSync, linkSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { COLS, dataDir, explain, localDay, openStore } from './store.js';
+import { COLS, dataDir, explain, localDay, openStore, swapSync } from './store.js';
 
 const DAY = 864e5;
 const FILE = () => join(dataDir(), 'data.db');
@@ -94,9 +94,9 @@ function repair(path, seen) {
     store.db.exec("DELETE FROM kv WHERE k='summary'"); // tout sera résumé de nouveau à l'ouverture
     store.close();
     // Le nom data.db existe à chaque instant : une coupure ici ne laisse pas repartir d'une base vide.
-    try { linkSync(path, aside); } catch { renameSync(path, aside); }
-    for (const x of ['-wal', '-shm']) if (info(path + x)) renameSync(path + x, aside + x);
-    renameSync(draft, path);
+    try { linkSync(path, aside); } catch { swapSync(path, aside); }
+    for (const x of ['-wal', '-shm']) if (info(path + x)) swapSync(path + x, aside + x);
+    swapSync(draft, path);
   } catch (e) { throw explain(e, dirname(path)); } finally { lock?.close(); remove(draft); } // le verrou reste : l'effacer ferait échouer la copie qui l'attend. clearImports l'enlève plus tard
 }
 
@@ -129,7 +129,7 @@ export function keepCopy(store, path = FILE()) {
     store.db.prepare('VACUUM INTO ?').run(draft); // échoue si une page est illisible : une base abîmée ne remplace jamais la bonne copie
     const db = new DatabaseSync(draft);
     try { db.exec("PRAGMA journal_mode=MEMORY; PRAGMA secure_delete=ON; DROP TABLE IF EXISTS focus_sessions; DROP TABLE IF EXISTS focus_days; DROP TABLE IF EXISTS focus_notes; DELETE FROM kv WHERE k='promethee'"); } finally { db.close(); }
-    renameSync(draft, copyOf(path));
+    swapSync(draft, copyOf(path));
     return true;
   } catch (e) { throw explain(e, dirname(path)); } finally { remove(draft); }
 }

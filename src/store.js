@@ -1,11 +1,11 @@
 import { DatabaseSync } from 'node:sqlite';
-import { existsSync, mkdirSync, statfsSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, statfsSync, statSync } from 'node:fs';
 import { rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { ownDirs } from './poste.js';
 import { MOST } from './readers/commun.js';
-import { setTimeout as wait } from 'node:timers/promises';
 
 /** L'app s'appelait TrackMyToken : ce dossier, s'il existe, garde l'historique de ceux qui l'avaient déjà. */
 export function dataDir() {
@@ -18,6 +18,10 @@ export function dataDir() {
 const held = (e, tries) => process.platform === 'win32' && ['EPERM', 'EACCES', 'EBUSY'].includes(e.code) && tries < 20;
 export async function swap(from, to) {
   for (let i = 0; ; i++) try { return await rename(from, to); } catch (e) { if (!held(e, i)) throw e; await wait(100); }
+}
+/** La même, sans rendre la main : pour l'ouverture de la base et la copie de secours. */
+export function swapSync(from, to) {
+  for (let i = 0; ; i++) try { return renameSync(from, to); } catch (e) { if (!held(e, i)) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100); }
 }
 
 /** Remplace un fichier d'un coup : une coupure laisse l'ancien ou le nouveau, jamais une moitié. */

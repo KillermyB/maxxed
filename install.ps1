@@ -15,7 +15,7 @@ function Installer-Maxxed([bool]$Retirer) {
   $base = if ($env:MAXXED_BASE) { $env:MAXXED_BASE } else { "https://github.com/$depot/releases" }
   $dest = if ($env:MAXXED_DEST) { $env:MAXXED_DEST } else { Join-Path $env:LOCALAPPDATA 'Programs\Maxxed' }
   $exe = Join-Path $dest 'Maxxed.exe'
-  $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Maxxed.lnk'
+  $menu = Join-Path ([Environment]::GetFolderPath('Programs', 'Create')) 'Maxxed.lnk' # sans Create, un dossier absent rend une adresse vide
   $fiche = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Maxxed'
   $fermee = $false
   $tmp = $null
@@ -40,6 +40,9 @@ function Installer-Maxxed([bool]$Retirer) {
     for ($i = 0; ; $i++) { try { [IO.Directory]::Move($de, $vers); return } catch { if ($i -ge 40) { throw }; Start-Sleep -Milliseconds 250 } }
   }
   function Effacer($quoi) { for ($i = 0; $i -lt 20 -and (Test-Path -LiteralPath $quoi); $i++) { try { Remove-Item -LiteralPath $quoi -Recurse -Force } catch { Start-Sleep -Milliseconds 250 } } }
+  # 112 et 39 : les deux codes de Windows pour un disque plein.
+  function Plein($e) { for ($e = $e.Exception; $e; $e = $e.InnerException) { if (($e.HResult -band 0xffff) -in 112, 39 -and $e -is [IO.IOException]) { return $true } }; $false }
+  function Arreter($e, $francais, $anglais) { if (Plein $e) { Stop "il n'y a plus assez de place sur le disque. Libère 500 Mo, puis réessaie. Rien n'a changé." "the disk is full. Free up 500 MB, then try again. Nothing changed." }; Stop $francais $anglais }
   function Charger($url, $vers, $total) {
     $demande = [Net.HttpWebRequest]::Create($url); $demande.UserAgent = 'maxxed-install'; $demande.Timeout = 20000; $demande.ReadWriteTimeout = 30000
     $reponse = $demande.GetResponse()
@@ -62,10 +65,16 @@ function Installer-Maxxed([bool]$Retirer) {
   try {
     if ($Retirer) {
       [void](Quitter)
+      # Mise de côté d'un bloc : si un autre programme tient l'app, tout reste en place et la ligne « Désinstaller » marche encore.
+      [Environment]::CurrentDirectory = $env:SystemRoot # lancé depuis le dossier de l'app, le script le tiendrait lui-même
+      if (Test-Path -LiteralPath $dest) {
+        $tmp = Join-Path (Split-Path $dest) ('.Maxxed.' + [Guid]::NewGuid().ToString('N').Substring(0, 6))
+        try { Deplacer $dest $tmp } catch { $tmp = $null; Stop "un autre programme tient un fichier de l'app. Ferme-le, puis désinstalle de nouveau. Rien n'a changé." "another program is holding one of the app's files. Close it, then uninstall again. Nothing changed." }
+      }
       Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name Maxxed -ErrorAction SilentlyContinue
       if (Test-Path -LiteralPath $menu) { Remove-Item -LiteralPath $menu }
       Remove-Item $fiche -Recurse -ErrorAction SilentlyContinue
-      Effacer $dest
+      if ($tmp) { Effacer $tmp }
       Dire "Maxxed est désinstallé. Tes données restent dans $env:LOCALAPPDATA\Maxxed : supprime ce dossier pour tout effacer." "Maxxed is uninstalled. Your data stays in $env:LOCALAPPDATA\Maxxed. Delete that folder to erase everything."
       return 0
     }
@@ -80,7 +89,7 @@ function Installer-Maxxed([bool]$Retirer) {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
     $parent = Split-Path $dest
-    [void](New-Item -ItemType Directory -Force -Path $parent)
+    if (-not (Test-Path -LiteralPath $parent)) { [void](New-Item -ItemType Directory -Force -Path $parent) } # New-Item refuse la racine d'un disque, comme D:\
     # Restes d'une installation coupée net.
     foreach ($reste in @(Get-ChildItem -LiteralPath $parent -Directory -Filter '.Maxxed.*' -Force -ErrorAction SilentlyContinue)) {
       $vieille = Join-Path $reste.FullName 'ancienne'
@@ -96,7 +105,7 @@ function Installer-Maxxed([bool]$Retirer) {
       $source = $env:MAXXED_DOSSIER.TrimEnd('\')
       if ($source -eq $dest.TrimEnd('\')) { Dire "Maxxed est déjà à sa place." "Maxxed is already in place."; Effacer $tmp; return 0 }
       $version = Version (Join-Path $source 'Maxxed.exe')
-      try { Copy-Item -LiteralPath $source -Destination $neuve -Recurse -Force } catch { Stop "copie impossible depuis $source. Rien n'a changé." "can't copy from $source. Nothing changed." }
+      try { Copy-Item -LiteralPath $source -Destination $neuve -Recurse -Force } catch { Arreter $_ "copie impossible depuis $source. Rien n'a changé." "can't copy from $source. Nothing changed." }
     } else {
       $sommes = Join-Path $tmp 'SHA256SUMS'
       try { Charger "$base/latest/download/SHA256SUMS" $sommes } catch { Stop 'impossible de lire la dernière version. Vérifie ta connexion, puis réessaie.' "can't read the latest version. Check your connection, then try again." }
@@ -108,12 +117,12 @@ function Installer-Maxxed([bool]$Retirer) {
       if ($env:MAXXED_APP -and $ancienne -and [Version]$ancienne -gt [Version]$version) { Stop "la version proposée ($version) est plus ancienne que la tienne ($ancienne). Rien n'a changé." "the offered version ($version) is older than yours ($ancienne). Nothing changed." }
       Dire "Téléchargement de Maxxed $version" "Downloading Maxxed $version"
       $archive = Join-Path $tmp $zip
-      try { Charger "$base/download/v$version/$zip" $archive } catch { Stop "téléchargement interrompu. Rien n'a changé, réessaie." "download interrupted. Nothing changed, try again." }
+      try { Charger "$base/download/v$version/$zip" $archive } catch { Arreter $_ "téléchargement interrompu. Rien n'a changé, réessaie." "download interrupted. Nothing changed, try again." }
       # Par .NET : lancé depuis PowerShell 7, Windows PowerShell hérite de ses modules et ne trouve plus Get-FileHash.
       $flux = [IO.File]::OpenRead($archive); try { $lue = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($flux)).Replace('-', '') } finally { $flux.Dispose() }
       if ($lue -ne $somme) { Stop "fichier refusé, sa somme SHA-256 est différente. Rien n'a changé, réessaie." "file rejected, its SHA-256 checksum doesn't match. Nothing changed, try again." }
       Add-Type -AssemblyName System.IO.Compression.FileSystem
-      try { [IO.Compression.ZipFile]::ExtractToDirectory($archive, $tmp) } catch { Stop "archive abîmée. Rien n'a changé." "damaged archive. Nothing changed." }
+      try { [IO.Compression.ZipFile]::ExtractToDirectory($archive, $tmp) } catch { Arreter $_ "archive abîmée. Rien n'a changé." "damaged archive. Nothing changed." }
     }
     if ((Version (Join-Path $neuve 'Maxxed.exe')) -ne $version -or -not (Test-Path -LiteralPath (Join-Path $neuve 'node.exe'))) { Stop "archive abîmée. Rien n'a changé." "damaged archive. Nothing changed." }
 
