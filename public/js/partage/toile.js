@@ -169,12 +169,12 @@ export function toile({ format, light, ink, avatar, name, palette }) {
       s.token(mx, base - high * 0.84, high * 0.84, t); s.word(mx + high * 1.12, base, high, t, { pull });
       s.text(LIEN, w - mx, base - 1, { size, mono: true, color: C.sourd, align: 'right', alpha: out(seg(t, 0.1, 0.5)) });
     },
-    legend(items, x, y, t, { size = 22, align = 'left', gap = 1.3, max = w } = {}) {
-      const full = items.reduce((n, i) => n + size * 1.09 + s.width(i.name, { size }), (items.length - 1) * size * gap); if (full > max) size *= max / full;
-      const dot = size * 0.64, each = items.map((i) => dot + size * 0.45 + s.width(i.name, { size })), all = each.reduce((n, v) => n + v, 0) + (items.length - 1) * size * gap;
+    legend(items, x, y, t, { size = 22, align = 'left', gap = 1.3, max = w, font } = {}) {
+      const full = items.reduce((n, i) => n + size * 1.09 + s.width(i.name, { size, font }), (items.length - 1) * size * gap); if (full > max) size *= max / full;
+      const dot = size * 0.64, each = items.map((i) => dot + size * 0.45 + s.width(i.name, { size, font })), all = each.reduce((n, v) => n + v, 0) + (items.length - 1) * size * gap;
       let at = x - (align === 'right' ? all : align === 'center' ? all / 2 : 0);
       items.forEach((it, i) => {
-        const k = seg(t, i * 0.09, i * 0.09 + 0.35); if (k > 0) { const z = spring(k * 0.9); s.box(at + (dot * (1 - z)) / 2, y - dot + (dot * (1 - z)) / 2, dot * z, dot * z, dot * 0.24, it.color); s.text(it.name, at + dot + size * 0.45, y, { size, color: C.sourd, part: k }); }
+        const k = seg(t, i * 0.09, i * 0.09 + 0.35); if (k > 0) { const z = spring(k * 0.9); s.box(at + (dot * (1 - z)) / 2, y - dot + (dot * (1 - z)) / 2, dot * z, dot * z, dot * 0.24, it.color); s.text(it.name, at + dot + size * 0.45, y, { size, color: C.sourd, part: k, font }); }
         at += each[i] + size * gap;
       });
       return all;

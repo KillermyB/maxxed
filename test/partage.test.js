@@ -409,6 +409,17 @@ test('les cartes Promethee : toujours de nuit, leurs deux noms, et jamais un par
   }
 });
 
+test('arcades : autant de lumières que la légende en promet, et chaque outil a sa part', () => {
+  const arcades = DESSINS.find((d) => d.id === 'arcades');
+  for (const format in TAILLES) {
+    const film = scene(arcades, usage(), { format }), text = spoken(() => film.paint(context(), arcades.length)), list = film.F.arcades[format], unit = [1, 2, 5].flatMap((k) => Array.from({ length: 13 }, (_, i) => k * 10 ** i)).sort((a, b) => a - b).find((u) => film.F.rawTokens / u <= 1500.2);
+    assert.equal(list.length, Math.ceil(film.F.rawTokens / unit), format);
+    assert.ok(format === 'carre' || text.includes('1lumière='), text);
+    const all = film.F.share.reduce((n, x) => n + x.tokens, 0);
+    for (const { cls } of film.F.share) { const want = film.F.share.filter((x) => x.cls === cls).reduce((n, x) => n + x.tokens, 0) / all; assert.ok(Math.abs(list.filter((b) => b.cls === cls).length / list.length - want) < 0.01, `${format} ${cls}`); }
+  }
+});
+
 test('avatar composé : ses cases, ses colonnes et ses yeux se relisent, le reste retombe sur un jeton', async () => {
   const { EYES, JETONS, jetonOf, tint } = await import('../public/js/jeton.js');
   const cells = Array(91).fill(0); cells[3 * 13 + 4] = 3; cells[3 * 13] = 1;

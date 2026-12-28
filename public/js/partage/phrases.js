@@ -83,7 +83,7 @@ const PHRASES = [
   ['jours', ({ F }) => { const r = F.rhythm; return r.unit === 'jour' && r.of > 2 && r.active < r.of && r.active > 1 && `${f.int(r.active)} jours sur ${f.int(r.of)} avec mes agents. ${r.of - r.active > 1 ? 'Les autres, ils ont eu' : 'L’autre, ils ont eu'} congé.`; }],
   ['jours', ({ F }) => { const r = F.rhythm; return r.unit === 'jour' && r.streak > 6 && `${f.int(r.streak)} jours d’affilée à parler à des IA. Mes plantes attendent leur tour.`; }],
 
-  ['arcades', ({ F, when }) => F.rawTokens >= 1e6 && `${upper(tokens(F.rawTokens))} ${when}. J’ai laissé un feu allumé pour chaque journée.`],
+  ['arcades', ({ F, when }) => F.rawTokens >= 1e6 && `${upper(tokens(F.rawTokens))} ${when}. La nuit, on voit mes agents depuis l’espace.`],
   ['balance', ({ F, when }) => F.ratio > 1 && `J’ai pesé mes abonnements contre mes tokens ${when}. La balance n’a pas hésité.`],
   ['constellation', ({ F }) => { const r = F.rhythm; return r.unit === 'jour' && r.active > 2 && `${f.int(r.active)} jours avec mes agents, reliés comme des étoiles. J’ai appelé ça la Grande Facture.`; }],
 

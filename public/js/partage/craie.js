@@ -127,11 +127,11 @@ function tongue(g, x, y, w, h, t, seed, lean, color) {
   return (v) => { const i = clamp(v) * n, a = Math.floor(i), b = Math.min(n, a + 1), k = i - a; return [mix(L[a][0], L[b][0], k), mix(R[a][0], R[b][0], k), y - h * v]; };
 }
 /** Un feu de hauteur h, posé en (x, y). Les grands ont trois langues et des hachures, les petits l'essentiel. */
-export function fire(g, x, y, h, t, seed = 0, { width = 0.46, sparks = true, slim = false } = {}) {
+export function fire(g, x, y, h, t, seed = 0, { width = 0.46, sparks = true } = {}) {
   if (h < 2) return;
   const w = (h * width) / 2, big = h > 70;
-  halo(g, x, y - h * 0.4, h * 1.15, slim ? 0.24 : 0.42);
-  if (big && !slim) { tongue(g, x - w * 0.62, y, w * 0.5, h * 0.62, t, seed + 1.3, -0.2, '#b9623c'); tongue(g, x + w * 0.66, y, w * 0.46, h * 0.54, t, seed + 2.6, 0.22, '#b9623c'); }
+  halo(g, x, y - h * 0.4, h * 1.15, 0.42);
+  if (big) { tongue(g, x - w * 0.62, y, w * 0.5, h * 0.62, t, seed + 1.3, -0.2, '#b9623c'); tongue(g, x + w * 0.66, y, w * 0.46, h * 0.54, t, seed + 2.6, 0.22, '#b9623c'); }
   const edge = tongue(g, x, y, w, h, t, seed, 0, big ? '#c46d44' : '#e0875b');
   if (big) {
     // Des hachures qui suivent la flamme, du pied vers la pointe.
