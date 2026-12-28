@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { openBase } from '../src/readers/commun.js';
-import { wslCommand, wslHomes, wslPlace } from '../src/wsl.js';
+import { missing, whileAsleep, wslCommand, wslHomes, wslPlace } from '../src/wsl.js';
 
 // Les lecteurs retiennent le dossier personnel à leur chargement : un dossier vide, pour ne pas lire les vrais journaux
 const dir = mkdtempSync(join(tmpdir(), 'tmt-wsl-')), wsl = join(dir, 'wsl');
@@ -54,6 +54,20 @@ test('Claude Code et Codex de deux distributions sont lus, avec leurs projets', 
 
   process.env.TMT_WSL = '';
   assert.deepEqual([...await collect(scanClaude), ...await collect(scanCodex)], []);
+});
+
+test('WSL arrêté : ses journaux restent dans l’inventaire, sauf si la distribution est supprimée', () => {
+  const paths = ['\\\\wsl$\\Ubuntu\\home\\lea\\.codex\\a.jsonl', 'C:\\Users\\lea\\.codex\\b.jsonl'];
+  assert.deepEqual([missing(paths, ['Ubuntu'], ['Ubuntu', 'Debian']), missing(paths, [], ['Ubuntu']), missing(paths, [], ['Debian']), missing(paths.slice(1), [], ['Ubuntu'])], [false, true, false, false]);
+
+  const { detect, limits, coverage } = whileAsleep;
+  assert.deepEqual(detect({ found: true, sessions: 45, lastUsed: 9 }, { found: false, sessions: 0, lastUsed: null }), { found: true, sessions: 45, lastUsed: 9 });
+  assert.deepEqual(detect({ found: false, sessions: 0, lastUsed: null }, { found: true, sessions: 2, lastUsed: 3 }), { found: true, sessions: 2, lastUsed: 3 });
+  const l = (minutes, used, at) => ({ provider: 'openai', minutes, used, at });
+  assert.deepEqual(limits([l(300, 10, 5), l(10080, 40, 5)], [l(300, 2, 8)]), [l(300, 2, 8), l(10080, 40, 5)]);
+  // Un réglage changé pendant que WSL dort se voit aussitôt ; les lignes tirées des journaux gardent leur compte.
+  const was = [{ id: 'codex-sessions', n: 45 }, { id: 'codex-archived', n: 3 }, { id: 'chatgpt-quota', on: false }], now = [{ id: 'codex-sessions', n: 0 }, { id: 'chatgpt-quota', on: true }];
+  assert.deepEqual(coverage(was, now), [{ id: 'codex-sessions', n: 45 }, { id: 'codex-archived', n: 3 }, { id: 'chatgpt-quota', on: true }]);
 });
 
 test('le wsl.exe que Windows a sans WSL n’est jamais lancé', () => {

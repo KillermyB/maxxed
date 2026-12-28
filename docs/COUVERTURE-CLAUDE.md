@@ -15,7 +15,7 @@ Formats relevés en décembre 2026 avec l'app Claude Desktop et Claude Code 2.1.
 
 Sous Windows, Maxxed lit aussi `.claude`, `.config/claude` et `.codex` dans `/home/*` et `/root` de chaque distribution WSL, par `\\wsl$`. Rien à régler, et rien n'y est écrit.
 
-- **Distributions démarrées seulement** : ouvrir `\\wsl$\<nom>` démarrerait les autres. La liste vient de `wsl.exe --list --running --quiet`, redemandée à chaque passage. Une distribution arrêtée garde ses chiffres déjà lus, et sera relue quand elle tournera ; d'ici là, l'inventaire ne montre plus ses journaux.
+- **Distributions démarrées seulement** : ouvrir `\\wsl$\<nom>` démarrerait les autres. La liste vient de `wsl.exe --list --running --quiet`, redemandée à chaque passage. Une distribution arrêtée garde ses chiffres déjà lus, et sera relue quand elle tournera ; d'ici là, l'inventaire et le quota lu dans les journaux de Codex restent ceux de la dernière lecture (`whileAsleep`). Une distribution supprimée sort de l'inventaire, ses chiffres restent.
 - **Une fois par minute au plus** : une lecture toutes les 10 s, comme pour le reste quand la fenêtre est ouverte, empêcherait WSL de s'endormir.
 - **Sans WSL, rien n'est lancé** : Windows a un `wsl.exe` même alors, qui proposerait de l'installer. Maxxed cherche d'abord WSL lui-même, et le lance par son chemin complet.
 - **Dossiers fermés** : `/root` ou le dossier d'une autre personne, s'il refuse la lecture, est laissé de côté sans compter comme illisible.
