@@ -38,5 +38,10 @@ jobs:
           $inf = Get-ChildItem $s -Recurse -Filter IddSampleDriver.inf | Where-Object { Test-Path (Join-Path $_.DirectoryName '*.cat') } | Select-Object -First 1
           if ($inf) { pnputil /add-driver $inf.FullName /install }
           $app = Get-ChildItem $s -Recurse -Filter IddSampleApp.exe | Select-Object -First 1
-          if ($app) { Start-Process $app.FullName; Start-Sleep 15; & "$env:RUNNER_TEMP/ecrans.exe" liste; Get-PnpDevice -Class Display, Monitor | Format-Table Status, FriendlyName, InstanceId }
+          Start-Process cmd "/c `"$($app.FullName)`" > $env:RUNNER_TEMP\app.txt 2>&1"; Start-Sleep 12
+          Get-Content "$env:RUNNER_TEMP/app.txt"
+          Get-PnpDevice | Where-Object { $_.InstanceId -match 'Idd|SWD' -or $_.FriendlyName -match 'Idd' } | Format-Table Status, Problem, FriendlyName, InstanceId -AutoSize
+          & "$env:RUNNER_TEMP/ecrans.exe" liste
+          Get-Content C:/Windows/INF/setupapi.dev.log -Tail 90
+          Get-WinEvent -LogName Microsoft-Windows-DriverFrameworks-UserMode/Operational -MaxEvents 20 -ErrorAction SilentlyContinue | Format-List TimeCreated, Message
           exit 0
