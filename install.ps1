@@ -122,8 +122,18 @@ function Installer-Maxxed([bool]$Retirer) {
     try { Deplacer $neuve $dest } catch { Stop "impossible d'installer l'app dans $dest." "can't install the app in $dest." }
 
     # Menu Démarrer, et la ligne de désinstallation dans Paramètres, Applications.
-    $lien = (New-Object -ComObject WScript.Shell).CreateShortcut($menu)
-    $lien.TargetPath = $exe; $lien.WorkingDirectory = $env:USERPROFILE; $lien.Description = Choisir 'Tes tokens Claude et ChatGPT, au tarif API' 'Your Claude and ChatGPT tokens, at API rates'; $lien.Save()
+    $propos = Choisir 'Tes tokens Claude et ChatGPT, au tarif API' 'Your Claude and ChatGPT tokens, at API rates'
+    if ("$exe$menu$env:USERPROFILE" -notmatch '[^\x00-\x7f]') {
+      $lien = (New-Object -ComObject WScript.Shell).CreateShortcut($menu)
+      $lien.TargetPath = $exe; $lien.WorkingDirectory = $env:USERPROFILE; $lien.Description = $propos; $lien.Save()
+    } else {
+      # WScript.Shell perd les lettres absentes de la langue du PC (Łukasz, 李) : l'Explorateur, lui, les garde. Sans raccourci, l'app marche quand même.
+      try {
+        [IO.File]::WriteAllBytes($menu, (New-Object byte[] 0))
+        $lien = (New-Object -ComObject Shell.Application).Namespace((Split-Path $menu)).ParseName('Maxxed.lnk').GetLink
+        $lien.Path = $exe; $lien.WorkingDirectory = $env:USERPROFILE; $lien.Description = $propos; $lien.Save($menu)
+      } catch { Remove-Item -LiteralPath $menu -ErrorAction SilentlyContinue; Dire "Le raccourci du menu Démarrer n'a pas pu être créé. L'app est dans $dest." "The Start menu shortcut couldn't be created. The app is in $dest." }
+    }
     $retrait = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $dest 'install.ps1')`" -Retirer"
     [void](New-Item $fiche -Force)
     $valeurs = @{ DisplayName = 'Maxxed'; DisplayVersion = $version; DisplayIcon = $exe; Publisher = 'Maxxed'; InstallLocation = $dest; UninstallString = $retrait; URLInfoAbout = "https://github.com/$depot" }
