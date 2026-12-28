@@ -38,3 +38,37 @@ test("un réglage absent ou une panne de Resend se voient", async () => {
   delete process.env.RESEND_API_KEY; assert.deepEqual([(await send(idea)).status, (await (await send(idea)).json()).code], [503, "reglage"]);
 });
 test("renvoyer le même message garde la même clé", async () => { await send(idea); await send(idea); assert.equal(calls[0].headers["Idempotency-Key"], calls[1].headers["Idempotency-Key"]); });
+
+const bug = { kind: "probleme", message: "Le graphique reste vide après la mise à jour.", email: "", lang: "fr", app: { version: "1.17.0", system: "macOS 26.2" } };
+const fromApp = (body, { ip = "9.9.9.9", ...headers } = {}) => POST(new Request("https://exemple.test/api/retour", { method: "POST", body: JSON.stringify(body), headers: { host: "exemple.test", "content-type": "application/json", "user-agent": "Maxxed", "x-real-ip": ip, ...headers } }));
+test("l'app envoie sans origine, et le mail dit d'où il vient", async () => {
+  assert.equal((await fromApp(bug)).status, 200);
+  const { body } = calls[0];
+  assert.equal(body.subject, "Maxxed 1.17.0 · Problème : Le graphique reste vide après la mise à jour.");
+  for (const x of ["Maxxed 1.17.0", "macOS 26.2", "Envoyé depuis l’app"]) { assert.ok(body.html.includes(x), x); assert.ok(body.text.includes(x), x); }
+});
+test("l'app sans système passe aussi, et le site ne se dit pas app", async () => {
+  assert.equal((await fromApp({ ...bug, app: { version: "1.17.0" } })).status, 200); assert.ok(!calls[0].body.html.includes("Système"));
+  assert.equal((await send({ ...idea, app: bug.app })).status, 200); assert.ok(calls[1].body.html.includes("Écrit depuis la page"));
+});
+test("le système annoncé est échappé, court et sur une ligne", async () => {
+  await fromApp({ ...bug, app: { version: "1.17.0", system: "<b>x</b>\n" + "y".repeat(200) } });
+  assert.ok(!calls[0].body.html.includes("<b>x")); assert.ok(!calls[0].body.html.includes("y".repeat(61)));
+});
+test("sans origine, il faut la version de l'app ; une autre page reste refusée", async () => {
+  for (const [body, headers] of [[bug, { origin: "https://ailleurs.test" }], [bug, { origin: "null" }], [bug, { origin: "" }], [idea, {}], ...["", "x", "1.17.0 <b>", 1, {}].map((version) => [{ ...bug, app: { version } }, {}]), [{ ...bug, app: null }, {}], [{ ...bug, app: "1.17.0" }, {}]]) assert.equal((await fromApp(body, headers)).status, 403);
+  assert.equal(calls.length, 0);
+});
+test("un essai de l'app vérifie tout sans envoyer", async () => {
+  for (let i = 0; i < 5; i++) assert.deepEqual(await (await fromApp({ ...bug, essai: true })).json(), { ok: true, essai: true });
+  assert.equal((await fromApp({ ...bug, message: "court", essai: true })).status, 400); assert.equal(calls.length, 0);
+});
+test("l'app a les mêmes freins, à part de ceux du site, et un total par jour", async (t) => {
+  const codes = []; for (let i = 0; i < 4; i++) codes.push((await fromApp(bug)).status);
+  assert.deepEqual(codes, [200, 200, 200, 429]);
+  let clock = Date.now(), n = 0; t.mock.method(Date, "now", () => clock);
+  const flood = async () => { for (let i = 0; i < 40; i++) await fromApp(bug, { ip: `8.8.${n++}.1` }); };
+  await flood(); assert.equal(calls.length, 30); assert.equal((await send(idea, { ip: "6.6.6.6" })).status, 200);
+  for (let k = 0; k < 5; k++) { clock += 11 * 60_000; await flood(); }
+  assert.equal(calls.length, 91); clock += 24 * 3600_000; assert.equal((await fromApp(bug, { ip: "5.5.5.5" })).status, 200);
+});
