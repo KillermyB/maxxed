@@ -42,3 +42,28 @@ test('l’analyse saute un journal impossible, et la couverture du service l’a
   assert.deepEqual([error, events], [null, 2]);
   assert.match(detail, / Il manque 2 journaux illisibles\.$/);
 });
+
+test('le fil gardé ouvert voit ce qui change entre deux analyses, et se ferme quand on le lui dit', async (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'tmt-garde-')), path = join(home, '.codex/sessions/2026/10/01/rollout-a.jsonl'), db = join(home, 'data.db');
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const line = (type, payload) => JSON.stringify({ timestamp: '2026-10-01T10:00:05.000Z', type, payload }) + '\n';
+  const reply = (n) => line('token_usage_record', { response_id: `r${n}`, usage: { input_tokens: 10, output_tokens: 5 } });
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, line('session_meta', { id: 'a', timestamp: '2026-10-01T10:00:00.000Z', cwd: '/x' }) + line('turn_context', { model: 'gpt-5.5' }) + reply(1));
+  const script = `
+    import { Worker } from 'node:worker_threads';
+    import { once } from 'node:events';
+    import { appendFileSync } from 'node:fs';
+    import { openStore } from '${SRC}store.js';
+    const db = ${JSON.stringify(db)}, path = ${JSON.stringify(path)}, seen = [];
+    const store = openStore(db), w = new Worker(new URL('${SRC}scan-worker.js'), { workerData: { db, stay: true }, execArgv: [] });
+    const done = () => new Promise((ok) => w.on('message', function f(m) { if (m.done) { w.off('message', f); seen.push(m.error ?? store.db.prepare('SELECT COUNT(*) n FROM events').get().n); ok(); } }));
+    await done();
+    for (const more of [${JSON.stringify(reply(2))}, '', ${JSON.stringify(reply(3) + reply(4))}]) { appendFileSync(path, more); w.postMessage('encore'); await done(); }
+    w.postMessage('stop');
+    await once(w, 'exit');
+    store.close();
+    console.log(JSON.stringify(seen));`;
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8', timeout: 20_000, env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home, TMT_DATA_DIR: home } });
+  assert.deepEqual(JSON.parse(r.stdout || JSON.stringify(r.stderr)), [1, 2, 2, 4]);
+});

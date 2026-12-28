@@ -1,7 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
-import { existsSync, mkdirSync, statfsSync } from 'node:fs';
+import { existsSync, mkdirSync, statfsSync, statSync } from 'node:fs';
 import { rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { ownDirs } from './poste.js';
 
 /** L'app s'appelait TrackMyToken : ce dossier, s'il existe, garde l'historique de ceux qui l'avaient déjà. */
@@ -93,6 +94,16 @@ function connect(path, alone) {
   try { db.exec(alone ? `PRAGMA locking_mode=EXCLUSIVE; PRAGMA temp_store=MEMORY; ${SCHEMA} CREATE TEMP TABLE ${REVISIONS}` : `${SCHEMA} CREATE TABLE IF NOT EXISTS ${REVISIONS} CREATE INDEX IF NOT EXISTS rev_n ON revisions(n);`); return db; } catch (e) { db.close(); throw e; }
 }
 
+/**
+ * Disque si plein que même le fichier -wal ne peut pas naître. Une base bien fermée n'en a plus besoin : elle est lue comme un fichier figé.
+ * S'il reste un -wal rempli, il porte des écritures que cette lecture ne verrait pas : elle est alors refusée.
+ */
+function frozen(path) {
+  if (statSync(`${path}-wal`, { throwIfNoEntry: false })?.size) return null;
+  const db = new DatabaseSync(new URL(`${pathToFileURL(path)}?immutable=1`), { readOnly: true });
+  try { db.exec(`PRAGMA temp_store=MEMORY; CREATE TEMP TABLE ${REVISIONS}`); return db; } catch (e) { db.close(); throw e; }
+}
+
 /** `alone` : sans fichier de travail à côté de la base, donc lisible sur un disque plein, mais fermée aux autres connexions. */
 export function openStore(path = join(dataDir(), 'data.db'), { alone = false } = {}) {
   const dir = dirname(path);
@@ -100,10 +111,13 @@ export function openStore(path = join(dataDir(), 'data.db'), { alone = false } =
   let db;
   // Deux copies lancées ensemble créent la base en même temps : SQLite répond parfois « verrouillée » sans attendre son délai.
   for (const start = Date.now(); !db;) try { db = connect(path, alone); } catch (e) {
+    if (alone && [8, 10, 13, 14].includes(e.errcode & 255) && (db = frozen(path))) break;
     const why = explain(e, dir);
     if (why.kind !== 'occupee' || Date.now() - start > 9000) throw why;
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
   }
+  // Lue comme un fichier figé, la base refuse toute écriture : la vraie cause est le disque.
+  const say = (e) => (alone && (e?.errcode & 255) === 8 ? told('pleine', e) : explain(e, dir));
   const st = {
     // À sortie égale, la version la plus récente gagne : une réponse est journalisée plusieurs fois pendant le flux.
     // Présente dans deux journaux, elle reste au premier lu : le second, celui de la session reprise, est le plus souvent réécrit.
@@ -178,12 +192,14 @@ export function openStore(path = join(dataDir(), 'data.db'), { alone = false } =
       const { page_count: pages } = db.prepare('PRAGMA page_count').get(), { page_size: size } = db.prepare('PRAGMA page_size').get();
       db.exec(`PRAGMA cache_size=-${Math.round(Math.min(65_536, Math.max(2000, (pages * size) / 8192)))}`);
     },
+    // Entre deux analyses : rend la mémoire du cache, sans fermer la base.
+    rest: () => db.exec('PRAGMA shrink_memory'),
     // Pendant une analyse, l'autre connexion écrit sans arrêt : attendre son tour ici figerait toutes les réponses. Elle résume elle-même à la fin.
     pause: (on) => { paused = on; },
     refresh: (now = false) => {
       if (paused && !now) return;
       try { for (const { day } of st.anyStale.all()) tx(() => { st.clearDay.run(day); st.sumDay.run(day); st.fresh.run(day); st.revise.run(day); }); } catch (e) {
-        if (!['pleine', 'occupee'].includes(explain(e, dir).kind)) throw e; // ce qui est déjà résumé reste lisible, le reste attend
+        if (!['pleine', 'occupee'].includes(say(e).kind)) throw e; // ce qui est déjà résumé reste lisible, le reste attend
       }
     },
     // Ce qui a changé depuis la révision n : des jours, ou TITLES pour les titres de sessions.
@@ -207,7 +223,7 @@ export function openStore(path = join(dataDir(), 'data.db'), { alone = false } =
     },
     close: () => db.close(),
   };
-  for (const [name, run] of Object.entries(store)) if (typeof run === 'function') store[name] = (...args) => { try { return run(...args); } catch (e) { throw explain(e, dir); } };
+  for (const [name, run] of Object.entries(store)) if (typeof run === 'function') store[name] = (...args) => { try { return run(...args); } catch (e) { throw say(e); } };
   return Object.assign(store, { alone });
 }
 

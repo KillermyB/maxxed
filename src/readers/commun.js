@@ -1,11 +1,11 @@
 // Ce que partagent les lecteurs. Voir docs/COUVERTURE-*.md.
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { open, readFile, readdir, realpath, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
-import { BroadcastChannel } from 'node:worker_threads';
+import { BroadcastChannel, isMainThread } from 'node:worker_threads';
 import { gunzipSync, zstdDecompressSync } from 'node:zlib';
 
 export const num = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
@@ -23,22 +23,27 @@ const absent = (e) => ['ENOENT', 'ENOTDIR', 'ELOOP'].includes(e.code);
 export const folders = (dir, closed) => readdir(dir, { withFileTypes: true })
   .then((l) => l.filter((d) => d.isDirectory()).map((d) => d.name), (e) => { if (!absent(e)) closed?.add(dir); return []; });
 
+// L'analyse a son propre fil et n'y fait attendre personne : elle regarde les fichiers directement, moins cher que par des promesses.
+const LOOK = isMainThread ? { realpath, readdir, stat }
+  : { realpath: async (p) => realpathSync.native(p), readdir: async (p, o) => readdirSync(p, o), stat: async (p) => statSync(p) };
+
 /**
  * Fichiers sous dir dont le chemin relatif répond à wanted, dans l'ordre des noms. Le parcours va dossier par dossier :
  * celui qui refuse la lecture est noté dans closed, les autres sont lus. seen : dossiers déjà parcourus, liens compris.
  */
 export async function listFiles(dir, wanted, { deep = true, closed = new Set(), seen = new Set() } = {}) {
   const out = [];
-  const visit = async (folder, rel) => {
+  // real : le vrai chemin, déjà connu pour un dossier ordinaire ; seuls le départ et les liens sont à résoudre
+  const visit = async (folder, rel, real) => {
     const refused = (e) => { if (!absent(e)) closed.add(folder); return null; };
-    const real = await realpath(folder).catch(refused);
+    real ??= await LOOK.realpath(folder).catch(refused);
     if (!real || seen.has(real)) return;
     seen.add(real);
-    for (const d of await readdir(folder, { withFileTypes: true }).catch(refused) ?? []) {
+    for (const d of await LOOK.readdir(folder, { withFileTypes: true }).catch(refused) ?? []) {
       const path = join(folder, d.name), name = rel + d.name;
       if (d.isFile() && !wanted.test(name)) continue;
-      const s = d.isDirectory() ? d : await stat(path).catch(refused);
-      if (s?.isDirectory()) { if (deep) await visit(path, `${name}/`); }
+      const s = d.isDirectory() ? d : await LOOK.stat(path).catch(refused);
+      if (s?.isDirectory()) { if (deep) await visit(path, `${name}/`, s === d ? join(real, d.name) : null); }
       else if (s?.isFile() && wanted.test(name)) out.push({ path, rel: name, size: s.size, mtimeMs: s.mtimeMs });
     }
   };
