@@ -286,6 +286,7 @@ namespace Maxxed
         readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
         readonly System.Windows.Forms.Timer minute = new System.Windows.Forms.Timer { Interval = 60_000 };
         readonly List<string> pending = new List<string>();
+        readonly HashSet<string> warned = new HashSet<string>();
         CoreWebView2Environment environment;
         Uri origin;
         string theme = "clair";
@@ -593,8 +594,18 @@ namespace Maxxed
                 if (top != null) line += "\nQuota " + (top["provider"] as string == "anthropic" ? "Claude" : top["provider"] as string == "openai" ? "ChatGPT" : "Gemini") + Words.Say(" à ", " at ") + Math.Round(Number(top, "used")) + Words.Say(" %", "%");
                 line = Words.Say("Aujourd'hui : ", "Today: ") + line;
                 tray.Text = line.Length > 63 ? line.Substring(0, 63) : line;
+                await Warn();
             }
             catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException || e is KeyNotFoundException) { /* le service redémarre : la minute suivante le dira */ }
+        }
+
+        /// <summary>Une alerte de quota. Le service dit quoi annoncer, une fois par seuil et par semaine ; une à la fois, car Windows remplace la précédente.</summary>
+        async Task Warn()
+        {
+            if (!(((object[])await Fetch("/api/alertes")).FirstOrDefault() is Dictionary<string, object> alert)) return;
+            var id = (string)alert["id"];
+            if (warned.Add(id)) tray.ShowBalloonTip(10_000, (string)alert["title"], (string)alert["text"], ToolTipIcon.None);
+            using (var body = new StringContent(Json.Serialize(new { id }), Encoding.UTF8, "application/json")) (await http.PostAsync(new Uri(origin, "/api/alertes"), body)).Dispose();
         }
 
         // --- Fermer, quitter, tomber en panne ---

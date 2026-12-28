@@ -113,6 +113,8 @@ export function dire(text) {
   if (count.test(text)) return text.replace(/\D/g, ',');
   const date = day.exec(text), month = date ? MONTHS.indexOf(date[2]) : -1;
   if (month >= 0) return `${ENGLISH_MONTHS[month]} ${date[1]}`;
+  const time = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(text);
+  if (time) return `${time[1] % 12 || 12}${time[2] === '00' ? '' : `:${time[2]}`}\u00a0${time[1] < 12 ? 'AM' : 'PM'}`;
   // Phrase par phrase : le dictionnaire n'en connaît qu'une à la fois.
   const parts = text.split(/(?<=[.!?]) (?=[\p{Lu}«]|conversations\.json)/u);
   if (parts.length > 1) return parts.map(dire).join(' ');
@@ -129,6 +131,7 @@ const FIELDS = {
   '/api/overview': (o) => ({ ...o, ...(o.byKind && { byKind: o.byKind.map(label) }) }),
   '/api/coverage': (o) => ({ ...o, items: o.items.map((i) => ({ ...label(i), detail: dire(i.detail), action: i.action && label(i.action) })) }),
   '/api/limits': (l) => l.map(label),
+  '/api/alertes': (l) => (Array.isArray(l) ? l.map((a) => ({ ...a, title: dire(a.title), text: dire(a.text) })) : l),
   '/api/pricing': (p) => ({ ...p, models: p.models.map((m) => (m.note ? { ...m, note: dire(m.note) } : m)) }),
   '/api/updates': (u) => ({ ...u, error: dire(u.error), pricing: { ...u.pricing, error: dire(u.pricing.error) } }),
 };
