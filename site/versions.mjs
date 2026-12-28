@@ -6,6 +6,22 @@
    « ia » et « maj » sont dessinés dans la page. date : celle de la publication sur GitHub, en temps universel. */
 export const versions = [
   {
+    v: "1.21.0", date: "2026-12-28T17:29:26Z",
+    visuel: { genre: "dessins", ids: ["sablier", "constellation", "multiple"] },
+    fr: { titre: "Des cartes prêtes pour Promethee", points: [
+      "**Où je poste** : choisis Promethee, et l’image laisse libres le bandeau, le pseudo et le rapport qu’il ajoute. L’aperçu te montre où ils se posent.",
+      "**Des films qui racontent** : le sablier se retourne, la balance penche, une étincelle allume l’aqueduc. Plus aucun dessin ne se fige à mi-parcours.",
+      "**1080p** : la vidéo large sort en 1920 × 1080, quand l’ordinateur le permet. Pour Promethee, elle reste en 720p.",
+      "**Plus solide** : la lecture de tes journaux, la mise à jour et le signalement tiennent mieux face à l’imprévu.",
+    ] },
+    en: { titre: "Cards ready for Promethee", points: [
+      "**Where I post**: pick Promethee, and the image leaves room for the banner, username and report it adds. The preview shows where they go.",
+      "**Films that tell a story**: the hourglass turns over, the scales tip, a spark lights the aqueduct. No design freezes halfway anymore.",
+      "**1080p**: the wide video now comes out at 1920 × 1080, when the computer allows it. For Promethee, it stays at 720p.",
+      "**Sturdier**: reading your logs, updating and sending a report cope better with the unexpected.",
+    ] },
+  },
+  {
     v: "1.20.0", date: "2026-12-28T16:01:40Z",
     visuel: { genre: "dessins", ids: ["arcades", "balance", "aqueduc"] },
     fr: { titre: "De nouvelles cartes à partager", points: [

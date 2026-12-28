@@ -459,7 +459,7 @@ const GALERIE = [
   ["duel", "outils", "Duel", "Duel"], ["modeles", "outils", "Modèles", "Models"],
   ["egaliseur", "rythme", "Égaliseur", "Equalizer"], ["jours", "rythme", "Jours", "Days"], ["cadran", "rythme", "Cadran", "Clock"], ["focus", "rythme", "Focus", "Focus"],
 ];
-const gStage = $("#galerie-scene"), gRow = $("#galerie-rang"), gGo = $("#galerie-go"), gThemes = $$("#galerie-themes button"), gFile = (id, end) => `assets/partage-2${lang === "en" ? "-en" : ""}/${id}${end}`;
+const gStage = $("#galerie-scene"), gRow = $("#galerie-rang"), gGo = $("#galerie-go"), gThemes = $$("#galerie-themes button"), gFile = (id, end) => `assets/partage-3${lang === "en" ? "-en" : ""}/${id}${end}`;
 let gAt = 0, gRolls = !still && !navigator.connection?.saveData, gSeen = false, gChosen = false, gFilm = null;
 const gName = (i) => GALERIE[i][lang === "en" ? 3 : 2];
 function gLabels() {

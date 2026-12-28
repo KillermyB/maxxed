@@ -50,7 +50,7 @@ const VISUEL = {
   },
   compare: ({ nom, avant, apres }, t) => `<div class="tile nv-image nv-compare">${shot(`assets/versions/${nom}-apres.webp`, `${t.shot} ${apres}`)}${shot(`assets/versions/${nom}-avant.webp`, `${t.shot} ${avant}`, "nv-dessus")}<span class="nv-mot nv-mot-g">${avant}</span><span class="nv-mot nv-mot-d">${apres}</span><span class="nv-trait" aria-hidden="true"><i></i></span><input type="range" min="0" max="100" value="21" aria-label="${t.compare}"></div>`,
   dessins: ({ ids }, t, lang) => `<div class="tile nv-dessins">${ids.map((id) => {
-    const base = `assets/partage-2${lang === "en" ? "-en" : ""}/${id}`;
+    const base = `assets/partage-3${lang === "en" ? "-en" : ""}/${id}`;
     return `<video width="1280" height="720" muted loop playsinline preload="none" poster="${need(`${base}.webp`)}" aria-label="${t.designs[id]}"><source src="${need(`${base}.mp4`)}" type="video/mp4"></video>`;
   }).join("")}</div>`,
   ia: ({ avant, plus }, t) => `<div class="tile nv-ia" data-avant="${avant.length}" data-total="${avant.length + plus.length}"><div class="nv-ia-haut"><p><b>${avant.length + plus.length}</b> ${t.ai}</p><span class="nv-plus">+ ${plus.length} ${t.fresh}</span></div><ul>${avant.map((n) => `<li>${n}</li>`).join("")}${plus.map((n, i) => `<li class="neuve" style="--i:${i}">${n}</li>`).join("")}</ul></div>`,

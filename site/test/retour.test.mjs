@@ -63,6 +63,11 @@ test("un essai de l'app vérifie tout sans envoyer", async () => {
   for (let i = 0; i < 5; i++) assert.deepEqual(await (await fromApp({ ...bug, essai: true })).json(), { ok: true, essai: true });
   assert.equal((await fromApp({ ...bug, message: "court", essai: true })).status, 400); assert.equal(calls.length, 0);
 });
+test("un essai depuis le site n'envoie rien non plus, et une autre page reste refusée", async () => {
+  for (let i = 0; i < 5; i++) assert.deepEqual(await (await send({ ...idea, essai: true })).json(), { ok: true, essai: true });
+  assert.equal((await send({ ...idea, message: "court", essai: true })).status, 400); assert.equal((await send({ ...idea, essai: true }, { origin: "https://ailleurs.test" })).status, 403); assert.equal(calls.length, 0);
+  assert.equal((await send({ ...idea, essai: "true" })).status, 200); assert.equal(calls.length, 1);
+});
 test("l'app a les mêmes freins, à part de ceux du site, et un total par jour", async (t) => {
   const codes = []; for (let i = 0; i < 4; i++) codes.push((await fromApp(bug)).status);
   assert.deepEqual(codes, [200, 200, 200, 429]);
