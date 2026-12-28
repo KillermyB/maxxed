@@ -6,13 +6,13 @@ on:
 permissions:
   contents: read
 env:
-  BRANCHE: essai-lignes
+  BRANCHE: main
 jobs:
   mac:
     strategy:
       fail-fast: false
       matrix:
-        machine: [macos-15-intel, macos-26-intel]
+        machine: [macos-15-intel, macos-26]
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 8
     steps:
@@ -27,3 +27,28 @@ jobs:
           for _ in $(seq 40); do curl -fsS http://127.0.0.1:4747/api/status && break; sleep 1; done
           echo; pgrep -fl MacOS/Maxxed; plutil -extract CFBundleShortVersionString raw -o - /Applications/Maxxed.app/Contents/Info.plist
           curl -fsS http://127.0.0.1:4747/ | grep -o '<html[^>]*>'; curl -fsS http://127.0.0.1:4747/api/settings | grep -o '"language":"[a-z]*"' || true
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+        shell: [powershell, pwsh]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - name: Installer, puis relancer la même ligne
+        shell: pwsh
+        run: |
+          (Get-Culture).Name; (Get-UICulture).Name
+          @"
+          `$env:MAXXED_LANGUE='en'; irm https://raw.githubusercontent.com/KillermyB/maxxed/$env:BRANCHE/install.ps1 | iex
+          "@.Trim() | Set-Content "$env:RUNNER_TEMP/ligne.ps1"; Get-Content "$env:RUNNER_TEMP/ligne.ps1"
+          foreach ($n in 1, 2) {
+            # Une fenêtre PowerShell neuve, comme chez la personne ; sa sortie passe par un fichier, l'app ouverte la garderait sinon.
+            $p = Start-Process ${{ matrix.shell }} "-NoProfile -ExecutionPolicy Bypass -Command `"Start-Transcript '$env:RUNNER_TEMP/s$n.txt' | Out-Null; . '$env:RUNNER_TEMP/ligne.ps1'; Stop-Transcript | Out-Null`"" -PassThru -WindowStyle Hidden
+            if (-not $p.WaitForExit(120000)) { Stop-Process $p -Force; "Trop long" }; Start-Sleep 6; "--- $n"; Get-Content "$env:RUNNER_TEMP/s$n.txt" | Select-String -NotMatch '^\*|^(Username|RunAs|Machine|Host|PS|Process|Build|CLR|WSMan|Serial|Configuration|Start time|End time|Edition|GitCommit|OS|Platform|Compatible)' }
+          $a = Get-Content -Raw "$env:RUNNER_TEMP/s1.txt"; $b = Get-Content -Raw "$env:RUNNER_TEMP/s2.txt"
+          for ($i = 0; $i -lt 40; $i++) { try { $e = Invoke-RestMethod http://127.0.0.1:4747/api/status; break } catch { Start-Sleep 1 } }; $e | ConvertTo-Json -Compress
+          Get-Process Maxxed | Format-Table Name, Path; (Invoke-WebRequest http://127.0.0.1:4747/).Content -match '<html[^>]*>' | Out-Null; $Matches[0]
+          if ($a -notmatch 'is installed') { throw 'première installation' }; if ($b -notmatch 'already up to date') { throw 'relance' }
+          if (($a + $b) -match 'Téléchargement|installé|à jour') { throw 'français' }
