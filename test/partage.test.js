@@ -85,7 +85,7 @@ test('vie privée : aucun vrai nom de projet, aucun montant masqué, prénom seu
         for (const s of SECRETS) for (const x of [a, b]) assert.ok(!x.toLowerCase().includes(s.toLowerCase()), `${label} montre un projet`);
         assert.ok(!/[$€]|CHF|£/.test(b), `${label} montre un montant : ${b}`);
         assert.ok(a.includes('Camille') && !b.includes('Camille'), label);
-        assert.ok(a.includes('maxxed-app.vercel.app'), label);
+        assert.ok(a.includes('maxxed.ch'), label);
       }
     }, data);
     assert.ok(!SECRETS.some((s) => JSON.stringify(facts(CASES.mois).projects).includes(s)));
@@ -296,7 +296,7 @@ test('la phrase à partager : des chiffres de la période, jamais un projet, auc
     assert.ok(linked.mine > 0, design);
     if (design === 'focus') assert.match(linked[0], /3\sh\s10 de focus/);
     for (const text of [...alone, ...linked]) {
-      assert.ok(text.endsWith('\n\nCompté sur mon Mac avec Maxxed : https://maxxed-app.vercel.app') && !/undefined|NaN|null|Infinity/.test(text), text);
+      assert.ok(text.endsWith('\n\nCompté sur mon Mac avec Maxxed : https://maxxed.ch') && !/undefined|NaN|null|Infinity/.test(text), text);
       assert.ok(text.indexOf('\n') < 125, `trop longue : ${text}`);
       assert.ok(!SECRETS.some((s) => text.includes(s)), text);
       if (!amounts) assert.ok(!text.includes('$'), text);

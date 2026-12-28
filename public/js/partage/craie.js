@@ -209,8 +209,8 @@ export function top(s, F, t) {
 /** Bas : l'adresse, et la période quand elle n'a pas trouvé sa place en haut. */
 export function bottom(s, F, t) {
   // Le rapport de Promethee prend le milieu : l'adresse passe à sa droite, ou au-dessus en vertical.
-  if (s.place) { const high = s.format === 'haut', o = { font: 'titre', weight: 400, size: s.wide ? 16 : 25, color: '#a3a2a8', alpha: out(seg(t, 0.1, 0.5)) }; return void (s.format === 'carre' ? s.link(o) : s.text(LIEN, high ? s.w / 2 : s.w - s.mx, high ? 1772 : s.line + o.size * 0.35, { ...o, align: high ? 'center' : 'right' })); }
-  const { w, h, mx, my, wide } = s, size = wide ? 16 : 24, base = h - my + (wide ? 8 : 6), o = { font: 'titre', weight: 400, size, color: '#a3a2a8', alpha: out(seg(t, 0.1, 0.5)) }, two = !wide && s.named;
+  if (s.place) { const high = s.format === 'haut', o = { font: 'titre', weight: 400, size: s.wide ? 20 : 29, color: '#a3a2a8', alpha: out(seg(t, 0.1, 0.5)) }; return void s.text(LIEN, high ? s.w / 2 : s.w - s.mx, high ? 1772 : s.line + o.size * 0.35, { ...o, align: high ? 'center' : 'right' }); }
+  const { w, h, mx, my, wide } = s, size = wide ? 20 : 26, base = h - my + (wide ? 8 : 6), o = { font: 'titre', weight: 400, size, color: '#a3a2a8', alpha: out(seg(t, 0.1, 0.5)) }, two = !wide && s.named;
   s.text(LIEN, two ? mx : w / 2, base, { ...o, align: two ? 'left' : 'center' });
   if (two) s.text(F.period, w - mx, base, { ...o, align: 'right', max: w * 0.5 });
 }
