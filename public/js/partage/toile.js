@@ -152,6 +152,8 @@ export function toile({ format, light, ink, avatar, name, palette, place = false
       }
       return ww;
     },
+    /** L'adresse à droite du rapport de Promethee, dans le carré : sur deux lignes, pour rester lisible une fois l'image réduite. */
+    link(o) { const at = LIEN.indexOf('.'); s.text(LIEN.slice(0, at), w - mx, line - o.size * 0.2, { ...o, align: 'right' }); s.text(LIEN.slice(at), w - mx, line + o.size * 0.95, { ...o, align: 'right' }); },
     /** Haut : qui, et quelle période. Pour Promethee, tout se lit à droite du bandeau. */
     head(period, t, { side: where = 'right', from = 0, edge = w - mx } = {}) {
       const side = wide ? 64 : 88, y = place ? { large: 54, carre: 86, haut: 142 }[format] - side / 2 : my, x0 = place ? lead : mx, size = wide ? 24 : 32, k = out(seg(t, 0, 0.4));
@@ -169,8 +171,9 @@ export function toile({ format, light, ink, avatar, name, palette, place = false
     /** Bas : la signature. */
     foot(t, pull = 0) {
       // Pour Promethee, elle se range de part et d'autre du rapport, sur sa ligne ; en vertical il prend toute la largeur, elle passe au-dessus.
-      const beside = place && format !== 'haut', high = wide ? 30 : beside ? 36 : 42, size = wide ? 18 : beside ? 15 : 25, base = beside ? line + high * 0.42 : hh - my - (place ? 12 : 0);
+      const beside = place && format !== 'haut', high = wide ? 30 : beside ? 36 : 42, size = wide ? 18 : 25, base = beside ? line + high * 0.42 : hh - my - (place ? 12 : 0);
       s.token(mx, base - high * 0.84, high * 0.84, t); s.word(mx + high * 1.12, base, high, t, { pull });
+      if (beside && !wide) return s.link({ size: 24, mono: true, color: C.sourd, alpha: out(seg(t, 0.1, 0.5)) });
       s.text(LIEN, w - mx, beside ? line + size * 0.35 : base - 1, { size, mono: true, color: C.sourd, align: 'right', alpha: out(seg(t, 0.1, 0.5)) });
     },
     legend(items, x, y, t, { size = 22, align = 'left', gap = 1.3, max = w, font } = {}) {

@@ -3,11 +3,11 @@
 import { h } from '../dom.js';
 import { FORME } from '../flamme.js';
 
-/** Les trois zones d'une image de w sur h : { x, y, w, h }. */
+/** Les trois zones d'une image de w sur h : { x, y, w, h }. logo : le centre de la flamme, dans le bandeau. */
 export function zones(w, h) {
   const banner = h * 0.0625, report = Math.min(w * 0.86, h * 0.5);
   return {
-    bandeau: { x: w * 0.0852 - banner / 2, y: 0, w: banner, h: h * 0.124 },
+    bandeau: { x: w * 0.0852 - banner / 2, y: 0, w: banner, h: h * 0.124, logo: [w * 0.0852, h * 0.053] },
     pseudo: { x: w - h * 0.2275, y: h * 0.018, w: h * 0.2, h: h * 0.036 },
     rapport: { x: (w - report) / 2, y: h * 0.936, w: report, h: h * 0.04 },
   };

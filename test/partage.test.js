@@ -431,6 +431,11 @@ test('postée sur Promethee : aucun texte sous le bandeau, le pseudo ni le rappo
       const same = (light) => spoken(() => scene(d, data, { ...o, light, place: true }).paint(context(), d.length)); assert.equal(same(true), same(false), label);
     }
   }, data);
+  // Les deux noms d'une carte Promethee suivent la flamme du bandeau, avec ou sans le réglage.
+  for (const d of DESSINS.filter((x) => x.theme === 'promethee')) for (const format in TAILLES) for (const who of [{ name: 'Camille', avatar: true }, {}]) for (const on of [true, false]) {
+    const s = scene(d, { ...usage(), focus }, { format, ...who, place: on }), list = []; s.paint(placed(list), d.length);
+    const { bandeau } = zones(s.w, s.h), x = list[list.map((y) => y.s).join('').indexOf('Promethee')]; assert.ok(x.a > bandeau.x + bandeau.w && x.y > bandeau.logo[1] && x.y < bandeau.h, `${d.id}, ${format}`);
+  }
   // Ailleurs, rien ne change : l'option absente ou retirée donne la même image.
   every((d, o, label) => { const draw = (more) => { const list = []; scene(d, CASES.mois, { ...o, ...more }).paint(placed(list), d.length); return list; }; assert.deepEqual(draw({ place: false }), draw({}), label); });
 });
