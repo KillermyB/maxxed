@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { coverage, detect, scan } from '../src/readers/pi.js';
+import { ohMyPi, pi as reader } from '../src/readers/pi.js';
+
+const { coverage, detect, scan } = reader;
 
 const HOME = '/tmp/tmt-faux-home';
 const at = (min) => new Date(Date.parse('2026-05-04T08:00:00Z') + min * 60000).toISOString();

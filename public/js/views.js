@@ -205,16 +205,16 @@ export function coverageCounts(items) {
   const n = (s) => items.filter((i) => i.status === s).length, m = n('measured'), e = n('estimated'), u = n('uncovered');
   return [m && f.plural(m, 'mesurée'), e && f.plural(e, 'estimée'), u && f.plural(u, 'non couverte', 'non couvertes')].filter(Boolean).join(', ');
 }
-/** Lecteurs récents, pas encore comparés à de vrais journaux : la couverture le dit. */
-const FRESH = new Set(['gemini-cli', 'antigravity', 'opencode', 'qwen-code', 'pi']);
+/** Les autres lecteurs suivent le code de chaque outil, sans avoir été comparés à de vrais journaux : la couverture le dit. */
+const PROVEN = new Set(['claude-code', 'codex']);
 export function renderCoverage(host, cov, ctx) {
   if (!cov) return fill(host, empty('Inventaire des sources en cours.'));
-  const list = covered(ctx);
+  const list = covered(ctx), fresh = (i) => i.status === 'measured' && !PROVEN.has(i.id) && ctx.agents.some((a) => a.id === i.id);
   const action = (a) => !a ? null : a.url && safeUrl(a.url) ? link(a.url, a.label, 'pilule discrete')
     : h('button', { type: 'button', class: 'pilule discrete', onclick: () => (a.kind === 'rescan' ? ctx.rescan() : a.kind === 'reglage' ? api.saveSettings(a.patch).then((s) => { ctx.settings = s; return ctx.rescan(); }) : a.kind === 'cloud' ? openCloud({ onImported: ctx.onImported, onSee: seeAll }) : ctx.goto('reglages', a.kind === 'import' ? a.kind : null)) }, a.label);
   fill(host, h('div', { class: 'tuiles' }, STATUS.map(([key, title, sub]) => {
     const items = list.filter((i) => i.status === key);
-    return items.length > 0 && tile('large', title, sub, f.plural(items.length, 'source'), h('ul', { class: 'couverture' }, items.map((i) => h('li', null, h('i', { class: 'temoin ' + key }), h('div', null, h('b', null, i.label, key === 'measured' && FRESH.has(i.id) && h('span', { class: 'jeton' }, 'nouveau')), h('p', null, i.detail, key === 'measured' && FRESH.has(i.id) && ' Lecture nouvelle, à comparer avec le compteur de l’outil.')), action(i.action)))));
+    return items.length > 0 && tile('large', title, sub, f.plural(items.length, 'source'), h('ul', { class: 'couverture' }, items.map((i) => h('li', null, h('i', { class: 'temoin ' + key }), h('div', null, h('b', null, i.label, fresh(i) && h('span', { class: 'jeton' }, 'nouveau')), h('p', null, i.detail, fresh(i) && ' Lecture nouvelle, à comparer avec le compteur de l’outil.')), action(i.action)))));
   }), h('p', { class: 'note large' }, cov.firstEvent ? `Premier appel connu le ${f.stamp(cov.firstEvent)}, dernier le ${f.stamp(cov.lastEvent)}.` : 'Aucun appel enregistré pour l’instant.')));
 }
 
