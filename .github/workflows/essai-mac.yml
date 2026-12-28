@@ -2,7 +2,7 @@
 name: Essai Mac
 on:
   push:
-    branches: ['essai-mac-120']
+    branches: ['essai-mac-121']
 permissions:
   contents: read
 jobs:
@@ -26,6 +26,12 @@ jobs:
           mkdir -p "$s/download/v$v" "$s/latest/download" "$s/repos/KillermyB/maxxed/releases" "$RUNNER_TEMP/apps"
           bash macos/build.sh "$arch" dist/apres; ditto -c -k --keepParent dist/apres/Maxxed.app "$s/download/v$v/Maxxed-$v-$arch.zip"
           (cd "$s/download/v$v" && shasum -a 256 *.zip) > "$s/latest/download/SHA256SUMS"; echo "{\"tag_name\":\"v$v\"}" > "$s/repos/KillermyB/maxxed/releases/latest"
+          # La suivante, qui n'existe qu'ici : le même code avec un numéro de plus.
+          w=$(node -p '"'$v'".replace(/\d+$/, (n) => +n + 1)'); cp package.json "$RUNNER_TEMP/package.json"
+          node -e 'const f=require("fs");f.writeFileSync("package.json",f.readFileSync("package.json","utf8").replace(`"version": "${process.argv[1]}"`,`"version": "${process.argv[2]}"`))' "$v" "$w"
+          mkdir -p "$s/download/v$w" "$s/suivante/latest/download" "$s/suivante/repos/KillermyB/maxxed/releases"
+          bash macos/build.sh "$arch" dist/suivante; ditto -c -k --keepParent dist/suivante/Maxxed.app "$s/download/v$w/Maxxed-$w-$arch.zip"; cp "$RUNNER_TEMP/package.json" package.json
+          (cd "$s/download/v$w" && shasum -a 256 *.zip) > "$s/suivante/latest/download/SHA256SUMS"; echo "{\"tag_name\":\"v$w\"}" > "$s/suivante/repos/KillermyB/maxxed/releases/latest"; echo "$w" > "$RUNNER_TEMP/suivante"
           curl -fsSL "https://github.com/KillermyB/maxxed/releases/download/v1.20.0/Maxxed-1.20.0-$arch.zip" -o "$RUNNER_TEMP/avant.zip"; ditto -x -k "$RUNNER_TEMP/avant.zip" "$RUNNER_TEMP/apps"
           node outils/demo.mjs "$RUNNER_TEMP/demo" --port 4755 > "$RUNNER_TEMP/demo.log" 2>&1 & demo=$!
           for _ in $(seq 60); do u=$(grep -Eo 'http://127[^ ]+cle=[A-Za-z0-9_-]+' "$RUNNER_TEMP/demo.log" | head -1); k=${u##*cle=}; curl -fsS -H "Maxxed-Cle: $k" http://127.0.0.1:4755/api/status 2>/dev/null | grep -q '"lastScan":[0-9]' && break; sleep 1; done
@@ -36,7 +42,7 @@ jobs:
           mkdir -p "$HOME/Library/Application Support/Maxxed"; ditto "$RUNNER_TEMP/demo/maison/Library/Application Support/Maxxed" "$HOME/Library/Application Support/Maxxed"
           node outils/servir.mjs "$RUNNER_TEMP/serveur" 4799 &
           swiftc -O -swift-version 5 outils/essai-cle.swift -o "$RUNNER_TEMP/essai-cle"
-          "$RUNNER_TEMP/essai-cle" "$RUNNER_TEMP/apps/Maxxed.app" http://127.0.0.1:4799 "$RUNNER_TEMP/preuves" "$(node -p 'require("./package.json").version')"
+          "$RUNNER_TEMP/essai-cle" "$RUNNER_TEMP/apps/Maxxed.app" http://127.0.0.1:4799 "$RUNNER_TEMP/preuves" "$(node -p 'require("./package.json").version')" "$(cat "$RUNNER_TEMP/suivante")" "$RUNNER_TEMP/serveur"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

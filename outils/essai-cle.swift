@@ -126,5 +126,25 @@ key(W, .maskCommand, 1.5); check("⌘W ferme la fenêtre", until(8) { main() == 
 key(Q, .maskCommand, 2); check("⌘Q quitte", until(10) { running() == nil }); wait(1)
 launch(); check("relancée", attach(30) && until(30) { main() != nil }); figures("relancee") // nouvelle clé, ancien cookie
 key(Q, .maskCommand, 2); check("⌘Q quitte encore", until(10) { running() == nil })
+
+// Le bouton de cette version-ci : l'adresse d'essai héritée est ignorée, donc la version en ligne répond ; puis la suivante s'installe.
+let after = CommandLine.arguments[5], root = URL(fileURLWithPath: CommandLine.arguments[6])
+for f in ["latest/download/SHA256SUMS", "repos/KillermyB/maxxed/releases/latest"] { try! Data(contentsOf: root.appendingPathComponent("suivante/" + f)).write(to: root.appendingPathComponent(f)) }
+/// L'app ne laisse plus passer d'adresse d'essai : sur cette machine, on l'écrit dans son install.sh, puis on la signe de nouveau. À refaire après chaque mise à jour.
+func aim() {
+    let f = bundle.appendingPathComponent("Contents/Resources/install.sh"), line = "set -euo pipefail\n", said = try! String(contentsOf: f, encoding: .utf8)
+    precondition(said.contains(line)); try! said.replacingOccurrences(of: line, with: line + "MAXXED_BASE=" + server + "\n").write(to: f, atomically: true, encoding: .utf8)
+    sh("/usr/bin/codesign", "--force", "--sign", "-", bundle.path)
+}
+func offered() -> Bool { menu("Maxxed", "Vérifier les mises à jour") && page("Installer la " + after, "AXButton", 15) != nil }
+launch(); check("suivante : ouverte", attach(30) && until(30) { main() != nil } && page("Partager", "AXButton", 30) != nil); check("suivante : vue", offered())
+let same = pid; press("Installer la " + after, "AXButton", 0.5)
+check("ancienne version en ligne : refusée, raison affichée", page("plus ancienne que la tienne", nil, 60) != nil); shot("ancienne-refusee")
+check("ancienne version en ligne : app ouverte et inchangée", running()?.processIdentifier == same && version() == next, version())
+key(Q, .maskCommand, 2); check("⌘Q après le refus", until(10) { running() == nil }); aim()
+launch(); check("suivante : rouverte", attach(30) && until(30) { main() != nil } && page("Partager", "AXButton", 30) != nil); check("suivante : encore vue", offered())
+let last = pid; press("Installer la " + after, "AXButton", 0.5)
+check("suivante : fermée puis rouverte", attach(120, not: last) && until(30) { main() != nil }); check("suivante : version", version() == after, version()); figures("suivante")
+key(Q, .maskCommand, 2); check("⌘Q quitte à la fin", until(10) { running() == nil })
 print("\(good) bons, \(bad.count) mauvais", bad)
 exit(bad.isEmpty ? 0 : 1)
