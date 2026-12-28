@@ -37,10 +37,16 @@ async function page(path) {
   return { js, close: () => ws.close() };
 }
 const FIND = (label) => `(() => { const all = [...(document.querySelector('dialog[open]') ?? document).querySelectorAll('button, a, input, label, [role=tab], summary')], text = (e) => (e.getAttribute('aria-label') ?? e.textContent).trim(); const e = all.find((e) => text(e) === ${JSON.stringify(label)} && e.getClientRects().length) ?? all.find((e) => text(e).startsWith(${JSON.stringify(label)}) && e.getClientRects().length); if (!e) return null; e.scrollIntoView({ block: 'center', behavior: 'instant' }); return new Promise((r) => setTimeout(() => { const b = e.getBoundingClientRect(); r([b.left + b.width / 2, b.top + b.height / 2]); }, 350)); })()`;
+/** Les machines ARM ouvrent d'elles-mêmes une console « wsl.exe » par-dessus tout. Son parent est écrit, pour être sûr que ce n'est pas Maxxed. */
+function clean() {
+  const said = ps("Get-CimInstance Win32_Process -Filter \"Name='wsl.exe'\" | ForEach-Object { $up = Get-CimInstance Win32_Process -Filter \"ProcessId=$($_.ParentProcessId)\"; \"$($_.CommandLine) lancé par $($up.Name)\"; Stop-Process -Id $_.ProcessId -Force }");
+  console.log('  devant Maxxed :', said || windows(null).find((w) => w.front)?.title || 'rien');
+}
 async function press(p, win, label, ms = 8000) {
   const at = await until(() => p.js(FIND(label)), ms);
   if (!at) return false;
-  const w = win(); hand('clic', Math.round(w.cx + at[0] * w.k), Math.round(w.cy + at[1] * w.k));
+  let w = win(); if (win === main && !w.front) { clean(); w = win(); }
+  hand('clic', Math.round(w.cx + at[0] * w.k), Math.round(w.cy + at[1] * w.k));
   return true;
 }
 const text = (p) => p.js("document.body?.innerText ?? ''");
