@@ -17,6 +17,10 @@ export const out = (x) => 1 - (1 - x) ** 4;
 export const inout = (x) => (x < 0.5 ? 8 * x ** 4 : 1 - (-2 * x + 2) ** 4 / 2);
 /** Le ressort de climb() : les mêmes rebonds que dans l'app. */
 export const spring = (s) => (s <= 0 ? 0 : s > 0.9 ? 1 : 1 - Math.exp(-7.5 * s) * (Math.cos(9 * s) + (7.5 / 9) * Math.sin(9 * s)));
+/** Une cloche : 0, 1, puis 0, entre a et z. */
+export const bell = (t, a, z) => Math.sin(Math.PI * seg(t, a, z));
+/** Une lueur qui passe à l'instant at : elle s'allume d'un coup et s'éteint doucement. */
+export const flash = (t, at) => { const x = t - at; return x <= 0 || x >= 0.9 ? 0 : Math.min(1, x / 0.05) * (1 - x / 0.9) ** 3; };
 /** Hasard qui ne change jamais pour un même rang. */
 export const chance = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
@@ -168,8 +172,11 @@ export function toile({ format, light, ink, avatar, name, palette, place = false
       if (name) x += s.text(name, x, base, { size: size * 1.08, weight: 600, tight: -0.02, max: Math.min(w * 0.4, left ? edge - x - size * 0.6 - s.width(period, { size }) : w), alpha: k }) + size * 0.6;
       s.text(period, left ? x : w - mx, base, { size, color: C.sourd, align: left ? 'left' : 'right', max: left ? edge - x : w * 0.42, alpha: out(seg(t, from, from + 0.4)) });
     },
+    /** Le salut : juste avant la fin, le bout du d s'étire une dernière fois. */
+    bye: (t) => (s.end ? bell(t, s.end - 1.45, s.end - 0.75) : 0),
     /** Bas : la signature. */
     foot(t, pull = 0) {
+      pull += s.bye(t);
       // Pour Promethee, elle se range de part et d'autre du rapport, sur sa ligne ; en vertical il prend toute la largeur, elle passe au-dessus.
       const beside = place && format !== 'haut', high = wide ? 30 : beside ? 36 : 42, size = wide ? 18 : 25, base = beside ? line + high * 0.42 : hh - my - (place ? 12 : 0);
       s.token(mx, base - high * 0.84, high * 0.84, t); s.word(mx + high * 1.12, base, high, t, { pull });

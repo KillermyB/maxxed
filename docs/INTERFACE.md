@@ -77,7 +77,7 @@ Un dessin (`rang`, `ville`, `carte`, `multiple`, `romans`, `duel`, `cadran`, `mo
 
 | Fichier | Taille | Fabrication |
 | --- | --- | --- |
-| MP4 H.264, 60 i/s, sans son | 1280 × 720, 1080 × 1080, 1080 × 1920 | `VideoEncoder` image par image, puis `partage/mp4.js` écrit le fichier |
+| MP4 H.264, 60 i/s, sans son | 1920 × 1080 (1280 × 720 pour Promethee, qui la reprend alors sans conversion), 1080 × 1080, 1080 × 1920 | `VideoEncoder` image par image, puis `partage/mp4.js` écrit le fichier |
 | GIF, 20 ou 25 i/s, en boucle | 800 × 450, 600 × 600, 486 × 864 | `partage/gif.js` dans un worker, ou dans la page s'il est refusé |
 | PNG | le double de la vidéo | `partage/png.js` : 255 couleurs quand elles suffisent, sinon le PNG du canvas, sans ses blocs superflus |
 
@@ -85,7 +85,9 @@ Le poids compte : un fichier léger part vite et reste net une fois recompressé
 
 `romans` compte 120 000 tokens par roman, écrit sur l'image. `duel` ne compare que les deux outils les plus utilisés et dit les autres à part. `cadran` n'a pas le cloud, qui n'a pas d'heure ; la fenêtre demande l'usage de chaque outil au service, et le cadran se passe des couleurs s'il ne répond pas.
 
-### Les cartes Maxxed × Promethee
+**Le déroulé d'un film.** Tout est posé à `ready`. Une seconde plus tard vient un second mouvement, qui dit quelque chose du dessin : une lueur compte les cases du multiple, trois livres sortent du rang, les deux outils du duel tirent sur la corde, l'égaliseur joue deux mesures, l'aiguille refait un tour. Puis le bout du d s'étire (`s.bye`), et l'image finale tient. Un essai refuse un dessin qui se fige trop tôt ou qui bouge encore à la fin. Le GIF montre l'image finie, la défait, la refait et joue jusqu'au bout : sa dernière image est la première.
+
+### Les cartes Promethee × Maxxed
 
 `arcades`, `balance`, `constellation`, `sablier` et `aqueduc` forment le thème `promethee`. Un dessin qui porte une `palette` remplace celle de l'app : il est toujours de nuit, et la fenêtre cache alors le choix du fond. DM Sans porte tout le texte. `arcades` reprend le noir et l'ivoire du site ; les quatre autres suivent l'esprit du rapport hebdomadaire de Promethee, un trait de craie sur une nuit qui vire à l'orange, avec le feu pour la donnée. `partage/craie.js` tient ce qui leur est commun. `croquis` garde un dessin sous une clé (`mass` pour une masse noire, `line` et `tick` pour les traits) et `trace` le montre, tracé jusqu'à `k`. `fire` est le feu, `country` et `soil` le paysage, `reading` un nom et son chiffre, `both` les deux noms côte à côte, Promethee d'abord. Dans `free`, les zones où on lit : le ciel et le sol y restent vides.
 
@@ -94,6 +96,8 @@ Le poids compte : un fichier léger part vite et reste net une fois recompressé
 Promethee ajoute à une image postée un bandeau en haut à gauche, le pseudo en haut à droite et le rapport de la session en bas au centre. Le réglage « Où je poste » vaut « Partout » au départ, et le dessin se sert alors de toute sa surface. Sur « Promethee », `scene` reçoit `place: true` et le dessin laisse ces trois zones libres. `partage/habillage.js` les tient, en parts de la hauteur de l'image (`zones(w, h)`). `head`, `foot`, `top` et `bottom` font presque tout le travail : l'en-tête se lit à droite du bandeau, la signature et l'adresse se rangent de part et d'autre du rapport, ou au-dessus en vertical. Un dessin qui met autre chose dans un coin lit `s.place` et `s.Z`. Le fond est toujours sombre, car le pseudo et le rapport s'écrivent en blanc. Dans les cartes Maxxed × Promethee, la flamme est toujours au centre du bandeau (`Z.bandeau.logo`) : même postée avec le réglage sur « Partout », elle est exactement sous celle de Promethee. Avec `place`, elle n'est pas dessinée, et le bandeau la remplace. La fenêtre montre ces ajouts par-dessus l'aperçu, jamais dans le fichier, dont le nom finit par `-promethee`.
 
 Chacune raconte une donnée. Dans `arcades`, une lumière est une part égale des tokens, et chaque outil a ses villes sur la planète. La galerie est un vrai volume : `gallery` suit un rayon par point (murs, colonnes, voûtes, dallage, reflet), `paint` garde l'image et ne recalcule en finesse que les arêtes. La première image coûte de 0,5 à 1 s, les suivantes de 15 à 30 ms ; dans ces boucles, pas de « for … of » qui déstructure, il est cinq fois plus lent. Dans `balance`, les abonnements sont face à la valeur des tokens et l'angle suit le multiple ; il lui faut un abonnement. Dans `constellation`, une étoile est un jour, reliée à la suivante quand les deux se suivent. Dans `sablier`, le focus coule et nourrit le feu des tokens, avec le prix d'une heure ; il demande un compte Promethee relié. Dans `aqueduc`, un feu par journée brûle sur le tablier, d'autant plus haut qu'elle a dépensé. `since` retire les jours d'avant le premier usage, sinon la moitié du dessin serait vide.
+
+Chaque scène raconte son chiffre. `balance` : les pièces tombent et la font pencher, puis le feu prend et l'emporte. `sablier` : on le retourne, le sable nourrit le feu. `aqueduc` : une étincelle court sur le tablier et allume les jours. `constellation` : la lunette suit l'étoile qui naît, puis revient à la plus belle. `arcades` : les villes s'allument, puis une onde les traverse. `camera` fait reculer le premier plan plus vite que le fond, `gust` est le coup de vent qui passe une fois tout posé.
 
 **Rien n'est repris de Promethee, sauf le nom et le logo.** Ses conditions réservent ses images et ses dessins : les scènes sont les nôtres, pas de capture, pas de calque, pas de police copiée. Les cartes montrent deux noms, elles n'annoncent ni partenariat ni accord ; un essai le vérifie.
 
