@@ -101,7 +101,7 @@ func figures(_ when: String) {
 }
 let before = version(), next = CommandLine.arguments[4]
 launch(); check("ouverte par le Finder", attach(30) && until(30) { main() != nil }, before); figures("avant")
-check("avant : l'API répondait à tout le monde", status("/api/status") == "200", status("/api/status"))
+check("avant : l'API refuse sans la clé", status("/api/status") == "403", status("/api/status"))
 check("menu « Vérifier les mises à jour »", menu("Maxxed", "Vérifier les mises à jour")); check("nouvelle version vue", page("Installer la " + next, "AXButton", 15) != nil); shot("trouvee")
 let old = pid; press("Installer la " + next, "AXButton", 0.5)
 check("mise à jour : fermée puis rouverte", attach(120, not: old) && until(30) { main() != nil }); check("mise à jour : version", version() == next, "\(before) puis \(version())")
@@ -109,6 +109,10 @@ figures("apres"); check("après : l'API refuse sans la clé", status("/api/statu
 // Les cartes Promethee : les quatre se dessinent, l'image se copie, la vidéo s'enregistre
 press("Partager", "AXButton", 3); if let t = page("Promethee", "AXRadioButton") { AXUIElementPerformAction(t, kAXPressAction as CFString) } else { check("onglet Promethee du partage", false) }; wait(5); shot("carte-arcades")
 for c in ["Balance", "Constellation", "Aqueduc"] { if let r = page(c, "AXRadioButton") { AXUIElementPerformAction(r, kAXPressAction as CFString); wait(5); check("carte " + c, true) } else { check("carte " + c, false) }; shot("carte-" + c) }
+// « Où je poste » : le deuxième bouton « Promethee », après celui des thèmes. L'image et la vidéo partent ensuite avec ce réglage.
+func radios(_ e: AXUIElement, _ what: String, _ d: Int = 40) -> [AXUIElement] { (role(e) == "AXRadioButton" && name(e) == what && frame(e).width > 0 ? [e] : []) + (d == 0 || role(e) == "AXMenuBar" ? [] : kids(e).flatMap { radios($0, what, d - 1) }) }
+let places2 = radios(app, "Promethee"); check("où je poste : deux choix « Promethee »", places2.count == 2, "\(places2.count)")
+if let r = places2.last { AXUIElementPerformAction(r, kAXPressAction as CFString); check("où je poste : l'explication s'affiche", page("Promethee ajoute lui-même", nil, 5) != nil) }; wait(2); shot("lieu-promethee")
 if let r = page("Image", "AXRadioButton") { AXUIElementPerformAction(r, kAXPressAction as CFString); wait(1) }
 NSPasteboard.general.clearContents(); press("Copier", "AXButton", 1); check("carte : image copiée", until(25) { NSPasteboard.general.data(forType: .png) != nil })
 if let r = page("Vidéo", "AXRadioButton") { AXUIElementPerformAction(r, kAXPressAction as CFString); wait(1) }
