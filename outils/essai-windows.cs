@@ -14,6 +14,7 @@ using System.Windows.Forms;
 
 static class Essai
 {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr c);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern void mouse_event(uint f, int x, int y, int d, IntPtr e);
@@ -84,11 +85,14 @@ static class Essai
                 return 0;
             case "cherche": // un élément d'accessibilité de tout l'écran, par motif : nom, type, rectangle
                 var motif = new Regex(a[1]);
-                var roots = AutomationElement.RootElement.FindAll(TreeScope.Children, Condition.TrueCondition).Cast<AutomationElement>().Where(e => a.Length < 3 || Regex.IsMatch(e.Current.ClassName, a[2]));
+                var roots = AutomationElement.RootElement.FindAll(TreeScope.Children, Condition.TrueCondition).Cast<AutomationElement>().Where(e => a.Length < 3 || Regex.IsMatch(e.Current.ClassName, a[2])).ToList();
+                // Windows 11 ne range pas toujours ses icônes cachées parmi les fenêtres du bureau
+                var island = a.Length < 3 ? IntPtr.Zero : FindWindow("TopLevelWindowForOverflowXamlIsland", null);
+                if (island != IntPtr.Zero && !roots.Any(e => e.Current.NativeWindowHandle == island.ToInt32())) roots.Add(AutomationElement.FromHandle(island));
                 var n = 0;
                 foreach (var root in roots)
                 {
-                    AutomationElementCollection found; try { found = root.FindAll(TreeScope.Subtree, new OrCondition(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.MenuItem), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text))); } catch { continue; }
+                    AutomationElementCollection found; try { found = root.FindAll(TreeScope.Subtree, a.Length < 3 ? new OrCondition(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.MenuItem), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text)) : Condition.TrueCondition); } catch { continue; }
                     foreach (AutomationElement e in found)
                     {
                         try { if (!motif.IsMatch(e.Current.Name)) continue; var r = e.Current.BoundingRectangle; if (r.IsEmpty) continue; Console.WriteLine(string.Join("\t", e.Current.Name.Replace("\n", " | "), e.Current.ControlType.ProgrammaticName, (int)r.X, (int)r.Y, (int)r.Width, (int)r.Height, e.Current.IsOffscreen)); n++; } catch { }

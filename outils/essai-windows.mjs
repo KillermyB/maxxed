@@ -125,6 +125,7 @@ try {
   const icon = () => hand('cherche', "^(Aujourd'hui : |Maxxed$)", 'Shell_TrayWnd|TopLevelWindowForOverflowXamlIsland|NotifyIconOverflowWindow').split('\n').find((l) => /Aujourd|Maxxed/.test(l) && !/fenêtre|window/.test(l))?.split('\t');
   let at = icon();
   if (!at || at[6]?.startsWith('True')) { const more = hand('cherche', 'Show Hidden Icons|Hidden Icons|icônes cachées|Notification Chevron', 'Shell_TrayWnd').split('\n')[0]?.split('\t'); if (more?.[2]) { hand('clic', +more[2] + more[4] / 2, +more[3] + more[5] / 2); await wait(1200); shot('icones-cachees'); at = icon(); } }
+  if (!at) console.log(hand('cherche', '.', 'Shell_TrayWnd|TopLevelWindowForOverflowXamlIsland|NotifyIconOverflowWindow'));
   if (check('l’icône est près de l’horloge', at, at?.[0])) {
     const [x, y] = [+at[2] + at[4] / 2, +at[3] + at[5] / 2];
     hand('clic', x, y); check('un clic dessus ouvre le widget', await until(widget, 5000)); await wait(900); shot('widget-icone');

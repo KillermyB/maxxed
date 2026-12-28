@@ -57,6 +57,17 @@ jobs:
           for ($i = 0; $i -lt 60; $i++) { Start-Sleep 1; try { if ((Invoke-RestMethod http://127.0.0.1:4755/api/status).lastScan) { break } } catch { } }
           Stop-Process $p -Force; Start-Sleep 2; Get-Content "$env:RUNNER_TEMP/demo.log"
           Copy-Item "$d/maison/*" $env:USERPROFILE -Recurse -Force
+      # La machine Windows 11 s'ouvre sur l'écran d'accueil de Windows, qui couvre tout
+      - name: Bureau
+        shell: pwsh
+        run: |
+          New-Item -Force HKLM:/SOFTWARE/Policies/Microsoft/Windows/OOBE | Out-Null
+          Set-ItemProperty HKLM:/SOFTWARE/Policies/Microsoft/Windows/OOBE DisablePrivacyExperience 1 -Type DWord
+          if (Get-Process WWAHost, CloudExperienceHostBroker, UserOOBEBroker -ErrorAction SilentlyContinue) {
+            Stop-Process -Name WWAHost, CloudExperienceHostBroker, UserOOBEBroker, explorer -Force -ErrorAction SilentlyContinue; Start-Sleep 8
+            if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 8 }
+          }
+          Get-Process | Where-Object MainWindowTitle | Format-Table Name, MainWindowTitle
       - name: Essai
         shell: powershell
         run: |
