@@ -14,14 +14,14 @@ const qs = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== 
 const out = (o) => (o.project ? { ...o, project: anon.real(o.project) } : o);
 const cache = new Map();
 export const clearCache = () => cache.clear();
+const keep = (key, p) => { cache.set(key, p); if (cache.size > 40) cache.delete(cache.keys().next().value); };
 
 export function overview(params) {
   const key = qs(params);
   if (!cache.has(key)) {
     const p = call('overview?' + qs(out(params))).then(anon.mask.overview);
     p.catch(() => cache.delete(key));
-    cache.set(key, p);
-    if (cache.size > 40) cache.delete(cache.keys().next().value);
+    keep(key, p);
   }
   return cache.get(key);
 }
@@ -30,7 +30,7 @@ export function focus(params) {
   if (!cache.has(key)) {
     const p = call('focus?' + qs(out(params))).then(anon.mask.focus);
     p.catch(() => cache.delete(key));
-    cache.set(key, p);
+    keep(key, p);
   }
   return cache.get(key);
 }

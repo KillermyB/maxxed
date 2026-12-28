@@ -251,7 +251,7 @@ const lookQuietly = async () => { try { if (settings().updates) await lookForUpd
 // Pendant une analyse, la page garde ses chiffres : résumer ici des jours à moitié relus ferait attendre toutes les réponses.
 let known = null;
 const state = () => {
-  if (!known || !status.scanning) { const { version, firstEvent, cloud } = span(store, pricing); known = { version, firstEvent, cloud }; }
+  if (!known || !status.scanning) { const { version, firstEvent, firstDay, cloud } = span(store, pricing); known = { version, firstEvent, firstDay, cloud }; }
   return { ...status, ...known };
 };
 
@@ -259,7 +259,7 @@ const api = {
   'GET /api/overview': (_, q) => overview(store, q, { settings: settings(), pricing, resolveModel }),
   'GET /api/sessions': (_, q) => sessions(store, q, { pricing }),
   'GET /api/raisons': (_, q) => reasons(dearest(store, q, { pricing }), q, pricing),
-  'GET /api/total': () => ({ ...measured(store, pricing), at: status.lastScan }),
+  'GET /api/total': () => ({ ...measured(store, pricing), at: status.lastScan, tarifs: store.get('pricingHash') ?? null }),
   'GET /api/coverage': async () => {
     const items = [...await sources()];
     const reports = cloudReports(store, pricing), cloud = items.findIndex((i) => i.id === 'claude-code-cloud');

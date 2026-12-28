@@ -1,7 +1,7 @@
 import { h, fill, link, $, brief, hideTip, telling, watched } from './dom.js';
 import * as f from './format.js';
 import * as api from './api.js';
-import { HOME, state, set, onChange, readUrl, range, filters, hasFilter, periodName, VIEWS, PERIODS } from './state.js';
+import { FIRST_DAY, HOME, isDay, state, set, onChange, readUrl, range, filters, hasFilter, periodName, VIEWS, PERIODS } from './state.js';
 import { dotCalendar, restart } from './charts.js';
 import * as anon from './anon.js';
 import { renderAnalysis } from './analyse.js';
@@ -29,8 +29,9 @@ import { history, renderRecords, restartRecords, unread } from './records.js';
 
 if (navigator.userAgent.includes('MaxxedApp')) document.documentElement.dataset.app = '';
 
-const ctx = { settings: null, pricing: null, coverage: null, status: null, updates: null, agents: [], firstEvent: null, limits: [], conseil: null, modelLabels: {}, sourceLabels: {}, rescan, goto, welcome, share, onSettings, onImported, onInvite: () => renderTabs(), onGroup: () => renderRubrics(), sources: () => Object.keys(ctx.sourceLabels), onUpdates: (u) => { ctx.updates = u; renderFoot(); }, projects: () => data?.main.filters.projects.map((p) => p.key) ?? [], onGroups: () => load({ fresh: true }) };
+const ctx = { settings: null, pricing: null, coverage: null, status: null, updates: null, agents: [], firstEvent: null, firstDay: null, limits: [], conseil: null, modelLabels: {}, sourceLabels: {}, rescan, goto, welcome, share, onSettings, onImported, onInvite: () => renderTabs(), onGroup: () => renderRubrics(), sources: () => Object.keys(ctx.sourceLabels), onUpdates: (u) => { ctx.updates = u; renderFoot(); }, projects: () => data?.main.filters.projects.map((p) => p.key) ?? [], onGroups: () => load({ fresh: true }) };
 const HISTORY_DAYS = 7 * 52;
+const known = ({ firstEvent, firstDay }) => { ctx.firstEvent = firstEvent; ctx.firstDay = firstDay; };
 let loading = null, run = 0, sessionsView = null, shownView = null, booted = false, welcoming = false, data = null, anchored = null, counting = true, said = null;
 
 /* Écran entier : chargement, premier scan, vide, erreur */
@@ -69,11 +70,11 @@ function renderStatus() {
 }
 
 function renderPeriod() {
-  const host = $('periode'), r = range(ctx.firstEvent), today = f.iso(new Date());
+  const host = $('periode'), r = range(ctx.firstDay), today = f.iso(new Date());
   const idx = PERIODS.findIndex(([k]) => k === state.periode);
   let track = host.querySelector('.segment');
   if (!track) {
-    track = h('div', { class: 'segment glisse', role: 'group', 'aria-label': 'Période', vars: { '--n': PERIODS.length } }, PERIODS.map(([k, label, name]) => h('button', { type: 'button', 'data-k': k, 'aria-label': name, onclick: () => { const c = range(ctx.firstEvent); set(k === 'dates' ? { periode: k, du: c.from, au: c.to } : { periode: k }); } }, label)));
+    track = h('div', { class: 'segment glisse', role: 'group', 'aria-label': 'Période', vars: { '--n': PERIODS.length } }, PERIODS.map(([k, label, name]) => h('button', { type: 'button', 'data-k': k, 'aria-label': name, onclick: () => { const c = range(ctx.firstDay); set(k === 'dates' ? { periode: k, du: c.from, au: c.to } : { periode: k }); } }, label)));
     host.append(track, h('div', { class: 'dates' }));
   }
   track.style.setProperty('--i', idx);
@@ -81,10 +82,10 @@ function renderPeriod() {
   const dates = host.querySelector('.dates');
   if (state.periode === 'dates') {
     if (!dates.querySelector('input')) {
-      const field = (key, label) => h('input', { type: 'date', class: 'champ', name: key, 'aria-label': label, max: today, onchange: (e) => { if (e.target.value) set({ [key]: e.target.value }); } });
+      const field = (key, label) => h('input', { type: 'date', class: 'champ', name: key, 'aria-label': label, min: FIRST_DAY, onchange: (e) => { if (isDay(e.target.value)) set({ [key]: e.target.value }); }, onblur: (e) => { if (state[key]) e.target.value = state[key]; } });
       fill(dates, h('span', null, 'du'), field('du', 'Date de début'), h('span', null, 'au'), field('au', 'Date de fin'));
     }
-    for (const i of dates.querySelectorAll('input')) if (document.activeElement !== i) i.value = state[i.name];
+    for (const i of dates.querySelectorAll('input')) { i.max = today; if (document.activeElement !== i) i.value = state[i.name]; } // la page peut rester ouverte après minuit
   } else fill(dates, h('span', null, r.from === r.to ? f.dayFull(r.from) : `${f.dayYear(r.from)} au ${f.dayYear(r.to)}`));
 }
 
@@ -161,7 +162,7 @@ const alertError = (e, label = 'Réessayer', action = () => load({ fresh: true }
 /* Données */
 const before = ({ from, to }) => { const n = Math.round((f.parseDay(to) - f.parseDay(from)) / 864e5) + 1; return { from: f.addDays(from, -n), to: f.addDays(from, -1) }; };
 async function load({ fresh = false } = {}) {
-  const me = ++run, r = range(ctx.firstEvent), flt = filters();
+  const me = ++run, r = range(ctx.firstDay), flt = filters();
   if (fresh) api.clearCache();
   renderPeriod(); renderTabs(); renderFilters();
   // La section quittée s'efface pendant que la suivante se charge.
@@ -189,7 +190,7 @@ async function load({ fresh = false } = {}) {
     delete $('cadre').dataset.perime;
     alertError(ctx.status?.error ? (/^[\w-]+ ?: /.test(ctx.status.error) ? 'Dernière analyse incomplète. ' : '') + ctx.status.error : null, 'Relancer l’analyse', rescan);
     showApp(); renderFilters(); renderVerdict(data, ctx);
-    dotCalendar($('points'), { daily: past.daily.map((d) => { const c = d.bySource['claude-cloud']; return c ? { ...d, cost: d.cost - c.cost, tokens: d.tokens - c.tokens } : d; }), range: main.range, onPick: (du, au) => set({ periode: 'dates', du, au }) });
+    dotCalendar($('points'), { daily: past.daily.map((d) => { const { 'claude-cloud': c, ...bySource } = d.bySource; return c ? { ...d, bySource, cost: d.cost - c.cost, tokens: d.tokens - c.tokens } : d; }), range: main.range, onPick: (du, au) => set({ periode: 'dates', du, au }) });
     renderView(fresh); tellSelection();
     booted = true;
   } catch (e) {
@@ -365,7 +366,7 @@ async function refreshAfterScan() {
   const today = f.iso(new Date());
   // Rien de neuf dans la base et toujours le même jour : la page reste telle quelle.
   if (ctx.status.version && drawn === ctx.status.version + today) return;
-  ctx.firstEvent = ctx.status.firstEvent;
+  known(ctx.status);
   await load({ fresh: true });
   drawn = ctx.status.version + today;
 }
@@ -381,7 +382,7 @@ async function gate() {
   if (s.scanning && !s.lastScan) { firstScan(s); return true; }
   if (s.error && !s.lastScan) { message('erreur', 'L’analyse s’est arrêtée', s.error, button('Relancer l’analyse', rescan, true)); return false; }
   if (!s.lastScan) { message('vide', 'Rien n’a encore été lu', 'Maxxed lit les journaux que tes agents de code gardent sur ce Mac pour chiffrer ton usage.', button('Lancer l’analyse', rescan, true)); return false; }
-  ctx.firstEvent = s.firstEvent;
+  known(s);
   if (!ctx.firstEvent && !s.cloud) {
     message('sans-journal', 'Aucun usage trouvé sur ce Mac', 'Aucun journal d’agent de code n’a été trouvé. Sers-toi de l’un d’eux, puis relance l’analyse.', button('Relancer l’analyse', rescan, true),
       button('Voir les agents suivis', () => welcome(true)), button('Ajouter des projets Claude du cloud', () => openCloud({ onImported() {}, onSee: boot, seeLabel: 'Ouvrir Maxxed' })));
@@ -407,7 +408,7 @@ async function welcome(again) {
       welcoming = false; fullKind = null; shownView = null;
       f.setCurrency(ctx.settings); api.clearCache();
       set({ vue: 'apercu', source: '', projet: '', modele: '', q: '' }, { replace: true });
-      if (!booted) boot(); else { ctx.firstEvent = ctx.status.firstEvent; loadCoverage(); timer = setTimeout(poll, 900); }
+      if (!booted) boot(); else { known(ctx.status); loadCoverage(); timer = setTimeout(poll, 900); }
     } });
   } catch (e) { welcoming = false; message('erreur', 'L’accueil ne s’ouvre pas', e.message, button('Réessayer', () => location.reload(), true)); }
 }
@@ -447,7 +448,7 @@ async function share({ design = null, jour = null, palier = null } = {}) {
   if (palier) { const { main } = await history(ctx); return void openShare({ main, base: main, palier, design: `palier-${palier.famille}` }); }
   if (jour) return void openShare({ ...await dayData(jour), design });
   // Le focus n'est chargé que dans l'aperçu et l'onglet Promethee : ailleurs, il est demandé ici.
-  const focus = data.focus ?? (linked(ctx.promethee) ? await api.focus({ ...range(ctx.firstEvent), ...filters() }).catch(() => null) : null);
+  const focus = data.focus ?? (linked(ctx.promethee) ? await api.focus({ ...range(ctx.firstDay), ...filters() }).catch(() => null) : null);
   openShare({ ...data, focus, design });
 }
 $('partager').addEventListener('click', () => { const last = state.vue === 'records' && data?.whole?.R.latest; share(last ? { palier: { famille: last.family, niveau: last.level } } : { design: state.vue === 'promethee' ? 'focus' : null }); });

@@ -19,6 +19,8 @@ function keep(now) {
   try { localStorage.setItem(KEY, JSON.stringify({ ...now, at: Date.now() })); } catch { /* stockage indisponible */ }
 }
 function diff(now, old) {
+  // De nouveaux tarifs ont recompté tout l'historique : l'écart ne dit rien de ce qui vient d'être dépensé.
+  if (now.tarifs !== old.tarifs) return { by: [], cost: 0, since: old.at };
   // Un fournisseur absent du relevé d'avant n'a rien gagné : son historique vient seulement d'être lu.
   const by = Object.entries(now).filter(([k]) => k !== 'at' && Number.isFinite(old[k])).map(([k, v]) => [k, Math.max(0, v - old[k])]).filter(([, v]) => v > 0);
   return { by, cost: by.reduce((n, [, v]) => n + v, 0), since: old.at };
@@ -27,6 +29,7 @@ function diff(now, old) {
 export async function liveGain(total) {
   const now = await total();
   if (!base) { base = now; return null; }
+  if (base.tarifs !== now.tarifs) { keep(now); return null; }
   const g = diff(now, base);
   if (!seen(g)) return null;
   keep(now);

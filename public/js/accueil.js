@@ -168,7 +168,7 @@ export function openWelcome({ ctx, host, again, onDone }) {
       const today = f.iso(new Date());
       data = await api.overview({ from: f.addDays(today, -29), to: today });
       // Rien ce mois-ci mais un passé : c'est lui qui parle.
-      if (!data.totals.tokens && (status.firstEvent || status.cloud)) { period = 'tout'; data = await api.overview({ from: status.firstEvent ? f.iso(new Date(status.firstEvent)) : f.addDays(today, -29), to: today, cloud: 1 }); }
+      if (!data.totals.tokens && (status.firstEvent || status.cloud)) { period = 'tout'; data = await api.overview({ from: status.firstDay ?? f.addDays(today, -29), to: today, cloud: 1 }); }
     } catch (e) { return gone() || lay([title('Impossible de lire les chiffres.'), h('p', null, e.message), h('div', { class: 'actions' }, main('Réessayer', () => result()), back())], []); }
     if (gone()) return;
     state.periode = period;

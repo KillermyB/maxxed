@@ -198,7 +198,7 @@ export function renderSessions(host, ctx) {
     list.dataset.charge = ''; name.textContent = ` · ${periodName()}`;
     try {
       const limit = more ? 50 : Math.max(50, items.length);
-      const r = await api.sessions({ ...range(ctx.firstEvent), ...filters(), q: state.q, sort: state.tri, limit, offset: more ? items.length : 0 });
+      const r = await api.sessions({ ...range(ctx.firstDay), ...filters(), q: state.q, sort: state.tri, limit, offset: more ? items.length : 0 });
       if (run !== sessionRun) return;
       items = more ? [...items, ...r.items] : r.items;
       count.textContent = f.plural(r.total, 'session');
@@ -352,8 +352,8 @@ export function renderVerdict({ main, base }, ctx) {
   }
 
   const host = $('abos');
-  // Un fournisseur dont rien n'est lu et rien n'est payé ne prend pas de place.
-  const shown = subs.filter((s) => (s.provider === 'autre' ? s.monthlyUsd > 0 : here.includes(s.provider)));
+  // Un fournisseur dont rien n'est lu et rien n'est payé, ou adopté après la période, ne prend pas de place.
+  const shown = subs.filter((s) => s.days !== 0 && (s.provider === 'autre' ? s.monthlyUsd > 0 : here.includes(s.provider)));
   if (!known.length && shown.length && !hasFilter()) {
     if (!host.querySelector('form')) fill(host, h('h2', null, shown.length > 1 ? 'Est-ce que tes abonnements sont rentables ?' : 'Est-ce que ton abonnement est rentable ?'), h('p', { class: 'phrase' }, 'Choisis ce que tu paies, la réponse s’affiche ici.'), subscriptionForm({ ctx, id: 'invite', onSaved: ctx.onSettings }));
     return;

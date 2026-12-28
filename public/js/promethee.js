@@ -161,7 +161,7 @@ function sessionsTile(ctx, focus) {
   const draw = async () => {
     let items = focus.sessions;
     // La liste s'arrête aux 200 plus récentes : au-delà, les plus chères se demandent à part.
-    if (order === 'cost' && cut) { try { items = (await api.focus({ ...range(ctx.firstEvent), ...filters(), sort: 'cost' })).sessions; } catch { /* les plus chères des récentes */ } }
+    if (order === 'cost' && cut) { try { items = (await api.focus({ ...range(ctx.firstDay), ...filters(), sort: 'cost' })).sessions; } catch { /* les plus chères des récentes */ } }
     if (hasFilter()) items = items.filter((s) => s.tokens > 0);
     items = items.toSorted(order === 'cost' ? (a, b) => b.cost - a.cost || b.start - a.start : (a, b) => b.start - a.start).slice(0, 5);
     fill(list, items.length ? sessionList(items, focus.daily.length === 1 ? clocks : undefined) : empty('Ce filtre n’a rien coûté pendant tes sessions de focus.'));
