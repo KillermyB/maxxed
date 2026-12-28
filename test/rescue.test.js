@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { explain, openStore } from '../src/store.js';
 import { keepCopy, openSafely } from '../src/rescue.js';
+import { span } from '../src/queries.js';
 import { freeze, thaw } from './aide.js';
 
 const price = () => ({ cost: 1, parts: {}, noCacheCost: 1, priced: true });
@@ -119,4 +120,14 @@ test('occupée, interdite ou pleine : rien n’est renommé, et la vraie cause e
   openSafely(path).close();
   assert.equal(aside(dir).length, 1);
   assert.equal(existsSync(path), true);
+});
+
+test('disque plein au premier lancement d’une nouvelle version : les chiffres s’ouvrent sans rien créer dans la base', (t) => {
+  const { path } = place(t), s = fill(path, 50);
+  s.db.exec('DROP TABLE revisions'); // une base d'avant
+  s.close();
+  const alone = openStore(path, { alone: true });
+  assert.equal(alone.db.prepare("SELECT COUNT(*) n FROM main.sqlite_schema WHERE name='revisions'").get().n, 0);
+  assert.equal(span(alone, { models: [] }).firstEvent, Date.UTC(2026, 10, 1, 10));
+  alone.close();
 });
