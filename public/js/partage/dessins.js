@@ -6,8 +6,11 @@ import ticket from './ticket.js';
 import egaliseur from './egaliseur.js';
 import jours from './jours.js';
 import resume from './resume.js';
+import focus from './focus.js';
 
-export const DESSINS = [multiple, ticket, egaliseur, jours, resume];
+export const DESSINS = [multiple, ticket, egaliseur, jours, resume, focus];
+/** Ceux que ces données permettent : le focus demande un compte Promethee relié et du temps de focus sur la période. */
+export const designs = (data) => { const F = facts(data); return DESSINS.filter((d) => !d.fits || d.fits(F)); };
 
 /** Prépare un dessin : { w, h, length, F, paint(g, t, échelle) }. Le même instant donne toujours la même image. */
 export function scene(design, data, { format = 'large', light = true, amounts = true, avatar = false, name = null } = {}) {

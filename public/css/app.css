@@ -99,7 +99,9 @@ svg:where(.rond svg, .filtre svg) { width: 18px; height: 18px; fill: none; strok
 .glisse > button { padding: 0 4px; min-height: 32px; }
 .glisse::before, .onglets::before { content: ""; position: absolute; z-index: -1; inset: 3px auto 3px 3px; width: calc((100% - 6px) / var(--n)); border-radius: 999px; background: var(--encre); transform: translateX(calc(var(--i) * 100%)); transition: transform 420ms var(--sortie); }
 .segment.glisse > button[aria-pressed="true"] { color: var(--fond); background: none; }
-.onglets > button { min-height: 32px; padding: 0 18px; border-radius: 999px; color: var(--sourdine); font-size: 12px; font-weight: 500; text-align: center; transition: color 240ms ease, transform 140ms var(--sortie); }
+.onglets { display: flex; overflow-x: auto; scrollbar-width: none; } .onglets::-webkit-scrollbar { display: none; }
+.onglets::before { width: var(--large, 0); transform: translateX(calc(var(--gauche, 3px) - 3px)); transition-property: transform, width; } .onglets:not([data-pret])::before { transition: none; }
+.onglets > button { flex: 1 0 auto; min-height: 32px; padding: 0 16px; border-radius: 999px; color: var(--sourdine); font-size: 12px; font-weight: 500; text-align: center; transition: color 240ms ease, transform 140ms var(--sortie); }
 .onglets > button[aria-selected="true"] { color: var(--fond); }
 .dates { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 36px; margin-top: 6px; color: var(--sourdine); font-size: 13px; }
 
@@ -329,20 +331,17 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 .libre { display: block; margin-top: 10px; color: var(--sourdine); }
 .zone { width: 100%; padding: 12px 16px; border-radius: 14px; font: 400 12px/1.5 var(--donnees); resize: vertical; }
 .rapports:empty { display: none; }
-/* Le guide du cloud : à gauche où trouver le rapport, à droite où le coller et ce qui change ensuite. */
+/* Les étapes d'un guide. Les schémas et la mise en page des guides sont dans guide.css. */
 .nuage-cadre { container-type: inline-size; }
 .nuage, .coller { align-content: start; } .coller { display: grid; gap: 14px; min-width: 0; } .coller .message:empty { display: none; }
 .guide > summary { width: fit-content; font-weight: 500; cursor: pointer; } .guide > summary::marker { color: var(--sourdine); }
 .guide[open] > summary { margin-bottom: 18px; }
-.pas { display: grid; gap: 20px; margin: 0; padding: 0; list-style: none; counter-reset: pas; } .pas[start] { counter-reset: pas 3; }
+.pas { display: grid; gap: 20px; margin: 0; padding: 0; list-style: none; counter-reset: pas; }
 .pas li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 4px 0; counter-increment: pas; }
 .pas li::before { content: counter(pas); color: var(--sourdine); font: 400 13px/22px var(--donnees); }
 .pas li > :not(b, label) { grid-column: 2; } .pas p { max-width: 52ch; color: var(--sourdine); text-wrap: pretty; } .pas :is(b, label) { font-size: 15px; font-weight: 500; }
 .pas .touche { padding: 1px 6px; border-radius: 5px; background: var(--puce); color: var(--encre); font-size: 12px; white-space: nowrap; }
-.extrait { margin: 6px 0 0; padding: 9px 12px; border-radius: 10px; background: var(--puce); font: 400 11.5px/1.55 var(--donnees); overflow-x: auto; }
 .ensuite { display: grid; gap: 7px; margin: 4px 0 0; padding: 14px 0 0; border-top: 1px solid var(--filet); list-style: none; color: var(--sourdine); font-size: 13px; } .ensuite li { max-width: 68ch; text-wrap: pretty; }
-.guide:not([open]) ~ .coller :is(.pas, .ensuite) { display: none; }
-@container (min-width: 680px) { .nuage:has(.guide[open]) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 44px; } .nuage > .rapports { grid-column: 1 / -1; } .tuile .guide[open] ~ .coller { padding-top: 40px; } }
 .rapport-fin { display: flex; align-items: center; gap: 14px; font-variant-numeric: tabular-nums; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
 .message { color: var(--sourdine); font-size: 13px; } .message[data-erreur] { color: var(--rouge); }

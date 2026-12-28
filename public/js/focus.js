@@ -1,24 +1,25 @@
-// Promethee, facultatif : ce que coûte une heure de focus et le coût de chaque session. La liaison elle-même est dans liaison.js.
+// Le focus lu dans Promethee, dans l'aperçu et dans les sessions : ce que coûte une heure, et le coût de chaque session. L'onglet est dans promethee.js, la liaison dans liaison.js.
 import { h, fill, onWidth, showTip, hideTip, $ } from './dom.js';
 import { climb, letters } from './gestes.js';
 import * as f from './format.js';
 import * as api from './api.js';
 import { state, set, range, filters, hasFilter, periodName } from './state.js';
-import { bins, cell, niceStep } from './charts.js';
+import { bins, cell, grid, niceStep } from './charts.js';
+import { badge, flame } from './flamme.js';
 import { inviteTile, linked, reading } from './liaison.js';
 import { sourceClass } from './sources.js';
 import { tile, empty } from './views.js';
 
 const FEW = 300; // sous cinq minutes de focus, un coût par heure ne veut rien dire
-const hours = (s) => (s < 172800 ? f.duration(s * 1000).replace(/\u00a000$/, '') : `${f.int(s / 3600)}\u00a0h`);
-const hourly = (usd) => (usd > 0 && f.fromUsd(usd) < 0.01 ? f.cost(usd) : f.axisCost(usd));
-const perHour = (usd) => hourly(usd) + '/h';
+export const hours = (s) => (s < 172800 ? f.duration(s * 1000).replace(/\u00a000$/, '') : `${f.int(s / 3600)}\u00a0h`);
+export const hourly = (usd) => (usd > 0 && f.fromUsd(usd) < 0.01 ? f.cost(usd) : f.axisCost(usd));
+export const perHour = (usd) => hourly(usd) + '/h';
 const button = (label, onclick, cls = '', props) => h('button', { type: 'button', class: 'pilule' + cls, onclick, ...props }, label);
 
 /* Aperçu */
 
-const UNITS = [5, 10, 15, 30, 60, 120, 300, 600, 1200, 3000, 6000].map((m) => m * 60);
-const total = (days) => {
+export const UNITS = [5, 10, 15, 30, 60, 90, 120, 180, 300, 600, 1200, 3000, 6000].map((m) => m * 60);
+export const total = (days) => {
   const t = { seconds: 0, cost: 0, dayCost: 0 };
   for (const d of days) for (const k in t) t[k] += d[k];
   return { ...t, perHour: t.seconds >= FEW ? t.cost / (t.seconds / 3600) : null };
@@ -56,9 +57,8 @@ function plot(host, daily, mean, onPick) {
       paths[i], told && b.seconds > 0 && h('text', { class: 'gradue duree', x: mid(i), y: floor - goal[i] * pitch - 6, 'text-anchor': 'middle' }, hours(b.seconds))));
     const every = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor((W - x0) / 84))));
     const svg = h('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' },
-      h('defs', null, h('pattern', { id: 'cases', x: x0, y: floor, width: slot, height: pitch, patternUnits: 'userSpaceOnUse' }, h('rect', { class: 'eteinte', x: (slot - bw) / 2, y: 1.1, width: bw, height: ch, rx: r }))),
       priced && h('text', { class: 'etage', x: x0, y: 11 }, `Coût d’une heure${groups.size === 1 ? '' : groups.size === 7 ? ', par semaine' : `, par tranche de ${groups.size / 7} semaines`}`), h('text', { class: 'etage', x: x0, y: ceil - (told ? 24 : 10) }, `Heures de focus, une case = ${hours(unit)}`),
-      priced && h('line', { class: 'sol', x1: x0, x2: W, y1: base, y2: base }), h('rect', { x: x0, y: ceil, width: W - x0, height: floor - ceil, fill: 'url(#cases)' }), columns,
+      priced && h('line', { class: 'sol', x1: x0, x2: W, y1: base, y2: base }), grid(data.map((_, i) => mid(i) - bw / 2), rows, floor, pitch, 2.2, bw, r), columns,
       priced && mean != null && data.length > 2 && h('g', { class: 'moyenne' }, h('line', { x1: x0, x2: W, y1: y(mean), y2: y(mean) }), h('text', { x: 0, y: y(mean) + 4 }, hourly(mean))), marks,
       data.map((b, i) => (data.length - 1 - i) % every ? null : h('text', { class: 'gradue', x: Math.min(W - 22, mid(i)), y: H - 6, 'text-anchor': 'middle' }, daily.length > 200 ? f.monthYear(b.from) : f.dayShort(b.from))));
     fill(host, svg);
@@ -98,22 +98,31 @@ export const focusLine = (focus) => focus && ((b) => {
   return t.seconds > 0 && h('span', { class: 'bulle-ligne bulle-focus' }, 'Focus', h('b', null, hours(t.seconds) + (t.perHour != null ? `, ${perHour(t.perHour)}` : '')));
 });
 
+/** Le grand nombre : ce que coûte une heure de focus, ou le temps quand il est trop court pour un prix. */
+export function price(t, key) {
+  const big = (value, unit, ...text) => h('div', { class: `mot focus-prix${value.includes(',') ? ' decimale' : ''}` }, h('span', { class: 'mot-valeur' }, h('span', null, letters(key, value), unit && h('small', null, '\u00a0' + unit))), h('span', { class: 'mot-texte' }, text));
+  const spent = t.tokens > 0 ? `${f.cost(t.cost)} de tokens` : 'aucun token pendant ce temps';
+  return t.perHour != null
+    ? big(hourly(t.perHour).replace(/\u00a0[^\u00a0]+$/, ''), f.symbol(), h('b', null, 'par heure de focus'), h('span', null, `${hours(t.seconds)} de focus, ${spent}`))
+    : big(hours(t.seconds), null, h('b', null, `de focus, ${spent}`), h('span', null, 'trop court pour un coût par heure'));
+}
+/** Pourquoi il n'y a rien à montrer : pas encore lu, ou pas de focus. */
+export const nothing = (t, p) => [h('p', { class: 'focus-rien' }, reading(p) ? 'Première lecture de tes sessions de focus.' : p.lastSync ? `Aucun focus pour ${periodName()}.` : 'Tes sessions de focus n’ont pas encore pu être lues.'),
+  h('p', { class: 'phrase' }, reading(p) ? 'Le coût par heure s’affiche ici dès qu’elle est finie.' : !p.lastSync ? p.error : t.dayCost > 0 ? `${f.cost(t.dayCost)} de tokens sont partis sans session de focus.` : 'Aucun token mesuré non plus.')];
+/** L'en-tête à la flamme, le même dans l'aperçu et dans l'onglet. */
+export const crest = (...tools) => h('div', { class: 'focus-tete' }, badge(), h('p', { class: 'focus-nom' }, 'Promethee'), h('div', { class: 'outils' }, tools));
+
 let arriving = false;
+/** Va à la liste complète des sessions de focus. */
+export const allSessions = (ctx) => { arriving = true; state.liste = 'focus'; ctx.goto('sessions'); };
 export function focusTile({ focus }, ctx) {
   const p = ctx.promethee;
   if (!linked(p)) return inviteTile(ctx);
-  const big = (value, unit, ...text) => h('div', { class: `mot focus-prix${value.includes(',') ? ' decimale' : ''}` }, h('span', { class: 'mot-valeur' }, h('span', null, letters('focus', value), unit && h('small', null, '\u00a0' + unit))), h('span', { class: 'mot-texte' }, text));
-  const late = p.status !== 'on' && h('p', { class: 'note' }, `Connexion à Promethee expirée${p.lastSync ? ` : rien de neuf depuis le ${f.stamp(p.lastSync)}` : ''}. `, h('button', { type: 'button', class: 'lien', onclick: () => ctx.goto('reglages', 'promethee') }, 'Relier de nouveau'));
-  if (!focus) return tile('large focus', 'Focus', 'Avec Promethee', null, h('p', { class: 'phrase' }, 'Tes sessions de focus n’ont pas pu être lues.'));
+  const late = p.status !== 'on' && h('p', { class: 'note' }, `Connexion à Promethee expirée${p.lastSync ? ` : rien de neuf depuis le ${f.stamp(p.lastSync)}` : ''}. `, h('button', { type: 'button', class: 'lien', onclick: () => ctx.goto('promethee') }, 'Relier de nouveau'));
+  const open = button('Ouvrir l’onglet', () => ctx.goto('promethee'), ' discrete', { 'data-fk': 'onglet' });
+  if (!focus) return tile('large focus', 'Focus', 'Avec Promethee', null, crest(open), h('p', { class: 'phrase' }, 'Tes sessions de focus n’ont pas pu être lues.'));
   const t = focus.totals, one = focus.daily.length === 1;
-  if (!t.seconds) {
-    return tile('large focus', 'Focus', 'Avec Promethee', null, h('p', { class: 'focus-rien' }, reading(p) ? 'Première lecture de tes sessions de focus.' : p.lastSync ? `Aucun focus pour ${periodName()}.` : 'Tes sessions de focus n’ont pas encore pu être lues.'),
-      h('p', { class: 'phrase' }, reading(p) ? 'Le coût par heure s’affiche ici dès qu’elle est finie.' : !p.lastSync ? p.error : t.dayCost > 0 ? `${f.cost(t.dayCost)} de tokens sont partis sans session de focus.` : 'Aucun token mesuré non plus.'), late);
-  }
-  const spent = t.tokens > 0 ? `${f.cost(t.cost)} de tokens` : 'aucun token pendant ce temps';
-  const head = t.perHour != null
-    ? big(hourly(t.perHour).replace(/\u00a0[^\u00a0]+$/, ''), f.symbol(), h('b', null, 'par heure de focus'), h('span', null, `${hours(t.seconds)} de focus, ${spent}`))
-    : big(hours(t.seconds), null, h('b', null, `de focus, ${spent}`), h('span', null, 'trop court pour un coût par heure'));
+  if (!t.seconds) return tile('large focus', 'Focus', 'Avec Promethee', null, crest(open), nothing(t, p), late);
   const body = h('div', { class: 'focus-corps' }), chart = h('div', { class: 'onde', tabindex: 0, role: 'group', 'data-fk': 'focus', 'aria-label': `Coût par heure et heures de focus, jour par jour. Flèches pour parcourir, Entrée pour ouvrir un jour. ${hours(t.seconds)} de focus en tout.` });
   let asTable = false;
   const draw = () => {
@@ -124,22 +133,23 @@ export function focusTile({ focus }, ctx) {
   const swap = button('Tableau', () => { asTable = !asTable; swap.setAttribute('aria-pressed', String(asTable)); swap.textContent = asTable ? 'Graphique' : 'Tableau'; draw(); }, ' discrete', { 'aria-pressed': 'false' });
   draw();
   return tile('large focus', 'Focus', hasFilter() ? 'Avec ce filtre' : 'Ce que coûte une heure', t.dayCost > 0 && t.cost > 0 && `${f.pct(Math.min(1, t.cost / t.dayCost))} du coût part pendant le focus`,
-    h('div', { class: 'onde-tete' }, head, !one && h('div', { class: 'outils' }, swap)), body, late, (!one || focus.sessions.length > 6) && button(hasFilter() ? 'Voir les sessions de focus' : t.sessions > 1 ? `Voir les ${f.int(t.sessions)} sessions de focus` : 'Voir la session de focus', () => { arriving = true; state.liste = 'focus'; ctx.goto('sessions'); }, ' discrete', { 'data-fk': 'focus+' }));
+    crest(!one && swap, open), price(t, 'focus'), body, late, (!one || focus.sessions.length > 6) && button(hasFilter() ? 'Voir les sessions de focus' : t.sessions > 1 ? `Voir les ${f.int(t.sessions)} sessions de focus` : 'Voir la session de focus', () => allSessions(ctx), ' discrete', { 'data-fk': 'focus+' }));
 }
 
 /* Sessions */
 
-const taskName = (s) => s.task?.trim() || 'Focus sans titre';
-const clocks = (s) => `${f.clock(s.start)} à ${f.clock(s.end)}`, span = (s) => `${f.dayShort(f.iso(new Date(s.start)))}, ${clocks(s)}`;
+export const taskName = (s) => s.task?.trim() || 'Focus sans titre';
+export const clocks = (s) => `${f.clock(s.start)} à ${f.clock(s.end)}`;
+const span = (s) => `${f.dayShort(f.iso(new Date(s.start)))}, ${clocks(s)}`;
 const rateText = (s) => (!(s.tokens > 0) ? 'aucun token' : s.perHour != null ? perHour(s.perHour) : 'trop court');
-function sessionList(items, when = span) {
+export function sessionList(items, when = span) {
   return h('ul', { class: 'sessions' }, items.map((s) => h('li', null, h('button', { type: 'button', class: 'session', 'data-fk': 'foc' + s.id, onclick: () => openFocus(s) },
     h('span', { class: 'session-titre' }, h('span', { class: 'surligne' }, taskName(s))), h('b', null, f.cost(s.cost)),
     h('small', { class: 'focus-detail' }, h('span', null, `${when(s)} · ${hours(s.seconds)}`), s.sources.length > 0 && h('span', { class: 'focus-avec' }, h('span', { class: 'sources' }, s.sources.map((x) => h('i', { class: 'pastille ' + sourceClass(x.key) }))), h('span', { class: 'cache-visuel' }, s.sources.map((x) => x.label).join(', ')), h('span', null, s.projects.map((x) => x.label || 'Sans projet').join(', ')))),
     h('small', null, rateText(s))))));
 }
 
-function openFocus(s) {
+export function openFocus(s) {
   const told = h('p', { class: 'message', role: 'status' }), d = $('fiche'), row = (k, v) => h('div', null, h('dt', null, k), h('dd', null, v));
   fill(d, h('div', { class: 'fiche-corps' },
     h('button', { type: 'button', class: 'rond', 'aria-label': 'Fermer', onclick: () => d.close() }, h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: 'M6 6l12 12M18 6L6 18' }))),
@@ -153,7 +163,7 @@ function openFocus(s) {
 }
 
 /** Deux listes sous le même onglet : les fils des agents et les sessions de focus. Le choix n'existe que si Promethee est relié. */
-export const listSwitch = (ctx) => linked(ctx.promethee) && h('div', { class: 'segment', role: 'group', 'aria-label': 'Quelles sessions' }, [['', 'Agents'], ['focus', 'Focus']].map(([k, label]) => h('button', { type: 'button', 'data-fk': 'liste' + k, 'aria-pressed': String(state.liste === k), onclick: () => set({ liste: k }) }, label)));
+export const listSwitch = (ctx) => linked(ctx.promethee) && h('div', { class: 'segment', role: 'group', 'aria-label': 'Quelles sessions' }, [['', 'Agents'], ['focus', 'Focus']].map(([k, label]) => h('button', { type: 'button', 'data-fk': 'liste' + k, 'aria-pressed': String(state.liste === k), onclick: () => set({ liste: k }) }, k ? h('span', { class: 'avec-logo' }, flame(), label) : label)));
 
 let run = 0;
 export function renderFocusSessions(host, ctx) {

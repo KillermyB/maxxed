@@ -17,13 +17,15 @@ import { logo } from './logo.js';
 import { renderFocusSessions, restartFocus } from './focus.js';
 import { ask, justUpdated, later, seenUpdate } from './maj.js';
 import { inApp, mac, needsConsent, openConsent } from './mac.js';
-import { followPromethee, footLine, linked } from './liaison.js';
+import { followPromethee, footLine, linked, wanted } from './liaison.js';
+import { withLogo } from './flamme.js';
+import { dayData, renderPromethee, restartPromethee } from './promethee.js';
 import { topo } from './topo.js';
 import { renderOverview, renderSessions, renderCoverage, renderSettings, renderVerdict, covered, coverageCounts, quotaTile } from './views.js';
 
 if (navigator.userAgent.includes('MaxxedApp')) document.documentElement.dataset.app = '';
 
-const ctx = { settings: null, pricing: null, coverage: null, status: null, updates: null, agents: [], firstEvent: null, limits: [], modelLabels: {}, sourceLabels: {}, rescan, goto, welcome, onSettings, onImported, sources: () => Object.keys(ctx.sourceLabels), onUpdates: (u) => { ctx.updates = u; renderFoot(); }, projects: () => data?.main.filters.projects.map((p) => p.key) ?? [], onGroups: () => load({ fresh: true }) };
+const ctx = { settings: null, pricing: null, coverage: null, status: null, updates: null, agents: [], firstEvent: null, limits: [], modelLabels: {}, sourceLabels: {}, rescan, goto, welcome, share, onSettings, onImported, onInvite: () => renderTabs(), sources: () => Object.keys(ctx.sourceLabels), onUpdates: (u) => { ctx.updates = u; renderFoot(); }, projects: () => data?.main.filters.projects.map((p) => p.key) ?? [], onGroups: () => load({ fresh: true }) };
 const HISTORY_DAYS = 7 * 52;
 let loading = null, run = 0, sessionsView = null, shownView = null, booted = false, welcoming = false, data = null, anchored = null, counting = true, said = null;
 
@@ -82,21 +84,33 @@ function renderPeriod() {
   } else fill(dates, h('span', null, r.from === r.to ? f.dayFull(r.from) : `${f.dayYear(r.from)} au ${f.dayYear(r.to)}`));
 }
 
+/** L'onglet Promethee n'a pas de place chez qui a répondu « Ne plus proposer ». */
+const tabs = () => VIEWS.filter(([k]) => k !== 'promethee' || state.vue === k || wanted(ctx));
 function renderTabs() {
-  const host = $('onglets');
-  if (!host.children.length) {
-    host.append(...VIEWS.map(([k, label]) => h('button', { type: 'button', role: 'tab', 'data-k': k, id: 'onglet-' + k, 'aria-controls': 'vue', onclick: () => goto(k) }, label)));
-    host.style.setProperty('--n', VIEWS.length);
-    host.addEventListener('keydown', (e) => {
-      const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return;
-      e.preventDefault(); const i = VIEWS.findIndex(([k]) => k === state.vue), n = (i + d + VIEWS.length) % VIEWS.length;
-      goto(VIEWS[n][0]); host.children[n].focus();
-    });
+  const host = $('onglets'), list = tabs();
+  if (host.children.length !== list.length) {
+    const held = document.activeElement?.dataset.k;
+    fill(host, list.map(([k, label]) => h('button', { type: 'button', role: 'tab', 'data-k': k, id: 'onglet-' + k, 'aria-controls': 'vue', onclick: () => goto(k) }, k === 'promethee' ? h('span', { class: 'avec-logo' }, withLogo(label)) : label)));
+    if (held) $('onglet-' + held)?.focus({ preventScroll: true });
   }
-  host.style.setProperty('--i', VIEWS.findIndex(([k]) => k === state.vue));
   for (const b of host.children) { const on = b.dataset.k === state.vue; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
+  slide();
   $('vue').setAttribute('aria-labelledby', 'onglet-' + state.vue);
 }
+/** Les onglets ont chacun leur largeur : le curseur prend celle de l'onglet choisi. */
+function slide() {
+  const host = $('onglets'), on = host.querySelector('[aria-selected="true"]');
+  if (!on?.offsetWidth) return;
+  host.style.setProperty('--gauche', `${on.offsetLeft}px`); host.style.setProperty('--large', `${on.offsetWidth}px`);
+  if (!('pret' in host.dataset)) requestAnimationFrame(() => { host.dataset.pret = ''; }); // posé d'un coup à l'ouverture, il glisse ensuite
+  if (host.scrollWidth > host.clientWidth) host.scrollTo({ left: on.offsetLeft - (host.clientWidth - on.offsetWidth) / 2 });
+}
+$('onglets').addEventListener('keydown', (e) => {
+  const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return;
+  e.preventDefault(); const list = tabs(), i = list.findIndex(([k]) => k === state.vue), n = (i + d + list.length) % list.length;
+  goto(list[n][0]); $('onglet-' + list[n][0]).focus();
+});
+new ResizeObserver(slide).observe($('onglets'));
 
 function renderFilters() {
   const chips = [['source', ctx.sourceLabels[state.source]], ['projet', state.projet], ['modele', ctx.modelLabels[state.modele]]].filter(([k]) => state[k]);
@@ -123,7 +137,7 @@ async function load({ fresh = false } = {}) {
       api.overview({ from: f.addDays(today, 1 - HISTORY_DAYS), to: today, ...flt }),
       state.vue === 'apercu' ? api.sessions({ ...r, ...flt, sort: 'cost', limit: 5, offset: 0 }) : null,
       state.vue === 'analyse' && state.periode !== 'tout' ? api.overview({ ...flt, ...before(r) }) : null,
-      state.vue === 'apercu' && linked(ctx.promethee) ? api.focus({ ...r, ...flt }).catch(() => null) : null,
+      ['apercu', 'promethee'].includes(state.vue) && linked(ctx.promethee) ? api.focus({ ...r, ...flt }).catch(() => null) : null,
     ]);
     // Une seule journée : la répartition par heure est demandée pour chaque source.
     const hours = main.range.days === 1 ? await Promise.all(main.bySource.map(async (s) => [s.key, (flt.source ? main : await api.overview({ ...r, ...flt, source: s.key })).heatmap])) : null;
@@ -150,13 +164,14 @@ async function load({ fresh = false } = {}) {
 function renderView(fresh) {
   const host = $('vue'), changed = shownView !== state.vue;
   hideTip();
-  if (changed) { forget(); restart(); restartFocus(); }
+  if (changed) { forget(); restart(); restartFocus(); restartPromethee(); }
   shownView = state.vue;
   if (changed) renderFoot();
   if (state.vue !== 'sessions') sessionsView = null;
   if (state.vue === 'apercu') renderOverview(host, data, ctx);
   else if (state.vue === 'analyse') renderAnalysis(host, data);
   else if (state.vue === 'sessions') { if (sessionsView) fresh ? sessionsView.refresh() : sessionsView.sync(); else sessionsView = (state.liste && linked(ctx.promethee) ? renderFocusSessions : renderSessions)(host, ctx); }
+  else if (state.vue === 'promethee') renderPromethee(host, data, ctx, changed);
   else if (state.vue === 'couverture') renderCoverage(host, ctx.coverage, ctx);
   else if (changed) renderSettings(host, ctx);
   if (changed) { const tiles = [...host.querySelectorAll('.tuile')]; enter(host, tiles.length ? tiles : [...host.children]); }
@@ -204,7 +219,7 @@ function reach(anchor) {
   const target = $(anchor);
   if (!target) return;
   const top = () => $(anchor)?.scrollIntoView({ block: 'start' });
-  top(); target.querySelector('textarea, input, button')?.focus({ preventScroll: true });
+  top(); (target.querySelector('[data-vise]') ?? target.querySelector('textarea, input, button'))?.focus({ preventScroll: true });
   // Ce qui se remplit encore au-dessus ne doit pas pousser la tuile hors de l'écran ; dès que la personne bouge, on la laisse faire.
   const watch = new ResizeObserver(top), hands = ['wheel', 'pointerdown', 'touchstart', 'keydown'], stop = () => { watch.disconnect(); for (const t of hands) removeEventListener(t, stop, true); };
   watch.observe($('vue')); for (const t of hands) addEventListener(t, stop, true);
@@ -323,7 +338,7 @@ async function boot() {
     [ctx.settings, ctx.pricing, ctx.status, ctx.limits, ctx.promethee, ctx.agents, ctx.updates, ctx.missed] = await Promise.all([api.settings(), api.pricing(), api.status(), api.limits().catch(() => []), api.promethee().catch(() => null), api.agents().catch(() => []), api.updates().catch(() => null), mac().then((m) => m?.echec ?? '', () => '')]);
     if (ctx.updates) fresh ||= justUpdated(ctx.updates.version);
     learn(ctx.agents); drawProfile();
-    followPromethee(ctx, () => booted && !welcoming && load({ fresh: true }), () => booted && renderFoot());
+    followPromethee(ctx, () => booted && !welcoming && load({ fresh: true }), () => { if (booted) { renderFoot(); renderTabs(); } });
     f.setCurrency(ctx.settings);
     if (!ctx.status.scanning) seenScan = ctx.status.lastScan;
     clearTimeout(wait);
@@ -345,12 +360,15 @@ $('anonyme').addEventListener('click', () => {
   $('vue').replaceChildren();
   set({ projet, q: '' }, { replace: true });
 });
-$('partager').addEventListener('click', async () => {
+/** Ouvre le partage. design : celui à montrer d'abord ; jour : une seule journée, quelle que soit la période affichée. */
+async function share({ design = null, jour = null } = {}) {
   if (!data) return;
-  // Le focus n'est chargé que dans l'aperçu : ailleurs, il est demandé pour la phrase.
+  if (jour) return void openShare({ ...await dayData(jour), design });
+  // Le focus n'est chargé que dans l'aperçu et l'onglet Promethee : ailleurs, il est demandé ici.
   const focus = data.focus ?? (linked(ctx.promethee) ? await api.focus({ ...range(ctx.firstEvent), ...filters() }).catch(() => null) : null);
-  openShare({ ...data, focus });
-});
+  openShare({ ...data, focus, design });
+}
+$('partager').addEventListener('click', () => share({ design: state.vue === 'promethee' ? 'focus' : null }));
 const drawTheme = () => { const label = window.theme.dark ? 'Passer en mode clair' : 'Passer en mode sombre'; $('theme').setAttribute('aria-label', label); $('theme').title = label; };
 $('theme').addEventListener('click', () => changeTheme(window.theme.dark ? 'clair' : 'sombre', $('theme')));
 addEventListener('theme', drawTheme);

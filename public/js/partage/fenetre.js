@@ -2,7 +2,7 @@
 import { h, fill, $, onWidth, watched } from '../dom.js';
 import { currentProfile, prepareAvatar } from '../avatar.js';
 import { calm } from '../gestes.js';
-import { DESSINS, loopLength, loopTime, scene, START } from './dessins.js';
+import { designs, loopLength, loopTime, scene, START } from './dessins.js';
 import { FABRIQUES, SIZES, videoWay } from './fabrique.js';
 import { facts as gather, fileName } from './faits.js';
 import { copyText, phrases } from './phrases.js';
@@ -10,7 +10,8 @@ import { copyText, phrases } from './phrases.js';
 const KINDS = [['video', 'Vidéo'], ['gif', 'GIF'], ['image', 'Image']], FORMATS = [['large', 'Large'], ['carre', 'Carré'], ['haut', 'Vertical']], FONDS = [['clair', 'Clair'], ['sombre', 'Sombre']];
 const SAVE = { video: 'Enregistrer la vidéo', gif: 'Enregistrer le GIF', image: 'Enregistrer l’image' }, READY = { video: 'Vidéo prête', gif: 'GIF prêt', image: 'Image prête' };
 /** Gardé tant que la page est ouverte : masquer les montants une fois suffit. */
-const memory = { design: DESSINS[0].id, kind: 'video', format: 'large', amounts: true };
+const memory = { design: 'multiple', kind: 'video', format: 'large', amounts: true };
+let turn = -1;
 const number = (v) => v.toLocaleString('fr-FR', { maximumFractionDigits: 1 }), weight = (b) => (b < 1e6 ? `${Math.round(b / 1e3)} ko` : `${number(b / 1e6)} Mo`);
 const icon = (d) => h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d }));
 
@@ -26,7 +27,8 @@ export async function openShare(data) {
   }
   const [way] = await Promise.all([videoWay(), prepareAvatar(), ...['500 40px Geist', '600 40px Geist', '700 40px Geist', '500 40px "Geist Mono"'].map((x) => document.fonts.load(x))]);
   // Choisis exprès, l'avatar et le prénom sont proposés d'office ; ils se retirent d'un clic.
-  const profile = currentProfile(), choice = { ...memory, avatar: /^(photo|jeton)/.test(profile?.avatar), name: profile?.name || null, light: !window.theme.dark };
+  turn++;
+  const DESSINS = designs(data), profile = currentProfile(), choice = { ...memory, design: [data.design, memory.design].find((id) => DESSINS.some((x) => x.id === id)) ?? DESSINS[0].id, avatar: /^(photo|jeton)/.test(profile?.avatar), name: profile?.name || null, light: !window.theme.dark };
   if (!way && choice.kind === 'video') choice.kind = 'gif';
   const options = () => ({ format: choice.format, light: choice.light, amounts: choice.amounts, avatar: choice.avatar, name: choice.name });
   const design = () => DESSINS.find((x) => x.id === choice.design), moving = () => choice.kind !== 'image', seconds = () => (choice.kind === 'gif' ? loopLength(design()) : design().length);
@@ -60,12 +62,13 @@ export async function openShare(data) {
     canvas.setAttribute('aria-label', `Aperçu, ${design().name} : ${film.F.hero} ${film.F.unit}`);
   };
   // La phrase suit le dessin et les réglages, tant que la personne ne l'a pas réécrite.
-  const words = h('textarea', { class: 'champ zone partage-phrase', id: 'partage-phrase', rows: 6, spellcheck: 'false', oninput: () => { said.own = true; } }), said = { list: [], at: 0, own: false };
+  const words = h('textarea', { class: 'champ zone partage-phrase', id: 'partage-phrase', rows: 5, spellcheck: 'false', oninput: () => { said.own = true; } }), said = { list: [], at: 0, own: false };
   const another = h('button', { type: 'button', class: 'pilule', onclick: () => { said.own = false; said.at = (said.at + 1) % said.list.length; words.value = said.list[said.at]; if (!calm()) words.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); } }, 'Une autre');
   const speak = (id) => {
     if (said.id === id) return;
     said.id = id; said.list = phrases(gather(data, { amounts: choice.amounts }), { design: choice.design, focus: data.focus, days: data.main.range.days }); another.hidden = said.list.length < 2;
-    if (!said.own) { said.at = 0; words.value = said.list[0] ?? ''; }
+    // Chaque ouverture commence par une autre phrase du même dessin.
+    if (!said.own) { said.at = turn % (said.list.mine || 1); words.value = said.list[said.at] ?? ''; }
   };
   const thumbs = DESSINS.map((x) => h('canvas', { width: 320, height: 180, 'aria-hidden': 'true' }));
   const refresh = ({ all = false } = {}) => {
@@ -106,7 +109,7 @@ export async function openShare(data) {
   fill(d, h('div', { class: 'fiche-corps partage' }, close, h('h2', { id: 'fiche-titre' }, 'Partager'), h('p', { class: 'note' }, 'Tes projets y sont toujours anonymes. Tout se fabrique sur ce Mac.'),
     h('div', { class: 'partage-corps' },
       h('div', { class: 'partage-vue' }, stage, h('div', { class: 'partage-legende' }, facts, play),
-        h('fieldset', { class: 'partage-dessins' }, h('legend', { class: 'cache-visuel' }, 'Dessin'), DESSINS.map((x, i) => h('label', null, h('input', { type: 'radio', name: 'partage-dessin', value: x.id, checked: x.id === choice.design, autofocus: x.id === choice.design, onchange: () => pick({ design: x.id }) }), thumbs[i], h('span', null, x.name)))), pitch),
+        h('fieldset', { class: 'partage-dessins', vars: { '--n': DESSINS.length } }, h('legend', { class: 'cache-visuel' }, 'Dessin'), DESSINS.map((x, i) => h('label', null, h('input', { type: 'radio', name: 'partage-dessin', value: x.id, checked: x.id === choice.design, autofocus: x.id === choice.design, onchange: () => pick({ design: x.id }) }), thumbs[i], h('span', null, x.name)))), pitch),
       h('div', { class: 'partage-reglages' },
         radios('Fichier', 'partage-fichier', KINDS, choice.kind, (kind) => pick({ kind }), way ? null : 'video'),
         radios('Format', 'partage-format', FORMATS, choice.format, (format) => pick({ format })),
