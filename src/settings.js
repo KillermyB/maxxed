@@ -28,7 +28,7 @@ export function readSettings(store) {
     // Réglages d'avant l'écran d'accueil : un abonnement rempli suffit à dire que la personne connaît l'app.
     welcomed: s.welcomed ?? subscriptions.some((x) => x.monthlyUsd !== null),
     others: s.others ?? [], updates: s.updates ?? true, focusInvite: s.focusInvite ?? true, menuBar: s.menuBar ?? 'cout',
-    quotaAntigravity: s.quotaAntigravity ?? false,
+    quotaAntigravity: s.quotaAntigravity ?? false, quotaChatgpt: s.quotaChatgpt ?? false, quotaClaude: s.quotaClaude ?? false,
     profile: { name: s.profile?.name ?? '', avatar: (avatar === 'photo' && !image) || (avatar === 'portrait' && !animated) ? null : avatar,
       stamp: image ? Math.round(image.mtimeMs) : null, portrait: animated, own: s.profile?.own ?? null },
   };
@@ -71,7 +71,7 @@ export function changeSettings(store, patch) {
     if (!['cout', 'tokens', 'quota', 'icone'].includes(patch.menuBar)) throw fail(400, 'Choix inconnu pour la barre des menus.');
     next.menuBar = patch.menuBar;
   }
-  for (const k of ['welcomed', 'updates', 'focusInvite', 'quotaAntigravity']) {
+  for (const k of ['welcomed', 'updates', 'focusInvite', 'quotaAntigravity', 'quotaChatgpt', 'quotaClaude']) {
     if (patch[k] === undefined) continue;
     if (typeof patch[k] !== 'boolean') throw fail(400, `Réglage « ${k} » illisible.`);
     next[k] = patch[k];

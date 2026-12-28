@@ -105,7 +105,7 @@ Le citron (`--pic`) reste une touche, réservée à ce qui touche le plafond ou 
 
 ## Quotas
 
-La tuile « Quotas » montre la part déjà utilisée de chaque abonnement, sans lien avec la période choisie. ChatGPT : dernier `rate_limits` des journaux Codex, avec la remise à zéro, donc un rythme. Claude : la réponse d'usage que l'app Claude garde dans son cache web (`src/readers/claude-quota.js`), sur tout le compte, avec la remise à zéro ; son historique (`plan-usage-history.json`) prend le relais s'il est plus récent. Un relevé de plus de 15 minutes affiche son heure ; plus vieux que sa fenêtre, il n'est plus montré. Le trait vertical est le temps passé.
+La tuile « Quotas » montre la part déjà utilisée de chaque abonnement, sans lien avec la période choisie. ChatGPT : dernier `rate_limits` des journaux Codex, avec la remise à zéro, donc un rythme. Claude : la réponse d'usage que l'app Claude garde dans son cache web (`src/readers/claude-quota.js`), sur tout le compte, avec la remise à zéro ; son historique (`plan-usage-history.json`) prend le relais s'il est plus récent. Si la personne l'active, Maxxed demande aussi un relevé à la commande officielle, `codex` ou `claude`, quand le dernier connu a plus de 30 minutes (`src/readers/commande.js`) ; le plus récent l'emporte. Un relevé de plus de 15 minutes affiche son heure ; plus vieux que sa fenêtre, il n'est plus montré. Le trait vertical est le temps passé.
 
 ## Dollars en direct
 

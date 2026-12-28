@@ -54,7 +54,7 @@ export async function* scan({ files, roots, onProgress, onSkip }) {
 // Avec les dossiers illisibles, il finit la phrase de `detail` : « Il manque 2 journaux illisibles et 1 dossier illisible. »
 export async function coverage({ roots, skipped }) -> [CoverageItem]
 // facultatif : derniers relevés de quota, au format de GET /api/limits
-// settings : les réglages, pour une source qui ne se lit qu'avec l'accord de la personne (quotaAntigravity). coverage les reçoit aussi.
+// settings : les réglages, pour une source qui ne se lit qu'avec l'accord de la personne (quotaAntigravity, quotaChatgpt, quotaClaude). coverage les reçoit aussi.
 export async function limits({ roots, settings }) -> [Limit]
 ```
 Lecture en flux et incrémentale (reprise à `offset`, dernière ligne incomplète laissée pour plus tard). Un fichier inchangé ne produit rien. Une ligne illisible est ignorée. Un gros fichier peut être rendu en plusieurs lots.
@@ -141,6 +141,15 @@ Rien tant que la personne n'a pas cliqué sur « Relier » : aucune requête. En
 
 Détail : [PROMETHEE.md](PROMETHEE.md).
 
+### Quotas, par les commandes officielles
+
+Rien tant que la personne ne l'a pas activé dans Réglages, « Quotas ». Maxxed n'interroge alors ni OpenAI, ni Anthropic, ni Google : il lance `codex app-server`, `claude --print /usage` ou `agy usage --json`, et c'est l'outil qui pose la question avec sa propre connexion.
+
+- **Quand** : toutes les 30 min au plus pour Codex et Claude, et seulement si aucun relevé plus récent n'est déjà sur l'ordinateur ; toutes les 10 min au plus pour Antigravity.
+- **Ce qui part** : la question de l'outil sur le quota. Ni projet, ni titre, ni conversation. Maxxed n'ouvre ni jeton, ni cookie, ni trousseau, et retire de l'environnement des commandes les clés et jetons qui y seraient.
+- **Où** : un dossier à part, `<données>/commandes`, où aucune page de connexion ne peut s'ouvrir. Une erreur est dite avec les mots de Maxxed : la sortie d'une commande peut nommer le compte.
+- **Couper** : le même interrupteur. Le relevé demandé est oublié.
+
 ## Sécurité
 
 Le service écoute sur 127.0.0.1 et refuse (403) toute requête dont l'hôte, l'origine ou `Sec-Fetch-Site` n'est pas le sien : un site ouvert dans le navigateur ne peut ni lire ni modifier les données.
@@ -183,6 +192,8 @@ T = { cost, input, cacheRead, cacheWrite, output, reasoning, tokens, calls, sess
   menuBar: 'cout'|'tokens'|'quota'|'icone', // ce que montre la barre des menus
   focusInvite: true, // proposer de relier Promethee dans l'aperçu ; false après « Ne plus proposer »
   quotaAntigravity: false, // true : la personne accepte que l'app lance « agy usage », qui interroge Google avec sa propre connexion
+  quotaChatgpt: false,     // true : même accord pour « codex app-server », qui interroge OpenAI
+  quotaClaude: false,      // true : même accord pour « claude --print /usage », qui interroge Anthropic
   profile: { name /* 40 caractères au plus, '' possible */, avatar /* 'photo' | 'jeton:0'…'jeton:7' | 'carreaux:…' | 'portrait' | null */, own /* le dernier avatar composé, ou null */,
     stamp /* change avec la photo, null sans photo */, portrait /* portrait animé présent sur ce Mac */ } }
 ```

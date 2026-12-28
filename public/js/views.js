@@ -14,6 +14,7 @@ import { macForm, updateBox } from './maj.js';
 import { inApp } from './mac.js';
 import { cloudBox, openCloud } from './nuage.js';
 import { profileForm } from './profil.js';
+import { quotaForm } from './quotas.js';
 
 export const caption = (title, sub, meta) => h('div', { class: 'legende' }, h('h2', null, title, sub && h('span', null, ' · ' + sub)), meta && h('p', null, meta));
 export const tile = (cls, title, sub, meta, ...body) => h('section', { class: 'tuile ' + cls }, h('div', { class: 'plaque' }, body), caption(title, sub, meta));
@@ -237,6 +238,7 @@ export function renderSettings(host, ctx) {
     tileId('profil', tile('large', 'Profil', 'Ton avatar et ton prénom', null, profileForm({ ctx, id: 'profil' }))),
     tileId('abonnements', tile('large', 'Abonnements', 'Ce que tu paies chaque mois', 'prix publiés en $', subscriptionForm({ ctx, id: 'reg', onSaved: ctx.onSettings }))),
     tileId('apparence', tile('large', 'Apparence', 'Couleur de l’app', null, themeForm())),
+    tileId('quotas', tile('large', 'Quotas', 'Relevés demandés aux outils', 'facultatif', quotaForm({ ctx }))),
     inApp && tileId('mac', tile('large', 'Sur ce Mac', 'Barre des menus et ouverture', null, macForm({ ctx }))),
     tileId('devise', tile('large', 'Devise', 'Taux saisi à la main', null, currencyForm({ ctx, onSaved: ctx.onSettings }))),
     claude && tileId('cloud', tile('large', 'Projets Claude dans le cloud', 'Rapport d’usage à coller', 'compté comme estimé', cloudBox({ onImported: ctx.onImported, onSee: seeAll }))),
