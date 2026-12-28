@@ -10,51 +10,53 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 
 /* ---------------------------------------------------------------- Langue */
 const EN = {
-  b1: "Mac app", b2: "Free", cta: "Install", free: "Free", mit: "MIT license", open: "Open source",
+  b1: "Mac and Windows", b2: "Free", cta: "Install", free: "Free", mit: "MIT license", open: "Open source",
   fin: "And you,<br>what’s your number?",
   fil1: "At $100 a month, already", fil2: "since you got here", q: "How much do you get<br>out of your AI plan?",
   p1: "Every month, you pay the same price. Behind it, each request to Claude Code or Codex burns tokens, and those tokens have a public rate.",
-  p2: "Maxxed reads that usage on your Mac, prices it at API rates and gives you one number: how many times over your plans have paid for themselves.",
+  p2: "Maxxed reads that usage on your computer, prices it at API rates and gives you one number: how many times over your plans have paid for themselves.",
   s1: "How it works", s2: "The multiple", s3: "Menu bar", s4: "Quotas and sharing", s5: "Analysis", s6: "Install", s7: "Questions", s8: "First launch",
-  l1: "Find", l2: "Choose", l3: "Know", found: "found", l1n: "New, not yet checked with someone who uses them: Gemini CLI, OpenCode, Qwen Code and Pi.", photo: "With your photo<br>or your avatar", c10: "First launch",
-  f6: "Which agents does it read?", f6a: "Claude Code and Codex, checked against real logs. Gemini CLI, OpenCode, Qwen Code and Pi just arrived: reading them hasn’t been checked yet with someone who uses them.",
+  l1: "Find", l2: "Choose", l3: "Know", found: "found", l1n: "And eighteen more, including Gemini CLI, Antigravity, Copilot CLI and Cline. New: not yet checked against real logs.", photo: "With your photo<br>or your avatar", c10: "First launch",
+  f6: "Which agents does it read?", f6a: "Twenty. Claude Code and Codex have been checked against real logs. The others are new and have only been tried on made-up logs: Gemini CLI, OpenCode, Qwen Code, Pi, Antigravity, Copilot CLI, Cline, Roo Code, Kilo Code, Kilo CLI, Goose, Kimi, OpenClaw and Oh My Pi. Droid, Mistral Vibe, Zed and Hermes only log a total per session, so its date is approximate.",
   m1: "1 month", m3: "3 months", m6: "6 months", api: "at API rates", abo: "in plans", renta: "paid back",
   ex: "Sample figures",
   w1: "Read.", w2: "Price.", w3: "Compare.",
-  n1: "Claude Code and Codex already log their usage on your Mac. Maxxed reads those logs, nothing to connect.",
+  n1: "Claude Code and Codex already log their usage on your computer. Maxxed reads those logs, nothing to connect.",
   n2: "Every token is counted at the public API rate of the model you used.",
   n3: "The total is set against the price of your plans, prorated to the days tracked.",
-  c2: "How it works", c2b: "Three steps, all on your Mac. Tap a word to read its step.", c4: "The multiple", c4b: "Each column is worth your plan’s price once. Drag to try.",
+  c2: "How it works", c2b: "Three steps, all on your computer. Tap a word to read its step.", c4: "The multiple", c4b: "Each column is worth your plan’s price once. Drag to try.",
   today: "Today", send: "Read the logs again", c5: "In your menu bar",
   c6: "Weekly quotas", c6b: "The line marks time elapsed. Go past it and you’re burning faster than the week.", c7: "Share without telling all", c7b: "One switch, and your project names disappear.", anon: "Anonymous mode",
   pr1: "Online store", pr2: "Recipe app", pr3: "Club website",
   a1: "Most expensive day", a1v: "Wednesday 14", a2: "Busiest slot", a2v: "Sunday, 9 pm", a3: "Cache reads", a3v: "44% of cost", a4: "Heaviest project", a4v: "Online store", a5: "Month end, at this pace",
   c8: "Where your tokens go", s10: "With Promethee", c12: "The price of an hour of focus", c12b: "Connect Promethee over MCP: Maxxed counts the tokens spent while you concentrate, day by day, then hour by hour.",
   pf0: "New", pf1: "per hour of focus", pf2: "The cost of each session", pf3: "Redo the home page", pf4: "Fix the payment flow", pf5: "Write the tests", pf3m: "1h 20m", pf4m: "1h 05m", pf5m: "45m", pf6: "A recap in your daily note", pf7: "Add the recap",
-  pf8: "Optional. In Maxxed, it all happens in the “Promethee” tab: “Relier mon compte” sends you to sign in from your browser, through Promethee’s MCP server.", pf9: "The sessions it reads stay on your Mac. Unlink your account whenever you like: they get deleted.",
+  pf8: "Optional. In Maxxed, it all happens in the “Promethee” tab: “Relier mon compte” sends you to sign in from your browser, through Promethee’s MCP server.", pf9: "The sessions it reads stay on your computer. Unlink your account whenever you like: they get deleted.",
   pf10: "Once your account is linked, you can share your focus and tokens as an image, with no task or project names.", pf11: "Maxxed isn’t an official Promethee product.",
-  i1: "One line in the Terminal and it’s installed.", copy: "Copy",
+  i1: "One line in the Terminal and it’s installed.", i1w: "One line in PowerShell and it’s installed.", copy: "Copy",
   i2: "Nothing else to set up: everything is in the app.",
   i3: "Maxxed isn’t notarized by Apple, which is why it installs from the Terminal. The code is open, so you can read it first.",
   c9: "For Apple Silicon and Intel Macs", ver: "Latest version on GitHub",
   f1: "Am I really saving that money?", f1a: "No, it’s a comparison. Maxxed estimates what the same usage would have cost at public API rates. It isn’t a bill.",
-  f7: "Can I share my number?", f7a: "Yes, as an MP4 video, a GIF or an image, with five designs, three formats, light or dark. A sixth one, “Focus”, appears once you link Promethee. It’s all made on your Mac. Your project names never appear, and you choose whether amounts are visible. A short sentence written with your figures comes with it, ready to copy.",
-  f2: "What about my Claude cloud projects?", f2a: `<p>Yes, by hand: a cloud project leaves nothing on your Mac, but Claude gives you a usage report to paste into Maxxed.</p><ol><li>Open your project, in the Code tab of the Claude app or at claude.ai/code. <a href="https://claude.ai/code/projects/browse" target="_blank" rel="noopener">See my projects</a></li><li>Click the gear icon at the top of the project.</li><li>Go to “Usage” and copy the whole report. It starts with “Project usage report”.</li><li>In Maxxed, click “Les ajouter” in the overview and paste it. You can paste several in a row, one per project.</li></ol><p>Each project is added to your totals and marked as an estimate. The report has no dates: a new project counts in “Tout” (all time), not in the last 30 days. For fresh figures, paste it again and it replaces the old one.</p>`,
+  f7: "Can I share my number?", f7a: "Yes, as an MP4 video, a GIF or an image, with five designs, three formats, light or dark. A sixth one, “Focus”, appears once you link Promethee. It’s all made on your computer. Your project names never appear, and you choose whether amounts are visible. A short sentence written with your figures comes with it, ready to copy.",
+  f2: "What about my Claude cloud projects?", f2a: `<p>Yes, by hand: a cloud project leaves nothing on your computer, but Claude gives you a usage report to paste into Maxxed.</p><ol><li>Open your project, in the Code tab of the Claude app or at claude.ai/code. <a href="https://claude.ai/code/projects/browse" target="_blank" rel="noopener">See my projects</a></li><li>Click the gear icon at the top of the project.</li><li>Go to “Usage” and copy the whole report. It starts with “Project usage report”.</li><li>In Maxxed, click “Les ajouter” in the overview and paste it. You can paste several in a row, one per project.</li></ol><p>Each project is added to your totals and marked as an estimate. The report has no dates: a new project counts in “Tout” (all time), not in the last 30 days. For fresh figures, paste it again and it replaces the old one.</p>`,
   f8: "What isn’t counted?", f8a: "Codex cloud sessions, because there’s no report to copy. For claude.ai and ChatGPT, Maxxed makes an estimate from their official export, always labelled as such.",
-  f5: "Where do the quotas come from?", f5a: "Claude’s needs the Claude desktop app on your Mac. ChatGPT’s dates from your last Codex use. Maxxed reads both locally, with no internet request.",
-  f4: "What leaves my Mac?", f4a: "Nothing about your usage, your name or your projects. Your logs, database and profile picture stay on your Mac. At launch, then once a day, Maxxed reads two public files on GitHub: the prices and the latest version number. GitHub then sees your IP address, as with any visit. You can turn this off in the settings. A new version only downloads if you click “Installer”. If you link your own Promethee account, Maxxed reads your focus sessions there. If you also turn on the Promethee recap, off by default, it writes your focus time and some amounts in your own daily note. Maxxed isn’t an official Promethee product.",
-  f3: "What about Windows, Linux or English?", f3a: "Maxxed only exists on Mac, and its interface is in French.",
+  f5: "Where do the quotas come from?", f5a: "Claude’s needs the Claude desktop app on your computer. ChatGPT’s dates from your last Codex use. Maxxed reads both locally, with no internet request. Antigravity’s can be read on Mac if you turn it on: Maxxed then runs Google’s official command, without reading any token.",
+  f4: "What leaves my computer?", f4a: "Nothing about your usage, your name or your projects. Your logs, database and profile picture stay on your computer. At launch, then once a day, Maxxed reads two public files on GitHub: the prices and the latest version number. GitHub then sees your IP address, as with any visit. You can turn this off in the settings. A new version only downloads if you click “Installer”. If you link your own Promethee account, Maxxed reads your focus sessions there. If you also turn on the Promethee recap, off by default, it writes your focus time and some amounts in your own daily note. Maxxed isn’t an official Promethee product.",
+  f3: "What about Windows, Linux or English?", f3a: "Windows, yes, since version 1.16: it’s the same app. It isn’t signed, and hasn’t been tried on a personal PC yet. There’s no Linux version. The interface is in French.",
   g1: "Maxxed is an independent project. It isn’t affiliated with or endorsed by Anthropic, OpenAI or the other companies mentioned. Names and trademarks belong to their owners.",
   g2: "Amounts are estimates at public API rates, not bills. The figures on this page are examples.", g3: " · Free, MIT license",
   c11: "Maxxed in 30 seconds", c11b: "From the line you copy to the image you share. The video is in French, this line translates it.", vs: "Turn sound on",
   s9: "Got an idea?", r1: "Idea", r2: "Problem", r3: "Other", r4: "Your message", r5: "Your email, if you’d like a reply", r6: "Send", r7: "Sent. Thank you!", r8: "Write something else",
   r9: "An idea, a problem?", r9b: "Say it here, it goes straight to Myrak. Only your text and your email, if you leave one, are sent.",
   c0: "All your usage, at a glance",
-  c5b: "Today’s cost climbs while your agents work. You can show tokens, your quota or just the icon instead, and open Maxxed with your Mac.",
+  c5b: "Today’s cost climbs while your agents work. You can show tokens, your quota or just the icon instead. On Windows, the icon sits near the clock and opens the same summary.",
   c8b: "The day, the hour and the project that weigh the most, and your month end at this pace.",
   c10b: "Maxxed finds your agents, you pick your plans, and your multiple shows up.",
   c9b: "macOS 13.5 or later. Tried on macOS 15 and 26.",
-  i4: "The script checks the downloaded file and never uses sudo.",
+  i4: "The script checks the downloaded file and never uses sudo.", i4w: "The script checks the downloaded file and doesn’t ask for administrator rights.",
+  i6w: "Its icon sits near the clock, sometimes among the hidden icons.", i3w: "The app isn’t signed, so Windows may show a warning. The code is open, so you can read it first.",
+  c9w: "For Windows 10 and 11", c9bw: "Tried on Windows 11 and Windows Server, on test machines. Not on a personal PC yet: <a href=\"#retour\">tell us what you see</a>.",
   i5: "After that, the app updates itself in one click and leaves your data alone. The same line works too.",
 };
 const FR = { cta: "Installer" };
@@ -437,9 +439,13 @@ drawFocus(0, true);
 once($("#promethee"), () => { $("#promethee").classList.add("in"); focusSay(); play("chart", FOCUS.map(([m]) => m / 190)); }, 0.25);
 
 /* ---------------------------------------------------------------- 7. Installer */
+/* Mac ou Windows : le choix de départ suit l'ordinateur qui lit la page. */
+const post = $("#installer");
+if (/Windows/.test(navigator.userAgent)) { post.dataset.machine = "win"; $$("#machine button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.m === "win")); }
+segment($("#machine"), (b) => { post.dataset.machine = b.dataset.m; });
 $("#copier").addEventListener("click", async (e) => {
-  const b = e.currentTarget;
-  try { await navigator.clipboard.writeText($("#commande").textContent); } catch { getSelection().selectAllChildren($("#commande")); return; }
+  const b = e.currentTarget, line = $(`.term code.${post.dataset.machine}`);
+  try { await navigator.clipboard.writeText(line.textContent); } catch { getSelection().selectAllChildren(line); return; }
   b.classList.add("ok"); b.textContent = t().copied; play("copied");
   setTimeout(() => { b.classList.remove("ok"); b.innerHTML = (lang === "fr" ? FR : EN).copy; }, 1800);
 });

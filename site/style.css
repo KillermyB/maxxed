@@ -301,6 +301,7 @@ html.swap::view-transition-new(root){animation:reveal 600ms cubic-bezier(.25,.1,
 .chipbtn{flex:none;height:44px;padding:0 18px;border-radius:999px;background:#f2f0e9;color:#171714;font-size:13px;font-weight:500;transition:transform 140ms var(--ease),background-color 200ms ease}.chipbtn:active{transform:scale(.97)}.chipbtn.ok{background:var(--signal)}
 .small{color:var(--muted);max-width:62ch;line-height:1.6;text-wrap:pretty}
 .caption a{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}.caption a:hover{color:var(--ink)}
+[data-machine=mac] .win,[data-machine=win] .mac{display:none!important}.machine{align-self:flex-start}
 .faits{display:grid;gap:10px;color:var(--muted);font-size:16px;line-height:1.5}.faits li{position:relative;max-width:58ch;padding-left:20px;text-wrap:pretty}.faits li::before{content:"";position:absolute;left:0;top:.52em;width:8px;height:8px;border-radius:2px;background:var(--faint)}
 .seg.small{color:inherit;align-self:flex-start;max-width:none;line-height:inherit}
 

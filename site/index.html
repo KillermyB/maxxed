@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Maxxed · Ton abonnement IA, tu en tires combien ?</title>
-<meta name="description" content="App Mac gratuite qui chiffre ton usage de Claude Code et de Codex au tarif API, et te dit combien de fois tu as rentabilisé tes abonnements IA.">
+<meta name="description" content="App gratuite pour Mac et Windows qui chiffre ton usage de Claude Code et de Codex au tarif API, et te dit combien de fois tu as rentabilisé tes abonnements IA.">
 <meta property="og:title" content="Ton abonnement IA, tu en tires combien ?">
 <meta property="og:site_name" content="Maxxed">
-<meta property="og:description" content="Maxxed lit ton usage de Claude Code et de Codex sur ton Mac, et te dit combien de fois tu as rentabilisé tes abonnements. Gratuit.">
+<meta property="og:description" content="Maxxed lit ton usage de Claude Code et de Codex sur ton Mac ou ton PC, et te dit combien de fois tu as rentabilisé tes abonnements. Gratuit.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://maxxed-app.vercel.app/">
 <meta property="og:image" content="https://maxxed-app.vercel.app/assets/og.png">
@@ -41,9 +41,9 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
  "@type": "SoftwareApplication",
  "name": "Maxxed",
  "url": "https://maxxed-app.vercel.app/",
- "description": "App Mac gratuite qui chiffre ton usage de Claude Code et de Codex au tarif API, et le compare au prix de tes abonnements.",
+ "description": "App gratuite pour Mac et Windows qui chiffre ton usage de Claude Code et de Codex au tarif API, et le compare au prix de tes abonnements.",
  "applicationCategory": "DeveloperApplication",
- "operatingSystem": "macOS 13.5",
+ "operatingSystem": "macOS 13.5, Windows 10",
  "image": "https://maxxed-app.vercel.app/assets/icone-512.png",
  "downloadUrl": "https://github.com/KillermyB/maxxed/releases/latest",
  "license": "https://github.com/KillermyB/maxxed/blob/main/LICENSE",
@@ -78,7 +78,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
 <body>
 <header class="hero">
   <div class="barre" data-enter>
-    <div class="mono barre-mots"><span data-t="b1">App Mac</span><span data-t="b2">Gratuite</span><span data-t="open">Code ouvert</span></div>
+    <div class="mono barre-mots"><span data-t="b1">Mac et Windows</span><span data-t="b2">Gratuite</span><span data-t="open">Code ouvert</span></div>
     <div class="controls">
       <button class="theme son" id="son" type="button" aria-pressed="false" aria-label="Activer le son"><span class="theme-face son-face" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
       <div class="lang" role="group" aria-label="Langue / Language">
@@ -105,7 +105,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
   </div>
   <div class="article">
     <p data-enter data-t="p1">Chaque mois, tu paies le même prix. Derrière, chaque demande à Claude Code ou à Codex consomme des tokens, et ces tokens ont un tarif public.</p>
-    <p data-enter data-t="p2">Maxxed lit cet usage sur ton Mac, le chiffre au tarif API et te rend un seul nombre : combien de fois tu as rentabilisé tes abonnements.</p>
+    <p data-enter data-t="p2">Maxxed lit cet usage sur ton ordinateur, le chiffre au tarif API et te rend un seul nombre : combien de fois tu as rentabilisé tes abonnements.</p>
   <div class="agir" data-enter>
   <p class="fil"><span data-t="fil1">À 100 $ par mois, déjà</span> <b id="fil">0,0000 $</b> <span data-t="fil2">depuis ton arrivée</span></p>
   <div class="actions">
@@ -186,7 +186,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
 
   <div class="foot-left" data-enter>
     <div class="rule"></div>
-    <div class="mono spread"><span>Apple Silicon · Intel</span><span data-t="open">Code ouvert</span></div>
+    <div class="mono spread"><span>Mac · Windows</span><span data-t="open">Code ouvert</span></div>
   </div>
 </aside>
 
@@ -202,12 +202,12 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
       </div>
       <canvas class="formes" id="formes" aria-hidden="true"></canvas>
       <div class="note">
-        <p data-on="true"><span class="mono">01 / 03</span><span data-t="n1">Claude Code et Codex notent déjà leur usage sur ton Mac. Maxxed lit ces journaux, sans rien à brancher.</span></p>
+        <p data-on="true"><span class="mono">01 / 03</span><span data-t="n1">Claude Code et Codex notent déjà leur usage sur ton ordinateur. Maxxed lit ces journaux, sans rien à brancher.</span></p>
         <p><span class="mono">02 / 03</span><span data-t="n2">Chaque token est compté au tarif API public du modèle que tu as utilisé.</span></p>
         <p><span class="mono">03 / 03</span><span data-t="n3">Le total se mesure au prix de tes abonnements, au prorata des jours suivis.</span></p>
       </div>
     </div>
-    <div class="caption"><div><h2 data-t="c2">Comment ça marche</h2><p data-t="c2b">Trois étapes, toutes sur ton Mac. Touche un mot pour lire la sienne.</p></div></div>
+    <div class="caption"><div><h2 data-t="c2">Comment ça marche</h2><p data-t="c2b">Trois étapes, toutes sur ton ordinateur. Touche un mot pour lire la sienne.</p></div></div>
   </section>
 
   <section class="card" data-enter>
@@ -241,7 +241,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
         <div class="w-days" id="w-days" aria-hidden="true"></div>
       </div>
     </div>
-    <div class="caption"><div><h2 data-t="c5">Dans ta barre des menus</h2><p data-t="c5b">Le coût du jour monte pendant que tes agents travaillent. Tu peux y mettre les tokens, ton quota ou l’icône seule, et ouvrir Maxxed avec le Mac.</p></div><span data-t="ex">Chiffres d’exemple</span></div>
+    <div class="caption"><div><h2 data-t="c5">Dans ta barre des menus</h2><p data-t="c5b">Le coût du jour monte pendant que tes agents travaillent. Tu peux y mettre les tokens, ton quota ou l’icône seule. Sur Windows, l’icône se range près de l’horloge et ouvre le même résumé.</p></div><span data-t="ex">Chiffres d’exemple</span></div>
   </section>
 
   <div class="pair">
@@ -300,7 +300,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
       </div>
       <ul class="faits">
         <li data-t="pf8">Facultatif. Dans Maxxed, tout se passe dans l’onglet « Promethee » : « Relier mon compte » t’envoie te connecter dans ton navigateur, par le serveur MCP de Promethee.</li>
-        <li data-t="pf9">Tes sessions lues restent sur ton Mac. Tu peux délier ton compte quand tu veux : elles sont effacées.</li>
+        <li data-t="pf9">Tes sessions lues restent sur ton ordinateur. Tu peux délier ton compte quand tu veux : elles sont effacées.</li>
         <li data-t="pf10">Une fois ton compte relié, tu peux partager ton focus et tes tokens en image, sans aucun nom de tâche ni de projet.</li>
         <li data-t="pf11">Maxxed n’est pas un produit officiel de Promethee.</li>
       </ul>
@@ -313,7 +313,7 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
       <ol>
         <li><span class="mono">01</span><h3 data-t="l1">Trouver</h3>
           <div class="l-c"><p class="trouve"><i class="c"></i>Claude Code <b data-t="found">trouvé</b></p><p class="trouve"><i class="g"></i>Codex <b data-t="found">trouvé</b></p>
-            <p class="l-n" data-t="l1n">Nouveau, pas encore vérifié chez quelqu’un qui les utilise : Gemini CLI, OpenCode, Qwen Code et Pi.</p></div></li>
+            <p class="l-n" data-t="l1n">Et dix-huit autres, dont Gemini CLI, Antigravity, Copilot CLI et Cline. Nouveau : pas encore vérifié sur de vrais journaux.</p></div></li>
         <li><span class="mono">02</span><h3 data-t="l2">Choisir</h3>
           <div class="l-c"><div class="l-p"><span>Claude</span><div class="seg" id="abo-c" role="group" aria-label="Claude"><span class="seg-mark" aria-hidden="true"></span><button type="button" aria-pressed="false" data-p="20"></button><button type="button" aria-pressed="true" data-p="100"></button><button type="button" aria-pressed="false" data-p="200"></button></div></div>
             <div class="l-p"><span>ChatGPT</span><div class="seg deux" id="abo-g" role="group" aria-label="ChatGPT"><span class="seg-mark" aria-hidden="true"></span><button type="button" aria-pressed="true" data-p="20"></button><button type="button" aria-pressed="false" data-p="200"></button></div></div></div></li>
@@ -324,29 +324,34 @@ h.dataset.theme=t;h.style.colorScheme=t;h.classList.add("js")})();
     <div class="caption"><div><h2 data-t="c10">Premier lancement</h2><p data-t="c10b">Maxxed trouve tes agents, tu choisis tes abonnements, et ton multiple s’affiche.</p></div><span data-t="ex">Chiffres d’exemple</span></div>
   </section>
 
-  <section class="card" id="installer" data-enter>
+  <section class="card" id="installer" data-machine="mac" data-enter>
     <div class="tile install">
-      <p class="big" data-t="i1">Une ligne dans le Terminal, et c’est installé.</p>
-      <div class="term"><div class="term-haut"><span class="mono">Terminal</span><button class="chipbtn" id="copier" type="button" data-t="copy">Copier</button></div><code id="commande">curl -fsSL https://raw.githubusercontent.com/KillermyB/maxxed/main/install.sh | bash</code></div>
+      <div class="seg deux machine" id="machine" role="group" aria-label="Ton ordinateur"><span class="seg-mark" aria-hidden="true"></span><button type="button" aria-pressed="true" data-m="mac">Mac</button><button type="button" aria-pressed="false" data-m="win">Windows</button></div>
+      <p class="big mac" data-t="i1">Une ligne dans le Terminal, et c’est installé.</p>
+      <p class="big win" data-t="i1w">Une ligne dans PowerShell, et c’est installé.</p>
+      <div class="term"><div class="term-haut"><span class="mono mac">Terminal</span><span class="mono win">PowerShell</span><button class="chipbtn" id="copier" type="button" data-t="copy">Copier</button></div><code class="mac">curl -fsSL https://raw.githubusercontent.com/KillermyB/maxxed/main/install.sh | bash</code><code class="win">irm https://raw.githubusercontent.com/KillermyB/maxxed/main/install.ps1 | iex</code></div>
       <ul class="faits">
         <li data-t="i2">Rien d’autre à préparer : tout est dans l’app.</li>
-        <li data-t="i4">Le script vérifie le fichier téléchargé et n’utilise jamais sudo.</li>
+        <li class="mac" data-t="i4">Le script vérifie le fichier téléchargé et n’utilise jamais sudo.</li>
+        <li class="win" data-t="i4w">Le script vérifie le fichier téléchargé et ne demande pas les droits d’administrateur.</li>
         <li data-t="i5">Ensuite, l’app se met à jour en un clic, sans toucher à tes données. La même ligne marche aussi.</li>
-        <li data-t="i3">Maxxed n’est pas validée par Apple, d’où le passage par le Terminal. Le code est ouvert : tu peux le lire avant.</li>
+        <li class="win" data-t="i6w">Son icône est près de l’horloge, parfois parmi les icônes masquées.</li>
+        <li class="mac" data-t="i3">Maxxed n’est pas validée par Apple, d’où le passage par le Terminal. Le code est ouvert : tu peux le lire avant.</li>
+        <li class="win" data-t="i3w">L’app n’est pas signée : Windows peut afficher un avertissement. Le code est ouvert : tu peux le lire avant.</li>
       </ul>
     </div>
-    <div class="caption"><div><h2 data-t="c9">Pour Mac Apple Silicon et Intel</h2><p data-t="c9b">macOS 13.5 ou plus récent. Essayée sur macOS 15 et 26.</p></div><span id="etat"><a href="https://github.com/KillermyB/maxxed/releases/latest" target="_blank" rel="noopener" data-t="ver">Dernière version sur GitHub</a></span></div>
+    <div class="caption"><div><h2 class="mac" data-t="c9">Pour Mac Apple Silicon et Intel</h2><h2 class="win" data-t="c9w">Pour Windows 10 et 11</h2><p class="mac" data-t="c9b">macOS 13.5 ou plus récent. Essayée sur macOS 15 et 26.</p><p class="win" data-t="c9bw">Essayée sur Windows 11 et Windows Server, en machines de test. Pas encore sur un PC personnel : <a href="#retour">dis-nous ce que tu vois</a>.</p></div><span id="etat"><a href="https://github.com/KillermyB/maxxed/releases/latest" target="_blank" rel="noopener" data-t="ver">Dernière version sur GitHub</a></span></div>
   </section>
 
   <section class="faq" id="questions" data-enter>
     <details name="faq"><summary data-t="f1">J’économise vraiment cet argent ?</summary><p data-t="f1a">Non, c’est une comparaison. Maxxed estime ce que le même usage aurait coûté au tarif API public. Ce n’est pas une facture.</p></details>
-    <details name="faq"><summary data-t="f6">Quels agents sont lus ?</summary><p data-t="f6a">Claude Code et Codex, vérifiés sur de vrais journaux. Gemini CLI, OpenCode, Qwen Code et Pi viennent d’arriver : leur lecture n’a pas encore été vérifiée avec quelqu’un qui les utilise.</p></details>
-    <details name="faq"><summary data-t="f7">Je peux partager mon chiffre ?</summary><p data-t="f7a">Oui, en vidéo MP4, en GIF ou en image, avec cinq designs, trois formats, en clair ou en sombre. Un sixième design, « Focus », s’ajoute si tu relies Promethee. Tout se fabrique sur ton Mac. Les noms de tes projets n’apparaissent jamais, et tu choisis si les montants se voient. Une phrase courte, écrite avec tes chiffres, va avec : tu n’as qu’à la copier.</p></details>
-    <details name="faq"><summary data-t="f2">Et mes projets Claude dans le cloud ?</summary><div class="rep" data-t="f2a"><p>Oui, à la main : un projet du cloud ne laisse rien sur ton Mac, mais Claude en donne un rapport d’usage à coller dans Maxxed.</p><ol><li>Ouvre ton projet, dans l’onglet Code de l’app Claude ou sur claude.ai/code. <a href="https://claude.ai/code/projects/browse" target="_blank" rel="noopener">Voir mes projets</a></li><li>Clique sur la roue dentée, en haut du projet.</li><li>Va dans « Usage » et copie le rapport en entier. Il commence par « Project usage report ».</li><li>Dans Maxxed, clique sur « Les ajouter » dans l’aperçu et colle-le. Tu peux en coller plusieurs à la suite, un par projet.</li></ol><p>Chaque projet s’ajoute à tes totaux, marqué comme estimé. Le rapport ne donne pas de dates : un nouveau projet compte dans « Tout », pas dans les 30 derniers jours. Pour des chiffres frais, recolle-le, il remplace l’ancien.</p></div></details>
+    <details name="faq"><summary data-t="f6">Quels agents sont lus ?</summary><p data-t="f6a">Vingt. Claude Code et Codex ont été vérifiés sur de vrais journaux. Les autres sont nouveaux et n’ont été essayés que sur des journaux inventés : Gemini CLI, OpenCode, Qwen Code, Pi, Antigravity, Copilot CLI, Cline, Roo Code, Kilo Code, Kilo CLI, Goose, Kimi, OpenClaw et Oh My Pi. Droid, Mistral Vibe, Zed et Hermes ne notent qu’un total par session : sa date est approchée.</p></details>
+    <details name="faq"><summary data-t="f7">Je peux partager mon chiffre ?</summary><p data-t="f7a">Oui, en vidéo MP4, en GIF ou en image, avec cinq designs, trois formats, en clair ou en sombre. Un sixième design, « Focus », s’ajoute si tu relies Promethee. Tout se fabrique sur ton ordinateur. Les noms de tes projets n’apparaissent jamais, et tu choisis si les montants se voient. Une phrase courte, écrite avec tes chiffres, va avec : tu n’as qu’à la copier.</p></details>
+    <details name="faq"><summary data-t="f2">Et mes projets Claude dans le cloud ?</summary><div class="rep" data-t="f2a"><p>Oui, à la main : un projet du cloud ne laisse rien sur ton ordinateur, mais Claude en donne un rapport d’usage à coller dans Maxxed.</p><ol><li>Ouvre ton projet, dans l’onglet Code de l’app Claude ou sur claude.ai/code. <a href="https://claude.ai/code/projects/browse" target="_blank" rel="noopener">Voir mes projets</a></li><li>Clique sur la roue dentée, en haut du projet.</li><li>Va dans « Usage » et copie le rapport en entier. Il commence par « Project usage report ».</li><li>Dans Maxxed, clique sur « Les ajouter » dans l’aperçu et colle-le. Tu peux en coller plusieurs à la suite, un par projet.</li></ol><p>Chaque projet s’ajoute à tes totaux, marqué comme estimé. Le rapport ne donne pas de dates : un nouveau projet compte dans « Tout », pas dans les 30 derniers jours. Pour des chiffres frais, recolle-le, il remplace l’ancien.</p></div></details>
     <details name="faq"><summary data-t="f8">Qu’est-ce qui n’est pas compté ?</summary><p data-t="f8a">Les sessions Codex dans le cloud, faute de rapport à copier. Pour claude.ai et ChatGPT, Maxxed fait une estimation à partir de leur export officiel, toujours affichée comme telle.</p></details>
-    <details name="faq"><summary data-t="f5">D’où viennent les quotas ?</summary><p data-t="f5a">Celui de Claude demande l’app de bureau Claude, installée sur ton Mac. Celui de ChatGPT date de ton dernier usage de Codex. Maxxed les lit sur place, sans requête internet.</p></details>
-    <details name="faq"><summary data-t="f4">Qu’est-ce qui sort de mon Mac ?</summary><p data-t="f4a">Rien sur ton usage, ton nom ou tes projets. Tes journaux, ta base et ta photo de profil restent sur ton Mac. Au lancement puis une fois par jour, Maxxed lit deux fichiers publics sur GitHub : les tarifs et le numéro de la dernière version. GitHub voit alors ton adresse IP, comme pour toute visite. Tu peux couper ça dans les réglages. Une nouvelle version ne se télécharge que si tu cliques sur « Installer ». Si tu relies toi-même ton compte Promethee, Maxxed y lit tes sessions de focus. Si tu actives en plus le bilan Promethee, éteint par défaut, il écrit dans ta propre note du jour ton temps de focus et des montants. Maxxed n’est pas un produit officiel de Promethee.</p></details>
-    <details name="faq"><summary data-t="f3">Et sur Windows, sur Linux ou en anglais ?</summary><p data-t="f3a">Maxxed existe seulement sur Mac, et son interface est en français.</p></details>
+    <details name="faq"><summary data-t="f5">D’où viennent les quotas ?</summary><p data-t="f5a">Celui de Claude demande l’app de bureau Claude, installée sur ton ordinateur. Celui de ChatGPT date de ton dernier usage de Codex. Maxxed les lit sur place, sans requête internet. Celui d’Antigravity se lit sur Mac, si tu l’actives : Maxxed lance alors la commande officielle de Google, sans lire de jeton.</p></details>
+    <details name="faq"><summary data-t="f4">Qu’est-ce qui sort de mon ordinateur ?</summary><p data-t="f4a">Rien sur ton usage, ton nom ou tes projets. Tes journaux, ta base et ta photo de profil restent sur ton ordinateur. Au lancement puis une fois par jour, Maxxed lit deux fichiers publics sur GitHub : les tarifs et le numéro de la dernière version. GitHub voit alors ton adresse IP, comme pour toute visite. Tu peux couper ça dans les réglages. Une nouvelle version ne se télécharge que si tu cliques sur « Installer ». Si tu relies toi-même ton compte Promethee, Maxxed y lit tes sessions de focus. Si tu actives en plus le bilan Promethee, éteint par défaut, il écrit dans ta propre note du jour ton temps de focus et des montants. Maxxed n’est pas un produit officiel de Promethee.</p></details>
+    <details name="faq"><summary data-t="f3">Et sur Windows, sur Linux ou en anglais ?</summary><p data-t="f3a">Sur Windows, oui, depuis la version 1.16 : c’est la même app. Elle n’est pas signée, et n’a pas encore été essayée sur un PC personnel. Pas de version pour Linux. L’interface est en français.</p></details>
   </section>
 
   <section class="card" id="retour" data-enter>

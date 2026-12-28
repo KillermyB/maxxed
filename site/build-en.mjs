@@ -23,9 +23,9 @@ const meta = {
 };
 Object.values(meta).forEach(([from, to]) => swap(from, to));
 page = page
-  .replace(/(<meta name="description" content=")[^"]*/, "$1Free Mac app that prices your Claude Code and Codex usage at API rates and tells you how many times over your AI plans have paid for themselves.")
-  .replace(/(<meta property="og:description" content=")[^"]*/, "$1Maxxed reads your Claude Code and Codex usage on your Mac and tells you how many times over your plans have paid for themselves. Free.")
-  .replace(/("description": ")[^"]*/, "$1Free Mac app that prices your Claude Code and Codex usage at API rates and compares it with what you pay for your plans.");
+  .replace(/(<meta name="description" content=")[^"]*/, "$1Free app for Mac and Windows that prices your Claude Code and Codex usage at API rates and tells you how many times over your AI plans have paid for themselves.")
+  .replace(/(<meta property="og:description" content=")[^"]*/, "$1Maxxed reads your Claude Code and Codex usage on your Mac or PC and tells you how many times over your plans have paid for themselves. Free.")
+  .replace(/("description": ")[^"]*/, "$1Free app for Mac and Windows that prices your Claude Code and Codex usage at API rates and compares it with what you pay for your plans.");
 swap('<html lang="fr">', '<html lang="en">');
 swap('<link rel="canonical" href="https://maxxed-app.vercel.app/">', '<link rel="canonical" href="https://maxxed-app.vercel.app/en">');
 swap('og:url" content="https://maxxed-app.vercel.app/"', 'og:url" content="https://maxxed-app.vercel.app/en"');
@@ -36,7 +36,7 @@ swap('og:locale" content="fr_CH"', 'og:locale" content="en_US"');
 swap('og:locale:alternate" content="en_US"', 'og:locale:alternate" content="fr_CH"');
 swap('data-lang-set="fr" aria-pressed="true"', 'data-lang-set="fr" aria-pressed="false"');
 swap('data-lang-set="en" aria-pressed="false"', 'data-lang-set="en" aria-pressed="true"');
-for (const [from, to] of [["Activer le son", "Turn sound on"], ["Changer de thème", "Change theme"], ["Jour de focus", "Focus day"], ["Période", "Period"], ["Faire danser l’icône", "Make the icon dance"], ["Sommaire", "Contents"], ["Comment ça marche", "How it works"], ["Prix de l’abonnement", "Plan price"], ["Type de message", "Type of message"], ["Lire la vidéo", "Play the video"], ["Position dans la vidéo", "Position in the video"], ["Plein écran", "Full screen"]])
+for (const [from, to] of [["Ton ordinateur", "Your computer"], ["Activer le son", "Turn sound on"], ["Changer de thème", "Change theme"], ["Jour de focus", "Focus day"], ["Période", "Period"], ["Faire danser l’icône", "Make the icon dance"], ["Sommaire", "Contents"], ["Comment ça marche", "How it works"], ["Prix de l’abonnement", "Plan price"], ["Type de message", "Type of message"], ["Lire la vidéo", "Play the video"], ["Position dans la vidéo", "Position in the video"], ["Plein écran", "Full screen"]])
   swap(`aria-label="${from}"`, `aria-label="${to}"`);
 for (const [from, to] of [["Par semaine · ChatGPT en bas, Claude au-dessus", "By week · ChatGPT below, Claude on top"], ["Activité par jour", "Activity by day"], ["À jour", "Up to date"], ["0,0000\u00a0$", "$0.0000"]])
   swap(`>${from}<`, `>${to}<`);

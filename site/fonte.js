@@ -191,7 +191,7 @@ export async function fonte(canvas, word) {
         f.cut -= dt; f.fat = Math.min(1, f.fat + dt * 0.32);
       }
       for (const f of lime) { const m = clamp(melt(f.x)); f.age = m > 0.12 ? (f.age || 0) + dt : 0; const to = m * f.reach * soft((f.age - f.wait) / 4.4); f.len += (to - f.len) * (1 - Math.exp(-dt * (to > f.len ? 6 : 9))); }
-      drops = drops.filter((o) => { o.v += 1250 * dt; o.y += o.v * dt; o.r *= Math.exp(-dt * (o.y > BASE + 160 ? 13 : 0.4)); return o.r > 2 && o.y < Y0 + H - 20; }).slice(-DROPS);
+      drops = drops.filter((o) => { o.v += 1250 * dt; o.y += o.v * dt; o.r *= Math.exp(-dt * (o.y > BASE + 135 ? 20 : 0.4)); return o.r > 2 && o.y < Y0 + H - 20; }).slice(-DROPS);
       if (drops.length) alive = true;
       return alive;
     },
