@@ -88,6 +88,11 @@ try {
   }
   check('le widget est prêt', await until(() => page('/widget.html'), 20_000));
   await until(() => p.js("document.readyState === 'complete' && Boolean(document.body?.innerText.trim())"), 30_000);
+  // Machines d'essai en anglais : une installation neuve doit les suivre. La suite se lit en français, comme pour qui change de langue dans les réglages.
+  const lang = () => p.js('document.documentElement.lang'); check('installation neuve : la langue de Windows', await lang() === 'en', await lang()); await wait(1500); shot('en-anglais');
+  check('l’anglais ne dit ni « Mac » ni ⌘', !/\bMac\b|macOS|⌘/.test(await text(p)), (await text(p)).slice(0, 160).replaceAll('\n', ' / '));
+  await p.js("void fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{\"language\":\"fr\"}' }).then(() => location.reload())");
+  check('puis en français', await until(async () => await lang().catch(() => '') === 'fr', 15_000)); await wait(1500);
   const ready = async () => until(async () => (await text(p)).includes('au tarif API'), 60_000);
   if (await p.js("document.body.innerText.includes('Passer') || document.body.innerText.includes('Commencer')")) { shot('accueil'); console.log('  accueil :', (await text(p)).slice(0, 200).replaceAll('\n', ' / ')); for (const l of ['Passer', 'Commencer', 'Voir mon tableau', 'Entrer']) if (await press(p, main, l, 500)) await wait(1500); }
   check('le tableau s’affiche', await ready()); await wait(2500); shot('tableau');
