@@ -25,12 +25,11 @@ export function pace({ length, ready }, { at, back }, step) {
   return { at: Math.min(length, at + step * Math.min(1, 0.1 + (length - at) / 0.5)), back: 0 };
 }
 
-/** may : redemandé juste avant d'ouvrir, quand la fenêtre vient seule. */
-export async function showWeek(main, ctx, may) {
+export async function showWeek(main, ctx) {
   const { from, to } = main.range;
   const [focus] = await Promise.all([linked(ctx.promethee) ? api.focus({ from, to }).catch(() => null) : null, prepareAvatar(), ...['500 40px Geist', '600 40px Geist', '500 40px "Geist Mono"'].map((x) => document.fonts.load(x))]);
   const d = $('fiche');
-  if (d.open || (may && !may())) return false;
+  if (d.open) return false;
   const id = ofWeek(from, ctx.status?.firstEvent), design = DESSINS.find((x) => x.id === id);
   const data = { main, base: main, focus, semaine: true }, profile = currentProfile(), labels = Object.fromEntries(main.bySource.map((s) => [s.key, s.label]));
   const look = { light: false, avatar: /^(photo|jeton|carreaux)/.test(profile?.avatar), name: profile?.name || null };

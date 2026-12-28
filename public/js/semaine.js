@@ -1,8 +1,6 @@
-// Le bilan de la semaine finie, du lundi au dimanche : il se présente une fois, à la première ouverture qui suit, puis reste au bas de la colonne.
-import { $, watched } from './dom.js';
+// Le bilan de la semaine finie, du lundi au dimanche : il se signale au bas de la colonne jusqu'à ce qu'on l'ouvre, puis y reste, discret.
 import * as f from './format.js';
 import * as api from './api.js';
-import { state } from './state.js';
 
 /** La dernière semaine entière, et l'instant où elle s'est terminée. */
 export function lastWeek(now = new Date()) {
@@ -14,44 +12,43 @@ export const weekName = ({ from, to }) => `${f.dayShort(from)} au ${f.dayYear(to
 export const due = (week, { seen, status }) => !(seen >= week.from) && !status?.scanning && status?.lastScan >= week.end;
 
 const get = ({ from, to }) => api.overview({ from, to });
-let asked = null, known = null;
+let asked = null, known = null, paid = false;
 /** Y a-t-il quelque chose à revoir ? Une semaine vide est redemandée quand les données changent : un rapport cloud peut la remplir. */
 export async function weekKnown(version) {
   const week = lastWeek(), key = `${week.from} ${version}`;
-  if (known !== week.from && asked !== key) { asked = key; known = (await get(week).catch(() => { asked = null; }))?.totals.tokens > 0 ? week.from : null; }
+  if (known !== week.from && asked !== key) { asked = key; const main = await get(week).catch(() => { asked = null; }); known = main?.totals.tokens > 0 ? week.from : null; paid = !!main?.subscriptions?.some((x) => x.ratio > 0); }
   return known === week.from ? week : null;
 }
 
-let came = Date.now(), asking = false;
-/** La fenêtre s'ouvre ou revient à l'écran. Passé une minute, ou au premier geste (stay), la personne fait autre chose : le bilan attendra la prochaine fois. */
-export const arrive = () => { came = Date.now(); };
-export const stay = () => { came = 0; };
 export async function markSeen(ctx) {
   const { from } = lastWeek();
   ctx.settings = { ...ctx.settings, semaineVue: from };
   await api.saveSettings({ semaineVue: from }).catch(() => {}); // disque plein : il reviendra à la prochaine ouverture
 }
-/** Rien d'ouvert, rien en cours : on ne couvre ni une autre fenêtre, ni les réglages. */
-const free = () => watched() && state.vue !== 'reglages' && !document.querySelector('dialog[open]') && !document.querySelector(':popover-open');
-export async function offerWeek(ctx) {
-  if (!came || asking || !watched()) return;
-  if (Date.now() - came > 60_000 || !free()) return stay();
-  const week = lastWeek(), mine = came;
-  if (ctx.settings.semaineVue >= week.from) return stay();
-  if (!due(week, { seen: ctx.settings.semaineVue, status: ctx.status })) return;
-  asking = true;
-  try {
-    // Une autre fenêtre l'a peut-être déjà montré. La page finit d'arriver avant d'être couverte.
-    const [now, main] = await Promise.all([api.settings(), get(week), import('./partage/bilan.js'), new Promise((r) => setTimeout(r, 800))]).catch(() => []);
-    const still = () => came === mine && free();
-    if (!still()) return;
-    if (!main || now.semaineVue >= week.from || !(main.totals.tokens > 0)) return stay();
-    if (await openWeek(ctx, still)) { stay(); markSeen(ctx); }
-  } finally { asking = false; }
+let signal = null;
+/** Le bilan qui attend se signale au bas de la colonne ; il ne s'ouvre jamais seul. Rend vrai s'il attend. */
+export function signalWeek(ctx, week, host, open, done) {
+  if (!week || !due(week, { seen: ctx.settings.semaineVue, status: ctx.status })) {
+    // Pendant une analyse, un signal déjà là reste en place.
+    if (!week || ctx.settings.semaineVue >= week.from) { signal = null; host.replaceChildren(); }
+    return !!signal;
+  }
+  if (signal === week.from) return true;
+  signal = week.from;
+  // Une autre fenêtre l'a peut-être déjà ouvert.
+  Promise.all([import('./signal.js'), api.settings()]).then(([{ weekSignal }, now]) => {
+    if (signal !== week.from) return;
+    if (now.semaineVue >= week.from) { ctx.settings = { ...ctx.settings, semaineVue: now.semaineVue }; return done(); }
+    const { el, play } = weekSignal({ paid, open });
+    host.replaceChildren(el); host.rejoue = play; setTimeout(play, 650);
+  }).catch(() => { signal = null; });
+  return true;
 }
 
 /** La fenêtre du bilan et ses dessins ne sont chargés qu'à ce moment-là. Rend vrai si elle s'est ouverte. */
-export async function openWeek(ctx, may) {
+export async function openWeek(ctx) {
   const [main, { showWeek }] = await Promise.all([get(lastWeek()), import('./partage/bilan.js')]);
-  return main.totals.tokens > 0 && showWeek(main, ctx, may);
+  const shown = main.totals.tokens > 0 && await showWeek(main, ctx);
+  if (shown && !(ctx.settings.semaineVue >= main.range.from)) markSeen(ctx);
+  return shown;
 }
