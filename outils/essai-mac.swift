@@ -84,7 +84,10 @@ check("fenêtre ouverte", until(20) { main() != nil }); wait(6); shot("ouverture
 let first = main()?.frame ?? .zero
 check("page affichée", page("Partager", "AXButton", 20) != nil, "\(first)")
 // Le bilan de la semaine finie se présente seul, une fois
-check("bilan : il se présente", page("Le bilan de ta semaine", nil, 12) != nil); wait(7); shot("bilan"); key(ESC, [], 1)
+check("bilan : il se présente", page("Le bilan de ta semaine", nil, 12) != nil); wait(2); shot("bilan-film"); wait(8); shot("bilan")
+press("Partager", "AXButton", 4); shot("bilan-partage"); check("bilan : « Partager » ouvre son dessin", page("Vidéo", "AXRadioButton") != nil && page("Voir le détail", "AXButton", 0.5) == nil); key(ESC, [], 1)
+check("bilan : Échap ferme", until(5) { find(app) { role($0) == "AXRadioButton" && name($0) == "Vidéo" && frame($0).width > 0 } == nil })
+press("Le bilan de ta semaine", "AXButton", 2); check("bilan : il se rouvre par le bas de la colonne", page("Voir le détail", "AXButton", 6) != nil); shot("bilan-rouvert"); key(ESC, [], 1)
 check("bilan : Échap le ferme", until(5) { find(app) { name($0) == "Voir le détail" && frame($0).width > 0 } == nil })
 
 // Barre des menus
@@ -120,17 +123,23 @@ let folders = [home, NSHomeDirectory()].flatMap { h in ["Documents", "Downloads"
 func saved(_ ext: String) -> URL? { folders.lazy.compactMap { (try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: [.fileSizeKey]))?.first { $0.pathExtension == ext && $0.lastPathComponent.hasPrefix("maxxed") } }.first }
 func sheets() -> Int { (get(app, "AXWindows") as? [AXUIElement] ?? []).reduce(0) { $0 + kids($1).filter { role($0) == "AXSheet" }.count } }
 press("Partager"); wait(1.5); shot("partager")
+func why(_ what: String) { // pourquoi rien ne vient : la pile de l'app et ce qu'en dit macOS
+    let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/bash")
+    p.arguments = ["-c", "sample \(pid) 2 -file /tmp/w.txt >/dev/null 2>&1; echo \"=== \(what)\"; awk '/com.apple.main-thread/{p=1} p&&/Thread_/&&!/main-thread/{exit} p' /tmp/w.txt | cut -c1-170 | tail -45; ps -Aro %cpu,etime,command | head -8 | cut -c1-120; log show --last 100s --style compact --predicate '(process == \"Maxxed\" OR process CONTAINS \"SavePanel\" OR process == \"pboard\" OR process CONTAINS \"WebContent\") AND (messageType == error OR messageType == fault OR subsystem CONTAINS \"Panel\" OR eventMessage CONTAINS[c] \"clipboard\" OR eventMessage CONTAINS[c] \"download\")' 2>/dev/null | grep -v TCC | cut -c1-260 | tail -45"]
+    try? p.run(); p.waitUntilExit()
+}
 for (kind, label, ext) in [("Image", "Enregistrer l’image", "png"), ("GIF", "Enregistrer le GIF", "gif"), ("Vidéo", "Enregistrer la vidéo", "mp4")] {
     guard let radio = page(kind, "AXRadioButton") else { check("choix " + kind, false); continue }
     AXUIElementPerformAction(radio, kAXPressAction as CFString); wait(0.6)
     if kind == "Image" {
         NSPasteboard.general.clearContents(); press("Copier", "AXButton", 1)
         check("« Copier » : image dans le presse-papiers", until(20) { NSPasteboard.general.data(forType: .png) != nil }, NSPasteboard.general.types?.map(\.rawValue).joined(separator: " ") ?? "")
+        if NSPasteboard.general.data(forType: .png) == nil { why("copier"); shot("copier") }
     }
     guard press(label, "AXButton", 0.5) else { continue }
     let asked = until(100) { sheets() > 0 || saved(ext) != nil }, alone = sheets() == 0 && saved(ext) != nil // sans panneau, Maxxed enregistre dans Téléchargements
     wait(1); shot("enregistrer-" + ext)
-    guard check("panneau d'enregistrement " + kind, asked) else { continue }
+    guard check("panneau d'enregistrement " + kind, asked) else { why(kind); continue }
     if ext == "png", !alone, let m = main() { click(CGPoint(x: m.frame.minX + 60, y: m.frame.maxY - 30)); check("clic à côté : le panneau reste devant", sheets() > 0) }
     if alone { print("      sans panneau : rangé dans Téléchargements") } else { key(RETURN, [], 1.5) }
     let hit = until(20) { saved(ext) != nil }, file = saved(ext)
