@@ -4,13 +4,14 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { shut } from './aide.js';
+import { reopen, shut } from './aide.js';
 
 const SRC = new URL('../src/', import.meta.url).href;
 
 test('l’analyse saute un journal impossible, et la couverture du service l’apprend', (t) => {
+  let closed;
   const home = mkdtempSync(join(tmpdir(), 'tmt-analyse-'));
-  t.after(() => rmSync(home, { recursive: true }));
+  t.after(() => { reopen(closed); rmSync(home, { recursive: true }); });
   const line = (type, payload) => JSON.stringify({ timestamp: '2026-10-01T10:00:05.000Z', type, payload }) + '\n';
   const rollout = (id, model) => {
     const p = join(home, `.codex/sessions/2026/10/01/rollout-${id}.jsonl`);
@@ -21,7 +22,8 @@ test('l’analyse saute un journal impossible, et la couverture du service l’a
   };
   rollout('a', 'gpt-5.5');
   rollout('b', { x: 1 }); // refusé par la base, pas par le lecteur
-  shut(rollout('c', 'gpt-5.5'));
+  closed = rollout('c', 'gpt-5.5');
+  shut(closed);
   rollout('d', 'gpt-5.5');
   // Un vrai processus : le dossier personnel se change par l'environnement, et l'analyse a son propre fil
   const script = `

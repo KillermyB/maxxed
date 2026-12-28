@@ -26,7 +26,7 @@ const left = [];
 for (const path of ['public', 'src'].flatMap((d) => files(join(process.argv[2], d)))) {
   const before = readFileSync(path, 'utf8'), after = SAID.reduce((s, [a, b]) => s.replaceAll(a, b), before);
   if (after !== before) writeFileSync(path, after);
-  after.split('\n').forEach((line, i) => {
+  after.split(/\r?\n/).forEach((line, i) => {
     const said = line.replace(/^\s*(\/\/|\/?\*).*$|\s\/\/ .*$|<!--.*?-->/, '');
     if (LEFT.test(said) && !FINE.test(said)) left.push(`${path}:${i + 1} ${said.trim().slice(0, 160)}`);
   });

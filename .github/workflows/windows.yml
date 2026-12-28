@@ -36,7 +36,36 @@ jobs:
         shell: pwsh
       - uses: actions/upload-artifact@v7
         with:
-          name: maxxed-windows
+          name: maxxed-${{ matrix.os }}
           path: |
             dist/win/*.zip
             dist/win/SHA256SUMS
+      # Deux versions servies sur cette machine : celle d'ici, puis une 1.99.0 que l'app installe elle-même par ses boutons.
+      - name: Versions
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version; $s = "$env:RUNNER_TEMP/serveur"
+          New-Item -ItemType Directory -Force "$s/download/v$v", "$s/download/v1.99.0" | Out-Null
+          Copy-Item "dist/win/*.zip", "dist/win/SHA256SUMS" "$s/download/v$v"; Copy-Item install.ps1 $s
+          ./windows/build.ps1 -Version 1.99.0 -Sortie dist/apres
+          Copy-Item "dist/apres/*.zip", "dist/apres/SHA256SUMS" "$s/download/v1.99.0"
+      - name: Démo
+        shell: pwsh
+        run: |
+          $d = "$env:RUNNER_TEMP/demo"
+          $p = Start-Process node "outils/demo.mjs `"$d`" --port 4755" -PassThru -NoNewWindow -RedirectStandardOutput "$env:RUNNER_TEMP/demo.log"
+          for ($i = 0; $i -lt 60; $i++) { Start-Sleep 1; try { if ((Invoke-RestMethod http://127.0.0.1:4755/api/status).lastScan) { break } } catch { } }
+          Stop-Process $p -Force; Start-Sleep 2; Get-Content "$env:RUNNER_TEMP/demo.log"
+          Copy-Item "$d/maison/*" $env:USERPROFILE -Recurse -Force
+      - name: Essai
+        shell: powershell
+        run: |
+          Add-Type -Path outils/essai-windows.cs -ReferencedAssemblies System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes, WindowsBase -OutputAssembly "$env:RUNNER_TEMP/essai.exe" -OutputType ConsoleApplication
+          node outils/essai-windows.mjs "$env:RUNNER_TEMP/serveur" "$env:RUNNER_TEMP/preuves"
+          exit $LASTEXITCODE
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: preuves-${{ matrix.os }}
+          path: ${{ runner.temp }}/preuves
+          retention-days: 3
