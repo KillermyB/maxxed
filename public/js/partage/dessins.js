@@ -14,11 +14,12 @@ import romans from './romans.js';
 import rang from './rang.js';
 import ville from './ville.js';
 import carte from './carte.js';
+import { PALIERS } from './palier.js';
 
-export const DESSINS = [rang, ville, carte, multiple, ticket, romans, resume, duel, modeles, egaliseur, jours, cadran, focus];
+export const DESSINS = [rang, ville, carte, multiple, ticket, romans, resume, duel, modeles, egaliseur, jours, cadran, focus, ...PALIERS];
 /** Ce que chaque dessin raconte. Quatre au plus par thème : la fenêtre les montre tous sans défiler. */
-export const THEMES = [['semaine', 'Semaine'], ['total', 'Total'], ['outils', 'Outils'], ['rythme', 'Rythme']];
-/** Ceux que ces données permettent : les trois bilans de la semaine viennent avec celui du lundi, un duel demande deux outils, le focus un compte Promethee relié et du temps de focus sur la période. */
+export const THEMES = [['records', 'Records'], ['semaine', 'Semaine'], ['total', 'Total'], ['outils', 'Outils'], ['rythme', 'Rythme']];
+/** Ceux que ces données permettent : les paliers viennent de l'onglet Records, les trois bilans de la semaine avec celui du lundi, un duel demande deux outils, le focus un compte Promethee relié et du temps de focus sur la période. */
 export const designs = (data) => { const F = facts(data); return DESSINS.filter((d) => !d.fits || d.fits(F)); };
 
 /** Prépare un dessin : { w, h, length, F, paint(g, t, échelle) }. Le même instant donne toujours la même image. */

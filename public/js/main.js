@@ -25,6 +25,7 @@ import { dayData, renderPromethee, restartPromethee } from './promethee.js';
 import { topo } from './topo.js';
 import { renderOverview, renderSessions, renderCoverage, renderSettings, renderVerdict, showSetting, covered, coverageCounts, quotaTile, tile } from './views.js';
 import { adviceTile } from './conseil.js';
+import { history, renderRecords, restartRecords, unread } from './records.js';
 
 if (navigator.userAgent.includes('MaxxedApp')) document.documentElement.dataset.app = '';
 
@@ -97,8 +98,16 @@ function renderTabs() {
     if (held) $('onglet-' + held)?.focus({ preventScroll: true });
   }
   for (const b of host.children) { const on = b.dataset.k === state.vue; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
+  tellRecords();
   slide();
   $('vue').setAttribute('aria-labelledby', 'onglet-' + state.vue);
+}
+/** Un palier atteint depuis la dernière visite : un point citron sur l'onglet, jusqu'à ce qu'il soit vu. */
+function tellRecords() {
+  const tab = $('onglet-records'), n = state.vue === 'records' ? 0 : unread();
+  if (!tab) return;
+  tab.toggleAttribute('data-neuf', n > 0);
+  if (n) tab.setAttribute('aria-label', `Records, ${f.plural(n, 'nouveau palier', 'nouveaux paliers')}`); else tab.removeAttribute('aria-label');
 }
 /** Les onglets ont chacun leur largeur : le curseur prend celle de l'onglet choisi. */
 function slide() {
@@ -136,18 +145,19 @@ async function load({ fresh = false } = {}) {
   try {
     const today = f.iso(new Date());
     const without = (k) => (flt[k] ? api.overview({ ...r, ...flt, [k]: '' }) : null);
-    const [main, base, noProject, noModel, past, top, prior, focus] = await Promise.all([
+    const [main, base, noProject, noModel, past, top, prior, focus, whole] = await Promise.all([
       api.overview({ ...r, ...flt }), hasFilter() ? api.overview(r) : null, without('project'), without('model'),
       api.overview({ from: f.addDays(today, 1 - HISTORY_DAYS), to: today, ...flt }),
       state.vue === 'apercu' ? api.sessions({ ...r, ...flt, sort: 'cost', limit: 5, offset: 0 }) : null,
       state.vue === 'analyse' && state.periode !== 'tout' ? api.overview({ ...flt, ...before(r) }) : null,
       ['apercu', 'promethee'].includes(state.vue) && linked(ctx.promethee) ? api.focus({ ...r, ...flt }).catch(() => null) : null,
+      state.vue === 'records' ? history(ctx) : null,
     ]);
     // Une seule journée : la répartition par heure est demandée pour chaque source.
     const hours = main.range.days === 1 ? await Promise.all(main.bySource.map(async (s) => [s.key, (flt.source ? main : await api.overview({ ...r, ...flt, source: s.key })).heatmap])) : null;
     if (away) await away;
     if (me !== run) return;
-    data = { hours, main, base: base ?? main, projects: (noProject ?? main).byProject, models: (noModel ?? main).byModel, past, top, prior, focus };
+    data = { hours, main, base: base ?? main, projects: (noProject ?? main).byProject, models: (noModel ?? main).byModel, past, top, prior, focus, whole };
     for (const m of main.filters.models ?? []) ctx.modelLabels[m.key] = m.label;
     for (const s of main.filters.sources ?? []) ctx.sourceLabels[s.key] = s.label;
     delete $('cadre').dataset.perime;
@@ -177,7 +187,7 @@ function tellSelection() {
 function renderView(fresh) {
   const host = $('vue'), changed = shownView !== state.vue;
   hideTip();
-  if (changed) { forget(); forgetBands(); restart(); restartFocus(); restartPromethee(); }
+  if (changed) { forget(); forgetBands(); restart(); restartFocus(); restartPromethee(); restartRecords(); }
   shownView = state.vue;
   if (changed) renderFoot();
   if (state.vue !== 'sessions') sessionsView = null;
@@ -185,6 +195,7 @@ function renderView(fresh) {
   else if (state.vue === 'analyse') renderAnalysis(host, data, ctx);
   else if (state.vue === 'sessions') { if (sessionsView) fresh ? sessionsView.refresh() : sessionsView.sync(); else sessionsView = (state.liste && linked(ctx.promethee) ? renderFocusSessions : renderSessions)(host, ctx); }
   else if (state.vue === 'promethee') renderPromethee(host, data, ctx, changed);
+  else if (state.vue === 'records') { renderRecords(host, data.whole, ctx, changed); tellRecords(); }
   else if (state.vue === 'couverture') renderCoverage(host, ctx.coverage, ctx, data.main);
   else if (changed) renderSettings(host, ctx);
   if (changed) { const tiles = [...host.querySelectorAll('.tuile:not([hidden])')]; enter(host, tiles.length ? tiles : [...host.children]); }
@@ -200,6 +211,8 @@ async function loadCoverage() {
   if (cov) ctx.coverage = cov;
   week = await weekKnown(ctx.status?.version);
   signalLast();
+  if (state.vue !== 'records') await history(ctx).catch(() => null);
+  tellRecords();
   if (limits && (first || JSON.stringify(limits) !== JSON.stringify(ctx.limits))) { ctx.limits = limits; drawQuotas(); }
   if (advice) takeAdvice(advice);
   renderFoot();
@@ -402,15 +415,16 @@ $('anonyme').addEventListener('click', () => {
   $('vue').replaceChildren();
   set({ projet, q: '' }, { replace: true });
 });
-/** Ouvre le partage. design : celui à montrer d'abord ; jour : une seule journée, quelle que soit la période affichée. */
-async function share({ design = null, jour = null } = {}) {
+/** Ouvre le partage. design : celui à montrer d'abord ; jour : une seule journée, palier : un record, quelle que soit la période affichée. */
+async function share({ design = null, jour = null, palier = null } = {}) {
   if (!data) return;
+  if (palier) { const { main } = await history(ctx); return void openShare({ main, base: main, palier, design: `palier-${palier.famille}` }); }
   if (jour) return void openShare({ ...await dayData(jour), design });
   // Le focus n'est chargé que dans l'aperçu et l'onglet Promethee : ailleurs, il est demandé ici.
   const focus = data.focus ?? (linked(ctx.promethee) ? await api.focus({ ...range(ctx.firstEvent), ...filters() }).catch(() => null) : null);
   openShare({ ...data, focus, design });
 }
-$('partager').addEventListener('click', () => share({ design: state.vue === 'promethee' ? 'focus' : null }));
+$('partager').addEventListener('click', () => { const last = state.vue === 'records' && data?.whole?.R.latest; share(last ? { palier: { famille: last.family, niveau: last.level } } : { design: state.vue === 'promethee' ? 'focus' : null }); });
 const drawTheme = () => { const label = window.theme.dark ? 'Passer en mode clair' : 'Passer en mode sombre'; $('theme').setAttribute('aria-label', label); $('theme').title = label; };
 $('theme').addEventListener('click', () => changeTheme(window.theme.dark ? 'clair' : 'sombre'));
 addEventListener('theme', drawTheme);

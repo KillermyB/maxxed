@@ -25,9 +25,9 @@ const base64 = (blob) => new Promise((ok, ko) => { const f = new FileReader(); f
 function deliver(blob, name) { if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); h('a', { href: url, download: name }).click(); }
 
 /** Les heures de chaque outil : la page ne les charge que pour une journée. Sans elles, le cadran se dessine d'une seule encre. */
-async function hoursOf({ main, semaine }) {
+async function hoursOf({ main, semaine, palier }) {
   if (main.bySource.length < 2) return null;
-  const { from, to } = main.range, asked = { from, to, ...(!semaine && { ...(state.periode === 'tout' && { cloud: 1 }), ...filters() }) };
+  const { from, to } = main.range, asked = { from, to, ...(palier ? { cloud: 1 } : !semaine && { ...(state.periode === 'tout' && { cloud: 1 }), ...filters() }) };
   try { return await Promise.all(main.bySource.map(async (s) => [s.key, (await api.overview({ ...asked, source: s.key })).heatmap])); } catch { return null; }
 }
 
@@ -72,7 +72,7 @@ export async function openShare(data) {
     facts.replaceChildren(...[{ video: 'MP4', gif: 'GIF', image: 'PNG' }[choice.kind], `${w} × ${hh}`, moving() && `${number(seconds())} s`, choice.kind === 'video' ? 'sans son' : choice.kind === 'gif' && 'en boucle', known].filter(Boolean).map((x) => h('span', null, x)));
     save.textContent = SAVE[choice.kind]; copy.hidden = choice.kind !== 'image'; pitch.textContent = design().pitch;
     note.textContent = !way ? 'La vidéo demande macOS 13.3 ou plus récent. Le GIF et l’image marchent ici.' : way === 'direct' && choice.kind === 'video' ? `Ce Mac enregistre la vidéo en la jouant : compte ${number(seconds())} s, fenêtre ouverte.` : '';
-    canvas.setAttribute('aria-label', `Aperçu, ${design().name} : ${film.F.hero} ${film.F.unit}`);
+    canvas.setAttribute('aria-label', `Aperçu, ${design().name} : ${design().says?.(film.F) ?? `${film.F.hero} ${film.F.unit}`}`);
   };
   // La phrase suit le dessin et les réglages, tant que la personne ne l'a pas réécrite.
   const words = h('textarea', { class: 'champ zone partage-phrase', id: 'partage-phrase', rows: 5, spellcheck: 'false', oninput: () => { said.own = true; } }), said = { list: [], at: 0, own: false };

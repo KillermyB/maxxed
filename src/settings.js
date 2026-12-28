@@ -28,7 +28,7 @@ export function readSettings(store) {
     // Réglages d'avant l'écran d'accueil : un abonnement rempli suffit à dire que la personne connaît l'app.
     welcomed: s.welcomed ?? subscriptions.some((x) => x.monthlyUsd !== null),
     others: s.others ?? [], updates: s.updates ?? true, focusInvite: s.focusInvite ?? true, menuBar: s.menuBar ?? 'cout', language: s.language ?? 'fr',
-    quotaAntigravity: s.quotaAntigravity ?? false, quotaChatgpt: s.quotaChatgpt ?? false, quotaClaude: s.quotaClaude ?? false, quotaAlerts: s.quotaAlerts ?? true, semaineVue: s.semaineVue ?? null,
+    quotaAntigravity: s.quotaAntigravity ?? false, quotaChatgpt: s.quotaChatgpt ?? false, quotaClaude: s.quotaClaude ?? false, quotaAlerts: s.quotaAlerts ?? true, semaineVue: s.semaineVue ?? null, aurasVues: s.aurasVues ?? null,
     profile: { name: s.profile?.name ?? '', avatar: (avatar === 'photo' && !image) || (avatar === 'portrait' && !animated) ? null : avatar,
       stamp: image ? Math.round(image.mtimeMs) : null, portrait: animated, own: s.profile?.own ?? null },
   };
@@ -78,6 +78,12 @@ export function changeSettings(store, patch) {
   if (patch.semaineVue !== undefined) {
     if (typeof patch.semaineVue !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(patch.semaineVue)) throw fail(400, 'Semaine illisible.');
     next.semaineVue = patch.semaineVue;
+  }
+  // Le plus haut palier déjà vu dans chaque famille : il ne redescend pas.
+  if (patch.aurasVues !== undefined) {
+    const seen = patch.aurasVues, families = ['serie', 'jour', 'total'];
+    if (!isObject(seen) || !families.every((k) => Number.isInteger(seen[k]) && seen[k] >= 0 && seen[k] <= 7)) throw fail(400, 'Paliers illisibles.');
+    next.aurasVues = Object.fromEntries(families.map((k) => [k, Math.max(seen[k], now.aurasVues?.[k] ?? 0)]));
   }
   for (const k of ['welcomed', 'updates', 'focusInvite', 'quotaAntigravity', 'quotaChatgpt', 'quotaClaude', 'quotaAlerts']) {
     if (patch[k] === undefined) continue;
