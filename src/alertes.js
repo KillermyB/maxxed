@@ -89,7 +89,7 @@ export function alerts(state, limits, now = Date.now()) {
     const name = l.label ?? `${NAMES[l.provider] ?? l.provider}${l.model ? ` ${l.model}` : ''}`, hour = Math.ceil(full / HOUR) * HOUR, reset = q.resetsAt && Math.round(q.resetsAt / MIN) * MIN; // Claude écrit parfois 8:59:59,9
     return [{ id: `${kinds.join('+')}/${q.since}/${key}`,
       title: step ? `${name}\u00a0: ${Math.min(100, Math.floor(q.used))}\u00a0% de ta semaine` : `${name}\u00a0: à court avant la remise à zéro`,
-      text: [short && `À ce rythme, il sera plein ${day(hour, now)} vers ${clock(hour)}.`, reset ? `Remise à zéro ${day(reset, now)} à ${clock(reset)}.` : 'Remise à zéro inconnue.'].filter(Boolean).join(' ') }];
+      text: [short && `À ce rythme, ton quota sera plein ${day(hour, now)} vers ${clock(hour)}.`, reset ? `Remise à zéro ${day(reset, now)} à ${clock(reset)}.` : 'Remise à zéro inconnue.'].filter(Boolean).join(' ') }];
   });
 }
 

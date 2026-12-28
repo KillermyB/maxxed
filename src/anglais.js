@@ -1337,7 +1337,7 @@ export const EN = {
     // Alertes de quota
     '{0}\u00a0: {1}\u00a0% de ta semaine': '{0}: {1}% of your week',
     '{0}\u00a0: à court avant la remise à zéro': '{0}: running out before the reset',
-    'À ce rythme, il sera plein {0} vers {1}.': 'At this pace, it’ll be full {0} around {1}.',
+    'À ce rythme, ton quota sera plein {0} vers {1}.': 'At this pace, your quota will be full {0} around {1}.',
     'Remise à zéro {0} à {1}.': 'Resets {0} at {1}.',
     'Remise à zéro inconnue.': 'Reset time unknown.',
     'aujourd’hui': 'today', 'demain': 'tomorrow',

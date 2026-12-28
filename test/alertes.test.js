@@ -64,8 +64,8 @@ test('à court avant la remise à zéro : dit une fois, à la moitié du quota, 
   const { said } = live(every(START, START + 3.5 * DAY, (d) => Math.round(d * 25)));
   assert.deepEqual(said.map((a) => a.title), ['Claude : à court avant la remise à zéro', 'Claude : 80 % de ta semaine']);
   assert.equal(said[0].at, START + 2 * DAY);
-  assert.match(said[0].text, /^À ce rythme, il sera plein vendredi vers (09|10|11):00\. Remise à zéro lundi à 09:00\.$/);
-  assert.match(said[1].text, /^À ce rythme, il sera plein (demain|aujourd’hui) vers /);
+  assert.match(said[0].text, /^À ce rythme, ton quota sera plein vendredi vers (09|10|11):00\. Remise à zéro lundi à 09:00\.$/);
+  assert.match(said[1].text, /^À ce rythme, ton quota sera plein (demain|aujourd’hui) vers /);
 });
 test('prévision : un rythme tenable, un pic isolé ou un manque de dernière minute ne disent rien', () => {
   assert.deepEqual(live(every(START, START + 6 * DAY, (d) => Math.round(d * 13))).said, []);
@@ -97,7 +97,7 @@ test('en anglais, avec les jours et les heures', () => {
   const { said } = live(every(START, START + 3.5 * DAY, (d) => Math.round(d * 25)));
   assert.equal(flat(dire(said[1].raw)), 'Claude: 80% of your week');
   assert.equal(flat(dire(said[0].raw)), 'Claude: running out before the reset');
-  assert.match(flat(dire(said[0].text)), /^At this pace, it’ll be full Friday around \d+ AM\. Resets Monday at 9 AM\.$/);
+  assert.match(flat(dire(said[0].text)), /^At this pace, your quota will be full Friday around \d+ AM\. Resets Monday at 9 AM\.$/);
   assert.equal(flat(dire('Remise à zéro demain à 14:30.')), 'Resets tomorrow at 2:30 PM.');
   assert.equal(dire('Remise à zéro inconnue.'), 'Reset time unknown.');
 });
