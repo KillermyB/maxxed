@@ -100,7 +100,8 @@ if let m = main() { click(CGPoint(x: m.frame.midX, y: m.frame.maxY - 14), 0.8) }
 let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
 finder?.activate(options: [.activateIgnoringOtherApps]); wait(1)
 key(T, [.maskControl, .maskAlternate], 1); check("⌃⌥T depuis une autre app", panel() != nil && NSWorkspace.shared.frontmostApplication?.processIdentifier != pid, NSWorkspace.shared.frontmostApplication?.localizedName ?? ""); shot("widget-depuis-finder")
-if let p = panel(), let analyse = find(app, 40, { role($0) == "AXButton" && name($0) == "Analyse" && p.frame.contains(center(frame($0))) }) {
+func inWidget(_ what: String) -> AXUIElement? { var hit: AXUIElement?; _ = until(6) { guard let p = panel() else { return false }; hit = find(app) { role($0) == "AXButton" && name($0).hasPrefix(what) && p.frame.contains(center(frame($0))) }; return hit != nil }; return hit }
+if let analyse = inWidget("Analyse") {
     click(center(frame(analyse)), 1.5); check("« Analyse » : widget fermé, app devant", panel() == nil && NSWorkspace.shared.frontmostApplication?.processIdentifier == pid); shot("analyse")
 } else { check("bouton « Analyse » du widget", false) }
 
@@ -110,7 +111,10 @@ if let m = main() { let p = CGPoint(x: m.frame.midX, y: m.frame.minY + 30); CGEv
 
 // Partage : image, GIF, vidéo, par le vrai bouton et le vrai panneau
 NSRunningApplication(processIdentifier: pid)?.activate(options: [.activateIgnoringOtherApps]); wait(0.6)
-let down = FileManager.default.temporaryDirectory.appendingPathComponent("essai-\(pid)"); try? FileManager.default.createDirectory(at: down, withIntermediateDirectories: true)
+// Le panneau propose Documents ou Téléchargements, de la démo ou de la machine : le fichier est cherché dans les quatre.
+let folders = [home, NSHomeDirectory()].flatMap { h in ["Documents", "Downloads", "Desktop"].map { URL(fileURLWithPath: h).appendingPathComponent($0) } }
+func saved(_ ext: String) -> URL? { folders.lazy.compactMap { (try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: [.fileSizeKey]))?.first { $0.pathExtension == ext && $0.lastPathComponent.hasPrefix("maxxed") } }.first }
+func sheets() -> Int { (get(app, "AXWindows") as? [AXUIElement] ?? []).reduce(0) { $0 + kids($1).filter { role($0) == "AXSheet" }.count } }
 press("Partager"); wait(1.5); shot("partager")
 for (kind, label, ext) in [("Image", "Enregistrer l’image", "png"), ("GIF", "Enregistrer le GIF", "gif"), ("Vidéo", "Enregistrer la vidéo", "mp4")] {
     guard let radio = page(kind, "AXRadioButton") else { check("choix " + kind, false); continue }
@@ -119,15 +123,14 @@ for (kind, label, ext) in [("Image", "Enregistrer l’image", "png"), ("GIF", "E
         NSPasteboard.general.clearContents(); press("Copier", "AXButton", 2)
         check("« Copier » : image dans le presse-papiers", NSPasteboard.general.data(forType: .png) != nil, NSPasteboard.general.types?.map(\.rawValue).joined(separator: " ") ?? "")
     }
-    let before = Set(windows(pid).map(\.id))
     guard press(label, "AXButton", 0.5) else { continue }
-    let asked = until(60) { windows(pid).contains { !before.contains($0.id) && $0.frame.width > 300 } }
+    let asked = until(90) { sheets() > 0 }
     wait(1); shot("enregistrer-" + ext)
     guard check("panneau d'enregistrement " + kind, asked) else { continue }
-    key(G, [.maskCommand, .maskShift], 1.2); type(down.path); key(RETURN, [], 1.2); key(RETURN, [], 1.5)
-    let hit = until(15) { (try? FileManager.default.contentsOfDirectory(atPath: down.path))?.contains { $0.hasSuffix("." + ext) } ?? false }
-    let file = (try? FileManager.default.contentsOfDirectory(at: down, includingPropertiesForKeys: [.fileSizeKey]))?.first { $0.pathExtension == ext }
-    check("\(kind) enregistré", hit, file.map { "\($0.lastPathComponent) \((try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) o" } ?? "")
+    if ext == "png", let m = main() { click(CGPoint(x: m.frame.minX + 60, y: m.frame.maxY - 30)); check("clic à côté : le panneau reste devant", sheets() > 0) }
+    key(RETURN, [], 1.5)
+    let hit = until(20) { saved(ext) != nil }, file = saved(ext)
+    check("\(kind) enregistré", hit && sheets() == 0, file.map { "\($0.lastPathComponent) \((try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) o" } ?? "")
     if let file { try? FileManager.default.copyItem(at: file, to: proof.appendingPathComponent(file.lastPathComponent)) }
     if ext == "mp4", let file { check("vidéo lisible", AVURLAsset(url: file).isPlayable) }
 }
@@ -136,9 +139,17 @@ shot("partage-fini"); key(ESC, [], 0.8)
 // Panneaux et menus
 press("Réglages", nil, 1.5)
 if let photo = page("photo", "AXButton") ?? page("photo", nil) {
-    let before = Set(windows(pid).map(\.id)); AXUIElementPerformAction(photo, "AXScrollToVisible" as CFString); wait(0.3); click(center(frame(photo)), 1.5)
-    check("choix d'une photo : panneau ouvert", windows(pid).contains { !before.contains($0.id) && $0.frame.width > 300 }, name(photo)); shot("photo"); key(ESC, [], 0.8)
+    AXUIElementPerformAction(photo, "AXScrollToVisible" as CFString); wait(0.3); click(center(frame(photo)), 1.5)
+    check("choix d'une photo : panneau ouvert", until(5) { sheets() > 0 }, name(photo)); shot("photo"); key(ESC, [], 1); check("Échap : panneau fermé", sheets() == 0)
 }
+// Projets Claude du cloud : le guide, ⌘V sans cliquer dans le cadre, l'import, puis « Retirer » et sa question
+let report = "Project usage report (2026-12-28T00:10:00Z)\nProject: Projet Comète\n\nThreads: 1\nTokens: 3.2M (1K in / 30K out / 3M cache read / 200K cache write)\n\nBy current model:\n- Opus (1): 1K in / 30K out / 3M cache read / 200K cache write\n\nThreads:\n- Fil [Opus]: 3M tokens (99%) · cache hit 98% · 1K in / 30K out / 3M cache read / 200K cache write"
+press("Couverture", nil, 1.5); press("Ajouter mes projets", "AXButton", 1.2); shot("guide")
+NSPasteboard.general.clearContents(); NSPasteboard.general.setString(report, forType: .string)
+let V = 9; key(V, .maskCommand, 1); check("⌘V : rapport reconnu", page("1 rapport reconnu", nil, 3) != nil)
+press("Importer", "AXButton", 1.5); check("rapport importé", page("1 projet importé", nil, 4) != nil); shot("importe")
+press("Retirer Projet Comète", "AXButton", 1.2); check("« Retirer » demande d'abord", sheets() > 0); shot("retirer"); key(RETURN, [], 1.2); check("projet retiré", sheets() == 0 && page("Retirer Projet Comète", "AXButton", 1) == nil)
+key(ESC, [], 0.8)
 key(TWO, .maskCommand, 1.2); check("⌘2 ouvre l'analyse", page("Analyse", "AXRadioButton") != nil || page("Analyse", nil) != nil); shot("commande-2")
 key(R, .maskCommand, 3); check("⌘R recharge", page("Partager", "AXButton", 10) != nil)
 
@@ -151,7 +162,7 @@ if let w = (get(app, "AXWindows") as? [AXUIElement])?.first {
     AXUIElementSetAttributeValue(w, "AXFullScreen" as CFString, kCFBooleanFalse); wait(3)
     key(W, .maskCommand, 1); check("⌘W ferme la fenêtre, l'app reste", main() == nil && started.isRunning)
     key(T, [.maskControl, .maskAlternate], 1); check("⌃⌥T sans fenêtre", panel() != nil)
-    if let p = panel(), let open = find(app, 40, { role($0) == "AXButton" && name($0).hasPrefix("Ouvrir") && p.frame.contains(center(frame($0))) }) { click(center(frame(open)), 1.5) }
+    if let open = inWidget("Ouvrir") { click(center(frame(open)), 1.5) }
     check("« Ouvrir l'app » rouvre la fenêtre", main() != nil); shot("rouverte")
 }
 
