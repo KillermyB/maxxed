@@ -16,6 +16,7 @@ const SAID = [
   ['~/.codex/sessions.', '.codex\\\\sessions.'],
   ['⌃⌥T', 'Ctrl+Alt+T'],
   [/⌘([A-Z])/g, 'Ctrl+$1'],
+  ['\'⌘\'', '\'Ctrl\''],
   [/(?<!app )\bMac\b/g, 'PC'],
 ];
 // Ce que seule l'app Mac montre : le choix de la barre des menus, et le refus de macOS pendant une mise à jour.

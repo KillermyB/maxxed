@@ -26,7 +26,7 @@ const version = () => { try { return ps(`(Get-Item '${EXE}').VersionInfo.FileVer
 // Les pages de l'app, par le port de débogage de WebView2 : sert à lire et à viser, les clics passent par la souris.
 const errors = [];
 async function page(path) {
-  const list = await (await fetch(`http://127.0.0.1:${CDP}/json`)).json(), t = list.find((p) => p.type === 'page' && new URL(p.url).pathname === path);
+  const list = await (await fetch(`http://127.0.0.1:${CDP}/json`)).json(), t = list.find((p) => p.webSocketDebuggerUrl && URL.canParse(p.url) && new URL(p.url).pathname === path);
   if (!t) return null;
   const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((ok, ko) => { ws.onopen = ok; ws.onerror = ko; });
   let id = 0; const waits = new Map();
@@ -70,6 +70,12 @@ try {
   open();
   check('la fenêtre s’ouvre', await until(main, 30_000)); await wait(300); shot('ouverture');
   let p = await until(() => page('/'), 40_000); check('la page est là', p);
+  if (!p) {
+    console.log('  port de débogage :', await fetch(`http://127.0.0.1:${CDP}/json`).then((r) => r.text(), (e) => `${e.message} ${e.cause?.code ?? ''}`));
+    console.log('  navigateur :', ps("Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | Where-Object { $_.CommandLine -notlike '*--type=*' } | ForEach-Object { $_.CommandLine }"));
+    console.log('  ports :', ps(`Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in ${CDP}, 4747, 4748 } | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort) $($_.OwningProcess)" }`));
+    throw new Error('pas de page à lire');
+  }
   check('le widget est prêt', await until(() => page('/widget.html'), 20_000));
   const ready = async () => until(async () => (await text(p)).includes('au tarif API'), 60_000);
   if (await p.js("document.body.innerText.includes('Passer') || document.body.innerText.includes('Commencer')")) { shot('accueil'); console.log('  accueil :', (await text(p)).slice(0, 200).replaceAll('\n', ' / ')); for (const l of ['Passer', 'Commencer', 'Voir mon tableau', 'Entrer']) if (await press(p, main, l, 500)) await wait(1500); }

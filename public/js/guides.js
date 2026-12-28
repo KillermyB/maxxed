@@ -38,7 +38,7 @@ function copyReport(r) {
 }
 function pasteReport(r) {
   const lines = [word(52, 88, REPORT[0], 'g-code'), ...[168, 210, 130].map((w, i) => line(52, 100 + i * 15, w))], known = word(40, 172, '1 rapport reconnu', 'g-doux'), go = button(40, 184, 84, 'Importer');
-  const caps = [['⌘', 300], ['V', 332]].map(([t, x]) => g(box(x, 116, 26, 26, 'g-touche', 7), word(x + 13, 133, t, 'g-fort', 'middle')));
+  const caps = [['⌘', 326], ['V', 358]].map(([t, right]) => { const w = 20 + t.length * 6; return g(box(right - w, 116, w, 26, 'g-touche', 7), word(right - w / 2, 133, t, 'g-fort', 'middle')); });
   const won = g(h('circle', { cx: 158, cy: 197, r: 4, class: 'g-claude' }), word(170, 201, 'Mon projet', 'g-fort'), word(360, 201, `+ ${f.cost(212)}`, 'g-fort', 'end'), box(152, 214, 208, 6, 'g-pale', 3), r.wipe(box(152, 214, 150, 6, 'g-claude', 3), 2700, 700));
   caps.forEach((c) => r.press(c, 420)); lines.forEach((el, i) => r.show(el, 640 + i * 70)); r.show(known, 1080); r.press(go, 2120); r.show(won, 2380);
   return [pane(20, 14, 360, 236, word(200, 31, 'Maxxed', 'g-fort', 'middle'), box(40, 50, 320, 100, 'g-creux', 10), lines, caps, known, go, won), r.mouse([250, 226, 0], [96, 200, 2040, 1])];
