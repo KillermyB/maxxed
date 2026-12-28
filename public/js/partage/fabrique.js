@@ -8,11 +8,14 @@ import { TAILLES } from './toile.js';
 const FPS = 60, GIF_FPS = 25;
 /** Une image complète toutes les quatre secondes : à chaque seconde, elles pesaient un quart du fichier pour redire la même chose. */
 const KEY = 4 * FPS;
-// Promethee reprend sans conversion un H.264 jusqu'à 1280 × 720 et 4 Mb/s : la vidéo large reste dessous.
-const RATE = { large: 2e6, carre: 2.8e6, haut: 4.4e6 }, LEVEL = { large: '20', carre: '2a', haut: '2a' }, GIF_SCALE = { large: 0.625, carre: 5 / 9, haut: 0.45 };
+const RATE = { large: 2e6, hd: 4.5e6, carre: 2.8e6, haut: 4.4e6 }, LEVEL = { large: '20', hd: '2a', carre: '2a', haut: '2a' }, GIF_SCALE = { large: 0.625, carre: 5 / 9, haut: 0.45 };
 const sizes = (k) => Object.fromEntries(Object.entries(TAILLES).map(([f, [w, h]]) => [f, [Math.round(w * k(f)), Math.round(h * k(f))]]));
 /** Dimensions de chaque fichier, par format. */
 export const SIZES = { video: TAILLES, gif: sizes((f) => GIF_SCALE[f]), image: sizes(() => 2) };
+/** La vidéo large sort en 1080p, sauf pour Promethee : il reprend sans conversion un H.264 jusqu'à 1280 × 720 et 4 Mb/s. */
+const HD = 1.5, fine = (o) => o.format === 'large' && !o.place;
+/** La taille du fichier avec ces réglages. */
+export const sizeOf = (kind, o) => (kind === 'video' && fine(o) ? SIZES.video.large.map((v) => v * HD) : SIZES[kind][o.format]);
 /** Laisse la page respirer sans subir le ralentissement des minuteries d'une fenêtre en arrière-plan. */
 const breathe = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -51,7 +54,7 @@ const STALLED = 12000;
 class Stalled extends Error {}
 
 /** Tout le film dans un encodeur. Lance Stalled s'il se bloque. */
-async function encode(c, g, s, design, settings, onProgress, signal) {
+async function encode(c, g, s, k, design, settings, onProgress, signal) {
   const n = Math.round(s.length * FPS), samples = []; let head = null, failed = null, alive = performance.now(), wake = () => {};
   const encoder = new VideoEncoder({
     output(chunk, meta) { alive = performance.now(); if (meta?.decoderConfig?.description) head ??= meta.decoderConfig; const bytes = new Uint8Array(chunk.byteLength); chunk.copyTo(bytes); samples.push({ data: bytes, key: chunk.type === 'key', frame: Math.round((chunk.timestamp * FPS) / 1e6) }); wake(); },
@@ -64,7 +67,7 @@ async function encode(c, g, s, design, settings, onProgress, signal) {
     encoder.configure(settings);
     let slice = performance.now();
     for (let i = 0; i < n; i++) {
-      s.paint(g, filmTime(design, i / FPS));
+      s.paint(g, filmTime(design, i / FPS), k);
       const frame = new VideoFrame(c, { timestamp: Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS), alpha: 'discard' });
       encoder.encode(frame, { keyFrame: i % KEY === 0 }); frame.close();
       if (encoder.encodeQueueSize > 8 || performance.now() - slice > 14) { await breathe(); while (encoder.encodeQueueSize > 8) { await next(); check(); } slice = performance.now(); onProgress((i + 1) / n); }
@@ -75,19 +78,23 @@ async function encode(c, g, s, design, settings, onProgress, signal) {
     if (!head) throw new Stalled();
   } finally { if (encoder.state !== 'closed') encoder.close(); }
   const view = head.description, avcC = ArrayBuffer.isView(view) ? new Uint8Array(view.buffer, view.byteOffset, view.byteLength) : new Uint8Array(view);
-  return new Blob(mp4({ width: s.w, height: s.h, fps: FPS, avcC, color: head.colorSpace, samples }), { type: 'video/mp4' });
+  return new Blob(mp4({ width: c.width, height: c.height, fps: FPS, avcC, color: head.colorSpace, samples }), { type: 'video/mp4' });
 }
 
 export async function video(design, data, o, { onProgress = () => {}, signal } = {}) {
-  const s = scene(design, data, o), c = canvasOf(s.w, s.h), g = c.getContext('2d'), about = { ext: 'mp4', width: s.w, height: s.h, seconds: s.length, F: s.F };
-  const settings = await codec(o.format, s.w, s.h);
+  const s = scene(design, data, o); let k = 1, settings = null;
+  if (fine(o)) { settings = await codec('hd', ...sizeOf('video', o)); if (settings) k = HD; }
+  settings ??= await codec(o.format, s.w, s.h);
+  let c = canvasOf(s.w * k, s.h * k), g = c.getContext('2d'); const about = () => ({ ext: 'mp4', width: c.width, height: c.height, seconds: s.length, F: s.F });
   // Trois chemins : l'encodeur du Mac, le même sans la carte graphique, puis l'enregistrement pendant que le dessin joue.
   for (const extra of settings ? [{}, { hardwareAcceleration: 'prefer-software' }] : []) {
-    try { return { ...about, blob: await encode(c, g, s, design, { ...settings, ...extra }, onProgress, signal) }; }
+    try { return { ...about(), blob: await encode(c, g, s, k, design, { ...settings, ...extra }, onProgress, signal) }; }
     catch (e) { if (signal?.aborted) throw e; if (!(e instanceof Stalled) && extra.hardwareAcceleration) break; onProgress(0); }
   }
   if (!recordable()) throw new Error('Ce Mac ne sait pas fabriquer de vidéo MP4. Le GIF et l’image marchent quand même.');
-  return { ...about, blob: await record(c, g, s, design, o.format, onProgress, signal) };
+  // Enregistré en vrai temps, le dessin doit suivre : il reste en 720p.
+  if (k > 1) { c = canvasOf(s.w, s.h); g = c.getContext('2d'); }
+  return { ...about(), blob: await record(c, g, s, design, o.format, onProgress, signal) };
 }
 
 /** Sans WebCodecs : le dessin joue une fois, en vrai temps, et le navigateur l'enregistre. */
