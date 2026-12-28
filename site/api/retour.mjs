@@ -59,7 +59,7 @@ export async function POST(request) {
   const key = process.env.RESEND_API_KEY?.trim(), from = process.env.FEEDBACK_FROM?.trim(), to = process.env.FEEDBACK_TO?.trim();
   if (!key || !from || !to) { log("error", "reglage_manquant", { cle: !!key, expediteur: !!from, destinataire: !!to }); return answer(503, { ok: false, code: "reglage" }); }
   /* Un essai va jusqu'ici, sans mail ni compte dans les freins. */
-  if (app && input.essai === true) return answer(200, { ok: true, essai: true });
+  if (input.essai === true) return answer(200, { ok: true, essai: true });
   if (tooMany(request.headers.get("x-real-ip") ?? "inconnu", app ? "app" : "site", Date.now())) return answer(429, { ok: false, code: "trop" });
 
   const body = JSON.stringify({ from, to: [to], ...(email && { reply_to: email }), ...mail({ kind, text, email, lang, app: about }) });
