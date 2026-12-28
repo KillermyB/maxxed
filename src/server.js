@@ -9,13 +9,14 @@ import { fileURLToPath } from 'node:url';
 import { entries, extract } from './archive.js';
 import { dataDir, explain, PHRASES } from './store.js';
 import { copyDue, openSafely } from './rescue.js';
-import { cloudReports, group, listGroups, measured, overview, sessions, span, ungroup } from './queries.js';
+import { cloudReports, dearest, group, listGroups, measured, overview, sessions, span, ungroup } from './queries.js';
 import { checkDates, checkStart, parseReports, saveReports } from './cloud.js';
 import { costOf, loadPricing, resolveModel } from './pricing.js';
 import { changeSettings, deletePhoto, imageType, MAX_PHOTO, readPhoto, readPortrait, readSettings, savePhoto } from './settings.js';
 import { checkDue, checkUpdates, updatesState } from './updates.js';
 import { alerts, note, paced, told } from './alertes.js';
 import { openPromethee } from './promethee.js';
+import { openReasons } from './raisons.js';
 import { traduireHtml, traduireJs, traduireReponse } from './traduire.js';
 import { joined, sendReport } from './retour.js';
 import { readers } from './readers/index.js';
@@ -50,6 +51,7 @@ async function inEnglish(path, name, mtimeMs) {
 
 const status = { scanning: false, progress: 0, lastScan: store.get('lastScan'), error: null };
 const promethee = openPromethee({ store, settings, pricing: () => pricing, scan: () => status });
+const reasons = openReasons(join(dataDir(), 'data.db'));
 let took = 0, watched = 0;
 // Base réparée à l'ouverture : dit une fois, le temps qu'une fenêtre l'affiche. Base trouvée abîmée en marche : dit jusqu'à la relance.
 let notice = store.get('avis'), noticed = 0, hurt = null;
@@ -212,6 +214,7 @@ const state = () => {
 const api = {
   'GET /api/overview': (_, q) => overview(store, q, { settings: settings(), pricing, resolveModel }),
   'GET /api/sessions': (_, q) => sessions(store, q, { pricing }),
+  'GET /api/raisons': (_, q) => reasons(dearest(store, q, { pricing }), q, pricing),
   'GET /api/total': () => ({ ...measured(store, pricing), at: status.lastScan }),
   'GET /api/coverage': async () => {
     const items = [...await sources()];

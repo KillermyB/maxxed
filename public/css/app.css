@@ -315,6 +315,14 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
 .session > b { display: flex; justify-content: flex-end; gap: 8px; font-variant-numeric: tabular-nums; }
 .session small { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--sourdine); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .session small span { overflow: hidden; text-overflow: ellipsis; }
+.raisons { min-height: 320px; transition: opacity 160ms ease; } .raisons[data-charge] { opacity: .5; }
+.raisons .constats + .sessions, .raisons .constat-un + .sessions { margin-top: 34px; padding-top: 24px; border-top: 1px solid var(--filet); }
+.raisons .constat-un:has(+ .sessions) { margin-bottom: 0; padding-bottom: 0; border: 0; }
+.raisons .constats[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 34px 28px; }
+/* La raison, plus longue que le prix, ne doit pas rogner le titre : chaque ligne se partage la largeur à sa façon. */
+.raisons .session { display: flex; flex-wrap: wrap; align-items: center; } .raisons .session-titre { flex: 1 1 55%; } .raisons .session .bande { flex: 0 0 100%; margin: 5px 0; } .raisons .session small:not(:last-child) { flex: 1 1 0; }
+.raison { display: grid; gap: 6px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--filet); color: var(--sourdine); text-wrap: pretty; } .raison[hidden] { display: none; }
+.raison-tete { display: flex; justify-content: space-between; gap: 24px; font-size: 15px; } .raison :is(b, .astuce) { color: var(--encre); } .fiche .raison dl { margin-top: 8px; padding-top: 0; border: 0; }
 .recherche { display: flex; gap: 12px; margin-bottom: 22px; }
 .recherche .champ { flex: 1; min-width: 0; }
 .sessions-hote { transition: opacity 160ms ease; min-height: 240px; }
@@ -542,7 +550,7 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
   .onde-corps { min-height: 260px; } .outils { flex: 0 1 auto; flex-wrap: wrap; }
   .index-ligne { grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; min-height: 48px; padding: 5px 0; }
   .index-nom { font-size: 16px; } .index-tokens { display: none; } .index-trait { grid-column: 1 / -1; grid-row: 2; }
-  .constats, .constat-un { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .constats, .raisons .constats[data-n], .constat-un { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .mois-ligne, .ecart { grid-template-columns: minmax(0, 1fr) max-content minmax(46px, max-content); gap: 6px 12px; padding: 9px 0; } .mois-ligne .bande, .ecart .bande { grid-column: 1 / -1; grid-row: 2; }
   .ecart { grid-template-columns: minmax(0, 1fr) max-content; } .ecart small { grid-column: 1 / -1; grid-row: 3; text-align: left; }
   .tete #etat { font-size: 12px; }

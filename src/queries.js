@@ -10,6 +10,8 @@ const COVERED = { anthropic: ['claude-code', 'claude-ai', CLOUD], openai: ['code
 const pays = (provider, r) => COVERED[provider]?.includes(r.source) && (r.provider === provider || r.source === 'antigravity');
 // Les autres abonnements dont l'outil tient un journal lisible ici.
 const OTHERS = { copilot: ['copilot-cli'], kimi: ['kimi'], mistral: ['mistral-vibe'], factory: ['droid'] };
+// Ces outils ne notent qu'un cumul par session : rien n'y dit la taille d'un appel.
+const SUMMED = new Set(['droid', 'mistral-vibe', 'zed', 'hermes']);
 const KINDS = { main: 'Conversations', subagent: 'Sous-agents', review: 'Revues automatiques', cloud: 'Fils cloud' };
 export const DAYS_PER_MONTH = 365.25 / 12;
 
@@ -298,6 +300,18 @@ export const measured = (store, pricing) => ({ ...rollup(store, pricing).measure
 
 const fold = (s) => (s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
+/** Les sessions d'une période, avec de quoi les trier ; le détail (`item`) ne se calcule que pour celles qu'on rend. */
+function gather(rows) {
+  return [...Map.groupBy(rows, (r) => r.session)].map(([session, g]) => {
+    let cost = 0, output = 0, end = 0;
+    for (const r of g) { cost += r.cost; output += r.output; if (r.end > end) end = r.end; }
+    const { id, title, source } = session;
+    return { session, cost, output, end, g, item: () => ({ id, title, source, project: grouped(g, 'project')[0].key, models: uniq(g, 'model'), start: g.reduce((n, r) => Math.min(n, r.start), Infinity), end,
+      ...(g[0].exact && { exact: true }), ...(g[0].loose && { loose: true }), ...totals(g) }) };
+  });
+}
+const dearer = (a, b) => byCost(a, b) || b.end - a.end;
+
 export function sessions(store, q, { pricing }) {
   const { start, ...range } = readRange(q);
   const term = fold(q.get('q')).trim(), known = new Map();
@@ -306,13 +320,20 @@ export function sessions(store, q, { pricing }) {
   let rows = filter(within(rollup(store, pricing), range, q.get('cloud')), q);
   if (term) rows = rows.filter((r) => hit(r.session.title) || hit(r.project));
   const int = (k, d, max) => { const n = Number.parseInt(q.get(k), 10); return Number.isFinite(n) ? Math.min(Math.max(n, 0), max) : d; };
-  // De quoi trier d'abord ; le détail, seulement pour les sessions rendues.
-  const found = [...Map.groupBy(rows, (r) => r.session)].map(([session, g]) => {
-    let cost = 0, output = 0, end = 0;
-    for (const r of g) { cost += r.cost; output += r.output; if (r.end > end) end = r.end; }
-    return { session, g, cost, output, end };
-  }).sort(q.get('sort') === 'recent' ? (a, b) => b.end - a.end : (a, b) => byCost(a, b) || b.end - a.end);
+  const found = gather(rows).sort(q.get('sort') === 'recent' ? (a, b) => b.end - a.end : dearer);
   const offset = int('offset', 0, 1e9);
-  return { total: found.length, items: found.slice(offset, offset + int('limit', 50, 500)).map(({ session: { id, title, source }, g, end }) => ({
-    id, title, source, project: grouped(g, 'project')[0].key, models: uniq(g, 'model'), start: g.reduce((n, r) => Math.min(n, r.start), Infinity), end, ...(g[0].exact && { exact: true }), ...(g[0].loose && { loose: true }), ...totals(g) })) };
+  return { total: found.length, items: found.slice(offset, offset + int('limit', 50, 500)).map((s) => s.item()) };
+}
+
+/** Ce qu'il faut à raisons.js : les sessions d'une période, la plus chère d'abord, et une empreinte qui change quand l'une d'elles bouge. */
+export function dearest(store, q, { pricing }) {
+  const { start, ...range } = readRange(q), data = rollup(store, pricing), { list, answers, groups } = data;
+  if (!answers.has('empreintes')) {
+    const prints = new Map();
+    for (const rows of list) for (const r of rows) { const p = prints.get(r.session) ?? [0, 0, 0]; p[0] += r.calls; p[1] += r.output; p[2] += r.cost; prints.set(r.session, p); }
+    answers.set('empreintes', prints);
+  }
+  const prints = answers.get('empreintes'), found = gather(filter(within(data, range, q.get('cloud')), q)).sort(dearer);
+  return { found: found.map(({ session: s, cost, g, item }) => ({ source: s.source, id: s.id, key: `${s.source}\n${s.id}`, print: prints.get(s)?.join() ?? '', cost, item, readable: !SUMMED.has(s.source) && g.some((r) => r.kind !== 'cloud' && r.guesses < r.calls) })),
+    keep: (p) => inDays(p, range) && (!q.get('model') || p.model === q.get('model')) && (!q.get('project') || (Object.hasOwn(groups, p.project) ? groups[p.project] : p.project) === q.get('project')) };
 }

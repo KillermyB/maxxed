@@ -35,6 +35,9 @@ export function focus(params) {
   return cache.get(key);
 }
 export const sessions = (params) => call('sessions?' + qs(out(params))).then(anon.mask.sessions);
+/** Où partent les tokens : les causes de la période et ses sessions les plus chères, ou la raison d'une seule session. */
+export const reasons = (params) => call('raisons?' + qs(out(params))).then(anon.mask.sessions);
+export const reasonOf = (s, params) => call('raisons?' + qs(out({ ...params, session: s.ref, de: s.source })));
 export const coverage = () => call('coverage');
 export const pricing = () => call('pricing');
 export const settings = async () => {
