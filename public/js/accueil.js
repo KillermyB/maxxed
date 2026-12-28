@@ -92,8 +92,11 @@ export function openWelcome({ ctx, host, again, onDone }) {
     const none = !found().length && !status.firstEvent && !status.cloud;
     const wavy = reading(), value = h('p', { class: 'lecture-valeur' }), about = h('p'), bar = h('div', { class: 'cache-visuel', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': 'Lecture des journaux' });
     const total = found().reduce((n, a) => n + (a.sessions || 0), 0);
+    const get = (a, label) => h('a', { class: 'lien', href: a.url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Obtenir ${a.label}` }, label);
+    // Un rang par agent trouvé, ou, s'il n'y en a aucun, pour ceux des grands abonnements. Les autres tiennent en une phrase.
+    const shown = none ? ctx.agents.filter((a) => SELLERS.includes(a.provider)) : found(), rest = ctx.agents.filter((a) => !shown.includes(a));
     const row = (a) => h('li', { 'data-trouve': !!a.found }, h('i', { class: 'pastille ' + sourceClass(a.id) }), h('b', null, a.label), h('i', { class: 'conduite' }),
-      a.found ? h('span', null, a.sessions > 0 ? f.plural(a.sessions, 'session') : 'trouvé', a.lastUsed && [', ', day(a.lastUsed)]) : h('a', { class: 'lien', href: a.url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Obtenir ${a.label}` }, 'pas sur ce Mac ↗'));
+      a.found ? h('span', null, a.sessions > 0 ? f.plural(a.sessions, 'session') : 'trouvé', a.lastUsed && [', ', day(a.lastUsed)]) : get(a, 'pas sur ce Mac ↗'));
     // Les projets Claude du cloud ne laissent rien sur le Mac : ils s'ajoutent à la main, dès maintenant ou plus tard.
     const inCloud = h('span'), cloud = h('li', null, h('i', { class: 'pastille ' + sourceClass('claude-cloud') }), h('b', null, 'Projets Claude du cloud'), h('i', { class: 'conduite' }), inCloud);
     const add = (label) => h('button', { type: 'button', class: 'lien', onclick: () => openCloud({ onImported: counted, onSee: none ? () => go(2) : () => {}, seeLabel: 'Continuer' }) }, label);
@@ -113,7 +116,8 @@ export function openWelcome({ ctx, host, again, onDone }) {
       else { fill(value, letters('sessions', total ? f.int(total) : '100\u00a0%')); fill(about, h('b', null, total ? (total > 1 ? 'sessions trouvées' : 'session trouvée') : 'des journaux lus'), h('span', null, status.firstEvent ? `depuis le ${f.dayYear(f.iso(new Date(status.firstEvent)))}` : 'sur ce Mac')); }
     };
     tick();
-    const view = tile('large', 'Tes agents', 'Cherchés sur ce Mac', none ? null : `${found().length} sur ${ctx.agents.length}`, h('div', { class: 'lecture' }, value, about), wavy.el, bar, h('ul', { class: 'agents' }, [...found(), ...ctx.agents.filter((a) => !a.found)].map(row), cloud));
+    const view = tile('large', 'Tes agents', 'Cherchés sur ce Mac', none ? null : `${found().length} sur ${ctx.agents.length}`, h('div', { class: 'lecture' }, value, about), wavy.el, bar, h('ul', { class: 'agents' }, shown.map(row), cloud),
+      rest.length > 0 && h('p', { class: 'agents-lus' }, none ? 'Maxxed lit aussi ' : 'Lus aussi, s’ils arrivent sur ce Mac : ', rest.map((a, i) => [i > 0 && (i === rest.length - 1 ? ' et ' : ', '), get(a, a.label)]), '.'));
     if (!none) return lay([title('Combien valent vraiment tes abonnements ?'), h('p', null, 'Maxxed lit les journaux de tes agents de code, les chiffre au tarif API et compare avec ce que tu paies.'), h('p', null, 'Tes journaux ne quittent pas ce Mac.'), h('div', { class: 'actions' }, main('Continuer', () => go(2)))], [view]);
     const extra = h('div', { class: 'accueil-import', hidden: true }, importBox({ onImported: async () => { status = ctx.status = await api.status().catch(() => status); go(2); } }));
     const retry = main('Chercher encore', async () => {

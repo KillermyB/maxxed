@@ -41,6 +41,7 @@ body:has(.accueil) .saut { display: none; }
 .agents b { font-size: 15px; } .agents li > span { color: var(--sourdine); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .agents li:not([data-trouve]) { color: var(--sourdine); } .agents li:not([data-trouve]) .pastille { background: none; box-shadow: inset 0 0 0 1.5px var(--pale); }
 .agents .lien { white-space: nowrap; text-decoration-color: transparent; }
+.agents-lus { margin-top: 14px; color: var(--sourdine); font-size: 14px; line-height: 1.7; } .agents-lus .lien { font-size: inherit; white-space: nowrap; text-decoration-color: transparent; }
 .devise { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; padding-top: 18px; border-top: 1px solid var(--filet); } .devise > span { font-weight: 500; }
 .accueil .formulaire { gap: 24px; } .accueil .formulaire legend { font-size: 17px; letter-spacing: -.01em; }
 .accueil .choix span { min-height: 38px; padding: 9px 14px; font-size: 14px; }
@@ -49,7 +50,7 @@ body:has(.accueil) .saut { display: none; }
 .toi { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 20px; } .toi > .pilule { margin-left: auto; }
 
 .accueil[data-sortie] > section { opacity: 0; filter: blur(8px); transform: translateY(-6px); transition: opacity 200ms ease, filter 200ms ease, transform 200ms ease; pointer-events: none; }
-@media (hover: hover) and (pointer: fine) { .agents .lien:hover { color: var(--encre); text-decoration-color: currentColor; } }
+@media (hover: hover) and (pointer: fine) { .agents .lien:hover, .agents-lus .lien:hover { color: var(--encre); text-decoration-color: currentColor; } }
 
 @media (max-width: 1080px) {
   .accueil { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }

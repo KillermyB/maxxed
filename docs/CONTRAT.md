@@ -52,7 +52,8 @@ export async function* scan({ files, roots, onProgress, onSkip }) {
 // Avec les dossiers illisibles, il finit la phrase de `detail` : « Il manque 2 journaux illisibles et 1 dossier illisible. »
 export async function coverage({ roots, skipped }) -> [CoverageItem]
 // facultatif : derniers relevés de quota, au format de GET /api/limits
-export async function limits({ roots }) -> [Limit]
+// settings : les réglages, pour une source qui ne se lit qu'avec l'accord de la personne (quotaAntigravity). coverage les reçoit aussi.
+export async function limits({ roots, settings }) -> [Limit]
 ```
 Lecture en flux et incrémentale (reprise à `offset`, dernière ligne incomplète laissée pour plus tard). Un fichier inchangé ne produit rien. Une ligne illisible est ignorée. Un gros fichier peut être rendu en plusieurs lots.
 
@@ -85,7 +86,7 @@ Le jour et l'heure d'un appel sont calculés quand il est lu, dans le fuseau du 
 
 ## CoverageItem
 ```js
-{ id, label, provider, status /* 'measured'|'estimated'|'uncovered' */, detail /* phrase courte, factuelle */, action /* null | {label, url?|kind} */ }
+{ id, label, provider, status /* 'measured'|'estimated'|'uncovered' */, detail /* phrase courte, factuelle */, action /* null | {label, url?|kind} | {label, kind: 'reglage', patch} : le bouton enregistre ce réglage puis relance l'analyse */ }
 ```
 
 ## `data/pricing.json`
@@ -167,7 +168,7 @@ T = { cost, input, cacheRead, cacheWrite, output, reasoning, tokens, calls, sess
 
 `GET /api/sessions?…mêmes filtres&limit=50&offset=0&sort=cost|recent&q=` → `{ total, items: [{ id, title, source, project, models: [], start, end, ...T }] }`
 `GET /api/coverage` → `{ items: [CoverageItem], imported, firstEvent, lastEvent }`. L'inventaire est refait en tâche de fond après chaque analyse, la requête rend le dernier connu.
-`GET /api/limits` → `[{ provider, minutes, used: 0..100, resetsAt: ms | null, at: ms, model? }]` (`model` : quota propre à un modèle), dernier relevé de quota de chaque abonnement
+`GET /api/limits` → `[{ provider, minutes, used: 0..100, resetsAt: ms | null, at: ms, model?, label? }]` (`model` : quota propre à un modèle ; `label` : nom à afficher à la place de celui du fournisseur), dernier relevé de quota de chaque abonnement
 `GET /api/pricing` → les tarifs en service, au format de `pricing.json`
 `GET /api/agents` → `[{ id, label, provider, url, found, sessions, lastUsed }]`, dans l'ordre de `readers`. Un lecteur en panne donne `found: false`.
 `GET /api/settings`, `PUT /api/settings` →
@@ -178,6 +179,7 @@ T = { cost, input, cacheRead, cacheWrite, output, reasoning, tokens, calls, sess
   updates: true,   // voir « Requêtes vers Internet »
   menuBar: 'cout'|'tokens'|'quota'|'icone', // ce que montre la barre des menus
   focusInvite: true, // proposer de relier Promethee dans l'aperçu ; false après « Ne plus proposer »
+  quotaAntigravity: false, // true : la personne accepte que l'app lance « agy usage », qui interroge Google avec sa propre connexion
   profile: { name /* 40 caractères au plus, '' possible */, avatar /* 'photo' | 'jeton:0'…'jeton:7' | 'portrait' | null */,
     stamp /* change avec la photo, null sans photo */, portrait /* portrait animé présent sur ce Mac */ } }
 ```

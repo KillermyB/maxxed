@@ -73,14 +73,14 @@ export function quotaTile(limits) {
   const list = limits.toSorted((a, b) => b.provider.localeCompare(a.provider) || b.minutes - a.minutes || !!a.model - !!b.model);
   return tile('large', 'Quotas', 'Part déjà utilisée en ce moment', list.some((l) => l.resetsAt > Date.now()) && 'Le trait marque le temps passé', h('ul', { class: 'quotas' }, list.map((l) => {
     const { note, spent, done } = quotaText(l), used = done ? 0 : Math.min(100, l.used), cls = providerClass(l.provider);
-    return h('li', null, h('h3', null, h('i', { class: 'pastille ' + cls }), `${providerName(l.provider)}${l.model ? ' ' + l.model : ''}, quota ${WINDOW(l.minutes)}`, used >= 100 && h('span', { class: 'jeton signal' }, 'Maxxé')),
+    return h('li', null, h('h3', null, h('i', { class: 'pastille ' + cls }), `${l.label ?? providerName(l.provider) + (l.model ? ' ' + l.model : '')}, quota ${WINDOW(l.minutes)}`, used >= 100 && h('span', { class: 'jeton signal' }, 'Maxxé')),
       h('strong', null, done ? '–' : f.pct(used / 100)),
       h('div', { class: 'jauge ' + cls, 'aria-hidden': 'true' }, h('span', null, used > 0 && grow(h('i', { vars: { width: `${used}%` } }), 'quota' + l.provider + l.minutes + (l.model ?? ''), used / 100)), spent != null && h('b', { vars: { left: `${spent * 100}%` }, title: 'Temps passé' })),
       h('p', null, note));
   })));
 }
 
-export const sourceDots = (sources) => h('span', { class: 'sources' }, sources.toSorted((a, b) => sourceRank(a) - sourceRank(b)).map((s) => h('i', { class: 'pastille ' + sourceClass(s), title: s })));
+export const sourceDots = (sources) => h('span', { class: 'sources' }, [...new Set(sources.toSorted((a, b) => sourceRank(a) - sourceRank(b)).map(sourceClass))].map((cls) => h('i', { class: 'pastille ' + cls })));
 
 export function renderOverview(host, data, ctx) {
   const { main, projects, models, top, hours: bySrc } = data, t = main.totals;
@@ -108,12 +108,16 @@ export function renderOverview(host, data, ctx) {
     wave(plot, { daily: main.daily, hours, undated, measure: one ? 'cout' : state.mesure, labels, extra: focusLine(data.focus), onPick: (from, to) => set({ periode: 'dates', du: from, au: to }),
       onSize: (n) => { if (!one) daily.querySelector('h2').firstChild.data = n === 1 ? 'Par jour' : n === 7 ? 'Par semaine' : `Par tranche de ${n / 7} semaines`; } });
   };
-  const legend = main.bySource.map((s) => h('button', { type: 'button', class: 'cle', 'data-fk': 'src' + s.key, 'aria-pressed': String(state.source === s.key), onclick: () => toggle('source', s.key) },
-    h('i', { class: 'pastille ' + sourceClass(s.key) }), h('span', { class: 'surligne' }, s.label), h('span', { class: 'mono' }, state.mesure === 'tokens' ? f.tokens(s.tokens) : f.cost(s.cost)), s.key === 'claude-cloud' ? chip(undated && !(datedCloud.cost > 0.005) ? 'estimé, sans date' : 'estimé', 'Le rapport donne un cumul par fil, placé dans sa semaine de création quand elle est connue') : s.estimatedCost > 0 && chip('estimé')));
+  // Au-delà de huit agents, les plus petits se replient.
+  const many = main.bySource.length > 8, unfold = () => { opened.has('sources') ? opened.delete('sources') : opened.add('sources'); drawKeys(); };
+  const key = (s) => h('button', { type: 'button', class: 'cle', 'data-fk': 'src' + s.key, 'aria-pressed': String(state.source === s.key), onclick: () => toggle('source', s.key) },
+    h('i', { class: 'pastille ' + sourceClass(s.key) }), h('span', { class: 'surligne' }, s.label), h('span', { class: 'mono' }, state.mesure === 'tokens' ? f.tokens(s.tokens) : f.cost(s.cost)), s.key === 'claude-cloud' ? chip(undated && !(datedCloud.cost > 0.005) ? 'estimé, sans date' : 'estimé', 'Le rapport donne un cumul par fil, placé dans sa semaine de création quand elle est connue') : s.estimatedCost > 0 && chip('estimé'));
+  const keys = h('div', { class: 'cles' }), drawKeys = () => { const all = !many || opened.has('sources'); fill(keys, (all ? main.bySource : main.bySource.slice(0, 6)).map(key), many && h('button', { type: 'button', class: 'cle lien', 'data-fk': 'src+', 'aria-expanded': String(all), onclick: unfold }, all ? 'Réduire' : `et ${main.bySource.length - 6} autres`)); };
+  drawKeys();
   const seg = (value, label) => h('button', { type: 'button', 'data-fk': 'mes' + value, 'aria-pressed': String(state.mesure === value), onclick: () => set({ mesure: value }, { replace: true }) }, label);
   const tableBtn = h('button', { type: 'button', class: 'pilule discrete', 'aria-pressed': 'false', onclick: () => { table = !table; tableBtn.setAttribute('aria-pressed', String(table)); tableBtn.textContent = table ? 'Graphique' : 'Tableau'; drawBody(); } }, 'Tableau');
   const daily = tile('large', one ? 'Par heure' : 'Par jour', stack.length > 2 ? `De bas en haut : ${stack.map((s) => s.name).join(', ')}` : stack.length > 1 ? `${stack[0].name} en bas, ${stack[1].name} au-dessus` : dated.map((s) => s.label).join(', '), one ? f.dayFull(main.range.from) : datedCloud.cost > 0.005 ? 'Claude cloud placé à la semaine près' : peakDay[by] > 0 && `Pic le ${f.dayShort(peakDay.date)}, ${by === 'cost' ? f.cost(peakDay.cost) : f.tokens(peakDay.tokens) + ' tokens'}`,
-    h('div', { class: 'onde-tete' }, h('div', { class: 'cles' }, legend), h('div', { class: 'outils' }, !one && h('div', { class: 'segment' }, seg('cout', 'Coût'), seg('tokens', 'Tokens')), tableBtn)), body);
+    h('div', { class: 'onde-tete' }, keys, h('div', { class: 'outils' }, !one && h('div', { class: 'segment' }, seg('cout', 'Coût'), seg('tokens', 'Tokens')), tableBtn)), body);
 
   // Postes de coût
   const p = t.costParts, parts = [
@@ -205,16 +209,16 @@ export function coverageCounts(items) {
   const n = (s) => items.filter((i) => i.status === s).length, m = n('measured'), e = n('estimated'), u = n('uncovered');
   return [m && f.plural(m, 'mesurée'), e && f.plural(e, 'estimée'), u && f.plural(u, 'non couverte', 'non couvertes')].filter(Boolean).join(', ');
 }
-/** Lecteurs récents, pas encore comparés à de vrais journaux : la couverture le dit. */
-const FRESH = new Set(['gemini-cli', 'opencode', 'qwen-code', 'pi']);
+/** Les autres lecteurs suivent le code de chaque outil, sans avoir été comparés à de vrais journaux : la couverture le dit. */
+const PROVEN = new Set(['claude-code', 'codex']);
 export function renderCoverage(host, cov, ctx) {
   if (!cov) return fill(host, empty('Inventaire des sources en cours.'));
-  const list = covered(ctx);
+  const list = covered(ctx), fresh = (i) => i.status === 'measured' && !PROVEN.has(i.id) && ctx.agents.some((a) => a.id === i.id);
   const action = (a) => !a ? null : a.url && safeUrl(a.url) ? link(a.url, a.label, 'pilule discrete')
-    : h('button', { type: 'button', class: 'pilule discrete', onclick: () => (a.kind === 'rescan' ? ctx.rescan() : a.kind === 'cloud' ? openCloud({ onImported: ctx.onImported, onSee: seeAll }) : ctx.goto('reglages', a.kind === 'import' ? a.kind : null)) }, a.label);
+    : h('button', { type: 'button', class: 'pilule discrete', onclick: () => (a.kind === 'rescan' ? ctx.rescan() : a.kind === 'reglage' ? api.saveSettings(a.patch).then((s) => { ctx.settings = s; return ctx.rescan(); }) : a.kind === 'cloud' ? openCloud({ onImported: ctx.onImported, onSee: seeAll }) : ctx.goto('reglages', a.kind === 'import' ? a.kind : null)) }, a.label);
   fill(host, h('div', { class: 'tuiles' }, STATUS.map(([key, title, sub]) => {
     const items = list.filter((i) => i.status === key);
-    return items.length > 0 && tile('large', title, sub, f.plural(items.length, 'source'), h('ul', { class: 'couverture' }, items.map((i) => h('li', null, h('i', { class: 'temoin ' + key }), h('div', null, h('b', null, i.label, key === 'measured' && FRESH.has(i.id) && h('span', { class: 'jeton' }, 'nouveau')), h('p', null, i.detail, key === 'measured' && FRESH.has(i.id) && ' Lecture nouvelle, à comparer avec le compteur de l’outil.')), action(i.action)))));
+    return items.length > 0 && tile('large', title, sub, f.plural(items.length, 'source'), h('ul', { class: 'couverture' }, items.map((i) => h('li', null, h('i', { class: 'temoin ' + key }), h('div', null, h('b', null, i.label, fresh(i) && h('span', { class: 'jeton' }, 'nouveau')), h('p', null, i.detail, fresh(i) && ' Lecture nouvelle, à comparer avec le compteur de l’outil.')), action(i.action)))));
   }), h('p', { class: 'note large' }, cov.firstEvent ? `Premier appel connu le ${f.stamp(cov.firstEvent)}, dernier le ${f.stamp(cov.lastEvent)}.` : 'Aucun appel enregistré pour l’instant.')));
 }
 
