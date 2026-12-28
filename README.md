@@ -13,7 +13,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/apercu-sombre.webp">
-  <img src="docs/images/apercu-clair.webp" alt="L'aperçu de Maxxed sur trente jours : 1 574 $ au tarif API, 118 $ d'abonnements, soit douze fois leur prix, et l'usage jour par jour.">
+  <img src="docs/images/apercu-clair.webp" alt="L'aperçu de Maxxed sur trente jours : 1 566 $ au tarif API, 118 $ d'abonnements, soit douze fois leur prix, et l'usage jour par jour.">
 </picture>
 
 <p align="center"><sub>Toutes les images de cette page viennent de données inventées.</sub></p>
@@ -26,9 +26,9 @@ Colle cette ligne dans le Terminal :
 curl -fsSL https://raw.githubusercontent.com/KillermyB/maxxed/main/install.sh | bash
 ```
 
-- **Il te faut** un Mac avec macOS 13.5 ou plus récent, Apple Silicon ou Intel. Tout est dans l'app (46 Mo à télécharger).
+- **Il te faut** un Mac avec macOS 13.5 ou plus récent, Apple Silicon ou Intel. Tout est dans l'app (environ 47 Mo à télécharger). Elle a été essayée sur macOS 15 et 26, pas encore sur macOS 13 et 14.
 - **Le script** contrôle la somme SHA-256 du fichier et ne demande jamais ton mot de passe.
-- **Pour mettre à jour**, relance la même ligne. Tes données ne bougent pas.
+- **Pour mettre à jour**, clique sur « Installer » quand l'app annonce une nouvelle version : elle télécharge le fichier depuis GitHub, le vérifie, se ferme et se rouvre. Tes données ne bougent pas. Relancer la même ligne marche aussi, et c'est le seul moyen depuis la 1.13.
 
 Au premier lancement, Maxxed cherche tes agents et te demande ce que tu paies.
 
@@ -56,7 +56,7 @@ C'est la [marche à suivre d'Apple](https://support.apple.com/fr-fr/guide/mac-he
 
 - **Ton multiple.** Ce que ton usage aurait coûté à l'API, divisé par le prix de tes abonnements.
 - **Où partent tes tokens.** Par jour, par projet, par modèle et par session.
-- **Le coût du jour, dans la barre des menus.** Un clic, ou ⌃⌥T, ouvre le résumé.
+- **Le coût du jour, dans la barre des menus.** Un clic, ou ⌃⌥T, ouvre le résumé. Tu peux y afficher les tokens, ton quota ou l'icône seule à la place, et ouvrir Maxxed avec le Mac.
 - **Tes quotas de la semaine.** D'après le dernier relevé gardé par l'app Claude et par Codex.
 - **Un mode anonyme.** Il masque les noms de tes projets.
 
@@ -64,7 +64,9 @@ C'est la [marche à suivre d'Apple](https://support.apple.com/fr-fr/guide/mac-he
 
 ### Partager ton chiffre
 
-« Partager » fait une vidéo, un GIF ou une image, sur ton Mac, avec cinq dessins au choix. Les projets y restent toujours anonymes, et tu choisis si les montants se voient.
+« Partager » fait une vidéo, un GIF ou une image, sur ton Mac, avec cinq dessins au choix. Les projets y restent toujours anonymes, et tu choisis si les montants se voient. Une phrase prête à copier va avec, écrite avec tes chiffres. « Une autre » en propose une nouvelle.
+
+Depuis le résumé de la barre des menus, « Partager ma journée » fait la même chose avec ta journée.
 
 <img src="docs/images/partage.gif" alt="Un des cinq dessins à partager : un carré vaut le prix des abonnements, et les carrés s'empilent jusqu'à douze fois ce prix." width="560">
 
@@ -81,10 +83,21 @@ C'est la [marche à suivre d'Apple](https://support.apple.com/fr-fr/guide/mac-he
 
 Rien à brancher : Maxxed trouve seul ceux que tu utilises. Il lit leurs journaux sans jamais les modifier et garde sa propre base, donc l'historique reste même si un agent efface le sien. OpenCode, Qwen Code et Pi passent par plusieurs fournisseurs : ils comptent dans les totaux, pas dans la rentabilité d'un abonnement.
 
+## Ajouter tes projets Claude du cloud
+
+Un projet Claude tourne sur les serveurs d'Anthropic : Maxxed ne peut pas le lire seul. Mais Claude en donne un rapport d'usage, à copier puis à coller.
+
+1. Ouvre ton projet, dans l'onglet « Code » de l'app Claude ou sur claude.ai/code. « Projects » est à gauche, parfois rangé dans « More ». [Voir mes projets](https://claude.ai/code/projects/browse).
+2. Clique sur la roue dentée, en haut du projet.
+3. Va dans « Usage » et copie le rapport en entier. Il commence par « Project usage report ».
+4. Dans Maxxed, clique sur « Les ajouter » dans l'aperçu, ou va dans Réglages > Projets Claude dans le cloud, et colle-le. Un rapport par projet, plusieurs à la suite si tu veux.
+
+Chaque projet s'ajoute à tes totaux au tarif API, marqué comme estimé. Ses fils lancés sur ce Mac ne comptent pas deux fois. Le rapport n'a pas de dates : un nouveau projet compte dans « Tout », pas dans les 30 derniers jours. Il ne se met pas à jour seul : le recoller remplace l'ancien.
+
 ## Ce qu'il faut savoir
 
 - **Les montants ne sont pas une facture.** C'est ce que le même usage aurait coûté à l'API, au tarif public. Ton abonnement, lui, a un prix fixe.
-- **Le cloud de Claude ne laisse rien sur ton Mac.** Pour l'ajouter, copie le rapport d'usage de chaque projet et colle-le dans l'app. Il ne se met pas à jour seul.
+- **Le cloud de Claude ne laisse rien sur ton Mac.** Ses projets s'ajoutent à la main : [voir comment](#ajouter-tes-projets-claude-du-cloud).
 - **claude.ai et ChatGPT** ne donnent pas leurs tokens. À partir de leur export officiel, Maxxed en fait une estimation, toujours affichée comme telle.
 - **Claude Code et Codex ont été vérifiés sur de vrais journaux.** Gemini CLI, OpenCode, Qwen Code et Pi sont nouveaux : écrits d'après le code source de chaque outil, pas encore vérifiés chez quelqu'un. Compare avec `/stats` (Gemini CLI, Qwen Code) ou `opencode stats`, et [ouvre un ticket](https://github.com/KillermyB/maxxed/issues) si ça ne colle pas. [Détails et agents écartés](docs/COUVERTURE-AUTRES.md).
 - **Les tarifs sont relevés à la main** sur les pages officielles. Un modèle inconnu s'affiche « sans tarif » et ne compte pas dans le total.
@@ -93,7 +106,7 @@ Rien à brancher : Maxxed trouve seul ceux que tu utilises. Il lit leurs journau
 
 Tes journaux, ta base et ta photo restent sur ton Mac. Pas de compte à créer, pas de mesure d'audience. La page de l'app n'est servie qu'à ton ordinateur, sans mot de passe : une autre session ouverte sur le même Mac pourrait la lire.
 
-Au lancement puis une fois par jour, Maxxed lit deux fichiers publics sur GitHub : les tarifs et le numéro de la dernière version. Rien sur toi ni sur ton usage n'est envoyé ; GitHub voit ton adresse IP, comme pour n'importe quelle page. Pour arrêter ces lectures : Réglages > Mises à jour, puis éteins « Suivre les tarifs et les nouvelles versions ».
+Au lancement puis une fois par jour, Maxxed lit deux fichiers publics sur GitHub : les tarifs et le numéro de la dernière version. Rien sur toi ni sur ton usage n'est envoyé ; GitHub voit ton adresse IP, comme pour n'importe quelle page. Pour arrêter ces lectures : Réglages > Mises à jour, puis éteins « Vérifier tout seul, une fois par jour ». Ensuite, seul un clic sur « Vérifier les mises à jour » les relance. Une nouvelle version ne se télécharge que si tu cliques sur « Installer ».
 
 Tes données sont dans `~/Library/Application Support/Maxxed`.
 
@@ -101,9 +114,13 @@ Tes données sont dans `~/Library/Application Support/Maxxed`.
 
 Tu peux relier Maxxed à ton compte [Promethee](https://www.promethee.io), l'app de focus, pour voir ce que coûte une heure de focus. C'est facultatif : sans ça, aucune requête ne part vers Promethee.
 
+1. Dans l'aperçu, clique sur « Relier Promethee ». Une courte visite montre ce que tu pourras faire.
+2. Clique sur « Relier mon compte » : la page de connexion de Promethee s'ouvre dans ton navigateur.
+3. Connecte-toi, accepte, puis reviens dans Maxxed. Tes sessions arrivent toutes seules.
+
 Maxxed lit tes sessions de focus (tâche, horaires, durée) et les garde sur ton Mac. Il n'écrit rien, sauf si tu actives le bilan : une ligne par jour dans ta note, avec ton temps de focus et des montants, sans projet ni titre. Il lit alors tes notes des trois derniers jours, pour ne pas l'écrire deux fois. « Délier », dans les réglages, efface la connexion et les sessions gardées. Tout est décrit dans [docs/PROMETHEE.md](docs/PROMETHEE.md).
 
-Ce lien n'est pas un produit officiel de Promethee.
+Cette liaison est nouvelle et n'a pas encore été vérifiée avec un vrai compte. Ce n'est pas un produit officiel de Promethee.
 
 ## Désinstaller
 
@@ -148,4 +165,4 @@ Maxxed is a small Mac app that counts the tokens your coding agents use (Claude 
 
 It reads local logs, never changes them, and keeps your data on your Mac, unless you choose to link a Promethee account and turn on its daily note. At launch and then once a day, it fetches two public files from GitHub, the price list and the latest version number. Amounts are an API equivalent, not a bill, and Claude cloud usage has to be pasted in by hand.
 
-Install or update with the `curl` line [above](#installer). It needs macOS 13.5 or later, on Apple silicon or Intel.
+Install it with the `curl` line [above](#installer). From 1.14 on, the app updates itself in one click. It needs macOS 13.5 or later, on Apple silicon or Intel.

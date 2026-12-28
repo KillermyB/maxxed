@@ -310,6 +310,7 @@ html.swap::view-transition-new(root){animation:reveal 600ms cubic-bezier(.25,.1,
 .faq details{border-bottom:1px solid var(--line)}.faq details:first-child{border-top:1px solid var(--line)}
 .faq summary{display:flex;justify-content:space-between;align-items:center;min-height:62px;gap:20px;font-size:18px;letter-spacing:-.015em;line-height:1.3;font-weight:500;cursor:pointer;list-style:none}.faq summary::-webkit-details-marker{display:none}
 .faq summary::after{content:"";width:9px;height:9px;margin-right:4px;background:linear-gradient(currentColor,currentColor) center/100% 1.5px no-repeat,linear-gradient(currentColor,currentColor) center/1.5px 100% no-repeat;transition:rotate 320ms var(--ease)}.faq [open] summary::after{rotate:135deg}
+.rep{padding:0 30px 24px 0}.faq .rep p{padding:0}.rep ol{margin:14px 0;padding-left:24px;max-width:58ch;font-size:16px;line-height:1.55}.rep li{padding:4px 0 4px 6px;text-wrap:pretty}.rep li::marker{font-family:var(--data);font-size:13px;color:var(--muted)}.rep a{text-decoration:underline;text-underline-offset:3px}
 .faq p{color:var(--muted);max-width:60ch;padding:0 30px 24px 0;font-size:16px;line-height:1.6;text-wrap:pretty}.faq [open] p{animation:enter 420ms var(--blur-in) both}
 
 /* Retours : chaque mot écrit devient une barre, aussi haute qu'il est long */
