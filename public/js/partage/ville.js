@@ -4,6 +4,7 @@ import { cells } from '../charts.js';
 import { sourceClass } from '../sources.js';
 import { bestDay, CLOUD, dayCost, GLYPHS, priced, rank } from './semaine.js';
 import { chance, clamp, mix, out, PIC, seg, spring, toile } from './toile.js';
+import { note, spaced, when } from './son.js';
 
 /** sol : la ligne de terre. across : fenêtres par étage, du lundi au dimanche, les mêmes chaque semaine : la largeur ne dit rien de la dépense. top, tall : jusqu'où peut monter la plus haute. */
 const SITE = {
@@ -123,6 +124,18 @@ export default {
     const s = toile({ format, light: false, ink: {} }); s.use(document.createElement('canvas').getContext('2d'), 1);
     const P = plan(s, F), foot = P.L.sol + P.L.label * 2.1, box = (x, w, high) => ({ x, y: foot - high, w, h: high });
     return [['rang', { x: P.moon.x, y: P.moon.y, w: P.moon.d, h: P.moon.d }], ...P.lots.map((l, i) => [i, box(l.x, l.w, P.L.label * 2.1 + Math.max(P.p * 2, (P.tall * P.W.days[i].cost) / (P.W.best?.cost || 1)))]), ...(P.cloud ? [['cloud', box(P.cloud.x, P.cloud.w, P.L.label * 2.1 + P.L.sol - P.cloud.y)]] : [])];
+  },
+  /** Le chantier monte étage par étage, la plus haute tour finit seule, l'étoile s'allume, et la nuit s'installe. */
+  sons(F, k) {
+    const W = F.week, best = W.best ? W.days.indexOf(W.best) : -1, most = W.best?.cost || 1, floors = W.days.flatMap((d, i) => { const n = Math.round(9 * (d.cost / most)); return Array.from({ length: d.cost > 0 ? Math.max(1, n) : 0 }, (_, j) => ({ i, j, at: when((t) => grown(i, i === best, t), (j + 0.6) / Math.max(1, n), 0, HIT) })); });
+    k.souffle(0.2, 7.3, { env: () => 1, f: (x) => 300 + 60 * Math.sin(x * 14), gain: 0.016, pan: [-0.5, 0.5] });
+    for (const [at, m] of spaced(floors.map((x) => x.at), 0.048)) { const { i, j } = floors[m], pan = mix(-0.8, 0.8, i / 6); k.bloc(at, { f: 120 + 13 * j, gain: 0.05 + (i === best ? 0.012 * j : 0), pan, dull: 1500 }); k.carreau(at, { f: note(j + (i % 3) - 2), gain: i === best ? 0.045 : 0.024, pan }); }
+    k.nappe(0.3, 3.9, [-10, -5, -2].map((x) => note(x)), { gain: 0.055, env: (x) => (x < 0.49 ? (x / 0.49) ** 2 : (1 - (x - 0.49) / 0.51) ** 1.6) }); k.elan(HIT, 1.2, { gain: 0.08, pan: best < 0 ? 0 : mix(-0.5, 0.5, best / 6) });
+    k.arrivee(HIT, [-5, 0, 3, 5, 7], { gain: 0.058, sol: 1.1, eclat: 1.2, fall: 1.2, creux: 0.25 }); k.bulle(HIT + 0.22, { f: 430, gain: 0.045 });
+    k.souffle(HIT, 1.2, { env: (x) => (1 - x) ** 1.5 * Math.min(1, x * 14), f: (x) => mix(3200, 700, x), gain: 0.06 }); for (let i = 0; i < 9; i++) k.verre(HIT + 0.12 + i * 0.1, { f: note(5 + ((i * 3) % 8)), gain: 0.018, fall: 0.25, pan: (i % 2 ? 1 : -1) * (i / 10) });
+    // Plus tard, quelqu'un éteint, quelqu'un rallume.
+    for (let i = 0; i < 5; i++) { const at = DONE + 0.7 + i * 0.62, pan = chance(i + 21) * 1.4 - 0.7; k.cran(at, { f: 900, gain: 0.026, pan }); k.cran(at + 0.75, { f: 1250, gain: 0.02, pan }); }
+    for (const at of [4.4, 5.9]) k.verre(at, { f: note(10), gain: 0.012, fall: 0.8 });
   },
   draw(s, F, t) {
     const { w, h, C, light, format, g } = s, P = (s.ville ??= plan(s, F)), { L, W, R, p } = P, K = INKS[light ? 'jour' : 'nuit'], towers = (P.towers ??= build(s, F, P)), back = (P.back ??= far(P, w)), sol = L.sol, still = t >= DONE;

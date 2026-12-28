@@ -2,7 +2,8 @@
 import * as f from '../format.js';
 import { cells } from '../charts.js';
 import { sourceClass } from '../sources.js';
-import { PIC, bell, clamp, inout, out, seg, spring } from './toile.js';
+import { PIC, bell, clamp, inout, out, seg, spring, mix } from './toile.js';
+import { note, when } from './son.js';
 
 const TURN = 2 * Math.PI, sum = (list) => list.reduce((n, x) => n + x.cost, 0);
 /** Ce que l'horloge raconte : l'heure de pointe, et la part de la nuit, de 22 h à 6 h. */
@@ -17,6 +18,16 @@ const glide = (x) => x * x * (3 - 2 * x);
 export default {
   id: 'cadran', theme: 'rythme', name: 'Cadran', pitch: 'Les heures où mes agents travaillent', length: 7.5, ready: 3.6,
   fits: (F) => F.clock.filter((c) => c.cost > 0).length > 2,
+  /** Une horloge : l'aiguille passe, chaque heure travaillée sonne à sa hauteur, et l'heure de pointe a l'accord. */
+  sons(F, k) {
+    const { best } = peak(F.clock), at = (hr) => 0.15 + 2.2 * when((x) => glide(x) * 24, hr, 0, 1), side = (hr) => Math.sin(((hr + 0.5) / 24) * TURN) * 0.6, top = Math.max(at(best.hour + 0.5) + 0.35, 0.5);
+    for (let hr = 0; hr < 24; hr++) if (at(hr) > 0.2) k.cran(at(hr), { f: hr % 6 ? 1500 : 1150, gain: hr % 6 ? 0.05 : 0.08, pan: 0.2 + side(hr) });
+    for (const c of F.clock) if (c.cost > 0 && c !== best) { const u = c.cost / best.cost; k.lame(at(c.hour + 0.5), { f: note(Math.round(mix(-4, 7, u ** 0.7))), gain: mix(0.022, 0.055, u), fall: 0.2, pan: 0.2 + side(c.hour) }); }
+    k.elan(top, Math.min(0.9, top - 0.2), { gain: 0.07 }); k.arrivee(top, [-5, 0, 3, 5, 7], { gain: 0.055 }); k.verre(top + 0.03, { f: note(10), gain: 0.04, fall: 0.9, pan: 0.2 + side(best.hour) });
+    k.nappe(0.2, 4.2, [-10, -5, -2].map((x) => note(x)), { gain: 0.036, env: (x) => Math.sin(Math.PI * x) ** 1.3 });
+    if (top < 2) k.accord(2.4, [-5, -2, 0, 3].map((x) => note(x)), { gain: 0.034, fall: 0.8 });
+    for (const c of F.clock) { const t = 4.3 + ((at(c.hour + 0.5) - 0.15) / 2.2) * 1.6 + 0.1, u = c.cost / best.cost; k.cran(t, { f: 1500, gain: 0.011, pan: 0.2 + side(c.hour) }); if (u > 0.1) k.verre(t, { f: note(Math.round(mix(3, 12, u ** 0.7))), gain: 0.013 * mix(0.5, 1, u), fall: 0.15, pan: 0.2 + side(c.hour) }); }
+  },
   draw(s, F, t) {
     const { w, h, C, wide, format, g } = s, L = {
       large: { cx: 928, cy: 352, R: 268, rows: 9, size: 250, base: 330, cap: 40, small: 24, tag: 19, room: 540 },

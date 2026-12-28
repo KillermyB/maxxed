@@ -1,6 +1,7 @@
 // Les modèles : une mosaïque où chaque tuile a la taille de sa part. La première tient tout, puis les autres se font une place.
 import * as f from '../format.js';
-import { bell, out, seg, spring } from './toile.js';
+import { bell, out, seg, spring, mix } from './toile.js';
+import { note } from './son.js';
 
 /** Un arbre de coupes en deux, décidé sur les parts finales : les tuiles grandissent ensuite sans jamais changer de place. */
 export function tree(items, w, h) {
@@ -25,6 +26,15 @@ export const over = (color) => { const [r, g, b] = color.match(/\d+/g).map(Numbe
 export default {
   id: 'modeles', theme: 'outils', name: 'Modèles', pitch: 'Qui fait le travail, à sa vraie taille', length: 7, ready: 3.2,
   fits: (F) => F.models.filter(([, c]) => c > 0).length > 1,
+  /** Chaque tuile se pose avec son poids : la première est grave, les petites sont claires ; plus tard elles poussent pour gagner de la place. */
+  sons(F, k, format) {
+    const all = F.models.filter(([, c]) => c > 0), total = all.reduce((m, [, c]) => m + c, 0), n = Math.min(format === 'haut' ? 10 : 8, all.filter(([, c], i) => i < 2 || c / total >= LEAST).length + (all.some(([, c], i) => i > 1 && c / total < LEAST) ? 1 : 0)), born = (i) => 0.12 + 1.3 * ((i - 1) / Math.max(1, n - 1));
+    k.bloc(0.22, { f: 98, gain: 0.2, pan: -0.3 }); k.lame(0.22, { f: note(-10), gain: 0.07, fall: 0.5, pan: -0.3 });
+    for (let i = 1; i < n; i++) { const at = born(i) + 0.17, pan = mix(-0.1, 0.75, i / n), f = note(Math.round(mix(-5, 9, i / n))); k.souffle(at - 0.14, 0.22, { f: (x) => mix(600, 1700, x), gain: 0.045, pan }); k.bloc(at, { f: mix(130, 260, i / n), gain: mix(0.12, 0.06, i / n), pan }); k.lame(at, { f, gain: 0.05, fall: 0.22, pan }); }
+    k.nappe(0.2, 3.2, [-10, -5, -2].map((x) => note(x)), { gain: 0.045, env: (x) => (x < 0.62 ? (x / 0.62) ** 2 : (1 - (x - 0.62) / 0.38) ** 2) });
+    const end = k.nombre(0, 2.2, { gain: 0.026 }); k.elan(end, 0.9, { gain: 0.05 }); k.arrivee(end, [-5, 0, 3, 5], { gain: 0.05 });
+    for (let i = 1; i < n; i++) k.bloc(4.42 + i * 0.09, { f: mix(150, 290, i / n), gain: 0.035, pan: mix(-0.1, 0.75, i / n) }); k.souffle(4.3, 1.3, { f: (x) => mix(260, 520, bell(x, 0, 1)), gain: 0.05, pan: [0.5, -0.2] }); k.lame(5.5, { f: note(-10), gain: 0.04, fall: 0.4, pan: -0.3 });
+  },
   draw(s, F, t) {
     const { w, h, wide, format, g } = s, L = { large: { y: 116, high: 494, n: 7, top: 190, font: 30, min: 17, pad: 24, gap: 10 }, carre: { y: 180, high: 726, n: 7, top: 230, font: 36, min: 21, pad: 30, gap: 12 }, haut: { y: 270, high: 1390, n: 9, top: 330, font: 52, min: 28, pad: 40, gap: 16 } }[format];
     const S = (F.mosaic ??= {})[format] ??= (() => {

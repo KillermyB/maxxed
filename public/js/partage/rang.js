@@ -3,7 +3,8 @@ import * as f from '../format.js';
 import { cells } from '../charts.js';
 import { sourceClass } from '../sources.js';
 import { bestDay, CLOUD, GLYPHS, priced, rank } from './semaine.js';
-import { chance, clamp, inout, mix, out, PIC, seg, spring } from './toile.js';
+import { chance, clamp, inout, mix, out, PIC, seg, spring, bell } from './toile.js';
+import { note, spaced } from './son.js';
 
 const PLACE = { large: { x: 56, y: 382, w: 664, h: 212, across: 4 }, carre: { x: 72, y: 736, w: 936, h: 170, across: 6 }, haut: { x: 72, y: 1476, w: 936, h: 196, across: 5 } };
 /** Les boîtes d'un format. */
@@ -54,6 +55,19 @@ export default {
   id: 'rang', theme: 'semaine', name: 'Rang', pitch: 'Le rang de ma semaine, et mon meilleur jour', length: READY + LOOP, ready: READY, fits: (F) => !!F.week,
   /** Où poser le survol dans la fenêtre du bilan : 'rang', un jour (son numéro) ou 'cloud'. */
   zones: (format, F) => { const { x, y, p, wide } = stand(format, rank(F).plus); return [['rang', { x, y, w: wide * p, h: 10 * p }], ...boxes(format, F.week.apart > 0 ? 8 : 7).list.map((b, i) => [i < 7 ? i : 'cloud', { ...b, h: b.h + 40 }])]; },
+  /** Les jours se remplissent, leurs carreaux s'envolent, tout se retient, et la lettre frappe. Plus le rang est haut, plus l'accord est large et l'aura gronde. */
+  sons(F, k) {
+    const W = F.week, R = rank(F), most = Math.max(...W.days.map((d) => d.cost), W.apart || 0, 1e-9), u = clamp((R.reach - 1.2) / 4.4), all = [...W.days.map((d) => d.cost), ...(W.apart > 0 ? [W.apart] : [])], taps = all.flatMap((c, i) => Array.from({ length: Math.round((6 * c) / most) }, (_, j) => ({ at: 0.12 + i * 0.07 + j * 0.083, i, j })));
+    k.souffle(0.2, 0.8, { f: (x) => mix(320, 900, x), gain: 0.05, pan: [-0.6, 0.2] }); k.nombre(0.03, 1.9, { gain: 0.026, pan: -0.5 });
+    for (const [at, m] of spaced(taps.map((x) => x.at), 0.045)) { const { i, j } = taps[m]; k.carreau(at, { f: note(i % 5 + j, 587), gain: 0.06, fall: 0.035, pan: mix(-0.8, 0.2, i / all.length) }); }
+    // L'envol : des froissements qui montent vers la lettre, et chacun s'y pose.
+    for (let i = 0; i < 13; i++) { const land = 1.5 + (i / 13) * 0.72; k.souffle(land - 0.5, 0.5, { env: (x) => bell(x, 0, 1) * x, f: (x) => mix(700, 2600, x), q: 1.4, gain: 0.055, pan: [-0.5, 0.5] }); k.carreau(land, { f: note(Math.round(mix(-2, 10, i / 13))), gain: mix(0.028, 0.055, i / 13), pan: 0.45 }); }
+    k.nappe(0.6, 1.7, [-10, -5].map((x) => note(x)), { gain: 0.09, env: (x) => x ** 1.8 }); k.elan(HIT, 1.3, { gain: mix(0.08, 0.13, u), pan: 0.2 });
+    k.grave(HIT, { f: 46, gain: mix(0.14, 0.26, u), fall: 0.4 }); k.bloc(HIT, { f: 84, gain: 0.26 }); k.arrivee(HIT, [-10, -5, -2, 0, 3, 5, 7].slice(0, Math.round(mix(3, 7, u))), { gain: 0.06, sol: 1, eclat: mix(0.3, 1.6, u), fall: mix(0.7, 1.6, u), creux: 0.12 });
+    k.verre(HIT + 0.62, { f: note(10), gain: 0.03, fall: 0.5, pan: -0.4 }); k.bulle(HIT + 0.5, { f: 430, gain: 0.04, pan: -0.4 });
+    k.feu(HIT + 0.05, 5.1, (t) => mix(0.2, 0.85, u) * (1 + 0.5 * (1 - seg(t, HIT + 0.15, HIT + 1.4))), { gain: 0.1, pan: 0.45 });
+    k.nappe(HIT, 5.2, [-10, -5, -3, 0].map((x) => note(x)), { gain: mix(0.02, 0.036, u), env: (x) => 0.75 * (1 - x) ** 0.7 });
+  },
   draw(s, F, t) {
     const { w, h, C, format, g } = s, W = F.week, all = [...W.days, ...(W.apart > 0 ? [{ by: { [CLOUD]: { cost: W.apart } }, cost: W.apart }] : [])], B = boxes(format, all.length), L = LAYOUT[format];
     const gap = Math.max(2.5, B.pitch * 0.13), side = B.pitch - gap, r = side * 0.2, most = B.rows * B.across;

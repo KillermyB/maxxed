@@ -2,6 +2,7 @@
 import * as f from '../format.js';
 import { PIC, bell, mix, out, seg, spring, tally } from './toile.js';
 import { sourceClass } from '../sources.js';
+import { note, spaced } from './son.js';
 
 /** La grille où la chaîne serpente : la plus grande perle possible, avec le moins de places vides au bout. by : colonnes par multiples de sept quand on compte en semaines. */
 export function grid(n, w, h, by = 1) {
@@ -19,6 +20,17 @@ const WORDS = f.english ? { heure: ['hour', 'hours'], jour: ['day', 'days'], sem
 
 export default {
   id: 'jours', theme: 'rythme', name: 'Jours', pitch: 'Ma régularité, jour après jour', length: 7.5, ready: 4,
+  /** Un boulier : chaque jour actif enfile sa perle, et la plus longue série tinte quand elle s'entoure. */
+  sons(F, k) {
+    const { days, best } = F.rhythm, n = days.length, on = days.flatMap((d, i) => (d.cost > 0 ? [i] : [])), born = (i) => 0.18 + (1.85 * i) / Math.max(1, n - 1); let run = 0;
+    const climb = days.map((d) => (run = d.cost > 0 ? run + 1 : 0)), top = Math.max(1, ...climb);
+    // La note monte tant que la série tient, et retombe à chaque trou.
+    for (const [at, j] of spaced(on.map(born), 0.058)) { const i = on[j], u = climb[i] / top, pan = 0.35 + 0.4 * Math.sin(i * 0.7); k.carreau(at + 0.05, { f: note(Math.round(mix(0, 10, u))), gain: mix(0.035, 0.06, u), fall: 0.04, pan }); k.lame(at + 0.05, { f: note(Math.round(mix(-5, 5, u))), gain: mix(0.014, 0.034, u), fall: 0.16, pan }); }
+    k.nappe(0.3, 3.5, [-10, -5, -3].map((x) => note(x)), { gain: 0.042, env: (x) => (x < 0.62 ? (x / 0.62) ** 2 : (1 - (x - 0.62) / 0.38) ** 2) });
+    k.elan(2.52, 1, { gain: 0.06, pan: 0.3 }); k.arrivee(2.52, [-5, -2, 0, 3, 5], { gain: 0.055 }); if (best) k.bulle(2.68, { f: 420, gain: 0.05, pan: -0.4 });
+    k.souffle(2.62, 1.2, { f: (x) => mix(2200, 500, x), gain: 0.045, pan: [0.2, 0.7] });
+    for (const [at, j] of spaced(on.map((i) => 4.65 + 1.2 * (i / n)), 0.1)) k.verre(at, { f: note(Math.round(mix(5, 14, on[j] / n))), gain: 0.012, fall: 0.15, pan: mix(-0.1, 0.8, on[j] / n) });
+  },
   draw(s, F, t) {
     const { w, h, C, wide, format, g } = s, beat = F.rhythm, days = beat.days, n = days.length, [one, many] = WORDS[beat.unit];
     // La chaîne à droite du texte dans le format large, dessous dans les autres. Le bord des perles s'aligne sur les marges.

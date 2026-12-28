@@ -1,10 +1,21 @@
 // Le résumé : l'image d'origine, avec tout dessus. Le total, le multiple, les jours, les projets et les modèles.
 import * as f from '../format.js';
 import { columns, ruler } from './egaliseur.js';
-import { bell, out, seg, spring } from './toile.js';
+import { bell, out, seg, spring, mix } from './toile.js';
+import { note } from './son.js';
 
 export default {
   id: 'resume', theme: 'total', name: 'Résumé', pitch: 'Tout, d’un coup d’œil', length: 6.5, ready: 2.9,
+  /** Tout arrive d'un coup : un glissando de colonnes, les listes qui se déroulent, et l'accord. */
+  sons(F, k) {
+    for (let i = 0; i < 9; i++) k.lame(0.2 + 0.033 * i, { f: note(i - 2), gain: 0.03, fall: 0.1, pan: mix(-0.8, 0.8, i / 8) });
+    k.souffle(0.2, 0.5, { env: (x) => (1 - x) ** 1.5 * Math.min(1, x * 12), f: (x) => mix(500, 2600, x), gain: 0.08, pan: [-0.7, 0.7] });
+    if (F.ratio >= 1) k.bulle(0.42, { f: 360, gain: 0.07, pan: 0.5 });
+    for (let i = 0; i < 3; i++) for (const [side, from] of [[-0.5, 0.3], [0.5, 0.4]]) k.carreau(from + 0.24 + i * 0.09, { f: note(3 - i + (side > 0 ? 5 : 0), 587), gain: 0.022, pan: side });
+    k.nappe(0.2, 3, [-10, -5, -2].map((x) => note(x)), { gain: 0.05, env: (x) => (x < 0.6 ? (x / 0.6) ** 1.6 : (1 - (x - 0.6) / 0.4) ** 2) });
+    const end = k.nombre(0.03, 1.9, { gain: 0.036 }); k.elan(end, 1, { gain: 0.06 }); k.arrivee(end, [-5, -2, 0, 3, 5], { gain: 0.055 });
+    for (let i = 0; i < 8; i++) k.verre(3.95 + 0.085 * i, { f: note(12 - i), gain: 0.013, fall: 0.16, pan: mix(0.8, -0.8, i / 7) });
+  },
   draw(s, F, t) {
     const { w, h, C, wide, format } = s, L = {
       large: { size: 118, base: 200, cap: 23, chip: 72, y: 262, high: 190, rows: 18, max: 92, list: 520, step: 30, font: 20, n: 3, foot: 0 },

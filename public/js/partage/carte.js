@@ -3,7 +3,8 @@ import * as f from '../format.js';
 import { cells } from '../charts.js';
 import { sourceClass } from '../sources.js';
 import { CLOUD, dayCost, GLYPHS, priced, rank } from './semaine.js';
-import { chance, clamp, inks, mix, NUIT, out, PIC, seg, spring, SUR_PIC } from './toile.js';
+import { chance, clamp, inks, mix, NUIT, out, PIC, seg, spring, SUR_PIC, bell } from './toile.js';
+import { note } from './son.js';
 
 /** La carte est le même objet de jour comme de nuit. */
 const FACE = '#1b1b1b', ETEINT = '#2c2c2c', BORD = '#3a3a3a', ENCRE = NUIT.encre, SOURD = '#a3a3a0';
@@ -156,6 +157,18 @@ export default {
   zones(format, F) {
     const { card: L } = LAYOUT[format], n = F.week.apart > 0 ? 8 : 7, Z = rose(format, n), z = Z.R * (n === 8 ? 0.46 : 0.52), [gx, gy, gp] = L.rank, box = (x, y, w, h) => ({ x: L.x + x * L.u, y: L.y + y * L.u, w: w * L.u, h: h * L.u });
     return [['rang', box(gx, gy, (rank(F).plus ? 15 : 8) * gp, 10 * gp)], ...Array.from({ length: n }, (_, i) => { const a = -Math.PI / 2 + i * Z.turn; return [i < 7 ? i : 'cloud', box(Z.cx + Math.cos(a) * Z.R * 0.66 - z / 2, Z.cy + Math.sin(a) * Z.R * 0.66 - z / 2, z, z)]; })];
+  },
+  /** Une carte qu'on retourne : elle arrive, prend son élan, claque en se posant, puis brille. Une carte plus rare brille plus. */
+  sons(F, k) {
+    const W = F.week, R = rank(F), rare = [2, 2.7, 3.6, 4.6, 5.6].filter((x) => R.reach >= x).length, days = [...W.days.map((d) => d.cost), ...(W.apart > 0 ? [W.apart] : [])], most = Math.max(...days, 1e-9);
+    k.souffle(0.2, 0.7, { env: (x) => (1 - x) ** 1.3 * Math.min(1, x * 9), f: (x) => mix(1700, 420, x), gain: 0.18, pan: [0.7, 0.3] }); for (let i = 0; i < 7; i++) k.carreau(0.24 + i * 0.06, { f: note(i, 587), gain: 0.05, fall: 0.03, pan: mix(0, 0.7, i / 6) });
+    k.nombre(0.03, 1.9, { gain: 0.05, pan: -0.5 }); k.nappe(0.2, 1.8, [-10, -5].map((x) => note(x)), { gain: 0.08, env: (x) => x ** 1.3 });
+    // Le retournement siffle deux fois, de part et d'autre de la tranche.
+    k.souffle(GO, EDGE - GO + 0.1, { env: (x) => x ** 1.6 * Math.min(1, (1 - x) * 8), f: (x) => mix(400, 2600, x), q: 1.2, gain: 0.17, pan: [0.7, 0.1] }); k.souffle(EDGE, HIT - EDGE, { env: (x) => (1 - x) ** 0.8 * Math.min(1, x * 10), f: (x) => mix(2800, 700, x), q: 1.2, gain: 0.17, pan: [0.1, 0.7] });
+    k.bloc(HIT, { f: 120, gain: 0.24, dull: 2200, pan: 0.3 }); k.arrivee(HIT, [-5, 0, 3, 5, 7, 8].slice(0, 3 + Math.min(3, rare)), { gain: 0.058, sol: mix(0.7, 1.3, rare / 5), eclat: mix(0.4, 1.4, rare / 5), fall: mix(0.8, 1.4, rare / 5), creux: 0.2 });
+    days.forEach((c, i) => { if (c > 0) k.lame(HIT - 0.3 + i * 0.075, { f: note(Math.round(mix(-2, 8, c / most))), gain: 0.034, fall: 0.16, pan: 0.4 }); }); if (W.best) k.bulle(HIT + 0.62, { f: 440, gain: 0.055, pan: 0.4 });
+    for (let j = 0; j <= Math.max(0, rare - 3); j++) { const at = SHINE + j * 0.3; k.souffle(at, 0.95, { f: (x) => mix(2600, 8200, x), q: 1.8, gain: 0.055, pan: [0, 0.8] }); for (let i = 0; i < 8; i++) k.verre(at + 0.08 + i * 0.09, { f: note(7 + i + j), gain: 0.022, fall: 0.25, pan: mix(0, 0.8, i / 7) }); }
+    k.souffle(4.6, 2, { f: (x) => mix(350, 700, bell(x, 0, 1)), gain: 0.03, pan: [0.6, 0.2] });
   },
   draw(s, F, t) {
     const { w, format, wide, C } = s, { hero: H, chip: P, cap: CAP } = LAYOUT[format], K = (s.carte ??= print(s, F));

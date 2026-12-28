@@ -4,7 +4,8 @@ import * as f from '../format.js';
 import { cells } from '../charts.js';
 import { FORME } from '../flamme.js';
 import { sourceClass } from '../sources.js';
-import { PIC, bell, flash, out, seg, spring } from './toile.js';
+import { PIC, bell, flash, out, seg, spring, mix } from './toile.js';
+import { note, spaced } from './son.js';
 
 /** Durée en tête d'affiche : « 3 h 10 », « 45 min », « 128 h ». */
 const spell = (s) => (s < 172800 ? f.duration(s * 1000).replace(/\u00a000$/, '') : `${f.int(s / 3600)}\u00a0h`);
@@ -27,6 +28,15 @@ export function slices(F, max) {
 export default {
   id: 'focus', theme: 'rythme', name: 'Focus', pitch: 'Mes heures de focus et mes tokens, ensemble', length: 7, ready: 3.4,
   fits: (F) => !!F.focus,
+  /** Le trait balaie la ligne de temps : les heures de focus en verre, les tokens en bois, ensemble. */
+  sons(F, k, format) {
+    const { list, spans } = slices(F, { large: 92, carre: 62, haut: 46 }[format]), n = list.length, cost = list.map((b) => Object.values(b.by).reduce((m, v) => m + v.cost, 0)), most = Math.max(...cost) || 1, held = list.map((b, i) => (spans ? spans.reduce((m, [p, q]) => m + Math.max(0, Math.min(q, i + 1) - Math.max(p, i)), 0) * 3600 : b.seconds)), long = Math.max(...held) || 1;
+    k.souffle(0.45, 2.1, { env: (x) => bell(x, 0, 1) ** 0.5, f: (x) => mix(900, 2800, x), q: 2.2, gain: 0.035, pan: [-0.85, 0.85] });
+    const play = (from, over, soft) => { for (const [at, i] of spaced(list.map((_, i) => from + (over * i) / n), soft ? 0.11 : 0.066)) { const pan = mix(-0.8, 0.8, i / n), a = held[i] / long, b = cost[i] / most; if (a > 0) k.verre(at + 0.03, { f: note(Math.round(mix(5, 12, a))), gain: mix(0.018, 0.034, a) * (soft ? 0.4 : 1), fall: 0.22, pan }); if (b > 0) k.lame(at + 0.05, { f: note(Math.round(mix(-7, 2, b))), gain: mix(0.028, 0.055, b) * (soft ? 0.35 : 1), fall: 0.17, pan }); } };
+    k.lame(0.22, { f: note(-5), gain: 0.05, fall: 0.3 }); k.nombre(0.1, 2.4, { gain: 0.02 }); play(0.5, 2, false);
+    k.nappe(0.4, 3.4, [-10, -5, -2].map((x) => note(x)), { gain: 0.042, env: (x) => (x < 0.62 ? (x / 0.62) ** 2 : (1 - (x - 0.62) / 0.38) ** 2) });
+    k.elan(2.52, 1, { gain: 0.055 }); k.arrivee(2.52, [-5, -2, 0, 3, 5], { gain: 0.055 }); k.bulle(2.58, { f: 400, gain: 0.05, pan: 0.2 }); play(4, 1.4, true);
+  },
   draw(s, F, t) {
     const { w, h, C, wide, format, g } = s, { focus } = F, L = {
       large: { size: 116, base: 212, cap: 24, y: 334, up: 72, gap: 20, down: 168, rows: 12, tag: 18, max: 92, pill: 30 },

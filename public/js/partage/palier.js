@@ -4,6 +4,7 @@ import { aura, HEART, partAt, PITCH, zoom } from '../aura.js';
 import { AURAS, deed, FAMILIES, figure } from '../paliers.js';
 import { sides, sourceClass } from '../sources.js';
 import { bell, mix, out, seg, spring } from './toile.js';
+import { note } from './son.js';
 
 const NAMES = { serie: 'Série', jour: 'Meilleur jour', total: 'Tokens' };
 const PITCHES = { serie: 'Ma plus longue série, en aura', jour: 'Mon plus gros jour, en aura', total: 'Tous mes tokens, en aura' };
@@ -12,6 +13,15 @@ const make = (id) => ({
   id: `palier-${id}`, theme: 'records', name: NAMES[id], pitch: PITCHES[id], length: 7.5, ready: 4, fits: (F) => !!F.records?.[id],
   /** Pour un lecteur d'écran. */
   says: (F) => `${AURAS[F.records[id].level - 1]}, ${id === 'jour' && !F.amounts ? `palier ${F.records[id].level} sur ${F.records[id].of}` : deed(F.records[id], F.records.unit)}`,
+  /** Les couronnes s'ouvrent l'une après l'autre, une voix de plus à chacune : plus l'aura est haute, plus l'arrivée est grande. */
+  sons(F, k) {
+    const { level } = F.records[id], u = (level - 1) / (AURAS.length - 1), notes = [-5, 0, 3, 5, 7, 8, 10].slice(0, Math.max(3, level));
+    for (let ring = 0; ring < level; ring++) { const n = 5 + ring * 2; for (let j = 0; j < n; j++) k.verre(0.2 + ring * 0.16 + (j / n) * 0.42, { f: note(ring * 2 + (j % 3)), gain: 0.03 * mix(1, 0.6, ring / 7), fall: 0.26, pan: Math.sin((j / n) * 2 * Math.PI) * mix(0.3, 0.9, ring / 6) }); k.souffle(0.14 + ring * 0.16, 0.6, { f: (x) => mix(400, 1200 + 300 * ring, x), gain: 0.04, pan: ring % 2 ? [0.7, -0.7] : [-0.7, 0.7] }); }
+    k.nappe(0.2, 4.2, [-10, -5, -2, 0].map((x) => note(x)), { gain: mix(0.06, 0.09, u), env: (x) => (x < 0.54 ? (x / 0.54) ** 1.4 : (1 - (x - 0.54) / 0.46) ** 1.6) });
+    k.nombre(0.03, 2.3, { gain: 0.05 }); k.elan(2.58, 1.3, { gain: mix(0.05, 0.1, u) }); k.arrivee(2.58, notes, { gain: 0.055, sol: mix(0.7, 1.4, u), eclat: mix(0.5, 1.4, u), fall: mix(0.8, 1.5, u), creux: 0.25 });
+    k.souffle(2.62, 1.2, { env: (x) => (1 - x) ** 1.4 * Math.min(1, x * 12), f: (x) => mix(700, 2600, x), gain: 0.06, pan: [-0.2, 0.2] }); k.bulle(2.72, { f: 420, gain: 0.045, pan: -0.5 });
+    k.souffle(4.5, 1.3, { f: (x) => mix(400, 1800, x), gain: 0.04 }); for (let i = 0; i < level + 3; i++) k.verre(4.6 + i * 0.11, { f: note(3 + i), gain: 0.022, fall: 0.25, pan: Math.sin(i * 1.3) * 0.7 });
+  },
   draw(s, F, t) {
     const { w, h, C, wide, format, g } = s, B = F.records[id], unit = F.records.unit, hush = id === 'jour' && !F.amounts;
     const { x, y, r: most } = { large: { x: w - 56 - 282, y: 352, r: 282 }, carre: { x: w / 2, y: 446, r: 292 }, haut: { x: w / 2, y: 690, r: 462 } }[format], r = most * zoom(B.level);

@@ -1,8 +1,9 @@
 // Le sablier : mon focus coule d'en haut et nourrit le feu de mes tokens. Réservé à qui a relié Promethee.
 // Comme pour « Focus », aucun titre de session n'arrive jusqu'ici : seulement des durées.
 import * as f from '../format.js';
-import { chance, clamp, inout, mix, out, seg } from './toile.js';
+import { chance, clamp, inout, mix, out, seg, bell } from './toile.js';
 import { arc, bottom, BRAISE, camera, country, croquis, DA, fire, noise, reading, sky, soil, spell, top, trace } from './craie.js';
+import { note } from './son.js';
 
 /** x : son axe ; a, z : le dessus et le dessous du verre ; r : la largeur d'une ampoule. */
 const LAYOUT = {
@@ -52,6 +53,16 @@ function told(F) {
 export default {
   id: 'sablier', theme: 'promethee', palette: DA, name: 'Sablier', pitch: 'Ce que coûte une heure de focus', length: 8, ready: 3.6,
   fits: (F) => !!F.focus, says: (F) => told(F).join(', '),
+  /** Il se retourne, touche le sol, le sable coule, et le feu qu'il nourrit monte avec le nombre. */
+  sons(F, k) {
+    const burn = (t) => out(seg(t, 0.95, 2.9)) * (1 + 0.35 * Math.sin(Math.PI * seg(t, 4.8, 6.2)) ** 2);
+    k.souffle(0.2, 0.74, { env: (x) => Math.sin(Math.PI * x ** 1.2) ** 1.5, f: (x) => mix(260, 900, bell(x, 0, 1)), gain: 0.16, pan: [-0.4, 0.3] });
+    k.bloc(0.89, { f: 105, gain: 0.24 }); k.carreau(0.9, { f: 390, gain: 0.05, fall: 0.03 }); k.carreau(1.07, { f: 420, gain: 0.018, fall: 0.025 });
+    k.sable(0.8, 7.2, (t) => seg(t, 0.8, 1) * (0.62 + 0.38 * burn(t)), { gain: 0.075, pan: 0.12 });
+    if (F.focus.cost > 0) { k.souffle(1, 0.8, { env: (x) => Math.sin(Math.PI * x ** 0.5) ** 2, f: (x) => mix(260, 1100, x), gain: 0.1 }); k.feu(1, 7, burn, { gain: 0.055 }); }
+    k.nappe(0.9, 3.4, [-10, -5, -2].map((x) => note(x)), { gain: 0.05, env: (x) => (x < 0.56 ? (x / 0.56) ** 1.8 : (1 - (x - 0.56) / 0.44) ** 2) });
+    const end = k.nombre(0.05, 2.7, { gain: 0.032, steps: 22, pan: -0.2 }); k.elan(end, 1, { gain: 0.05 }); k.arrivee(end, [-5, -2, 0, 3, 5], { gain: 0.055 });
+  },
   draw(s, F, t) {
     const { w, h, wide, format, g } = s, L = LAYOUT[format], e = wide ? 1 : 1.45, { focus } = F, k = seg(t, -0.15, 1.7), burn = out(seg(t, 0.95, 2.9));
     sky(s, 'sablier', CIEL.map(([p, ...c]) => [p * (L.land / h), ...c]).concat([[1, 4, 5, 10]]));

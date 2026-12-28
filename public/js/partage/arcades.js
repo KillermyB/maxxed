@@ -5,6 +5,7 @@ import { chance, clamp, mix, out, seg, spring } from './toile.js';
 import { split } from './multiple.js';
 import { bottom, title, top } from './craie.js';
 import { decor, fbm, LAYOUT, low, place, rim, smooth } from './galerie.js';
+import { note } from './son.js';
 
 const DA = { fond: '#060707', encre: '#edeae4', sourd: '#b4b4b0', eteint: '#1c1d1d', puce: '#111212', barre: '#55554f' };
 const ivoire = (a) => `rgb(237 234 228 / ${clamp(a)})`, noir = (a) => `rgb(6 7 7 / ${clamp(a)})`;
@@ -75,6 +76,15 @@ export default {
   id: 'arcades', theme: 'promethee', palette: DA, name: 'Arcades', pitch: 'Mes tokens allument la planète', length: 8, ready: 3.8,
   /** Le décor à l'échelle k, calculé avant une fabrication : elle ne fige pas la page et n'a jamais d'image incomplète. */
   prepare(format, k) { const q = parts(k); return Promise.all(['globe', 'galerie', 'rais'].map((name) => new Promise((ok) => (painted.has(keyOf(name, format, q[name])) || alone ? ok() : order(name, format, q[name], q.small, ok))))); },
+  /** Une nef : le jour se lève sur un accord tenu, les villes tintent en venant vers nous, puis une onde les traverse. */
+  sons(F, k) {
+    const count = Math.min(26, Math.max(6, Math.round(Math.sqrt(Math.max(1, Math.ceil(F.rawTokens / unitFor(F.rawTokens)))) * 1.4))), up = (n, far) => note(Math.round(mix(12, 0, n / count)) + (far ? 3 : 0));
+    k.nappe(0.2, 7.8, [-10, -5, -3, 0, 2].map((x) => note(x)), { gain: 0.05, env: (x) => (x < 0.29 ? 0.06 + 0.94 * (x / 0.29) ** 2 : 1 - 0.62 * ((x - 0.29) / 0.71)), wet: 0.8 });
+    k.souffle(0.2, 2.3, { env: (x) => x ** 2 * (1 - x) * 5, f: (x) => mix(240, 2600, x), gain: 0.07, wet: 0.6, pan: [-0.3, 0.3] });
+    for (let i = 0; i < count; i++) k.verre(0.4 + 1.9 * (i / count) ** 0.85, { f: up(i), gain: mix(0.026, 0.045, i / count), fall: 0.3, pan: (k.random() * 2 - 1) * 0.8, wet: 1.1 });
+    const end = k.nombre(0.05, 2.4, { gain: 0.04 }); k.arrivee(end, [-10, -5, -2, 0, 3, 5], { gain: 0.055, fall: 1.5, sol: 1 });
+    for (let i = 0; i < count; i += 2) k.verre(4.75 + 1.25 * (i / count), { f: up(i, true), gain: 0.015, fall: 0.24, pan: (k.random() * 2 - 1) * 0.8, wet: 1.2 });
+  },
   draw(s, F, t) {
     const { w, h, wide, format, g } = s, L = LAYOUT[format], q = parts(s.k), u = unitFor(F.rawTokens), n = Math.max(1, Math.ceil(F.rawTokens / u)), dawn = out(seg(t, -0.2, 2.4)), move = out(seg(t, -0.2, 3.8)), cut = low(L);
     const lay = (name) => { const [x, W, H] = place(name, format), c = piece(name, format, q[name], q.small, s.later); if (c) g.drawImage(c, x, 0, W, H); };

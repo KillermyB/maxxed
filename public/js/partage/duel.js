@@ -2,6 +2,7 @@
 import * as f from '../format.js';
 import { providerOf } from '../sources.js';
 import { mix, out, seg, spring, clamp, PIC } from './toile.js';
+import { note, spaced } from './son.js';
 
 /** Les deux premiers, le plus fort à gauche : { sides, part (celle du premier, en entier), rows: [{ from, to, a, b }], rest }. */
 export function duel(F, max) {
@@ -16,6 +17,19 @@ export function duel(F, max) {
 export default {
   id: 'duel', theme: 'outils', name: 'Duel', pitch: 'Mes deux outils, face à face', length: 7.5, ready: 3.8,
   fits: (F) => F.who.length > 1,
+  /** Deux voix, une par outil, à gauche et à droite : chaque jour va à celle qui l'emporte, puis le score tombe comme une lame. */
+  sons(F, k, format) {
+    const D = duel(F, format === 'haut' ? 46 : 32), n = D.rows.length;
+    for (const [at, i] of spaced(D.rows.map((_, i) => 0.35 + (1.5 * i) / n), 0.07)) {
+      const { a, b } = D.rows[i]; if (!(a + b > 0)) continue; const u = a / (a + b), left = u >= 0.5, far = Math.abs(u - 0.5) * 2, up = Math.round(mix(0, 5, i / n));
+      if (left) k.lame(at, { f: note(up - 5), gain: mix(0.045, 0.07, far), fall: 0.18, pan: mix(-0.2, -0.8, far) }); else k.verre(at, { f: note(up + 5), gain: mix(0.028, 0.045, far), fall: 0.16, pan: mix(0.2, 0.8, far), wet: 0.4 });
+    }
+    k.nappe(0.3, 2.2, [-10, -5].map((x) => note(x)), { gain: 0.06, env: (x) => (x < 0.9 ? (x / 0.9) ** 2 : 1 - (x - 0.9) / 0.1) }); k.elan(2.3, 1.2, { gain: 0.09 });
+    k.souffle(2.3, 0.3, { env: (x) => (1 - x) ** 2 * Math.min(1, x * 40), f: (x) => mix(7000, 1400, x), q: 1.4, gain: 0.13 }); k.arrivee(2.34, [-10, -5, -2, 0, 3], { gain: 0.055, sol: 1.2, creux: 0.25 });
+    if (D.part > 50) k.bulle(2.7, { f: 400, gain: 0.07 });
+    // La corde se tend une dernière fois.
+    for (let i = 0; i < 4; i++) k.lame(4.68 + i * 0.35, { f: note(i % 2 ? 3 : -2), gain: 0.03 * (1 - i * 0.2), fall: 0.2, pan: i % 2 ? 0.6 : -0.6 });
+  },
   draw(s, F, t) {
     const { w, h, C, wide, format, g } = s, L = {
       large: { size: 156, base: 234, cap: 28, y: 310, high: 276, max: 32, small: 20 },

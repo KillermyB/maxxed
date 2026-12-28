@@ -1,7 +1,8 @@
 // La constellation : une étoile par jour, d'autant plus haute qu'il a compté, reliée à la suivante quand les deux se suivent. Un observatoire les regarde.
 import * as f from '../format.js';
-import { clamp, inout, mix, out, seg, spring, tally } from './toile.js';
+import { clamp, inout, mix, out, seg, spring, tally, bell } from './toile.js';
 import { arc, bottom, BRAISE, camera, country, croquis, DA, halo, noise, reading, since, sky, soil, title, top, trace } from './craie.js';
+import { note, spaced } from './son.js';
 
 const LAYOUT = {
   large: { x: 96, a: 138, z: 352, land: 520, dome: [640, 62], y: 646, size: 84, small: 21, r: 5, tag: 17, max: 62 },
@@ -29,6 +30,17 @@ const scope = (s, r) => croquis(`lunette ${s.format}`, ({ line, mass }) => { con
 export default {
   id: 'constellation', theme: 'promethee', palette: DA, name: 'Constellation', pitch: 'Mes journées, reliées comme des étoiles', length: 8, ready: 3.8,
   says: (F) => `${f.int(F.rhythm.active)} ${many[F.rhythm.unit]}`,
+  /** Chaque étoile naît sur sa note : plus la journée est grande, plus elle est haute dans le ciel, et plus elle chante haut. */
+  sons(F, k, format) {
+    const L = LAYOUT[format], sum = (b) => Object.values(b.by).reduce((m, v) => m + v.cost, 0), bars = F.bars(L.max), cost = (F.oneDay ? bars : since(bars, (b) => sum(b) > 0)).map(sum), n = cost.length, most = Math.max(...cost) || 1, lit = cost.flatMap((c, i) => (c > 0 ? [i] : [])), best = cost.indexOf(most);
+    k.souffle(0.2, 7.8, { env: (x) => 0.6 + 0.4 * Math.sin(x * 9), f: () => 420, gain: 0.014, pan: [-0.4, 0.4] });
+    k.nappe(0.2, 7.8, [-10, -5, -3, 0].map((x) => note(x)), { gain: 0.03, env: (x) => (x < 0.36 ? (x / 0.36) ** 1.4 : 1 - 0.75 * ((x - 0.36) / 0.64)) });
+    for (const [at, j] of spaced(lit.map((i) => 0.35 + (1.9 * i) / Math.max(1, n - 1)), 0.075)) { const i = lit[j], high = (cost[i] / most) ** 0.7; k.verre(at, { f: note(Math.round(mix(0, 12, high))), gain: mix(0.024, 0.05, high), fall: 0.34, pan: n > 1 ? mix(-0.8, 0.8, i / (n - 1)) : 0 }); }
+    k.souffle(2.2, 0.9, { f: (x) => mix(300, 700, x), gain: 0.03 }); // la lunette revient
+    k.arrivee(2.46, [-5, 0, 3, 7], { gain: 0.045, sol: 0.7, eclat: 0.6, fall: 1.3 }); k.verre(2.52, { f: note(12), gain: 0.05, fall: 0.8, pan: n > 1 ? mix(-0.8, 0.8, best / (n - 1)) : 0 });
+    // L'étoile filante.
+    k.souffle(4.7, 0.8, { env: (x) => bell(x, 0, 1) ** 0.6 * (1 - x), f: (x) => mix(7000, 1800, x), q: 1.5, gain: 0.07, pan: [0.8, -0.1] }); for (let i = 0; i < 9; i++) k.verre(4.72 + i * 0.07, { f: note(17 - i), gain: 0.016 * (1 - i / 12), fall: 0.2, pan: mix(0.8, 0, i / 8) });
+  },
   draw(s, F, t) {
     const { w, h, wide, format, g } = s, L = s.place && wide ? { ...LAYOUT.large, y: 632, size: 80 } : LAYOUT[format], e = wide ? 1 : 1.45, beat = F.rhythm, k = seg(t, -0.15, 1.6);
     sky(s, 'constellation', CIEL.map(([p, ...c]) => [p * (L.land / h), ...c]).concat([[1, 4, 5, 10]]));

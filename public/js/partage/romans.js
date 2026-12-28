@@ -1,7 +1,8 @@
 // Les romans : les tokens rangés sur des étagères. Un livre vaut toujours le même nombre de romans, écrit sur l'image.
 import * as f from '../format.js';
 import { split } from './multiple.js';
-import { PIC, bell, chance, clamp, inout, out, seg, spring } from './toile.js';
+import { PIC, bell, chance, clamp, inout, out, seg, spring, mix } from './toile.js';
+import { note, spaced } from './son.js';
 
 /** Un roman de 300 pages fait environ 90 000 mots, et un mot français un peu plus d'un token. */
 export const ROMAN = 120000;
@@ -21,6 +22,17 @@ export function shelve(n, shelves, room) {
 export default {
   id: 'romans', theme: 'total', name: 'Romans', pitch: 'Tout ce que mes agents ont lu, en livres', length: 7.5, ready: 3.8,
   fits: (F) => F.rawTokens >= 10 * ROMAN,
+  /** Les livres se rangent un à un, chacun son poids, le dernier s'appuie ; puis quelqu'un en feuillette trois. */
+  sons(F, k) {
+    const novels = Math.round(F.rawTokens / ROMAN), n = Math.max(1, Math.round(novels / perBook(novels))), land = (i) => 0.26 + 1.75 * (i / n) ** 0.85, pan = (i) => 0.45 + 0.4 * Math.sin(i * 0.9), last = land(n - 1);
+    for (let i = 0; i < 3; i++) k.souffle(0.2 + i * 0.1, 0.3, { f: (x) => mix(500, 1100, x), gain: 0.03, pan: [0, 0.8] });
+    for (const [at, i] of spaced(Array.from({ length: n }, (_, i) => land(i)), 0.058)) { const heavy = chance(i + 12); k.bloc(at, { f: mix(210, 118, heavy), dull: mix(1500, 800, heavy), gain: mix(0.06, 0.11, i / n) * mix(0.8, 1.15, heavy), pan: pan(i) }); k.lame(at, { f: note(Math.round(mix(-5, 5, i / n))), gain: 0.018, fall: 0.12, pan: pan(i) }); }
+    k.nappe(0.3, 3.2, [-10, -5, -3].map((x) => note(x)), { gain: 0.04, env: (x) => (x < 0.58 ? (x / 0.58) ** 2 : (1 - (x - 0.58) / 0.42) ** 2) });
+    const end = k.nombre(0.03, 2.2, { gain: 0.016, pan: -0.4 }), pose = Math.max(end, last + 0.1); k.elan(pose, 0.9, { gain: 0.05 }); k.arrivee(pose, [-5, -2, 0, 3, 5], { gain: 0.05 });
+    // Un pouce court sur les dos.
+    for (let i = 0; i < 13; i++) k.carreau(2.78 + i * 0.048, { f: mix(900, 1500, i / 12), gain: 0.014, fall: 0.012, pan: mix(0, 0.8, i / 12) });
+    if (n > 3) for (let i = 0; i < 3; i++) { const p = mix(0.1, 0.8, i / 2); k.souffle(4.62 + i * 0.4, 0.42, { f: (x) => mix(1500, 3400, x), q: 0.7, gain: 0.05, pan: p }); k.bloc(5.5 + i * 0.4, { f: 150 + 14 * i, gain: 0.07, pan: p }); }
+  },
   draw(s, F, t) {
     const { w, h, C, wide, format, g } = s, R = { large: { x: 640, y: 116, w: 584, h: 488, shelves: 3 }, carre: { x: 72, y: 560, w: 936, h: 356, shelves: 2 }, haut: { x: 72, y: 860, w: 936, h: 830, shelves: 3 } }[format];
     const S = (F.novels ??= {})[format] ??= (() => { const novels = Math.round(F.rawTokens / ROMAN), u = perBook(novels), n = Math.max(1, Math.round(novels / u)), shelves = n > 14 ? R.shelves : n > 5 ? Math.min(2, R.shelves) : 1; return { novels, u, n, shelves, books: shelve(n, shelves, R.w), shares: split(F.share.map((x) => ({ ...x, v: x.tokens })), n) }; })();

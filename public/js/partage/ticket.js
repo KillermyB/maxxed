@@ -1,6 +1,7 @@
 // Le ticket : ce que l'usage aurait coûté au tarif API, imprimé ligne après ligne, puis ce que coûtent les abonnements.
 import * as f from '../format.js';
-import { clamp, mix, out, seg, spring, inout, PIC } from './toile.js';
+import { clamp, mix, out, seg, spring, inout, PIC, bell } from './toile.js';
+import { note } from './son.js';
 
 const WIDTH = 440, PAD = 30, NOIR = '#171714', GRIS = '#77756c', PAPIER = '#f6f4ee';
 /** Lignes du ticket : { h, print(s, y) }, dans un papier de 440 de large. */
@@ -44,15 +45,30 @@ function lines(F) {
   return { L, total, high: y };
 }
 
+/** L'instant où sort la ligne i : l'imprimante va d'abord jusqu'au total, puis s'arrête un instant avant les abonnements. */
+const printed = (T, i) => (i <= T.total ? 0.04 + (1.35 * i) / T.total : 1.8 + 0.17 * (i - T.total));
+
 export default {
   id: 'ticket', theme: 'total', name: 'Ticket', pitch: 'La note, ligne par ligne', length: 8, ready: 4.4, gifFps: 20,
+  /** L'imprimante, ligne après ligne, le papier qu'on déchire, et le tampon de ce qu'on a gagné. */
+  sons(F, k) {
+    const T = lines(F), cut = printed(T, T.L.length) + 0.25, won = F.amounts && F.saved > 0;
+    T.L.forEach((l, i) => { const long = i < T.total ? Math.min(0.1, (1.35 / T.total) * 0.8) : 0.13; k.ligne(printed(T, i), long * mix(0.8, 1.2, clamp(l.h / 70)), { f: 190 + 14 * (i % 3), gain: 0.2, pan: 0.35 }); if (l.h > 40) k.cran(printed(T, i) + long, { f: 640, gain: 0.03, pan: 0.35 }); });
+    k.nappe(0.2, cut + 0.5, [-10, -5].map((x) => note(x)), { gain: 0.05, env: (x) => x ** 1.5 * Math.min(1, (1 - x) * 9) });
+    k.cran(1.42, { f: 1760, gain: 0.03, pan: 0.3 });
+    const end = k.nombre(0.04, 1.8, { gain: 0.045, pan: -0.4 }); k.accord(end, [-5, 0, 3].map((x) => note(x)), { gain: 0.05, fall: 0.6 });
+    // La déchirure : un froissement qui s'ouvre, puis le papier libre.
+    k.creux(cut, 0.4); k.souffle(cut, 0.2, { env: (x) => (0.5 + 0.5 * Math.abs(Math.sin(x * 34))) * (1 - x) ** 0.5, f: (x) => mix(2200, 6400, x), q: 0.7, gain: 0.26, pan: [0.1, 0.6] }); k.souffle(cut + 0.12, 0.6, { f: (x) => mix(900, 400, x), gain: 0.06, pan: 0.4 });
+    k.elan(cut + 0.75, 0.55, { gain: 0.05 }); k.bloc(cut + 0.75, { f: 92, gain: 0.26, pan: 0.2 }); k.arrivee(cut + 0.76, won ? [-5, -2, 0, 3, 5] : [-5, -2, 0], { gain: 0.05, sol: 0.9, eclat: won ? 1 : 0.3 });
+    if (won) { k.piece(cut + 1, { gain: 0.05, pan: -0.3 }); k.piece(cut + 1.09, { pitch: 1.26, gain: 0.06, pan: -0.25 }); }
+    k.souffle(4.95, 1.9, { env: (x) => bell(x, 0, 1) * (0.6 + 0.4 * Math.sin(x * 9)), f: (x) => 500 + 300 * Math.sin(x * 9), gain: 0.035, pan: [0.5, 0] });
+  },
   draw(s, F, t) {
     const { w, h, C, wide, format, g, light } = s, T = (F.ticket ??= lines(F));
     s.box(0, 0, w, h, 0, light ? '#ecebe6' : C.fond);
     const P = { large: s.place ? { x: 742, slot: 660, k: Math.min(1.06, 584 / T.high) } : { x: 742, slot: 654, k: Math.min(1.06, 600 / T.high) }, carre: { x: 536, slot: 950, k: Math.min(1.12, 606 / T.high) }, haut: { x: 0, slot: 1660, k: Math.min(1.7, 980 / T.high) } }[format];
     const pw = WIDTH * P.k, aside = format !== 'haut', px = aside ? P.x + (w - s.mx - P.x - pw) / 2 : (w - pw) / 2;
-    // L'imprimante avance par à-coups : d'abord jusqu'au total, puis elle s'arrête un instant avant les abonnements.
-    const at = (i) => (i <= T.total ? 0.04 + (1.35 * i) / T.total : 1.8 + 0.17 * (i - T.total)), cut = at(T.L.length) + 0.25;
+    const at = (i) => printed(T, i), cut = at(T.L.length) + 0.25;
     let done = 0; T.L.forEach((l, i) => { done += l.h * out(seg(t, at(i), at(i) + 0.075)); });
     const free = spring(t - cut), sway = t > cut ? Math.exp(-1.6 * (t - cut)) * Math.sin(5.2 * (t - cut)) : 0, stamp = t - cut - 0.75, hit = stamp > 0 ? Math.exp(-14 * stamp) : 0;
     // Plus tard, un courant d'air le balance par le haut.

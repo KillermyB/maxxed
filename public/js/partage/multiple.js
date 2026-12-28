@@ -1,7 +1,7 @@
 // Le multiple : un carré vaut le prix des abonnements. La caméra part du premier, le seul payé, et recule pour montrer tous les autres.
 import * as f from '../format.js';
-import { note } from './son.js';
 import { PIC, bell, clamp, flash, inout, mix, out, pace, reach, seg, spring } from './toile.js';
+import { note, spaced } from './son.js';
 
 /** Colonnes et rangées pour n cellules, au format allongé de l'égaliseur. */
 export function grid(n, w, h) {
@@ -37,14 +37,15 @@ export default {
   id: 'multiple', theme: 'total', name: 'Multiple', pitch: 'Combien de fois je rembourse mes abonnements', length: 7, ready: 3.4,
   /** Chaque case posée joue une note, de plus en plus haut ; le nombre arrive sur un accord, et la lueur les recompte tout bas. */
   sons(F, k) {
-    const S = story(F), lit = S.kind === 'part' ? S.shares.at(-1)?.z || 1 : S.n, end = 0.2 + reach(1 - 0.5 / lit, RISE); let last = -1;
-    k.lame(0.24, { f: note(-5), gain: 0.07, fall: 0.3 });
-    for (let i = 1; i < lit; i++) { const at = 0.2 + reach((i + 0.5) / lit, RISE); if (at - last < 0.066) continue; last = at; k.lame(at, { f: note(Math.round(mix(-3, 9, i / lit))), gain: 0.05, fall: 0.16, pan: mix(0.05, 0.6, i / lit), wet: 0.3 }); }
-    k.souffle(0.2, 1.8, { env: (x) => Math.sin(Math.PI * x) ** 2, f: (x) => mix(1400, 300, x), gain: 0.05, pan: 0.2 });
-    k.accord(end + 0.02, [-5, 0, 3, 5, 7].map((n) => note(n)), { gain: 0.05, fall: 0.6 });
-    if (S.kind === 'x' && S.n > 1) k.lame(end + 0.42, { f: note(12), gain: 0.04, fall: 0.35, pan: 0.5, wet: 0.7 });
-    k.souffle(2.4, 1.1, { env: (x) => bell(x, 0, 1) ** 2, f: (x) => mix(500, 2200, x), gain: 0.04, pan: 0.3 });
-    last = -1; for (let i = 0; i < lit; i++) { const at = 4.2 + 1.15 * (i / S.n); if (at - last < 0.09) continue; last = at; k.lame(at, { f: note(Math.round(mix(5, 14, i / lit))), gain: 0.016, fall: 0.12, pan: mix(0, 0.6, i / lit), wet: 0.6 }); }
+    const S = story(F), lit = S.kind === 'part' ? S.shares.at(-1)?.z || 1 : S.n, end = 0.34 + reach(1 - 0.5 / lit, RISE), rows = Array.from({ length: Math.max(0, lit - 1) }, (_, i) => i + 1), big = S.kind !== 'part';
+    k.bloc(0.24, { f: 146, gain: 0.12 }); k.lame(0.24, { f: note(-5), gain: 0.06, fall: 0.3 });
+    for (const [at, j] of spaced(rows.map((i) => 0.2 + reach((i + 0.5) / lit, RISE)))) { const u = rows[j] / lit, o = { f: note(Math.round(mix(-3, 9, u))), pan: mix(-0.1, 0.6, u) }; k.lame(at, { ...o, gain: mix(0.034, 0.056, u), fall: 0.16, wet: 0.3 }); k.carreau(at, { ...o, f: o.f * 1.5, gain: mix(0.014, 0.024, u) }); }
+    if (lit < 5) k.nombre(0.05, RISE, { gain: 0.03, pan: -0.3 });
+    k.nappe(0.3, end + 1.1, [-10, -5, -2].map((x) => note(x)), { gain: 0.045, env: (x) => { const z = (end - 0.3) / (end + 1.1); return x < z ? (x / z) ** 2 : (1 - (x - z) / (1 - z)) ** 2; } });
+    k.elan(end, Math.min(1.1, end - 0.25), { gain: 0.07, pan: 0.2 }); k.arrivee(end, big ? [-5, 0, 3, 5, 7] : [-5, 0, 3], { gain: 0.055, sol: big ? 1.1 : 0.7 });
+    if (S.kind === 'x' && S.n > 1) k.verre(end + 0.42, { f: note(12), gain: 0.03, fall: 0.4, pan: 0.5 });
+    k.souffle(2.5, 1, { f: (x) => mix(500, 2200, x), gain: 0.04, pan: [-0.1, 0.6] });
+    for (const [at, i] of spaced(Array.from({ length: lit }, (_, i) => 4.2 + 1.15 * (i / S.n)), 0.09)) k.verre(at, { f: note(Math.round(mix(5, 14, i / lit))), gain: 0.012, fall: 0.14, pan: mix(0, 0.6, i / lit) });
   },
   draw(s, F, t) {
     const { w, h, C, wide, format, g } = s, S = (F.story ??= story(F));

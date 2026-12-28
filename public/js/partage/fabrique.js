@@ -2,7 +2,7 @@
 import { filmTime, scene, loopLength, loopTime, START } from './dessins.js';
 import { mp4, undate } from './mp4.js';
 import { png } from './png.js';
-import { bande, RATE as HERTZ } from './son.js';
+import { bandeDouce, RATE as HERTZ } from './son.js';
 import { TAILLES } from './toile.js';
 
 /** GIF : 25 images par seconde, ou ce que demande un dessin dont tout bouge à la fois. */
@@ -53,14 +53,17 @@ export async function image(design, data, o) {
 
 /** L'amorce que l'encodeur AAC du Mac met devant le son : 2112 échantillons. */
 const EARLY = 2112;
-/** Le son d'un film en paquets AAC, ou null : dessin muet, ou machine sans encodeur de son (avant macOS 26). Le film part alors sans lui. */
-export async function sound(design, F) {
-  const c = { codec: 'mp4a.40.2', sampleRate: HERTZ, numberOfChannels: 2, bitrate: 128000 };
-  if (!design.sons || typeof AudioEncoder === 'undefined' || !(await AudioEncoder.isConfigSupported(c).catch(() => null))?.supported) return null;
-  const packets = [], [L, R] = bande(design, F, START); let encoder;
+const AAC = { codec: 'mp4a.40.2', sampleRate: HERTZ, numberOfChannels: 2, bitrate: 128000 };
+/** Cette machine sait-elle écrire le son d'une vidéo ? Sur un Mac, depuis macOS 26. */
+export const soundWay = async () => typeof AudioEncoder !== 'undefined' && !!(await AudioEncoder.isConfigSupported(AAC).catch(() => null))?.supported;
+/** Le son d'un film en paquets AAC, ou null : la machine ne sait pas l'écrire, et le film part sans lui. */
+async function sound(design, F, format, signal) {
+  if (!(await soundWay())) return null;
+  const packets = [], parts = await bandeDouce(design, F, START, format, () => !signal?.aborted); stopped(signal); if (!parts) return null;
+  const [L, R] = parts; let encoder;
   try {
     let failed = null; encoder = new AudioEncoder({ output(chunk) { const b = new Uint8Array(chunk.byteLength); chunk.copyTo(b); packets.push(b); }, error(e) { failed = e; } });
-    encoder.configure(c);
+    encoder.configure(AAC);
     for (let at = 0; at < L.length; at += 4800) { const n = Math.min(4800, L.length - at), data = new Float32Array(2 * n); data.set(L.subarray(at, at + n)); data.set(R.subarray(at, at + n), n); const a = new AudioData({ format: 'f32-planar', sampleRate: HERTZ, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((at * 1e6) / HERTZ), data }); encoder.encode(a); a.close(); }
     await Promise.race([encoder.flush(), new Promise((_, no) => { setTimeout(no, 5000); })]);
     return failed || !packets.length ? null : { rate: HERTZ, length: L.length, early: EARLY, packets };
@@ -105,7 +108,7 @@ export async function video(design, data, o, { onProgress = () => {}, signal } =
   settings ??= await codec(o.format, s.w, s.h);
   await design.prepare?.(o.format, k);
   let c = canvasOf(s.w * k, s.h * k), g = c.getContext('2d'); const about = () => ({ ext: 'mp4', width: c.width, height: c.height, seconds: s.length, F: s.F });
-  const sounds = settings && await sound(design, s.F);
+  const sounds = settings && o.sound !== false ? await sound(design, s.F, o.format, signal) : null;
   // Trois chemins : l'encodeur du Mac, le même sans la carte graphique, puis l'enregistrement pendant que le dessin joue.
   for (const extra of settings ? [{}, { hardwareAcceleration: 'prefer-software' }] : []) {
     try { return { ...about(), blob: await encode(c, g, s, k, design, { ...settings, ...extra }, onProgress, signal, sounds) }; }

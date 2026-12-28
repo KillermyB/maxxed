@@ -34,6 +34,7 @@ const { duel } = await import('../public/js/partage/duel.js');
 const { perBook, shelve, ROMAN } = await import('../public/js/partage/romans.js');
 const { zones } = await import('../public/js/partage/habillage.js');
 const { png } = await import('../public/js/partage/png.js');
+const { atelier, bande, bandeDouce, loudness, note, RATE, spaced } = await import('../public/js/partage/son.js');
 const { bare, sizeOf } = await import('../public/js/partage/fabrique.js');
 const { mp4, undate } = await import('../public/js/partage/mp4.js');
 const { gif, lzw, palette } = await import('../public/js/partage/gif.js');
@@ -198,6 +199,43 @@ test('MP4 : index avant les images, tailles et positions justes, ni date ni aute
   for (const type of ['mvhd', 'tkhd', 'mdhd']) assert.deepEqual([b[type][0].body.getUint32(4), b[type][0].body.getUint32(8)], [0, 0], type);
   for (const type of ['udta', 'meta', 'uuid', 'ctts', 'elst', 'soun']) assert.equal(b[type], undefined, type);
   assert.ok(Buffer.from(bytes).includes(Buffer.from('avcC')) && Buffer.from(bytes).includes(Buffer.from([...'nclx'].map((c) => c.charCodeAt(0)).concat(0, 1, 0, 1, 0, 1, 0))), 'plage vidéo');
+});
+
+test('son : chaque carte a sa partition, juste dans tous les cas limites', () => {
+  assert.deepEqual(DESSINS.filter((d) => !d.sons).map((d) => d.id), []);
+  const concentrated = { ...CASES.mois, focus: { totals: { seconds: 9e4, cost: 40, tokens: 4e7, perHour: 1.6, estimated: 0 }, daily: CASES.mois.main.daily.map((_, i) => ({ seconds: i % 3 ? 3600 : 0 })) } };
+  for (const [name, data] of Object.entries({ ...CASES, concentrated })) for (const d of designs(data)) for (const format in TAILLES) for (const amounts of [true, false]) {
+    const label = `${name} : ${d.id}, ${format}`, k = atelier(d.length, START); d.sons(scene(d, data, { format, amounts }).F, k, format);
+    assert.ok(k.tasks.length > 12 && k.tasks.length < 900, `${label} : ${k.tasks.length} bruits`);
+    for (const x of k.tasks) assert.ok([x.from, x.size, x.gain, x.wet, x.a].every(Number.isFinite) && x.size > 0 && x.gain >= 0 && x.from < d.length * RATE, `${label} : ${JSON.stringify(x)}`);
+    // Le film ne s'ouvre pas sur un silence, et tout le premier mouvement s'entend.
+    assert.ok(k.tasks.some((x) => x.from < 0.15 * RATE) && k.tasks.some((x) => x.from > 1.4 * RATE), label);
+  }
+});
+
+test('son : toutes les cartes au même volume, sans saturer, et une fin qui s’éteint', () => {
+  const done = new Set();
+  for (const data of [CASES.mois, CASES.records, CASES.bilan]) for (const d of designs(data)) {
+    if (done.has(d.id)) continue; done.add(d.id);
+    const heard = bande(d, scene(d, data, {}).F, START), force = loudness(heard); let peak = 0;
+    for (const c of heard) { assert.equal(c.length, Math.ceil(d.length * RATE), d.id); for (const v of c) { if (!(Math.abs(v) <= 0.705)) assert.fail(`${d.id} : ${v}`); peak = Math.max(peak, Math.abs(v)); } assert.ok(Math.abs(c[0]) < 1e-6 && Math.abs(c.at(-1)) < 1e-6, d.id); }
+    assert.ok(Math.abs(force + 20) < 0.6 && peak > 0.2, `${d.id} : ${force.toFixed(1)} LUFS, pointe ${peak.toFixed(2)}`);
+  }
+});
+
+test('son : le même film rend le même son, d’un trait ou par petits morceaux', async () => {
+  const d = DESSINS.find((x) => x.id === 'balance'), { F } = scene(d, CASES.mois, {}), a = bande(d, F, START);
+  assert.deepEqual(await bandeDouce(d, F, START), a);
+  assert.equal(await bandeDouce(d, F, START, 'large', () => false), null);
+  assert.deepEqual([0, 5, -5].map((n) => Math.round(note(n))), [294, 587, 147]); assert.deepEqual(spaced([0.3, 0.1, 0.12, 0.2], 0.05), [[0.1, 1], [0.2, 3], [0.3, 0]]);
+});
+
+test('MP4 : le son a sa piste, ses paquets et la place de son amorce', () => {
+  const m = film([0, 1, 2, 3]), packets = [3, 4, 5].map((n) => new Uint8Array(n).fill(n)), bytes = join(mp4({ ...m, sound: { rate: 48000, length: 3200, early: 2112, packets } })), b = boxes(bytes);
+  assert.deepEqual([b.trak.length, b.hdlr.length, b.elst.length], [2, 2, 1]);
+  assert.equal(b.elst[0].body.getInt32(12), 2112); assert.deepEqual([0, 1, 2].map((i) => b.stsz[1].body.getUint32(12 + 4 * i)), [3, 4, 5]);
+  const at = b.stco[1].body.getUint32(8), images = b.stco[0].body.getUint32(8); assert.deepEqual([...bytes.subarray(at, at + 4)], [3, 3, 3, 4]); assert.equal(images, at + 12); assert.equal(bytes[images], 1);
+  for (const type of ['tkhd', 'mdhd']) for (const x of b[type]) assert.deepEqual([x.body.getUint32(4), x.body.getUint32(8)], [0, 0], type);
 });
 
 test('MP4 : des images rendues dans le désordre gardent leur heure', () => {

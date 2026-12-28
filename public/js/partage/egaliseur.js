@@ -2,7 +2,8 @@
 import * as f from '../format.js';
 import { aside, cells } from '../charts.js';
 import { sourceClass } from '../sources.js';
-import { chance, clamp, out, seg, spring } from './toile.js';
+import { chance, clamp, out, seg, spring, mix } from './toile.js';
+import { note } from './son.js';
 
 /** Colonnes de cellules, avec à droite ce qui n'a pas de date. level(i, n, but) : hauteur du moment, en cellules. */
 export function columns(s, F, { x, y, w, h, rows, max, t, level, air = 0.24, bw: most = 64 }) {
@@ -38,6 +39,18 @@ const crest = (i, goal, rows) => Math.min(rows, Math.max(goal * 1.12, rows * (0.
 
 export default {
   id: 'egaliseur', theme: 'rythme', name: 'Égaliseur', pitch: 'Jour par jour, comme de la musique', length: 7.5, ready: 4.2,
+  /** La seule carte qui a un rythme : la vague, puis chaque jour joue sa hauteur, et deux mesures repartent à la fin. */
+  sons(F, k, format) {
+    const cost = F.bars(format === 'large' ? 92 : 64).map((b) => Object.values(b.by).reduce((m, v) => m + v.cost, 0)), n = cost.length, most = Math.max(...cost) || 1, pick = (u, z) => { const i = Math.floor((n * u) / z), part = cost.slice(i, Math.max(i + 1, Math.floor((n * (u + 1)) / z))); return Math.max(0, ...part) / most; };
+    for (let i = 0; i < 10; i++) k.lame(0.2 + 0.022 * i, { f: note(i), gain: 0.03, fall: 0.1, pan: mix(-0.8, 0.8, i / 9) }); k.souffle(0.2, 0.45, { env: (x) => (1 - x) ** 1.2 * Math.min(1, x * 14), f: (x) => mix(500, 4200, x), gain: 0.12, pan: [-0.8, 0.8] });
+    // Les jours, dans l'ordre, sur des doubles croches ; un jour vide se tait.
+    const beat = 0.524, tune = (from, steps, gain) => { for (let i = 0; i < steps; i++) { const v = pick(i, steps); if (v > 0) k.lame(from + (i * beat) / 4, { f: note(Math.round(mix(-2, 9, v ** 0.6))), gain: gain * mix(0.7, 1.1, v) * (i % 4 ? 1 : 1.25), fall: 0.17, pan: mix(-0.7, 0.7, i / steps) }); } };
+    tune(2.33 - 3.5 * beat, 14, 0.046); for (let i = 0; i < 3; i++) k.grave(2.33 - (3 - i) * beat, { gain: 0.1 + 0.03 * i, fall: 0.13 });
+    if (F.ratio >= 1) k.bulle(1.42, { f: 380, gain: 0.05, pan: 0.6 });
+    k.nombre(0.04, 2.2, { gain: 0.014 }); k.elan(2.33, 1, { gain: 0.07 }); k.arrivee(2.33, [-5, -2, 0, 3, 5], { gain: 0.055, sol: 1.1 });
+    k.souffle(2.9, 1.2, { f: (x) => mix(600, 2600, x), gain: 0.03, pan: [-0.8, 0.8] });
+    tune(4.5, 14, 0.036); for (let i = 0; i < 4; i++) { k.grave(4.5 + i * beat, { gain: i % 2 ? 0.07 : 0.13, fall: 0.13 }); k.souffle(4.5 + (i + 0.5) * beat, 0.06, { env: (x) => (1 - x) ** 2, f: () => 7800, gain: 0.03, pan: 0.2 }); } k.accord(4.5 + 3.5 * beat, [-5, 0, 3].map((x) => note(x)), { gain: 0.036, fall: 0.6 });
+  },
   draw(s, F, t) {
     const { w, h, C, wide, format } = s, big = { large: 164, carre: 196, haut: 230 }[format];
     const y0 = { large: 312, carre: 480, haut: 760 }[format], y1 = { large: 604, carre: 890, haut: 1630 }[format], rows = { large: 22, carre: 26, haut: 40 }[format];
