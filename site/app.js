@@ -627,7 +627,7 @@ const logo = $(".logo"), hero = $(".logo svg"), endHost = $("#affiche-fin");
   $$("[id]", copy).forEach((el) => el.removeAttribute("id"));
   endHost.prepend(copy);
 }
-const VIEW = { x: 6, w: 1959.64 }, BASE = 612;
+const VIEW = { x: 6, w: 1959.64 };
 /* Quand on tire le d, les autres lettres suivent de moins en moins, de droite à gauche. */
 const REACH = [0.05, 0.09, 0.16, 0.28, 0.52, 1];
 
@@ -635,8 +635,7 @@ const REACH = [0.05, 0.09, 0.16, 0.28, 0.52, 1];
 function wordmark(host, from, rest, melt) {
   const svg = $("svg", host), handle = $(".tire", host), label = $(".haut", host), title = $(".titre", host.parentElement);
   const bars = [...$$(".lettres > .lettre", svg), $(".envol", svg)].map((el, i) => ({ el, i, s: from, v: 0, x: 0, w: 1 }));
-  /* Le bas d'une lettre qui fond bouge : on l'étire alors depuis la ligne de base, pas depuis le bas de son contour. */
-  const d = bars[5], set = (l) => { const s = `scaleY(${Math.max(0.01, l.s).toFixed(4)})`; l.el.style.transform = melt ? `translateY(${BASE}px) ${s} translateY(${-BASE}px)` : s; };
+  const d = bars[5], set = (l) => { l.el.style.transform = `scaleY(${Math.max(0.01, l.s).toFixed(4)})`; };
   let box = { left: 0, top: 0, width: 1, height: 1 }, near = null, pull = 0, y0 = 0, under = -1, held = false, tried = false, speaks = false;
   bars.forEach(set);
   if (still) return () => {};
@@ -663,7 +662,7 @@ function wordmark(host, from, rest, melt) {
     return busy;
   }
   const go = () => act(move);
-  if (melt) { melt.heat = (x) => (near === null ? 0 : clamp(1 - Math.abs(near - box.left - (x + VIEW.x) * (box.width / VIEW.w)) / (box.width * 0.16))); melt.height = (i) => bars[i].s; melt.kick = (i, v) => { bars[i].v += v; go(); }; }
+  if (melt) { melt.heat = (x) => (near === null || held ? 0 : clamp(1 - Math.abs(near - box.left - (x + VIEW.x) * (box.width / VIEW.w)) / (box.width * 0.16))); melt.height = (i) => bars[i].s; }
   /* Chaque lettre a sa note : passer sur le mot, c'est jouer du xylophone. */
   const ring = (x) => {
     const i = bars.findIndex((l) => Math.abs(x - l.x) < l.w / 2);
@@ -738,156 +737,46 @@ logo.classList.add("pret");
 /* Le prix d'un abonnement à 100 $, au fil des secondes passées sur la page. */
 const tally = () => { $("#fil").textContent = usd((100 / (30.44 * 86400)) * (performance.now() / 1000), 4); };
 setInterval(() => { if (!document.hidden && scrollY < innerHeight * 1.5) tally(); }, 200);
-/* En bas, elles repoussent au défilement. Puis le mot fond : ses pieds coulent, les gouttes tombent sur la tablette lime, et les flaques remontent le reformer. */
+/* En bas, elles repoussent au défilement, puis elles fondent : le mot devient liquide, coule, goutte, et se reforme. */
 const melting = still ? undefined : (() => {
-  const NS = "http://www.w3.org/2000/svg", svg = $("svg", endHost), GAP = 132, SHELF = BASE + GAP;
-  const node = (name, cls) => { const el = document.createElementNS(NS, name); el.setAttribute("class", cls); svg.append(el); return el; };
-  /* Rien ne coule sous la tablette. */
-  svg.insertAdjacentHTML("afterbegin", `<clipPath id="au-dessus"><path d="M-200 -900H2200V${SHELF + 1}H-200Z"/></clipPath>`);
-  const wet = node("path", "fonte"), shelf = node("rect", "tablette");
-  wet.setAttribute("clip-path", "url(#au-dessus)");
-  for (const [k, v] of Object.entries({ x: 0, y: SHELF, width: 1948, height: 15, rx: 6 })) shelf.setAttribute(k, v);
-  /* Les pieds de chaque lettre : c'est par là qu'elle coule. */
-  const FEET = [[56, 196, 332], [478, 622], [790, 946], [1108, 1278], [1462, 1578], [1748, 1884]];
-  /* De combien chaque pied s'affaisse, ou remonte quand il a déjà coulé. */
-  const SAG = [-58, 30, 12, 26, -30, 22, -44, 34, 8, -26, 30, 20, -36], ORDER = [4, 1, 7, 0, 9, 3, 11, 5, 12, 2, 8, 6, 10];
-  const soft = (v) => { const p = clamp(v); return p * p * (3 - 2 * p); }, r1 = (v) => Math.round(v * 10) / 10;
-  const melt = { heat: () => 0, height: () => 1, kick: () => {}, shake };
-  let drips = [], letters = null, drops = [], phase = "whole", clock = 0, seen = false, nap = 0, fat = 1;
-
-  /* Chaque contour devient une suite de points. Ceux du haut ne bougent pas, ceux du bas suivent leur pied. */
-  function trace() {
-    const step = svg.getBoundingClientRect().width < 700 ? 11 : 5;
-    drips = []; letters = $$(".lettre", svg).map((el, i) => {
-      const whole = el.getAttribute("d"), runs = whole.split(/(?=M)/).map((d) => {
-        /* Les contours n'ont que des droites et des courbes : les calculer va cent fois plus vite que de les mesurer. */
-        const out = []; let a = null;
-        for (const [, c, nums] of d.matchAll(/([MLC])([^MLCZ]*)/g)) {
-          const v = nums.match(/-?[\d.]+/g).map(Number), z = v.slice(-2), [b, e] = c === "C" ? [v.slice(0, 2), v.slice(2, 4)] : [a, z];
-          if (a) {
-            const n = Math.max(1, Math.ceil((Math.hypot(b[0] - a[0], b[1] - a[1]) + Math.hypot(e[0] - b[0], e[1] - b[1]) + Math.hypot(z[0] - e[0], z[1] - e[1])) / step));
-            for (let k = 0; k < n; k++) { const t = k / n, u = 1 - t; out.push(c === "C" ? [0, 1].map((i) => u ** 3 * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * e[i] + t ** 3 * z[i]) : [0, 1].map((i) => a[i] + (z[i] - a[i]) * t)); }
-          }
-          a = z;
-        }
-        return out;
-      });
-      const top = Math.min(...runs.flat().map((p) => p[1])), feet = FEET[i].map((x) => {
-        const under = (at) => Math.max(...runs.flat().filter((p) => Math.abs(p[0] - at) < 12).map((p) => p[1]));
-        const f = { i, x, y: under(x), yl: under(x - 40), yr: under(x + 40), sag: SAG[drips.length], n: ORDER[drips.length], a: 0, v: 0, len: 0, p: 0, left: 0, wait: 0, stub: 0, stubV: 0, vol: 0, wide: 0, wideV: 0, peak: 0, rise: -1 };
-        drips.push(f); return f;
-      });
-      const wide = Math.min(84, (feet[1].x - feet[0].x) * 0.56);
-      feet.forEach((f) => { f.near = feet.map((o) => [o, Math.exp(-(((f.x - 40 - o.x) / wide) ** 2)), Math.exp(-(((f.x + 40 - o.x) / wide) ** 2))]); });
-      /* Une suite de morceaux fixes et de points mobiles : on ne réécrit que ce qui bouge. */
-      const parts = []; let fixed = "";
-      runs.forEach((run) => { run.forEach(([x, y], k) => {
-        const deep = soft((y - top - (BASE - top) * 0.42) / ((BASE - top) * 0.5)), pull = feet.map((f) => deep * Math.exp(-(((x - f.x) / wide) ** 2)));
-        fixed += `${k ? "L" : "M"}${r1(x)} `;
-        if (Math.max(...pull) < 0.012) fixed += r1(y); else { parts.push([fixed, y, pull]); fixed = ""; }
-      }); fixed += "Z"; });
-      return { el, whole, feet, parts, end: fixed, bent: false };
-    });
+  const melt = { heat: () => 0, height: () => 1, shake: () => {} }, svg = $("svg", endHost), cv = document.createElement("canvas");
+  let wax = null, asked = false, seen = false, hot = false, on = false, clock = 0, nap = 0, q = Math.min(2, devicePixelRatio || 1), slow = 0;
+  cv.className = "fonte"; cv.hidden = true; svg.after(cv);
+  async function load() {
+    asked = true;
+    const { fonte, FRAME } = await import("./fonte.js");
+    Object.assign(cv.style, { left: `${((FRAME.x + VIEW.x) / VIEW.w) * 100}%`, width: `${(FRAME.w / VIEW.w) * 100}%`, aspectRatio: `${FRAME.w} / ${FRAME.h}`, transform: `translateY(${((FRAME.y + 6) / FRAME.h) * 100}%)` });
+    wax = await fonte(cv, $$(".lettre, .pic", svg).map((el) => el.getAttribute("d")));
+    if (seen) rest(1200);
   }
-  function bend() {
-    for (const l of letters) {
-      if (l.feet.every((f) => Math.abs(f.a) < 0.15)) { if (l.bent) { l.el.setAttribute("d", l.whole); l.bent = false; } continue; }
-      let d = "";
-      for (const [before, y, pull] of l.parts) { let to = y; for (let k = 0; k < pull.length; k++) to += l.feet[k].a * pull[k]; d += before + r1(to); }
-      l.el.setAttribute("d", d + l.end); l.bent = true;
-    }
-  }
-  const foot = (f) => BASE + (f.y + f.a - BASE) * melt.height(f.i);
-  /* Le dessous de la lettre de part et d'autre du pied : la goutte s'y raccorde, même en pente. */
-  const flank = (f, k) => BASE + ((k === 1 ? f.yl : f.yr) + f.near.reduce((s, o) => s + o[0].a * o[k], 0) - BASE) * melt.height(f.i);
-  /* Une goutte qui pend : large contre la lettre, un cou qui s'amincit, un ventre rond. */
-  function hang(f, len, r, neck, full) {
-    const x = f.x, y = foot(f), base = 40 * full, b = y + len, c = r1(x), left = y + (flank(f, 1) - y) * full - 4, right = y + (flank(f, 2) - y) * full - 4;
-    return `M${r1(x - base)} ${r1(left)}C${r1(x - base * 0.5)} ${r1((left + y) / 2 + 2)} ${r1(x - neck)} ${r1(y + len * 0.02)} ${r1(x - neck)} ${r1(y + len * 0.42)}C${r1(x - neck)} ${r1(y + len * 0.72)} ${r1(x - r)} ${r1(b - r * 0.7)} ${r1(x - r)} ${r1(b)}A${r1(r)} ${r1(r)} 0 0 0 ${r1(x + r)} ${r1(b)}C${r1(x + r)} ${r1(b - r * 0.7)} ${r1(x + neck)} ${r1(y + len * 0.72)} ${r1(x + neck)} ${r1(y + len * 0.42)}C${r1(x + neck)} ${r1(y + len * 0.02)} ${r1(x + base * 0.5)} ${r1((right + y) / 2 + 2)} ${r1(x + base)} ${r1(right)}L${c} ${r1(Math.min(left, right, y) - 12)}Z`;
-  }
-  /* Une goutte en l'air : plus elle va vite, plus sa queue s'allonge. `up` la retourne quand elle remonte. */
-  function tear(x, y, r, tail, up = 1) {
-    const h = up * r * (1.25 + tail), k = up * r;
-    return `M${r1(x)} ${r1(y - h)}C${r1(x + k * 0.34)} ${r1(y - h)} ${r1(x + k)} ${r1(y - k * 0.7)} ${r1(x + k)} ${r1(y)}A${r1(r)} ${r1(r)} 0 0 1 ${r1(x - k)} ${r1(y)}C${r1(x - k)} ${r1(y - k * 0.7)} ${r1(x - k * 0.34)} ${r1(y - h)} ${r1(x)} ${r1(y - h)}Z`;
-  }
-  function pool(f) {
-    const w = f.wide, h = Math.min(30, (7 + f.vol * 6) * Math.sqrt(fat)) + f.peak * 13, x = f.x;
-    return `M${r1(x - w)} ${SHELF + 1}C${r1(x - w * 1.02)} ${r1(SHELF - h * 0.75)} ${r1(x - w * 0.42)} ${r1(SHELF - h * (1 - f.peak * 0.4))} ${r1(x)} ${r1(SHELF - h)}C${r1(x + w * 0.42)} ${r1(SHELF - h * (1 - f.peak * 0.4))} ${r1(x + w * 1.02)} ${r1(SHELF - h * 0.75)} ${r1(x + w)} ${SHELF + 1}Z`;
-  }
-  const pan = (f) => side(svg.getBoundingClientRect().left + ((f.x + VIEW.x) / VIEW.w) * svg.getBoundingClientRect().width);
+  cv.addEventListener("webglcontextlost", () => { wax = null; hot = false; show(false); });
+  /* Le canevas ne remplace les lettres que pendant qu'elles fondent. */
+  function show(v) { if (on === v) return; on = v; cv.hidden = !v; svg.classList.toggle("fondu", v); }
+  function fit() { const w = Math.round(cv.clientWidth * q), h = Math.round(cv.clientHeight * q); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
   function begin() {
-    if (!seen || phase !== "whole" || grown.filter(Boolean).length < 6) return;
-    if (!letters) trace();
-    fat = svg.getBoundingClientRect().width < 700 ? 1.25 : 1;
-    phase = "melt"; clock = 0; drops = []; shelf.classList.add("la");
-    drips.forEach((f) => Object.assign(f, { p: 0, len: 0, left: 1 + (f.n % 3 > 0), wait: 0.7 + f.n * 0.17, stub: 0, stubV: 0, vol: 0, wide: 0, wideV: 0, peak: 0, rise: -1 }));
-    act(frame);
+    if (!wax || hot || !seen || grown.filter(Boolean).length < 6) return;
+    hot = true; clock = 0; act(frame);
   }
   function rest(ms) { clearTimeout(nap); nap = setTimeout(begin, ms); }
-  /* Le d lâché secoue le mot : toutes les gouttes prêtes tombent d'un coup. */
-  function shake() { if (phase === "whole") { clearTimeout(nap); begin(); drips.forEach((f) => { f.wait *= 0.25; }); } else if (phase === "melt") drips.forEach((f) => { if (f.p > 0.25) f.p = 1; }); }
-  function lift() { phase = "lift"; clock = 0; drips.forEach((f) => { f.rise = 0; f.wait = f.x / 1948 * 0.55; }); }
-  function fallen(f, r) {
-    f.vol += 1; f.wideV += 420; f.peak = 1;
-    play("drip", f.n, pan(f), clamp(r / 40));
-  }
   function frame(now, dt) {
+    if (!wax) return false;
     clock += dt;
-    const leaving = !seen;
-    let d = "", alive = false;
-    for (const f of drips) {
-      const r0 = (21 + (f.n % 3) * 3) * fat, hot = 1 + melt.heat(f.x) * 1.8;
-      const to = phase === "melt" ? f.sag * soft((clock - 0.5 - f.n * 0.12) / 4.5) : f.rise < 1 && phase === "lift" ? f.a : 0;
-      f.v += ((to - f.a) * (phase === "melt" ? 60 : 210) - f.v * (phase === "melt" ? 14 : 13)) * dt; f.a += f.v * dt;
-      if (phase === "melt") {
-        if (leaving) f.left = 0;
-        if (f.wait > 0) f.wait -= dt * hot;
-        else if (f.left > 0 || f.p > 0) {
-          f.p += (dt * hot) / (1.7 + (f.n % 4) * 0.22);
-          const y = foot(f), q = Math.min(1, f.p), len = 62 * fat * q ** 2.4, r = r0 * (0.35 + 0.65 * q), neck = (q < 0.6 ? r * 1.2 - (r * 1.2 - r0 * 0.5) * (q / 0.6) : r0 * 0.5 * (1 - (q - 0.6) / 0.4) ** 0.7) + 0.6;
-          if (q < 1 && y + len + r < SHELF - 12) d += hang(f, len - r * (1 - q) * 0.6, r, neck, Math.min(1, q * 2.4));
-          else { drops.push({ f, r: r0, y: y + len, v: 90 }); f.p = 0; f.left--; f.wait = 0.55 + (f.n % 3) * 0.3; f.stub = 24 * fat; f.stubV = 0; }
-          alive = true;
-        }
-      }
-      /* Le reste de goutte remonte dans la lettre après la chute. */
-      f.stubV += (-f.stub * 160 - f.stubV * 13) * dt; f.stub += f.stubV * dt;
-      if (f.stub > 1 && !f.p) d += hang(f, f.stub * 0.5, 9 * fat, 12 * fat, 0.8);
-      if (phase === "lift" && f.rise < 1) {
-        if (f.wait > 0) f.wait -= dt;
-        else {
-          const was = f.rise; f.rise = Math.min(1, f.rise + dt / 0.62);
-          const e = f.rise < 0.22 ? 0 : soft((f.rise - 0.22) / 0.78), y = SHELF - 14 + (foot(f) - SHELF + 14) * e;
-          if (f.vol) d += tear(f.x, y, r0 * (0.4 + 0.75 * soft(f.rise / 0.3)) * (1 - 0.35 * e), 2.4 * Math.sin(Math.PI * e), -1);
-          if (was < 1 && f.rise === 1) { f.vol = 0; f.v -= f.a * 6 + 60; melt.kick(f.i, 0.55); play("letter", f.i, pan(f), 0.35); }
-        }
-        alive = true;
-      }
-      const goal = f.vol ? (26 + 24 * Math.sqrt(f.vol)) * Math.sqrt(fat) * (phase === "lift" ? 1 - soft(f.rise / 0.45) : 1) : 0;
-      f.wideV += ((goal - f.wide) * 150 - f.wideV * 15) * dt; f.wide = Math.max(0, f.wide + f.wideV * dt); f.peak *= Math.exp(-dt * 7);
-      if (f.vol && f.wide > 4 && !(phase === "lift" && f.rise > 0.5)) d += pool(f);
-      if (Math.abs(f.a) > 0.3 || Math.abs(f.v) > 3) alive = true;
-    }
-    drops = drops.filter((o) => {
-      o.v += 1500 * dt; o.y += o.v * dt;
-      if (o.y + o.r * 0.6 >= SHELF) { fallen(o.f, o.r); return false; }
-      d += tear(o.f.x, o.y, o.r, clamp(o.v / 620) * 0.9); return true;
-    });
-    wet.setAttribute("d", d); bend();
-    melt.level = phase === "melt" ? soft(clock / 6) : melt.level * Math.exp(-dt * 5); melt.kick(0, 0);
-    if (phase === "melt" && !drops.length && drips.every((f) => !f.left && !f.p)) { f0 += dt; if (f0 > (leaving ? 0 : 0.9)) { f0 = 0; lift(); } } else f0 = 0;
-    if (phase === "lift" && drips.every((f) => f.rise === 1)) { phase = "calm"; shelf.classList.remove("la"); }
-    if (phase === "calm" && !alive) {
-      drips.forEach((f) => { f.a = f.v = 0; }); bend(); wet.setAttribute("d", ""); melt.level = 0; phase = "whole"; if (seen) rest(5200);
-      return false;
-    }
+    if (hot && (clock > 9 || !seen)) { hot = false; if (seen) play("letter", 3, 0, 0.4); }
+    const alive = wax.step(dt, { hot, heat: melt.heat, tall: melt.height, onDrop: (f) => { const b = svg.getBoundingClientRect(); play("drip", f.i, side(b.left + ((f.x + VIEW.x) / VIEW.w) * b.width), 0.6); } });
+    if (!alive) { show(false); if (seen) rest(4200); return false; }
+    show(true);
+    /* Si la machine peine, on dessine moins fin plutôt que moins vite. */
+    slow = dt > 0.022 ? slow + 1 : Math.max(0, slow - 0.5);
+    if (slow > 24 && q > 1) { q = Math.max(1, q * 0.75); slow = 0; }
+    fit();
+    wax.draw({ ink: getComputedStyle(svg).color.match(/[\d.]+/g).slice(0, 3).map((v) => v / 255), tip: [208 / 255, 1, 65 / 255], tall: melt.height });
     return true;
   }
-  let f0 = 0;
-  melt.level = 0;
-  new IntersectionObserver(([e]) => { seen = e.intersectionRatio >= 0.55; if (seen && phase === "whole") rest(1500); }, { threshold: [0, 0.55] }).observe(svg);
-  let across = 0;
-  new ResizeObserver(([e]) => { const w = e.contentRect.width < 700; if (across !== w && phase === "whole") letters = null; across = w; }).observe(svg);
+  /* Le pointeur chauffe : les lettres fondent sous lui. Le d lâché secoue le mot. */
+  if (fine) endHost.addEventListener("pointermove", () => { if (seen && wax) act(frame); }, { passive: true });
+  melt.shake = () => { if (hot) wax?.shake(); else { clearTimeout(nap); begin(); } };
+  new IntersectionObserver(([e]) => { if (e.isIntersecting && !asked) load().catch(() => {}); }, { rootMargin: "700px" }).observe(endHost);
+  new IntersectionObserver(([e]) => { seen = e.intersectionRatio >= 0.55; if (seen && !hot) rest(1200); }, { threshold: [0, 0.55] }).observe(svg);
   return melt;
 })();
 const grown = [];
@@ -895,7 +784,7 @@ const regrow = wordmark(endHost, still ? 1 : 0.03, (i, now, box) => {
   const h = clamp(clamp((innerHeight + scrollY - box.top - box.height * 0.3) / (box.height * 0.75)) * 1.5 - i * 0.1, 0.03, 1);
   if (h > 0.7 && !grown[i]) play("letter", i, side(box.left + (box.width * (i + 0.5)) / 6), 0.45);
   grown[i] = h > (grown[i] ? 0.3 : 0.7);
-  return h * (1 - 0.07 * (melting?.level ?? 0));
+  return h;
 }, melting);
 let growing = 0;
 new IntersectionObserver(([e]) => { growing = e.isIntersecting; regrow(); }, { rootMargin: "200px" }).observe(endHost);
