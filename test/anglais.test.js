@@ -18,7 +18,7 @@ const FRENCH = /[à-öø-ÿÀ-ÖØ-Þ’«»…]|(^|[\s'])(de|le|la|les|un|une|d
 const LEFT = new Set(['Français', 'Français, English', 'à les', 'de ', 'd’', 'de {0} autres agents', 'de tes agents', 'tout', 'en', 'du', '…', 'max(3px, {0}%)', 'Project usage report (…)']);
 // Un mot seul qui commence par une majuscule est un bouton ou un titre : traduit, ou inscrit ici parce qu'il s'écrit pareil.
 const SAME = new Set(('Maxxed MaxxedApp Promethee Claude Gemini Google ChatGPT Codex OpenCode English Focus Zoom Total Tokens Agents Source Sources Code Quota Quotas Duel Image Vertical Format Multiple Avatar Session Sessions Date Dates Import Usage Widget '
-  + 'Escape Enter Home Content-Type ArrowLeft Geist Projects Threads More Draft').split(' '));
+  + 'Escape Enter Home Content-Type ArrowLeft Geist Horizon Constellation Projects Threads More Draft').split(' '));
 const alone = (s) => /^\p{Lu}\p{Ll}[\p{L}-]+/u.exec(s)?.[0];
 
 // Des morceaux que le service assemble (l'essai des messages les lit entiers), et une erreur réservée aux essais.

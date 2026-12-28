@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 const said = [];
 const bad = (args) => args.some((v) => typeof v === 'number' && !Number.isFinite(v));
 function context() {
-  const special = { measureText: (s) => ({ width: [...s].length * 9 }), fillText(s, x, y) { assert.ok(!bad([x, y]), `texte « ${s} » mal placé`); if (this.globalAlpha > 0) said.push(s); } };
+  const shade = () => ({ addColorStop(at, color) { assert.ok(at >= 0 && at <= 1 && !/NaN|undefined/.test(color), `${at} ${color}`); } });
+  const special = { createLinearGradient: (...a) => (assert.ok(!bad(a), `dégradé ${a}`), shade()), createRadialGradient: (...a) => (assert.ok(!bad(a) && a[2] >= 0 && a[5] >= 0, `lueur ${a}`), shade()), createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), measureText: (s) => ({ width: [...s].length * 9 }), fillText(s, x, y) { assert.ok(!bad([x, y]), `texte « ${s} » mal placé`); if (this.globalAlpha > 0) said.push(s); } };
   return new Proxy(special, { get: (t, k) => (k in t ? t[k] : (...args) => assert.ok(!bad(args), `${String(k)}(${args})`)), set: (t, k, v) => { assert.ok(!bad([v]), String(k)); t[k] = v; return true; } });
 }
 const element = (tag) => ({ tag, append() {}, remove() {}, setAttribute() {}, addEventListener() {}, style: { setProperty() {} }, getContext: context });
@@ -389,6 +390,19 @@ test('l’image focus : seulement avec Promethee, aux bonnes heures, sans titre 
       if (!amounts) assert.ok(!text.includes('$'), text);
       if (t === focus.length) assert.ok(text.includes('defocus') && text.includes('3h10') && text.includes('Promethee'), text);
     }
+  }
+});
+
+test('les cartes Promethee : toujours de nuit, leurs deux noms, et jamais un partenariat annoncé', () => {
+  const cards = DESSINS.filter((d) => d.theme === 'promethee'), focus = { totals: { seconds: 11400, cost: 142, tokens: 9e7, perHour: 44.8 }, sessions: [], daily: Array.from({ length: 30 }, (_, i) => ({ date: '', seconds: i % 3 ? 5000 : 0 })) };
+  assert.deepEqual(cards.map((d) => d.id), ['arcades', 'aube', 'constellation', 'horizon']);
+  // Les heures de focus demandent un compte relié ; les trois autres sont à tout le monde.
+  assert.deepEqual([usage(), { ...usage(), focus }].map((data) => designs(data).filter((d) => cards.includes(d)).length), [3, 4]);
+  for (const d of cards) for (const format in TAILLES) {
+    const shown = [true, false].map((light) => { let ground = null; const g = context(); scene(d, { ...usage(), focus }, { format, light }).paint(new Proxy(g, { get: (t, k) => t[k], set: (t, k, v) => { if (k === 'fillStyle') ground ??= v; t[k] = v; return true; } }), d.length); return ground; });
+    assert.deepEqual(shown, [d.palette.fond, d.palette.fond], d.id);
+    const text = spoken(() => scene(d, { ...usage(), focus }, { format }).paint(context(), d.length));
+    assert.ok(text.includes('Promethee') && !/partenaire|partenariat|officiel|collab|avecPromethee|parPromethee/i.test(text), text);
   }
 });
 

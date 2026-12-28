@@ -85,3 +85,9 @@
   .partage-fin { margin: 0 -18px -18px; padding-inline: 18px; }
 }
 @media (max-width: 720px) { .fiche-corps.partage > .rond:first-child + h2 { margin-top: 1px; } }
+
+/* Les polices des cartes Maxxed × Promethee, chargées avec la fenêtre de partage. */
+@font-face { font-family: "DM Sans"; font-weight: 400 600; src: url("/fonts/dm-sans.woff2") format("woff2"); }
+@font-face { font-family: "DM Mono"; font-weight: 400; src: url("/fonts/dm-mono.woff2") format("woff2"); }
+@font-face { font-family: "Newsreader Italique"; font-weight: 400; src: url("/fonts/newsreader-italique.woff2") format("woff2"); }
+@font-face { font-family: "Roboto Flex Haute"; font-weight: 400; src: url("/fonts/chiffres.woff2") format("woff2"); }

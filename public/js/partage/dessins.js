@@ -15,18 +15,24 @@ import rang from './rang.js';
 import ville from './ville.js';
 import carte from './carte.js';
 import { PALIERS } from './palier.js';
+import arcades from './arcades.js';
+import aube from './aube.js';
+import constellation from './constellation.js';
+import horizon from './horizon.js';
 
-export const DESSINS = [rang, ville, carte, multiple, ticket, romans, resume, duel, modeles, egaliseur, jours, cadran, focus, ...PALIERS];
+export const DESSINS = [rang, ville, carte, multiple, ticket, romans, resume, duel, modeles, egaliseur, jours, cadran, focus, ...PALIERS, arcades, aube, constellation, horizon];
 /** Ce que chaque dessin raconte. Quatre au plus par thème : la fenêtre les montre tous sans défiler. */
-export const THEMES = [['records', 'Records'], ['semaine', 'Semaine'], ['total', 'Total'], ['outils', 'Outils'], ['rythme', 'Rythme']];
+export const THEMES = [['records', 'Records'], ['semaine', 'Semaine'], ['total', 'Total'], ['outils', 'Outils'], ['rythme', 'Rythme'], ['promethee', 'Promethee']];
 /** Ceux que ces données permettent : les paliers viennent de la rubrique Records, les trois bilans de la semaine avec celui du lundi, un duel demande deux outils, le focus un compte Promethee relié et du temps de focus sur la période. */
 export const designs = (data) => { const F = facts(data); return DESSINS.filter((d) => !d.fits || d.fits(F)); };
 
 /** Prépare un dessin : { w, h, length, F, paint(g, t, échelle) }. Le même instant donne toujours la même image. */
 export function scene(design, data, { format = 'large', light = true, amounts = true, avatar = false, name = null } = {}) {
   const F = facts(data, { amounts }), [w, h] = TAILLES[format];
-  const classes = new Set([...F.who, ...F.subs, ...F.share].map((x) => x.cls).concat(F.models.map(([, , cls]) => cls)).concat('s-claudecloud', 's-tiers')), ink = inks(light, classes);
-  const s = toile({ format, light, ink, avatar, name });
+  const classes = new Set([...F.who, ...F.subs, ...F.share].map((x) => x.cls).concat(F.models.map(([, , cls]) => cls)).concat('s-claudecloud', 's-tiers'));
+  // Une carte Promethee a sa propre palette, toujours de nuit.
+  if (design.palette) light = false;
+  const s = toile({ format, light, ink: inks(light, classes), avatar, name, palette: design.palette });
   return { w, h, F, length: design.length, still: design.length, paint(g, t, k = 1) {
     s.use(g, k); g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; s.box(0, 0, w, h, 0, s.C.fond); design.draw(s, F, t); g.setTransform(1, 0, 0, 1, 0, 0);
   } };
