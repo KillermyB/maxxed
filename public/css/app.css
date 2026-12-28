@@ -445,6 +445,7 @@ select.champ { appearance: none; max-width: 230px; padding-right: 30px; text-ove
   .cadre { grid-template-columns: minmax(0, 1fr); }
   .reponse { position: static; height: auto; overflow: visible; padding-bottom: 12px; }
   .points { margin-top: 0; }
+  .cadre > #annonce:not(:empty) { margin-bottom: calc(var(--haut) * -1); padding: calc(var(--marge) + var(--haut)) var(--marge) 0; } .cadre > #annonce .bandeau { margin: 0; }
   .barre { padding-top: calc(var(--haut) + 14px); }
 }
 @media (min-width: 720px) and (max-width: 1080px) {

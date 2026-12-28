@@ -372,6 +372,9 @@ window.partageJour = shareDay;
 window.revient = () => { if (booted) poll(); }; // appelé par l'app Mac quand la fenêtre redevient visible
 // Un fichier lâché hors de la zone d'import ne doit pas remplacer la page.
 for (const type of ['dragover', 'drop']) addEventListener(type, (e) => e.preventDefault());
+// En une seule colonne, le détail commence plus bas que l'écran : l'annonce passe tout en haut.
+const single = matchMedia('(max-width: 1080px)'), placeNews = () => (single.matches ? $('cadre').prepend($('annonce')) : $('alerte').before($('annonce')));
+single.addEventListener('change', placeNews); placeNews();
 // La barre du haut passe sur deux lignes dans une petite fenêtre : un saut vers une tuile s'arrête toujours juste dessous.
 new ResizeObserver(([e]) => document.documentElement.style.setProperty('--barre', `${Math.round(e.target.offsetHeight)}px`)).observe(document.querySelector('.barre'));
 readUrl();
