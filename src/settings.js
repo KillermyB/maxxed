@@ -48,7 +48,7 @@ export function changeSettings(store, patch) {
       const { label = d.label, monthlyUsd = d.monthlyUsd } = patch.subscriptions.find((x) => x?.provider === d.provider) ?? {};
       const usd = monthlyUsd === null || monthlyUsd === '' ? null : number(monthlyUsd);
       if (usd !== null && !(usd >= 0 && usd < 100000)) throw fail(400, `Prix invalide pour ${d.label}.`);
-      return { provider: d.provider, label: String(label || d.label).slice(0, 80), monthlyUsd: usd };
+      return { provider: d.provider, label: ((typeof label === 'string' && label) || d.label).slice(0, 80), monthlyUsd: usd };
     });
   }
   // Les autres abonnements : la liste envoyée remplace l'ancienne.
@@ -58,7 +58,7 @@ export function changeSettings(store, patch) {
       const label = typeof o?.label === 'string' ? line(o.label) : '', usd = number(o?.monthlyUsd);
       if (!label) throw fail(400, 'Donne un nom à chaque abonnement.');
       if (!(usd >= 0 && usd < 100000)) throw fail(400, `Indique le prix de ${label}.`);
-      return { id: /^[a-z0-9-]{1,40}$/.test(o.id) ? o.id : null, label, monthlyUsd: usd };
+      return { id: typeof o.id === 'string' && /^[a-z0-9-]{1,40}$/.test(o.id) ? o.id : null, label, monthlyUsd: usd };
     });
   }
   if (patch.displayCurrency !== undefined) {
@@ -98,7 +98,7 @@ export function changeSettings(store, patch) {
       next.profile.name = line(name);
     }
     if (avatar !== undefined) {
-      if (avatar !== null && !/^(photo|portrait|jeton:[0-7]|carreaux:[0-4]{91}:[0-5])$/.test(avatar)) throw fail(400, 'Avatar inconnu.');
+      if (avatar !== null && !(typeof avatar === 'string' && /^(photo|portrait|jeton:[0-7]|carreaux:[0-4]{91}:[0-5])$/.test(avatar))) throw fail(400, 'Avatar inconnu.');
       if (avatar === 'photo' && !known.stamp) throw fail(400, 'Choisis d’abord une photo.');
       if (avatar === 'portrait' && !known.portrait) throw fail(400, 'Aucun portrait sur ce Mac.');
       next.profile.avatar = avatar;

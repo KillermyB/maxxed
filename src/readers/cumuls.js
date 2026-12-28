@@ -23,7 +23,7 @@ export const droid = lecteur({
     let head = null;
     try { head = JSON.parse(readFileSync(join(dirname(f.path), `${sid}.jsonl`), 'utf8').split('\n', 1)[0]); } catch { /* conversation effacée : le total reste */ }
     // « custom:Claude-Opus-4.5-[Anthropic]-0 » : un modèle ajouté à la main. En mode automatique, le dernier modèle choisi par le routeur.
-    const name = (m) => m?.replace(/^custom:/, '').replace(/\[.*?\].*$/, '').replace(/-+$/, '').toLowerCase();
+    const name = (m) => m?.slice(0, 200).replace(/^custom:/, '').replace(/\[.*?\].*$/, '').replace(/-+$/, '').toLowerCase();
     const model = name(/^(auto|.*router.*)$/i.test(d.model ?? '') ? d.effectiveFactoryRouterModel?.modelId : d.model);
     return [{ key: sid, sid, ts: Math.round(f.mtimeMs), title: oneLine(head?.sessionTitle || head?.title), model, provider: d.providerLock, project: projectOf(head?.cwd, home),
       input: u.inputTokens, read: u.cacheReadTokens, write: u.cacheCreationTokens, output: u.outputTokens, reasoning: u.thinkingTokens }];
