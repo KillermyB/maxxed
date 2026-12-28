@@ -206,7 +206,7 @@ export function coverageCounts(items) {
   return [m && f.plural(m, 'mesurée'), e && f.plural(e, 'estimée'), u && f.plural(u, 'non couverte', 'non couvertes')].filter(Boolean).join(', ');
 }
 /** Lecteurs récents, pas encore comparés à de vrais journaux : la couverture le dit. */
-const FRESH = new Set(['gemini-cli', 'opencode', 'qwen-code', 'pi']);
+const FRESH = new Set(['gemini-cli', 'antigravity', 'opencode', 'qwen-code', 'pi']);
 export function renderCoverage(host, cov, ctx) {
   if (!cov) return fill(host, empty('Inventaire des sources en cours.'));
   const list = covered(ctx);

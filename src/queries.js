@@ -5,7 +5,9 @@ import { readers } from './readers/index.js';
 
 export const SOURCES = { ...Object.fromEntries(readers.map((r) => [r.id, r.agent.label])), chatgpt: 'ChatGPT', 'claude-ai': 'claude.ai', [CLOUD]: 'Claude cloud' };
 // Ce que paie l'abonnement de chaque fournisseur. Un outil à clé API ou à plusieurs fournisseurs (OpenCode…) reste dans les totaux, jamais dans le ratio.
-const COVERED = { anthropic: ['claude-code', 'claude-ai', CLOUD], openai: ['codex', 'chatgpt'], google: ['gemini-cli'] };
+const COVERED = { anthropic: ['claude-code', 'claude-ai', CLOUD], openai: ['codex', 'chatgpt'], google: ['gemini-cli', 'antigravity'] };
+// Antigravity fait aussi tourner Claude et GPT, sur l'abonnement de Google : seul l'outil compte, pas le fabricant du modèle.
+const pays = (provider, r) => COVERED[provider]?.includes(r.source) && (r.provider === provider || r.source === 'antigravity');
 const KINDS = { main: 'Conversations', subagent: 'Sous-agents', review: 'Revues automatiques', cloud: 'Fils cloud' };
 export const DAYS_PER_MONTH = 365.25 / 12;
 
@@ -150,7 +152,7 @@ function compute(store, q, { settings, pricing, resolveModel }) {
 
   // La rentabilité porte sur tout l'usage du fournisseur, quels que soient les filtres projet/modèle.
   const subscriptions = settings.subscriptions.map((s) => {
-    const covered = (r) => r.provider === s.provider && COVERED[s.provider]?.includes(r.source);
+    const covered = (r) => pays(s.provider, r);
     const spent = (test) => everything.reduce((n, r) => (covered(r) && test(r) ? n + r.cost : n), 0);
     // Les rapports cloud n'ont pas de date : leur part est donnée à côté pour que l'interface le signale.
     const apiCost = spent(() => true), undatedCost = spent((r) => !r.day);

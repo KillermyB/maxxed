@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-27",
+  "checkedAt": "2026-12-28",
   "currency": "USD",
   "unit": "per_million_tokens",
   "models": [
@@ -1276,7 +1276,7 @@
       "id": "gemini-helium",
       "label": "Gemini Helium",
       "provider": "google",
-      "aliases": [],
+      "aliases": ["gemini-4-helium"],
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
       "note": null,
       "approx": false,
@@ -1442,7 +1442,7 @@
       "id": "gemini-3.1-pro-preview",
       "label": "Gemini 3.1 Pro Preview",
       "provider": "google",
-      "aliases": ["gemini-3.1-pro-preview-customtools", "gemini-3-pro-preview"],
+      "aliases": ["gemini-3.1-pro-preview-customtools", "gemini-3-pro-preview", "gemini-3.1-pro", "gemini-pro-default", "gemini-pro-agent"],
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
       "note": "Gemini 3 Pro Preview est redirigé vers ce modèle depuis le 9 mars 2026.",
       "approx": false,
@@ -1612,6 +1612,20 @@
       "label": "ChatGPT Pro 500",
       "monthlyUsd": 500,
       "source": "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
+    },
+    {
+      "id": "google-ai-pro",
+      "provider": "google",
+      "label": "Google AI Pro",
+      "monthlyUsd": 19.99,
+      "source": "https://antigravity.google/pricing"
+    },
+    {
+      "id": "google-ai-ultra",
+      "provider": "google",
+      "label": "Google AI Ultra",
+      "monthlyUsd": 99.99,
+      "source": "https://antigravity.google/pricing"
     },
     {
       "id": "gemini-code-assist-standard",

@@ -2,11 +2,11 @@
 const PROVIDERS = {
   openai: { name: 'ChatGPT', full: 'ChatGPT et Codex', cls: 's-codex' },
   anthropic: { name: 'Claude', full: 'Claude', cls: 's-claude' },
-  google: { name: 'Gemini', full: 'Gemini Code Assist', cls: 's-google' },
+  google: { name: 'Gemini', full: 'Google AI', cls: 's-google' },
   autre: { name: 'Autres', full: 'Autres agents', cls: 's-autre' },
 };
 // De bas en haut dans une colonne.
-const SOURCES = { codex: ['openai', 's-codex'], chatgpt: ['openai', 's-chatgpt'], 'claude-code': ['anthropic', 's-claude'], 'claude-ai': ['anthropic', 's-claudeai'], 'claude-cloud': ['anthropic', 's-claudecloud'], 'gemini-cli': ['google', 's-google'], opencode: ['autre', 's-autre'], 'qwen-code': ['autre', 's-tiers'], pi: ['autre', 's-quart'] };
+const SOURCES = { codex: ['openai', 's-codex'], chatgpt: ['openai', 's-chatgpt'], 'claude-code': ['anthropic', 's-claude'], 'claude-ai': ['anthropic', 's-claudeai'], 'claude-cloud': ['anthropic', 's-claudecloud'], 'gemini-cli': ['google', 's-google'], antigravity: ['google', 's-antigravity'], opencode: ['autre', 's-autre'], 'qwen-code': ['autre', 's-tiers'], pi: ['autre', 's-quart'] };
 
 /** Un agent ajouté plus tard prend sa place dès que le service le nomme. */
 export function learn(agents) { for (const a of agents) { const p = PROVIDERS[a.provider] && a.provider !== 'autre'; SOURCES[a.id] ??= p ? [a.provider, PROVIDERS[a.provider].cls] : ['autre', 's-tiers']; } }
