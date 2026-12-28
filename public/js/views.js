@@ -6,7 +6,8 @@ import { state, set, range, filters, hasFilter, periodName } from './state.js';
 import { wave, dayTable, hourDots } from './charts.js';
 import { balance, ofAgents, present, providerClass, providerName, sides, sourceClass, sourceRank } from './sources.js';
 import { isOn } from './anon.js';
-import { focusLine, focusTile, listSwitch, prometheeTile } from './focus.js';
+import { focusLine, focusTile, listSwitch } from './focus.js';
+import { prometheeTile } from './liaison.js';
 import { themeForm, groupBox, subscriptionForm, currencyForm, importBox, priceTable, updateBox } from './forms.js';
 import { cloudBox, openCloud } from './nuage.js';
 import { profileForm } from './profil.js';
@@ -127,7 +128,9 @@ export function renderOverview(host, data, ctx) {
   heat.setAttribute('aria-label', `Coût par heure de la semaine. Maximum le ${f.WEEKDAYS[pd]} à ${ph} h. Flèches pour parcourir.`);
 
   if (dated.length || undated) drawBody();
-  fill(host, h('div', { class: 'tuiles' }, daily, focusTile(data, ctx), quotaTile(ctx.limits),
+  const focus = focusTile(data, ctx);
+  if (focus) focus.id = 'focus';
+  fill(host, h('div', { class: 'tuiles' }, daily, focus, quotaTile(ctx.limits),
     tile('large', 'Projets', 'Où part l’usage', f.plural(projects.length, 'projet'), index('projet', projects, 'projet', { extra: (it) => sourceDots(it.sources ?? []) })),
     tile('large', 'Modèles', 'Au tarif de chacun', f.plural(models.length, 'modèle'), index('modele', models, 'modele', { limit: 6, extra: (it) => [h('i', { class: 'pastille ' + providerClass(it.provider) }), it.approx && chip('tarif approx.', 'Pas de tarif publié : tarif d’un modèle voisin')] })),
     partTile, kindTile,

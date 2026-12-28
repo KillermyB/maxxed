@@ -80,7 +80,7 @@ test('premier lancement : aucun agent, aucun journal, dossier de données absent
   for (const a of agents) assert.deepEqual([a.found, a.sessions, a.lastUsed, Object.keys(a).length, a.url.startsWith('https://')], [false, 0, null, 7, true], a.id);
   assert.deepEqual(await s.get('settings'), {
     subscriptions: [{ provider: 'anthropic', label: 'Claude', monthlyUsd: null }, { provider: 'openai', label: 'ChatGPT', monthlyUsd: null }, { provider: 'google', label: 'Gemini', monthlyUsd: null }],
-    displayCurrency: 'USD', fxRate: 1, welcomed: false, updates: true, profile: { name: '', avatar: null, stamp: null, portrait: false },
+    displayCurrency: 'USD', fxRate: 1, welcomed: false, updates: true, focusInvite: true, profile: { name: '', avatar: null, stamp: null, portrait: false },
   });
   assert.equal((await s.get('overview')).totals.cost, 0);
   assert.equal((await s.get('sessions')).total, 0);
@@ -103,7 +103,7 @@ test('réglages : une clé absente garde sa valeur, une valeur fausse est refus�
   assert.equal((await put({ profile: { name: '', avatar: null } })).profile.name, '');
   const before = await s.get('settings');
   for (const bad of [[], null, 'x', { subscriptions: {} }, { subscriptions: [{ provider: 'openai', monthlyUsd: -1 }] }, { subscriptions: [{ provider: 'openai', monthlyUsd: true }] },
-    { displayCurrency: 'BTC' }, { fxRate: 'abc' }, { welcomed: 'oui' }, { updates: 1 }, { profile: 'x' }, { profile: { name: 4 } }, { profile: { avatar: 'jeton:8' } },
+    { displayCurrency: 'BTC' }, { fxRate: 'abc' }, { welcomed: 'oui' }, { updates: 1 }, { focusInvite: 'non' }, { profile: 'x' }, { profile: { name: 4 } }, { profile: { avatar: 'jeton:8' } },
     { profile: { avatar: '../x' } }, { profile: { avatar: 'photo' } }, { profile: { avatar: 'portrait' } }]) assert.equal((await s.call('PUT', 'settings', bad)).status, 400, JSON.stringify(bad));
   assert.equal((await s.call('PUT', 'settings', { profile: { name: 'x'.repeat(2e5) } })).status, 413);
   assert.deepEqual(await s.get('settings'), before);
@@ -172,7 +172,7 @@ test('port pris, ancien dossier de données et réglages d’avant', async () =>
   const s = await start('ancien', { TMT_DATA_DIR: '' });
   assert.deepEqual(await s.get('settings'), {
     subscriptions: [{ provider: 'anthropic', label: 'Claude Max', monthlyUsd: 100 }, { provider: 'openai', label: 'ChatGPT', monthlyUsd: null }, { provider: 'google', label: 'Gemini', monthlyUsd: null }],
-    displayCurrency: 'CHF', fxRate: 0.8, welcomed: true, updates: true, profile: { name: '', avatar: 'portrait', stamp: null, portrait: true },
+    displayCurrency: 'CHF', fxRate: 0.8, welcomed: true, updates: true, focusInvite: true, profile: { name: '', avatar: 'portrait', stamp: null, portrait: true },
   });
   assert.ok(!existsSync(join(support, 'Maxxed')));
   for (let i = 0; existsSync(left) && i < 100; i++) await wait(10);

@@ -14,7 +14,8 @@ import { openProfile } from './profil.js';
 import { openCloud } from './nuage.js';
 import { learn, ofAgents } from './sources.js';
 import { logo } from './logo.js';
-import { followPromethee, linked, renderFocusSessions, restartFocus } from './focus.js';
+import { renderFocusSessions, restartFocus } from './focus.js';
+import { followPromethee, footLine, linked } from './liaison.js';
 import { topo } from './topo.js';
 import { renderOverview, renderSessions, renderCoverage, renderSettings, renderVerdict, covered, coverageCounts, quotaTile } from './views.js';
 
@@ -177,7 +178,7 @@ function drawQuotas() {
 }
 function renderFoot() {
   const line = (label, value, onclick, cls = '') => h('button', { type: 'button', class: 'lien-pied' + cls, onclick }, h('span', null, label), h('span', null, value));
-  fill($('pied'), ctx.updates?.newer && line(`Maxxed ${ctx.updates.latest} est sorti`, 'Mettre à jour', () => goto('reglages', 'maj'), ' neuf'), ctx.coverage && line('Sources', coverageCounts(covered(ctx)), () => goto('couverture')));
+  fill($('pied'), ctx.updates?.newer && line(`Maxxed ${ctx.updates.latest} est sorti`, 'Mettre à jour', () => goto('reglages', 'maj'), ' neuf'), ctx.coverage && line('Sources', coverageCounts(covered(ctx)), () => goto('couverture')), footLine(ctx));
 }
 
 function reach(anchor) {
@@ -297,7 +298,7 @@ async function boot() {
   try {
     [ctx.settings, ctx.pricing, ctx.status, ctx.limits, ctx.promethee, ctx.agents] = await Promise.all([api.settings(), api.pricing(), api.status(), api.limits().catch(() => []), api.promethee().catch(() => null), api.agents().catch(() => [])]);
     learn(ctx.agents); drawProfile();
-    followPromethee(ctx, () => booted && !welcoming && load({ fresh: true }));
+    followPromethee(ctx, () => booted && !welcoming && load({ fresh: true }), () => booted && renderFoot());
     f.setCurrency(ctx.settings);
     if (!ctx.status.scanning) seenScan = ctx.status.lastScan;
     clearTimeout(wait);

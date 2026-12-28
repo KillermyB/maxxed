@@ -1,6 +1,6 @@
 # Prométhée dans Maxxed
 
-Facultatif. Chacun relie son propre compte depuis les réglages. Tant que ce n'est pas fait, Maxxed n'envoie rien à Prométhée et marche comme avant.
+Facultatif. Chacun relie son propre compte : le bouton « Relier Prométhée » est dans l'aperçu, dans les réglages et en bas de la colonne de gauche. Il ouvre une courte visite (ce que ça apporte, les trois étapes, ce qui est lu), puis la connexion dans le navigateur. Tant que ce n'est pas fait, Maxxed n'envoie rien à Prométhée et marche comme avant.
 
 Une fois relié, Maxxed croise tes sessions de focus avec les tokens mesurés sur ce Mac : ce que coûte une heure de focus, jour par jour et session par session.
 
@@ -47,7 +47,7 @@ Relier un autre compte efface les sessions du précédent.
 
 ## Pour qui touche au code
 
-`src/promethee/auth.js` (connexion et jeton), `src/promethee/mcp.js` (appels), `src/promethee/focus.js` (calcul), `src/promethee.js` (lectures, bilan, effacement).
+`public/js/liaison.js` (bouton, visite, état), `public/js/focus.js` (graphique et sessions), `src/promethee/auth.js` (connexion et jeton), `src/promethee/mcp.js` (appels), `src/promethee/focus.js` (calcul), `src/promethee.js` (lectures, bilan, effacement).
 
 - **Adresses** : `https://mcp.promethee.io/mcp`, et pour la connexion `https://qnnqnfitlaffcadtunuk.supabase.co` ou `https://auth.promethee.io`. Elles sont dans le code. Si Prométhée en annonce d'autres, ou répond par une redirection, Maxxed s'arrête sans rien envoyer.
 - **Connexion** : OAuth 2.1 avec PKCE et `state`, dans le navigateur. Seul droit de profil demandé : `offline_access`, ni e-mail ni profil.
