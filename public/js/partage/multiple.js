@@ -1,6 +1,7 @@
 // Le multiple : un carré vaut le prix des abonnements. La caméra part du premier, le seul payé, et recule pour montrer tous les autres.
 import * as f from '../format.js';
-import { PIC, clamp, flash, inout, mix, out, pace, reach, seg, spring } from './toile.js';
+import { note } from './son.js';
+import { PIC, bell, clamp, flash, inout, mix, out, pace, reach, seg, spring } from './toile.js';
 
 /** Colonnes et rangées pour n cellules, au format allongé de l'égaliseur. */
 export function grid(n, w, h) {
@@ -34,6 +35,17 @@ function story(F) {
 const RISE = 2;
 export default {
   id: 'multiple', theme: 'total', name: 'Multiple', pitch: 'Combien de fois je rembourse mes abonnements', length: 7, ready: 3.4,
+  /** Chaque case posée joue une note, de plus en plus haut ; le nombre arrive sur un accord, et la lueur les recompte tout bas. */
+  sons(F, k) {
+    const S = story(F), lit = S.kind === 'part' ? S.shares.at(-1)?.z || 1 : S.n, end = 0.2 + reach(1 - 0.5 / lit, RISE); let last = -1;
+    k.lame(0.24, { f: note(-5), gain: 0.07, fall: 0.3 });
+    for (let i = 1; i < lit; i++) { const at = 0.2 + reach((i + 0.5) / lit, RISE); if (at - last < 0.066) continue; last = at; k.lame(at, { f: note(Math.round(mix(-3, 9, i / lit))), gain: 0.05, fall: 0.16, pan: mix(0.05, 0.6, i / lit), wet: 0.3 }); }
+    k.souffle(0.2, 1.8, { env: (x) => Math.sin(Math.PI * x) ** 2, f: (x) => mix(1400, 300, x), gain: 0.05, pan: 0.2 });
+    k.accord(end + 0.02, [-5, 0, 3, 5, 7].map((n) => note(n)), { gain: 0.05, fall: 0.6 });
+    if (S.kind === 'x' && S.n > 1) k.lame(end + 0.42, { f: note(12), gain: 0.04, fall: 0.35, pan: 0.5, wet: 0.7 });
+    k.souffle(2.4, 1.1, { env: (x) => bell(x, 0, 1) ** 2, f: (x) => mix(500, 2200, x), gain: 0.04, pan: 0.3 });
+    last = -1; for (let i = 0; i < lit; i++) { const at = 4.2 + 1.15 * (i / S.n); if (at - last < 0.09) continue; last = at; k.lame(at, { f: note(Math.round(mix(5, 14, i / lit))), gain: 0.016, fall: 0.12, pan: mix(0, 0.6, i / lit), wet: 0.6 }); }
+  },
   draw(s, F, t) {
     const { w, h, C, wide, format, g } = s, S = (F.story ??= story(F));
     const R = { large: { x: 668, y: 122, w: 556, h: 482 }, carre: { x: 72, y: 668, w: 936, h: 274 }, haut: { x: 72, y: 930, w: 936, h: 740 } }[format];
