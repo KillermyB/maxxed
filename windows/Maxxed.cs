@@ -114,7 +114,8 @@ namespace Maxxed
         public void Stop()
         {
             stopping = true;
-            try { node.StandardInput.Close(); if (!node.WaitForExit(1500)) node.Kill(); } catch (InvalidOperationException) { /* jamais lancé, ou déjà fini */ }
+            try { node.StandardInput.Close(); if (!node.WaitForExit(1500)) node.Kill(); }
+            catch (Exception e) when (e is InvalidOperationException || e is IOException || e is System.ComponentModel.Win32Exception) { /* jamais lancé, déjà fini, ou en train de finir : Windows refuse alors de l'arrêter */ }
         }
     }
 
@@ -506,7 +507,7 @@ namespace Maxxed
                 case "widget": Toggle(); break;
                 case "recharger": web.CoreWebView2?.Reload(); break;
                 case "fermer": if (Visible) Close(); break;
-                case "quitter": Quit(); break;
+                case "quitter": Later(Quit); break; // hors de l'événement de la page, que Quit détruit
             }
         }
         void Do(Dictionary<string, object> ask)
@@ -757,10 +758,8 @@ namespace Maxxed
             SystemEvents.UserPreferenceChanged -= Repaint;
             SystemEvents.DisplaySettingsChanged -= Rearranged;
             Native.UnregisterHotKey(Handle, 1);
-            engine.Stop();
-            Hide(); widget.Hide();
-            web.Dispose(); widget.Web.Dispose();
-            Application.Exit();
+            Hide(); widget.Hide(); // d'abord : le moteur prend jusqu'à une seconde et demie s'il contrôle ou copie une grosse base
+            try { engine.Stop(); web.Dispose(); widget.Web.Dispose(); } finally { Application.Exit(); } // quoi qu'il arrive : Quit ne passe qu'une fois
         }
         /// <summary>La cause ne sort que par le bouton, pour un rapport de problème.</summary>
         void Fail(string cause)
