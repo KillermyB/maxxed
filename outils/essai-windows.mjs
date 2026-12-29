@@ -164,6 +164,13 @@ try {
   } };
   const PNG = ['Image', 'png', '89504e47'], GIF = ['GIF', 'gif', '47494638'], MP4 = ['Vidéo', 'mp4', ''];
   await exports('', [PNG, GIF, MP4]);
+  // Le haut-parleur : muet tant qu'on ne clique pas, puis la carte se joue, puis se tait.
+  await p.js("(() => { const A = window.AudioContext; window.voix = []; window.AudioContext = class extends A { constructor(o) { super(o); window.voix.push(this); const make = this.createBufferSource.bind(this); this.joues = 0; this.createBufferSource = () => { this.joues++; return make(); }; } }; return true; })()");
+  const parle = () => p.js("document.querySelector('dialog[open] .partage-boutons button')?.getAttribute('aria-pressed') ?? 'absent'");
+  const clicSon = async () => { const pt = await p.js("(() => { const e = document.querySelector('dialog[open] .partage-boutons button'); e.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()"); await wait(400); const w = main(); hand('clic', Math.round(w.cx + pt[0] * w.k), Math.round(w.cy + pt[1] * w.k)); await wait(2500); };
+  check('vidéo : « avec son »', /avec son/.test(await text(p))); check('aperçu : muet au départ', await parle() === 'false' && await p.js('voix.length') === 0, await parle());
+  await clicSon(); const joue = await p.js("(async () => { const v = voix[0]; if (!v) return 'aucun son'; const t = v.currentTime; await new Promise((r) => setTimeout(r, 500)); return `${v.state}, ${v.joues} lecture, avance de ${(v.currentTime - t).toFixed(2)} s`; })()");
+  check('haut-parleur : la carte se joue', await parle() === 'true' && /[1-9]\d* lecture/.test(joue), joue); shot('haut-parleur'); await clicSon(); check('haut-parleur : se coupe', await parle() === 'false', await parle());
   const design = () => p.js("document.querySelector('[name=partage-dessin]:checked')?.parentElement.textContent.trim() ?? ''");
   for (let turn = 0; turn < 3 && !await until(async () => (await p.js("[...document.querySelectorAll('dialog[open] label')].filter((e) => e.getClientRects().length).map((e) => e.textContent.trim()).join('|')")).includes('Arcades'), 1500); turn++) await press(p, main, 'Promethee', 3000);
   for (const c of ['Arcades', 'Balance', 'Constellation', 'Aqueduc']) {
@@ -202,7 +209,7 @@ try {
   check('nouvelle version vue', await look()); await wait(500); shot('maj-trouvee');
   { // sans rien changer : l'adresse d'essai héritée est ignorée, et la version en ligne, plus ancienne, est refusée
     const was = main().pid; await press(p, main, `Installer la ${V1}`);
-    check('ancienne version en ligne : la raison est affichée', await until(async () => /plus ancienne que la tienne|déjà à jour/.test(await text(p)), 60_000), (await text(p)).match(/.*plus ancienne.*|La mise à jour n.*/)?.[0]);
+    check('ancienne version en ligne : la raison est affichée', await until(async () => /plus ancienne que la tienne/.test(await text(p)), 60_000), (await text(p)).match(/.*plus ancienne.*|La mise à jour n.*/)?.[0]);
     check('ancienne version en ligne : l’app est restée ouverte, inchangée', main()?.pid === was && version() === V0, version()); shot('maj-ancienne'); await wait(500);
   }
   aim(); check('nouvelle version encore vue', await look());

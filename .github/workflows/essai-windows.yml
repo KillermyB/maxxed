@@ -3,7 +3,7 @@ name: Essai Windows
 on:
   workflow_dispatch:
   push:
-    branches: ['windows-1214']
+    branches: ['windows-1220']
 permissions:
   contents: read
 jobs:
