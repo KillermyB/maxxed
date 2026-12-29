@@ -6,6 +6,22 @@
    « ia » et « maj » sont dessinés dans la page. date : celle de la publication sur GitHub, en temps universel. */
 export const versions = [
   {
+    v: "1.22.0", date: "2026-12-29T00:56:56Z",
+    visuel: { genre: "capture", nom: "1.22.0" },
+    fr: { titre: "Tes vidéos ont du son", points: [
+      "**Un son par carte** : Maxxed le compose et le cale sur l’animation. Les pièces tombent, le compteur monte, un accord se pose avec le nombre.",
+      "**Écouter avant d’enregistrer** : clique sur le haut-parleur sous l’aperçu. Rien ne se joue sans ce clic.",
+      "**Sans son** : décoche « Le son », et la vidéo part muette. Le GIF et l’image ne changent pas.",
+      "**Sur Mac** : écrire le son demande macOS 26 ou plus récent. Avant, la vidéo part muette, et la fenêtre te le dit.",
+    ] },
+    en: { titre: "Your videos have sound", points: [
+      "**A sound for each card**: Maxxed composes it and times it to the animation. Coins drop, the counter climbs, a chord lands with the number.",
+      "**Listen before you save**: click the speaker under the preview. Nothing plays without that click.",
+      "**No sound**: untick “Sound”, and the video goes out silent. GIFs and images don’t change.",
+      "**On a Mac**: writing sound needs macOS 26 or later. On older versions the video goes out silent, and the window tells you.",
+    ] },
+  },
+  {
     v: "1.21.0", date: "2026-12-28T17:29:26Z",
     visuel: { genre: "dessins", ids: ["sablier", "constellation", "multiple"] },
     fr: { titre: "Des cartes prêtes pour Promethee", points: [

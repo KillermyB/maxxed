@@ -108,10 +108,10 @@ $$(".nv-compare").forEach((box) => {
   if (!still) { at = goal = 100; draw(); once(box, () => setTimeout(() => { if (!held && goal === 100) go(rest); }, 500), 0.4); }
 });
 
-/* Les vidéos ne tournent que sous les yeux. */
+/* Les vidéos ne tournent que sous les yeux. Elles partent de zéro, leur affiche aussi, sauf si la lecture est refusée. */
 if (!still) {
-  const io = new IntersectionObserver((seen) => seen.forEach(({ target, isIntersecting }) => { if (isIntersecting) target.play().catch(() => {}); else target.pause(); }), { threshold: 0.3 });
-  $$(".nv-dessins video").forEach((v) => io.observe(v));
+  const io = new IntersectionObserver((seen) => seen.forEach(({ target, isIntersecting }) => { if (isIntersecting) target.play().catch((e) => { if (e.name === "NotAllowedError") target.poster = target.dataset.fin; }); else target.pause(); }), { threshold: 0.3 });
+  $$(".nv-dessins video").forEach((v) => { v.dataset.fin = v.poster; v.poster = v.dataset.debut; io.observe(v); });
 }
 
 /* Les IA lues : les nouvelles s'allument, et le compte monte. */

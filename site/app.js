@@ -40,7 +40,7 @@ const EN = {
   i3: "Maxxed isn’t notarized by Apple, which is why it installs from the Terminal. The code is open, so you can read it first.",
   c9: "For Apple Silicon and Intel Macs", ver: "Latest version on GitHub",
   f1: "Am I really saving that money?", f1a: "No, it’s a comparison. Maxxed estimates what the same usage would have cost at public API rates. It isn’t a bill.",
-  f7: "Can I share my number?", f7a: "Yes, as an MP4 video, a GIF or an image, with nine designs, three formats, light or dark. Four more, in the “Promethee” tab, are set at night. “Hourglass” and “Focus” appear once you link your Promethee account. On Monday, your week in review brings three more, and your records another three. <a href='#partage'>See them</a>. It’s all made on your computer. Your project names never appear, and you choose whether amounts are visible. A short sentence written with your figures comes with it, ready to copy.",
+  f7: "Can I share my number?", f7a: "Yes, as an MP4 video, a GIF or an image, with nine designs, three formats, light or dark. Four more, in the “Promethee” tab, are set at night. “Hourglass” and “Focus” appear once you link your Promethee account. On Monday, your week in review brings three more, and your records another three. <a href='#partage'>See them</a>. Videos have sound, composed for each design: untick “Sound” to go without. On a Mac, it needs macOS 26 or later. It’s all made on your computer. Your project names never appear, and you choose whether amounts are visible. A short sentence written with your figures comes with it, ready to copy.",
   f2: "What about my Claude cloud projects?", f2a: `<p>Yes, by hand: a cloud project leaves nothing on your computer, but Claude gives you a usage report to paste into Maxxed.</p><ol><li>Open your project, in the Code tab of the Claude app or at claude.ai/code. <a href="https://claude.ai/code/projects/browse" target="_blank" rel="noopener">See my projects</a></li><li>Click the gear icon at the top of the project.</li><li>Go to “Usage” and copy the whole report. It starts with “Project usage report”.</li><li>In Maxxed, click “Add your Claude cloud projects” in the overview and paste it. You can paste several in a row, one per project.</li></ol><p>Each project is added to your totals and marked as an estimate. The report has no dates: say when the project started, and its amount is spread over its days. Otherwise it only counts in “All”. For fresh figures, paste it again and it replaces the old one.</p>`,
   f8: "What isn’t counted?", f8a: "Codex cloud sessions, because there’s no report to copy. For claude.ai and ChatGPT, Maxxed makes an estimate from their official export, always labelled as such.",
   f9: "Am I on the right plan?", f9a: "Maxxed gives you its opinion, based on your quota weeks: too big, too small or the right one. It waits for three recorded weeks before suggesting a smaller one. For ChatGPT, it can say you have room to spare, but not that a smaller plan would do: OpenAI doesn’t publish the quota gap between its plans.",
@@ -459,7 +459,7 @@ const GALERIE = [
   ["duel", "outils", "Duel", "Duel"], ["modeles", "outils", "Modèles", "Models"],
   ["egaliseur", "rythme", "Égaliseur", "Equalizer"], ["jours", "rythme", "Jours", "Days"], ["cadran", "rythme", "Cadran", "Clock"], ["focus", "rythme", "Focus", "Focus"],
 ];
-const gStage = $("#galerie-scene"), gRow = $("#galerie-rang"), gGo = $("#galerie-go"), gThemes = $$("#galerie-themes button"), gFile = (id, end) => `assets/partage-3${lang === "en" ? "-en" : ""}/${id}${end}`;
+const gStage = $("#galerie-scene"), gRow = $("#galerie-rang"), gGo = $("#galerie-go"), gThemes = $$("#galerie-themes button"), gFile = (id, end) => `assets/partage-4${lang === "en" ? "-en" : ""}/${id}${end}`;
 let gAt = 0, gRolls = !still && !navigator.connection?.saveData, gSeen = false, gChosen = false, gFilm = null;
 const gName = (i) => GALERIE[i][lang === "en" ? 3 : 2];
 function gLabels() {
@@ -475,7 +475,9 @@ function gRun() {
     v.addEventListener("ended", () => { if (v !== gFilm) return; if (gChosen) v.play().catch(() => {}); else gShow((gAt + 1) % GALERIE.length); });
     gStage.append(v);
   }
-  gFilm.play().catch(() => {});
+  /* Lecture refusée (économie d’énergie) : l’image finie, plutôt que le départ à zéro. */
+  const v = gFilm, id = GALERIE[gAt][0];
+  v.play().catch((e) => { const img = $("img", gStage); if (e.name === "NotAllowedError" && v === gFilm && img) img.src = gFile(id, ".webp"); });
 }
 function gShow(i) {
   const theme = GALERIE[i][1];
@@ -492,7 +494,7 @@ function gShow(i) {
   }
   gAt = i; gFilm = null;
   $$("button", gRow).forEach((b) => { const on = +b.dataset.i === i; b.setAttribute("aria-pressed", on); if (on) center(gRow, b); });
-  const old = [...gStage.children], img = Object.assign(new Image(1280, 720), { alt: "", src: gFile(GALERIE[i][0], ".webp") });
+  const old = [...gStage.children], img = Object.assign(new Image(1280, 720), { alt: "", src: gFile(GALERIE[i][0], gRolls ? "-debut.webp" : ".webp") });
   const arrive = () => {
     if (i !== gAt) return;
     gStage.append(img);
