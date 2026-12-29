@@ -1101,7 +1101,6 @@ export const EN = {
     'Écouter l’aperçu': 'Listen to the preview',
     'Couper le son de l’aperçu': 'Mute the preview',
     'Le son demande macOS 26 ou plus récent : ici, la vidéo part sans lui.': 'Sound needs macOS 26 or later: here, the video goes without it.',
-    'Ce PC ne sait pas écrire le son : la vidéo part sans lui.': 'This PC cannot write sound: the video goes without it.',
     'en boucle': 'looping',
     'La vidéo demande macOS 13.3 ou plus récent. Le GIF et l’image marchent ici.': 'Video needs macOS 13.3 or later. GIF and image work here.',
     'Ce Mac enregistre la vidéo en la jouant : compte {0} s, fenêtre ouverte.': 'This Mac records the video while playing it: allow {0} s, with the window open.',
