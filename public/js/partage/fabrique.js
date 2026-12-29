@@ -1,6 +1,6 @@
 // La fabrique : image, vidéo ou GIF, calculés dans la page, image par image et sans attendre l'horloge.
 import { filmTime, scene, loopLength, loopTime, START } from './dessins.js';
-import { mp4, undate } from './mp4.js';
+import { amorce, mp4, undate } from './mp4.js';
 import { png } from './png.js';
 import { bandeDouce, RATE as HERTZ } from './son.js';
 import { TAILLES } from './toile.js';
@@ -51,8 +51,6 @@ export async function image(design, data, o) {
   return { ...about, blob: bare(new Uint8Array(await blob.arrayBuffer())) };
 }
 
-/** L'amorce que l'encodeur AAC du Mac met devant le son : 2112 échantillons. */
-const EARLY = 2112;
 const AAC = { codec: 'mp4a.40.2', sampleRate: HERTZ, numberOfChannels: 2, bitrate: 128000 };
 /** Cette machine sait-elle écrire le son d'une vidéo ? Sur un Mac, depuis macOS 26. */
 export const soundWay = async () => typeof AudioEncoder !== 'undefined' && !!(await AudioEncoder.isConfigSupported(AAC).catch(() => null))?.supported;
@@ -66,7 +64,7 @@ async function sound(design, F, format, signal) {
     encoder.configure(AAC);
     for (let at = 0; at < L.length; at += 4800) { const n = Math.min(4800, L.length - at), data = new Float32Array(2 * n); data.set(L.subarray(at, at + n)); data.set(R.subarray(at, at + n), n); const a = new AudioData({ format: 'f32-planar', sampleRate: HERTZ, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((at * 1e6) / HERTZ), data }); encoder.encode(a); a.close(); }
     await Promise.race([encoder.flush(), new Promise((_, no) => { setTimeout(no, 5000); })]);
-    return failed || !packets.length ? null : { rate: HERTZ, length: L.length, early: EARLY, packets };
+    return failed || !packets.length ? null : { rate: HERTZ, length: L.length, early: amorce(navigator.userAgent), packets };
   } catch { return null; } finally { if (encoder && encoder.state !== 'closed') encoder.close(); }
 }
 

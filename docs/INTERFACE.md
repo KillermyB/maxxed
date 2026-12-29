@@ -95,7 +95,7 @@ Chaque vidéo a un son, calculé note par note dans `partage/son.js` : aucun fic
 
 Le déroulé est le même partout : ça monte, tout se retient un instant, puis `arrivee` pose le nombre. Le second mouvement s'entend, tout bas. `finish` ajoute la pièce, resserre les écarts, met toutes les cartes à -20 LUFS (mesuré comme les plateformes, `loudness`) et retient les pointes. Le hasard a une graine : le même film rend le même son.
 
-`fabrique.js` l'encode en AAC avec `AudioEncoder`, et `mp4.js` lui écrit une piste ; l'encodeur du Mac met 2 112 échantillons d'amorce devant, que la liste de montage saute. Safari n'a cet encodeur que depuis la version 26 (macOS 26). Sans lui, ou quand la vidéo s'enregistre en la jouant, le film part muet et la fenêtre le dit. « Le son » le coupe dans le fichier. L'aperçu, lui, reste muet tant qu'on n'a pas cliqué sur le haut-parleur (`partage/ecoute.js`) ; l'image suit alors l'horloge du son. `bandeDouce` calcule par petits morceaux, pour que la page ne se fige pas.
+`fabrique.js` l'encode en AAC avec `AudioEncoder`, et `mp4.js` lui écrit une piste ; l'encodeur du Mac met 2 112 échantillons d'amorce devant, que la liste de montage saute ; celui de Windows n'en met pas (`amorce`). Safari n'a cet encodeur que depuis la version 26 (macOS 26). Sans lui, ou quand la vidéo s'enregistre en la jouant, le film part muet et la fenêtre le dit. « Le son » le coupe dans le fichier. L'aperçu, lui, reste muet tant qu'on n'a pas cliqué sur le haut-parleur (`partage/ecoute.js`) ; l'image suit alors l'horloge du son. `bandeDouce` calcule par petits morceaux, pour que la page ne se fige pas.
 
 ### Les cartes Promethee × Maxxed
 

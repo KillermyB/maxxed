@@ -36,7 +36,7 @@ const { zones } = await import('../public/js/partage/habillage.js');
 const { png } = await import('../public/js/partage/png.js');
 const { atelier, bande, bandeDouce, loudness, note, RATE, spaced } = await import('../public/js/partage/son.js');
 const { bare, sizeOf } = await import('../public/js/partage/fabrique.js');
-const { mp4, undate } = await import('../public/js/partage/mp4.js');
+const { amorce, mp4, undate } = await import('../public/js/partage/mp4.js');
 const { gif, lzw, palette } = await import('../public/js/partage/gif.js');
 const { setOn } = await import('../public/js/anon.js');
 const { state } = await import('../public/js/state.js');
@@ -253,6 +253,9 @@ test('MP4 : le son a sa piste, ses paquets et la place de son amorce', () => {
   assert.deepEqual([b.trak.length, b.hdlr.length, b.elst.length], [2, 2, 1]);
   assert.equal(b.elst[0].body.getInt32(12), 2112); assert.deepEqual([0, 1, 2].map((i) => b.stsz[1].body.getUint32(12 + 4 * i)), [3, 4, 5]);
   const at = b.stco[1].body.getUint32(8), images = b.stco[0].body.getUint32(8); assert.deepEqual([...bytes.subarray(at, at + 4)], [3, 3, 3, 4]); assert.equal(images, at + 12); assert.equal(bytes[images], 1);
+  // L'encodeur de Windows n'ajoute rien devant : sauter 2112 échantillons y avançait le son de 44 ms.
+  assert.deepEqual(['Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edg/148.0', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'].map(amorce), [0, 2112]);
+  assert.equal(boxes(join(mp4({ ...m, sound: { rate: 48000, length: 3000, early: 0, packets } }))).elst[0].body.getInt32(12), 0);
   for (const type of ['tkhd', 'mdhd']) for (const x of b[type]) assert.deepEqual([x.body.getUint32(4), x.body.getUint32(8)], [0, 0], type);
 });
 

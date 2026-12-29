@@ -16,6 +16,8 @@ const runs = (values) => values.reduce((r, v) => { if (r.at(-1)?.[1] === v) r.at
 // Codes de couleur de H.273, tels que WebCodecs les nomme.
 const PRIMARIES = { bt709: 1, bt470bg: 5, smpte170m: 6, bt2020: 9, smpte432: 12 }, TRANSFER = { bt709: 1, smpte170m: 6, linear: 8, 'iec61966-2-1': 13 }, SPACE = { rgb: 0, bt709: 1, bt470bg: 5, smpte170m: 6, 'bt2020-ncl': 9 };
 
+/** L'amorce que l'encodeur AAC de la machine met devant le son, en échantillons : 2112 sur Mac, rien sous Windows. Mesuré, car le navigateur ne la donne pas. */
+export const amorce = (agent) => (/Windows/.test(agent) ? 0 : 2112);
 /** La piste du son. Sa liste de montage saute l'amorce de l'encodeur : le premier bruit tombe sur la bonne image. */
 function voice({ rate, length, early, packets }, scale, offset) {
   const tag = (t, ...parts) => { const n = parts.reduce((m, p) => m + p.length, 0), b = new Uint8Array(n + 2); b.set([t, n]); let at = 2; for (const p of parts) { b.set(p, at); at += p.length; } return b; };
