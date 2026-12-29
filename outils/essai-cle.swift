@@ -130,6 +130,7 @@ func film(_ kind: String, _ ext: String, _ button: String, _ set: String) {
 let gif = "Enregistrer le GIF", mp4 = "Enregistrer la vidéo"
 choose("GIF"); check("GIF : pas de « Où je poste »", radios(app, "Partout").isEmpty && page("Promethee ajoute lui-même", nil, 1) == nil)
 choose("Vidéo"); check("retour à la vidéo : carte entière", radios(app, "Partout").isEmpty && page("Promethee ajoute lui-même", nil, 1) == nil); shot("lieu-video")
+print("   son proposé sur cette machine :", page("Le son", nil, 1) != nil, "| haut-parleur :", page("Écouter l’aperçu", nil, 1) != nil, "| avec son :", page("avec son", nil, 1) != nil, "| sans son :", page("sans son", nil, 1) != nil)
 film("Vidéo", "mp4", mp4, "partout"); film("GIF", "gif", gif, "partout")
 launch(); wait(2); key(ESC, [], 1.5) // le Finder est passé devant pour montrer la vidéo
 key(R, .maskCommand, 3); check("⌘R recharge", page("Partager", "AXButton", 15) != nil && page("Ouvre Maxxed depuis son app", nil, 1) == nil)

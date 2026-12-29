@@ -2,7 +2,7 @@
 name: Essai Mac
 on:
   push:
-    branches: ['essai-mac-1214']
+    branches: ['essai-mac-1220']
 permissions:
   contents: read
 jobs:
