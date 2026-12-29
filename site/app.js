@@ -137,7 +137,7 @@ function segment(group, onPick) {
   // Six thèmes : chacun prend la largeur de son mot, la marque suit celle du bouton choisi, et la rangée défile sur un téléphone.
   const fit = group.classList.contains("themes") && (() => { const b = buttons.find((x) => x.getAttribute("aria-pressed") === "true"); if (b?.offsetWidth) { group.style.setProperty("--x", b.offsetLeft - 3 + "px"); group.style.setProperty("--w", b.offsetWidth + "px"); center(group, b); } });
   const pick = (i) => { group.style.setProperty("--on", i); buttons.forEach((b, k) => b.setAttribute("aria-pressed", k === i)); if (fit) fit(); };
-  if (fit) { const eye = new ResizeObserver(fit); buttons.forEach((b) => eye.observe(b)); }
+  if (fit) { const eye = new ResizeObserver(fit); buttons.forEach((b) => eye.observe(b, { box: "border-box" })); }
   buttons.forEach((b, i) => { b.addEventListener("click", () => { pick(i); play("pick", i, middle(b)); onPick(b); }); if (b.getAttribute("aria-pressed") === "true") pick(i); });
   return pick;
 }

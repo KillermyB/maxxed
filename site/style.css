@@ -396,6 +396,9 @@ html.swap::view-transition-old(astre){mix-blend-mode:normal;animation:couche 200
 @container(max-width:560px){.method .formes{width:34%;height:30%}}
 @container(max-width:480px){.index li{gap:9px}.index li>span{font-size:16px}.index em{font-size:12px}}
 @media(min-width:901px) and (max-width:1140px){.pair{grid-template-columns:1fr}.pair .tile{min-height:240px}}
+/* Six thèmes dans une demi-largeur : chacun prend la place de son mot, avec moins de marge. */
+@media(min-width:601px) and (max-width:1300px){.seg.themes{min-width:0;grid-auto-columns:max-content;overflow:auto hidden;scrollbar-width:none}.seg.themes::-webkit-scrollbar{display:none}.seg.themes button{padding:0 14px}}
+@media(min-width:901px) and (max-width:1140px){.seg.themes button{padding:0 6px}.galerie-haut{gap:8px}.galerie-rang.cinq span{font-size:11px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 @media(max-width:760px){.barre-mots [data-t=news]{display:none}}
 /* Écran en hauteur : le titre prend la largeur, la page ne s'étire pas */
 @media(max-aspect-ratio:1/1){.hero{min-height:0}.une{margin-top:clamp(48px,11vw,110px)}.titre{font-size:10.3cqw}.affiche,.fin .affiche{margin-top:7cqw}.article{padding-bottom:36px}}
