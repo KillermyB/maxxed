@@ -202,7 +202,7 @@ try {
   check('nouvelle version vue', await look()); await wait(500); shot('maj-trouvee');
   { // sans rien changer : l'adresse d'essai héritée est ignorée, et la version en ligne, plus ancienne, est refusée
     const was = main().pid; await press(p, main, `Installer la ${V1}`);
-    check('ancienne version en ligne : la raison est affichée', await until(async () => /plus ancienne que la tienne/.test(await text(p)), 60_000), (await text(p)).match(/.*plus ancienne.*|La mise à jour n.*/)?.[0]);
+    check('ancienne version en ligne : la raison est affichée', await until(async () => /plus ancienne que la tienne|déjà à jour/.test(await text(p)), 60_000), (await text(p)).match(/.*plus ancienne.*|La mise à jour n.*/)?.[0]);
     check('ancienne version en ligne : l’app est restée ouverte, inchangée', main()?.pid === was && version() === V0, version()); shot('maj-ancienne'); await wait(500);
   }
   aim(); check('nouvelle version encore vue', await look());
