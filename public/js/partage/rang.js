@@ -3,7 +3,7 @@ import * as f from '../format.js';
 import { cells } from '../charts.js';
 import { sourceClass } from '../sources.js';
 import { bestDay, CLOUD, GLYPHS, priced, rank } from './semaine.js';
-import { chance, clamp, inout, mix, out, PIC, seg, spring, bell } from './toile.js';
+import { chance, clamp, inout, mix, out, PIC, seg, spring, bell, TAILLES } from './toile.js';
 import { note, spaced } from './son.js';
 
 const PLACE = { large: { x: 56, y: 382, w: 664, h: 212, across: 4 }, carre: { x: 72, y: 736, w: 936, h: 170, across: 6 }, haut: { x: 72, y: 1476, w: 936, h: 196, across: 5 } };
@@ -25,6 +25,14 @@ const push = (map, key, cell) => { (map[key] ??= []).push(cell); };
 
 /** L'aura tourne sur elle-même en LOOP secondes, la durée du calme : la fin du film est exactement son début. */
 const HIT = 2.3, READY = 4, LOOP = 3.5;
+/** Les instants que le dessin et le son partagent. COUP : la lettre vient de dépasser sa taille. LABEL : l'étiquette part, et l'atteint TENDU plus tard. LEAP : le saut du meilleur jour, du départ au retour. */
+const COUP = HIT + 0.012, LABEL = HIT + 0.45, TENDU = 0.255, LEAP = [HIT + 0.5, HIT + 0.95];
+/** Le carreau k du jour i apparaît ; il touche la pile POSE plus tard. */
+const drop = (B, i, k) => i * 0.07 + (Math.floor(k / B.across) / B.rows) * 0.5 + chance(i * 97 + k) * 0.08, POSE = 0.2;
+/** Le carreau i des n de la lettre s'encastre. */
+const landing = (i, n) => 1.5 + (i / n) * 0.72;
+/** Où s'entend ce qui est en x sur l'image. */
+const ear = (x, format) => (x / TAILLES[format][0]) * 1.8 - 0.9;
 
 /** Les carreaux du rang, du bas vers le haut, et ceux de son aura, une trame deux fois plus fine. */
 function sigil(R, format, w, h, kept) {
@@ -56,17 +64,20 @@ export default {
   /** Où poser le survol dans la fenêtre du bilan : 'rang', un jour (son numéro) ou 'cloud'. */
   zones: (format, F) => { const { x, y, p, wide } = stand(format, rank(F).plus); return [['rang', { x, y, w: wide * p, h: 10 * p }], ...boxes(format, F.week.apart > 0 ? 8 : 7).list.map((b, i) => [i < 7 ? i : 'cloud', { ...b, h: b.h + 40 }])]; },
   /** Les jours se remplissent, leurs carreaux s'envolent, tout se retient, et la lettre frappe. Plus le rang est haut, plus l'accord est large et l'aura gronde. */
-  sons(F, k) {
-    const W = F.week, R = rank(F), most = Math.max(...W.days.map((d) => d.cost), W.apart || 0, 1e-9), u = clamp((R.reach - 1.2) / 4.4), all = [...W.days.map((d) => d.cost), ...(W.apart > 0 ? [W.apart] : [])], taps = all.flatMap((c, i) => Array.from({ length: Math.round((6 * c) / most) }, (_, j) => ({ at: 0.12 + i * 0.07 + j * 0.083, i, j })));
-    k.souffle(0.2, 0.8, { f: (x) => mix(320, 900, x), gain: 0.05, pan: [-0.6, 0.2] }); k.nombre(0.03, 1.9, { gain: 0.026, pan: -0.5 });
-    for (const [at, m] of spaced(taps.map((x) => x.at), 0.045)) { const { i, j } = taps[m]; k.carreau(at, { f: note(i % 5 + j, 587), gain: 0.06, fall: 0.035, pan: mix(-0.8, 0.2, i / all.length) }); }
+  sons(F, k, format) {
+    const W = F.week, R = rank(F), most = Math.max(...W.days.map((d) => d.cost), W.apart || 0, 1e-9), u = clamp((R.reach - 1.2) / 4.4), all = [...W.days.map((d) => d.cost), ...(W.apart > 0 ? [W.apart] : [])];
+    const B = boxes(format, all.length), Z = stand(format, R.plus), here = ear(Z.cx, format), middle = (i) => ear(B.list[i].x + B.list[i].w / 2, format), taps = all.flatMap((c, i) => Array.from({ length: Math.round((6 * c) / most) }, (_, j) => ({ at: drop(B, i, Math.floor((j * B.rows) / 6) * B.across) + POSE, i, j })));
+    k.souffle(0.2, 0.8, { f: (x) => mix(320, 900, x), gain: 0.05, pan: [middle(0), middle(all.length - 1)] }); k.nombre(0.03, 1.9, { gain: 0.026, pan: -0.5 });
+    for (const [at, m] of spaced(taps.map((x) => x.at), 0.045)) { const { i, j } = taps[m]; k.carreau(at, { f: note(i % 5 + j, 587), gain: 0.06, fall: 0.035, pan: middle(i) }); }
     // L'envol : des froissements qui montent vers la lettre, et chacun s'y pose.
-    for (let i = 0; i < 13; i++) { const land = 1.5 + (i / 13) * 0.72; k.souffle(land - 0.5, 0.5, { env: (x) => bell(x, 0, 1) * x, f: (x) => mix(700, 2600, x), q: 1.4, gain: 0.055, pan: [-0.5, 0.5] }); k.carreau(land, { f: note(Math.round(mix(-2, 10, i / 13))), gain: mix(0.028, 0.055, i / 13), pan: 0.45 }); }
-    k.nappe(0.6, 1.7, [-10, -5].map((x) => note(x)), { gain: 0.09, env: (x) => x ** 1.8 }); k.elan(HIT, 1.3, { gain: mix(0.08, 0.13, u), pan: 0.2 });
-    k.grave(HIT, { f: 46, gain: mix(0.14, 0.26, u), fall: 0.4 }); k.bloc(HIT, { f: 84, gain: 0.26 }); k.arrivee(HIT, [-10, -5, -2, 0, 3, 5, 7].slice(0, Math.round(mix(3, 7, u))), { gain: 0.06, sol: 1, eclat: mix(0.3, 1.6, u), fall: mix(0.7, 1.6, u), creux: 0.12 });
-    k.verre(HIT + 0.62, { f: note(10), gain: 0.03, fall: 0.5, pan: -0.4 }); k.bulle(HIT + 0.5, { f: 430, gain: 0.04, pan: -0.4 });
-    k.feu(HIT + 0.05, 5.1, (t) => mix(0.2, 0.85, u) * (1 + 0.5 * (1 - seg(t, HIT + 0.15, HIT + 1.4))), { gain: 0.1, pan: 0.45 });
-    k.nappe(HIT, 5.2, [-10, -5, -3, 0].map((x) => note(x)), { gain: mix(0.02, 0.036, u), env: (x) => 0.75 * (1 - x) ** 0.7 });
+    const n = (GLYPHS[R.glyph] + (R.plus ? GLYPHS['+'] : '')).split('#').length - 1;
+    for (let i = 0; i < 13; i++) { const land = landing(Math.round((i * (n - 1)) / 12), n); k.souffle(land - 0.5, 0.5, { env: (x) => bell(x, 0, 1) * x, f: (x) => mix(700, 2600, x), q: 1.4, gain: 0.055, pan: [middle(Math.floor(all.length / 2)), here] }); k.carreau(land, { f: note(Math.round(mix(-2, 10, i / 13))), gain: mix(0.028, 0.055, i / 13), pan: here }); }
+    k.nappe(0.6, COUP - 0.6, [-10, -5].map((x) => note(x)), { gain: 0.09, env: (x) => x ** 1.8 }); k.elan(COUP, 1.3, { gain: mix(0.08, 0.13, u), pan: here / 2 });
+    k.grave(COUP, { f: 46, gain: mix(0.14, 0.26, u), fall: 0.4 }); k.bloc(COUP, { f: 84, gain: 0.26 }); k.arrivee(COUP, [-10, -5, -2, 0, 3, 5, 7].slice(0, Math.round(mix(3, 7, u))), { gain: 0.06, sol: 1, eclat: mix(0.3, 1.6, u), fall: mix(0.7, 1.6, u), creux: 0.12 });
+    // L'étiquette du meilleur jour saute en place, puis il retombe.
+    if (W.best) { const pan = middle(W.days.indexOf(W.best)); k.bulle(LABEL + TENDU, { f: 430, gain: 0.04, pan }); k.verre(LEAP[1] + 0.005, { f: note(10), gain: 0.03, fall: 0.5, pan }); }
+    k.feu(HIT + 0.05, 5.1, (t) => mix(0.2, 0.85, u) * (1 + 0.5 * (1 - seg(t, HIT + 0.15, HIT + 1.4))), { gain: 0.1, pan: here });
+    k.nappe(COUP, READY + LOOP - COUP, [-10, -5, -3, 0].map((x) => note(x)), { gain: mix(0.02, 0.036, u), env: (x) => 0.75 * (1 - x) ** 0.7 });
   },
   draw(s, F, t) {
     const { w, h, C, format, g } = s, W = F.week, all = [...W.days, ...(W.apart > 0 ? [{ by: { [CLOUD]: { cost: W.apart } }, cost: W.apart }] : [])], B = boxes(format, all.length), L = LAYOUT[format];
@@ -77,13 +88,13 @@ export default {
     /** Qui se pose où et quand : calculé une fois. Chaque carreau du rang est un carreau d'un jour, de la même couleur. */
     function flight() {
       const unit = Math.max(...all.map((d) => d.cost), 1e-9) / most, tiles = [], sum = {};
-      all.forEach((d, i) => { const lit = cells(d.by, 'cost', unit), n = Math.min(most, lit.at(-1)?.[2] ?? 0); for (let k = 0; k < n; k++) { const at = i * 0.07 + (Math.floor(k / B.across) / B.rows) * 0.5 + chance(i * 97 + k) * 0.08, [x, y] = spot(i, k); tiles.push({ i, k, x, y, at, cls: sourceClass(lit.find(([, a, z]) => k >= a && k < z)?.[0]), gone: 9 }); } });
+      all.forEach((d, i) => { const lit = cells(d.by, 'cost', unit), n = Math.min(most, lit.at(-1)?.[2] ?? 0); for (let k = 0; k < n; k++) { const at = drop(B, i, k), [x, y] = spot(i, k); tiles.push({ i, k, x, y, at, cls: sourceClass(lit.find(([, a, z]) => k >= a && k < z)?.[0]), gone: 9 }); } });
       for (const d of all) for (const [k, v] of Object.entries(d.by)) (sum[k] ??= { cost: 0 }).cost += v.cost;
       const n = Z.spots.length, share = cells(sum, 'cost', all.reduce((a, d) => a + d.cost, 0) / n || 1), heap = {}, used = {};
       [...tiles].sort((a, b) => a.at + chance(a.i * 31 + a.k) * 0.5 - b.at - chance(b.i * 31 + b.k) * 0.5).forEach((x) => push(heap, x.cls, x));
       const flown = !tiles.length ? [] : Z.spots.map(([x, y], i) => {
         const cls = sourceClass((share.find(([, a, z]) => i >= a && i < z) ?? share.at(-1))?.[0]), from = heap[cls] ?? tiles, m = (used[cls] = (used[cls] ?? -1) + 1), tile = from[m % from.length];
-        const land = 1.5 + (i / n) * 0.72, go = Math.max(tile.at + 0.34, land - 0.72 - chance(i + 5) * 0.2); tile.gone = Math.min(tile.gone, go);
+        const land = landing(i, n), go = Math.max(tile.at + 0.34, land - 0.72 - chance(i + 5) * 0.2); tile.gone = Math.min(tile.gone, go);
         return { x0: tile.x + side / 2, y0: tile.y + side / 2, x: x + Z.p / 2, y: y + Z.p / 2, go, land, cls, luck: chance(i + 50), turn: chance(i + 90) - 0.5 };
       });
       const lead = Object.entries(sum).sort((a, b) => b[1].cost - a[1].cost)[0]?.[0];
@@ -115,7 +126,7 @@ export default {
     }
 
     // Chaque jour se remplit à son tour ; un carreau parti laisse sa place, puis revient. Le choc passe dans les boîtes, et le meilleur jour finit par un petit saut.
-    const best = W.best ? W.days.indexOf(W.best) : -1, leap = Math.sin(Math.PI * seg(t, HIT + 0.5, HIT + 0.95)) * 0.55, by = {};
+    const best = W.best ? W.days.indexOf(W.best) : -1, leap = Math.sin(Math.PI * seg(t, ...LEAP)) * 0.55, by = {};
     for (const c of plan.tiles) {
       const q = seg(t, c.at, c.at + 0.32); if (q <= 0) continue;
       const back = t < c.gone ? 1 : out(seg(t, c.gone + 0.3, c.gone + 0.65)), z = side * mix(0.4, 1, out(q)) * back; if (z < 0.5) continue;
@@ -128,16 +139,19 @@ export default {
     const fly = {}, set = {}, lift = { large: 0.16, carre: 0.07, haut: 0.08 }[format] * h;
     for (const c of plan.flown) {
       if (t <= c.go) continue;
-      if (t >= c.land) { const z = big * (1 + 0.16 * Math.sin(Math.PI * seg(t, c.land, c.land + 0.16))); push(set, c.cls, [c.x - z / 2, c.y - z / 2, z, z]); continue; }
+      if (t >= c.land) { const z = big * (1 + 0.16 * Math.sin(Math.PI * seg(t, c.land, c.land + 0.16))); push(set, c.cls, [c.x - z / 2, c.y - z / 2, z, z]); }
+      // Il arrive avec un reste d'élan, et sa traînée le rejoint.
       for (let i = 0; i < 4; i++) {
-        const q = seg(t - i * 0.03, c.go, c.land); if (q <= 0) break;
-        const e = q * q * (3 - 2 * q), n = 1 - e, ax = mix(c.x0, c.x, 0.12 + 0.25 * c.luck), ay = B.y - lift * (0.4 + c.luck), bx = c.x - (c.x - c.x0) * 0.1, by = mix(c.y0, c.y, 0.55) + lift * (c.luck - 0.5);
+        const q = seg(t - i * 0.03, c.go, c.land); if (q <= 0) break; if (q >= 1) continue;
+        const e = q * q * (2.5 - 1.5 * q), n = 1 - e, ax = mix(c.x0, c.x, 0.12 + 0.25 * c.luck), ay = B.y - lift * (0.4 + c.luck), bx = c.x - (c.x - c.x0) * 0.1, by = mix(c.y0, c.y, 0.55) + lift * (c.luck - 0.5);
         const x = n ** 3 * c.x0 + 3 * n * n * e * ax + 3 * n * e * e * bx + e ** 3 * c.x, y = n ** 3 * c.y0 + 3 * n * n * e * ay + 3 * n * e * e * by + e ** 3 * c.y;
         push(fly, c.cls, [x, y, mix(side, big, e) * (i ? 0.62 - i * 0.14 : 1), c.turn * 2.4 * Math.sin(Math.PI * e)]);
       }
     }
-    grow(() => { for (const [cls, list] of Object.entries(set)) s.cells(s.ink[cls], list, big * 0.2); });
-    for (const [cls, list] of Object.entries(fly)) { g.fillStyle = s.ink[cls]; g.beginPath(); for (const [x, y, z, a] of list) { g.save(); g.translate(x, y); g.rotate(a); g.roundRect(-z / 2, -z / 2, z, z, z * 0.2); g.restore(); } g.fill(); }
+    grow(() => {
+      for (const [cls, list] of Object.entries(set)) s.cells(s.ink[cls], list, big * 0.2);
+      for (const [cls, list] of Object.entries(fly)) { g.fillStyle = s.ink[cls]; g.beginPath(); for (const [x, y, z, a] of list) { g.save(); g.translate(x, y); g.rotate(a); g.roundRect(-z / 2, -z / 2, z, z, z * 0.2); g.restore(); } g.fill(); }
+    });
 
     const title = { size: L.title.size, weight: 600, tight: -0.035 }, k = spring(t - HIT - 0.1);
     if (t > HIT) { const size = s.fit(R.title, L.rank.room, title), z = mix(1.12, 1, k); g.save(); g.translate(L.rank.cx, L.title.y - (1 - k) * size * 0.3); g.scale(z, z); s.text(R.title, 0, 0, { ...title, size, align: 'center', alpha: out(seg(t, HIT + 0.1, HIT + 0.3)) }); g.restore(); }
@@ -146,15 +160,15 @@ export default {
     const names = all.map((_, i) => f.WEEKDAYS[i] ?? 'cloud'), label = { large: 18, carre: 26, haut: 28 }[format], size = Math.min(...names.map((x) => s.fit(x, B.list[0].w, { size: label, weight: 600 })));
     names.forEach((x, i) => s.text(x, B.list[i].x + B.list[i].w / 2, B.y + B.h + size * 1.6, { size, weight: i === best ? 600 : 500, color: i === best ? C.encre : C.sourd, align: 'center', alpha: out(seg(t, 0.1 + i * 0.07, 0.5 + i * 0.07)) }));
     if (best >= 0) {
-      const o = { size: { large: 22, carre: 30, haut: 34 }[format] }, text = bestDay(F), half = s.width(text, { size: o.size, weight: 600, tight: -0.02 }) / 2 + o.size * 0.45, q = t - HIT - 0.45;
+      const o = { size: { large: 22, carre: 30, haut: 34 }[format] }, text = bestDay(F), half = s.width(text, { size: o.size, weight: 600, tight: -0.02 }) / 2 + o.size * 0.45, q = t - LABEL;
       s.pill(text, clamp(B.list[best].x + B.list[best].w / 2, B.x + half, B.x + B.w - half), B.y - o.size * 1.1 - (L.chip.beside && F.hero.includes(',') ? 0 : leap * B.pitch), q, o);
     }
 
     s.head(F.period, t, s.wide ? { side: 'left', edge: 776 } : {});
-    // La dépense, puis l'encre : le multiple, ou les jours actifs sans abonnement.
+    // La dépense, puis l'encre : le multiple, ou les jours actifs sans abonnement. Il part 1,8 s avant le coup, et son compte s'y pose.
     const H = L.hero, P = L.chip, paid = F.ratio > 0, value = paid ? (F.ratio >= 1 ? f.times(F.ratio) : f.pct(F.ratio)) : R.plus ? '≥\u00a01 jour' : R.glyph === '1' ? '1 jour' : `${R.glyph} jours`, words = !paid ? 'avec mes agents' : F.ratio >= 1 ? 'le prix de mes abonnements' : 'de mes abonnements';
     // Un montant énorme rapetisse : le multiple reste en dessous.
-    let ink = P.size * (paid ? 1 : 0.8); const wideOf = (z) => s.width(value, { size: z, weight: 600, tight: -0.04 }) + z * 0.4, heroOf = (z) => s.fit(F.hero, H.room - (P.right ? wideOf(z) + 60 : 0), { size: H.size, weight: 600, tight: -0.055 }); while (!P.beside && ink > 40 && heroOf(ink) < ink * 1.45) ink -= 4; const bw = wideOf(ink), what = priced(F), q = t - 0.5, part = seg(q, 0.2, 0.7);
+    let ink = P.size * (paid ? 1 : 0.8); const wideOf = (z) => s.width(value, { size: z, weight: 600, tight: -0.04 }) + z * 0.4, heroOf = (z) => s.fit(F.hero, H.room - (P.right ? wideOf(z) + 60 : 0), { size: H.size, weight: 600, tight: -0.055 }); while (!P.beside && ink > 40 && heroOf(ink) < ink * 1.45) ink -= 4; const bw = wideOf(ink), what = priced(F), q = t - (HIT - 1.8), part = seg(q, 0.2, 0.7);
     const o = { size: H.size, weight: 600, tight: -0.055 }, size1 = s.fit(F.hero, H.room - (P.right ? bw + 60 : 0), o), dip = s.dip(F.hero, size1) * (P.beside ? 0.5 : 1), y1 = H.base + L.cap * 1.75 + dip;
     // En vertical, les deux légendes partagent la ligne : elles rapetissent ensemble plutôt que de se toucher.
     const both = s.width(what, { size: L.cap }) + (P.right ? s.width(words, { size: L.cap }) + 36 : 0), cap = L.cap * Math.min(1, H.room / both);

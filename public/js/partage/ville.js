@@ -84,6 +84,14 @@ function plan(s, F) {
 }
 
 const HIT = 2.2, DONE = HIT + 1.3, PAD = 0.35;
+/** Les instants que le dessin et le son partagent. PLEIN : ce qu'un ressort met à toucher sa taille. MAT, FANION : le départ de l'antenne et de l'étiquette. */
+const PLEIN = when(spring, 1, 0, 0.3), MAT = HIT - 0.05, LENT = 0.9, FANION = HIT + 0.18;
+/** Une ligne du rang s'allume ; une fenêtre s'éteint, et se rallume RETOUR plus tard. */
+const ligne = (r) => HIT + 0.1 + r * 0.03, regard = (i) => DONE + 0.7 + i * 0.62, REGARDS = 4, RETOUR = 0.75;
+/** L'onde du sommet : son rayon. Elle s'éteint en touchant le coin le plus loin de la ville. */
+const onde = (P, w, t) => (1 - (1 - seg(t, HIT, DONE - 0.05)) ** 2) * Math.hypot(Math.max(P.mid, w - P.mid), P.tall);
+/** La grille de la lune, et la première ligne du rang. */
+const lune = (R) => { const across = R.plus ? 19 : 14; return { across, dy: Math.round((across - 10) / 2) }; };
 /** La part d'une tour déjà sortie de terre. Celle du meilleur jour s'arrête à mi-hauteur, puis repart et dépasse les autres. */
 const grown = (i, best, t) => { const q = out(seg(t, 0.02 + i * 0.07, 0.95 + i * 0.07)); return best ? 0.42 * q + 0.58 * ((x) => x * x * (3 - 2 * x))(seg(t, 0.8, HIT)) : q; };
 
@@ -117,25 +125,38 @@ function far(P, w) {
   return list;
 }
 
+/** Le plan, sans rien dessiner : pour le survol et pour le son. */
+function repere(format, F) { const s = toile({ format, light: false, ink: {} }); s.use(document.createElement('canvas').getContext('2d'), 1); return { w: s.w, P: plan(s, F) }; }
+
 export default {
   id: 'ville', theme: 'semaine', name: 'Ville', pitch: 'Ma semaine en ville, une tour par jour', length: 7.5, ready: 4, fits: (F) => !!F.week,
   /** Où poser le survol dans la fenêtre du bilan : 'rang', un jour (son numéro) ou 'cloud'. */
   zones(format, F) {
-    const s = toile({ format, light: false, ink: {} }); s.use(document.createElement('canvas').getContext('2d'), 1);
-    const P = plan(s, F), foot = P.L.sol + P.L.label * 2.1, box = (x, w, high) => ({ x, y: foot - high, w, h: high });
+    const { P } = repere(format, F), foot = P.L.sol + P.L.label * 2.1, box = (x, w, high) => ({ x, y: foot - high, w, h: high });
     return [['rang', { x: P.moon.x, y: P.moon.y, w: P.moon.d, h: P.moon.d }], ...P.lots.map((l, i) => [i, box(l.x, l.w, P.L.label * 2.1 + Math.max(P.p * 2, (P.tall * P.W.days[i].cost) / (P.W.best?.cost || 1)))]), ...(P.cloud ? [['cloud', box(P.cloud.x, P.cloud.w, P.L.label * 2.1 + P.L.sol - P.cloud.y)]] : [])];
   },
-  /** Le chantier monte étage par étage, la plus haute tour finit seule, l'étoile s'allume, et la nuit s'installe. */
-  sons(F, k) {
-    const W = F.week, best = W.best ? W.days.indexOf(W.best) : -1, most = W.best?.cost || 1, floors = W.days.flatMap((d, i) => { const n = Math.round(9 * (d.cost / most)); return Array.from({ length: d.cost > 0 ? Math.max(1, n) : 0 }, (_, j) => ({ i, j, at: when((t) => grown(i, i === best, t), (j + 0.6) / Math.max(1, n), 0, HIT) })); });
+  /** Le chantier monte étage par étage, chaque toit se pose, la plus haute tour finit seule, l'onde fait tinter les autres, et la nuit s'installe. */
+  sons(F, k, format = 'large') {
+    const { w, P } = repere(format, F), W = P.W, best = P.at, most = W.best?.cost || 1, side = (x) => 0.8 * ((2 * x) / w - 1), pans = P.lots.map((l) => side(l.x + l.w / 2)), up = P.lots.map((_, i) => i).filter((i) => W.days[i].cost > 0);
+    // Un étage s'entend quand il est sorti de terre. Le dernier de la plus haute tour, c'est l'arrivée.
+    const floors = up.flatMap((i) => { const n = Math.max(1, Math.round(9 * (W.days[i].cost / most))); return Array.from({ length: i === best ? n - 1 : n }, (_, j) => ({ i, j, roof: i !== best && j === n - 1, at: when((t) => grown(i, i === best, t), Math.min(0.985, (j + 1) / n), 0, HIT) })); });
+    const roofs = floors.filter((x) => x.roof), rest = floors.filter((x) => !x.roof && roofs.every((o) => Math.abs(o.at - x.at) >= 0.048));
     k.souffle(0.2, 7.3, { env: () => 1, f: (x) => 300 + 60 * Math.sin(x * 14), gain: 0.016, pan: [-0.5, 0.5] });
-    for (const [at, m] of spaced(floors.map((x) => x.at), 0.048)) { const { i, j } = floors[m], pan = mix(-0.8, 0.8, i / 6); k.bloc(at, { f: 120 + 13 * j, gain: 0.05 + (i === best ? 0.012 * j : 0), pan, dull: 1500 }); k.carreau(at, { f: note(j + (i % 3) - 2), gain: i === best ? 0.045 : 0.024, pan }); }
-    k.nappe(0.3, 3.9, [-10, -5, -2].map((x) => note(x)), { gain: 0.055, env: (x) => (x < 0.49 ? (x / 0.49) ** 2 : (1 - (x - 0.49) / 0.51) ** 1.6) }); k.elan(HIT, 1.2, { gain: 0.08, pan: best < 0 ? 0 : mix(-0.5, 0.5, best / 6) });
-    k.arrivee(HIT, [-5, 0, 3, 5, 7], { gain: 0.058, sol: 1.1, eclat: 1.2, fall: 1.2, creux: 0.25 }); k.bulle(HIT + 0.22, { f: 430, gain: 0.045 });
-    k.souffle(HIT, 1.2, { env: (x) => (1 - x) ** 1.5 * Math.min(1, x * 14), f: (x) => mix(3200, 700, x), gain: 0.06 }); for (let i = 0; i < 9; i++) k.verre(HIT + 0.12 + i * 0.1, { f: note(5 + ((i * 3) % 8)), gain: 0.018, fall: 0.25, pan: (i % 2 ? 1 : -1) * (i / 10) });
+    for (const { i, j, roof, at } of [...roofs, ...spaced(rest.map((x) => x.at), 0.048).map(([, m]) => rest[m])]) { const pan = pans[i]; k.bloc(at, { f: 120 + 13 * j, gain: roof ? 0.058 : 0.05 + (i === best ? 0.012 * j : 0), pan, dull: 1500 }); k.carreau(at, { f: note(j + (i % 3) - 2), gain: i === best ? 0.045 : 0.024, pan }); }
+    k.nappe(0.3, 3.9, [-10, -5, -2].map((x) => note(x)), { gain: 0.055, env: (x) => (x < 0.49 ? (x / 0.49) ** 2 : (1 - (x - 0.49) / 0.51) ** 1.6) }); k.elan(HIT, 1.2, { gain: 0.08, pan: best < 0 ? 0 : pans[best] * 0.6 });
+    k.arrivee(HIT, [-5, 0, 3, 5, 7], { gain: 0.058, sol: 1.1, eclat: 1.2, fall: 1.2, creux: 0.25 });
+    // Le bas du rang s'allume.
+    k.verre(ligne(lune(P.R).dy + 9) + 0.1, { f: note(8), gain: 0.018, fall: 0.25, pan: side(P.moon.x + P.moon.d / 2) });
+    if (best >= 0) {
+      k.souffle(HIT, 1.2, { env: (x) => (1 - x) ** 1.5 * Math.min(1, x * 14), f: (x) => mix(3200, 700, x), gain: 0.06 });
+      // Le feu de l'antenne, l'étiquette, puis chaque tour que l'onde traverse.
+      k.verre(MAT + LENT * PLEIN, { f: note(5), gain: 0.02, fall: 0.25, pan: pans[best] }); k.bulle(FANION + PLEIN, { f: 430, gain: 0.045, pan: side(P.tx) });
+      up.filter((i) => i !== best).map((i) => { const l = P.lots[i]; return [when((t) => onde(P, w, t), Math.hypot(l.x + l.w / 2 - P.mid, P.tall * (1 - W.days[i].cost / most)), HIT, DONE - 0.05), i]; }).sort((a, b) => a[0] - b[0]).forEach(([at, i], n) => k.verre(at, { f: note(5 + ((n * 3 + 3) % 8)), gain: 0.018, fall: 0.25, pan: pans[i] }));
+      // Son feu bat encore deux fois.
+      for (const n of [2, 1]) k.verre(this.length - (n * (this.length - this.ready)) / 2, { f: note(10), gain: 0.012, fall: 0.8, pan: pans[best] });
+    }
     // Plus tard, quelqu'un éteint, quelqu'un rallume.
-    for (let i = 0; i < 5; i++) { const at = DONE + 0.7 + i * 0.62, pan = chance(i + 21) * 1.4 - 0.7; k.cran(at, { f: 900, gain: 0.026, pan }); k.cran(at + 0.75, { f: 1250, gain: 0.02, pan }); }
-    for (const at of [4.4, 5.9]) k.verre(at, { f: note(10), gain: 0.012, fall: 0.8 });
+    if (up.length) for (let i = 0; i < REGARDS; i++) { const at = regard(i), pan = pans[up[Math.floor(chance(i + 21) * up.length)]]; k.cran(at, { f: 900, gain: 0.026, pan }); k.cran(at + RETOUR, { f: 1250, gain: 0.02, pan }); }
   },
   draw(s, F, t) {
     const { w, h, C, light, format, g } = s, P = (s.ville ??= plan(s, F)), { L, W, R, p } = P, K = INKS[light ? 'jour' : 'nuit'], towers = (P.towers ??= build(s, F, P)), back = (P.back ??= far(P, w)), sol = L.sol, still = t >= DONE;
@@ -175,26 +196,26 @@ export default {
 
     // Le chantier fini, une onde part du sommet et traverse toute la ville, second plan compris.
     if (star && t > HIT && !still) {
-      const q = seg(t, HIT, DONE - 0.05), ring = (1 - (1 - q) ** 2) * Math.hypot(w, sol), thick = p * 6, waves = {};
+      const q = seg(t, HIT, DONE - 0.05), ring = onde(P, w, t), thick = p * 6, waves = {};
       const pass = (x, y, bw, bh, force) => { const near = 1 - Math.abs(Math.hypot(x - P.mid, y - star.top) - ring) / thick; if (near > 0) (waves[Math.ceil(near * 4) * force] ??= []).push([x, y, bw, bh]); };
       for (const T of towers) if (T) for (const o of T.panes) if (t > o.at || !o.color) pass(o.x, o.y, T.side, o.h, o.color ? 0.09 : 0.2);
       for (const b of back) for (const [x, y, z] of b.dim) pass(x, y, z, z, 0.1);
       for (const [force, list] of Object.entries(waves)) paint(C.encre, list, p * 0.17, force * (1 - q * q));
     }
-    // Le calme : une ou deux fenêtres s'éteignent ou s'allument, le temps d'un regard.
-    if (still) for (let i = 0; i < 4; i++) {
-      const T = towers.filter(Boolean)[Math.floor(chance(i + 21) * towers.filter(Boolean).length)], o = T?.panes[Math.floor(chance(i + 33) * T.panes.length)], from = DONE + 0.7 + i * 0.62, a = Math.min(out(seg(t, from, from + 0.25)), 1 - out(seg(t, from + 0.75, from + 1)));
-      if (o) paint(o.color ? K.vitre : T.panes.find((x) => x.color).color, [[o.x, o.y, T.side, o.h]], p * 0.17, a);
+    // Le calme : une fenêtre s'éteint puis se rallume, le temps d'un regard.
+    if (still) for (let i = 0; i < REGARDS; i++) {
+      const T = towers.filter(Boolean)[Math.floor(chance(i + 21) * towers.filter(Boolean).length)], lamps = T?.panes.filter((x) => x.color) ?? [], o = lamps[Math.floor(chance(i + 33) * lamps.length)], from = regard(i), a = Math.min(out(seg(t, from, from + 0.25)), 1 - out(seg(t, from + RETOUR, from + RETOUR + 0.25)));
+      if (o) paint(K.vitre, [[o.x, o.y, T.side, o.h]], p * 0.17, a);
     }
 
     // L'antenne du meilleur jour, son feu citron, et son étiquette.
     if (star) {
-      const k = spring((t - HIT + 0.05) / 0.9), u = p * 0.42, foot = star.top, steps = Math.floor((L.mast - p * 0.62) / u), mast = [];
+      const k = spring((t - MAT) / LENT), u = p * 0.42, foot = star.top, steps = Math.floor((L.mast - p * 0.62) / u), mast = [];
       for (let i = 0; i < steps; i++) if (k * steps > i) { const z = u * mix(1, 0.6, i / steps) * 0.86; mast.push([P.mid - z / 2, foot - (i + 1) * u * k, z, u * 0.8]); }
       s.cells(C.barre, mast, 2);
       const b = p * 0.62 * clamp(k, 0, 1.1), y = foot - (L.mast - p * 0.31) * k, beat = t < DONE ? 1 : mix(1, 0.7 + 0.3 * Math.cos(((t - this.length) / (this.length - this.ready)) * 4 * Math.PI), seg(t, DONE, DONE + 0.4));
       if (k > 0) paint(PIC, [[P.mid - b / 2, y - b / 2, b, b]], b * 0.22, beat);
-      const q = t - HIT - 0.18, ty = P.place ? foot - L.mast + P.tagH / 2 : foot - L.mast - 8 - P.tagH / 2;
+      const q = t - FANION, ty = P.place ? foot - L.mast + P.tagH / 2 : foot - L.mast - 8 - P.tagH / 2;
       s.pill(bestDay(F), P.tx, ty - 26 * (1 - spring(q)) ** 2, q, { size: L.tag });
     }
 
@@ -209,12 +230,12 @@ export default {
     if (!light) for (const o of P.sky) { const z = p * mix(0.18, 0.3, o.luck); paint(C.encre, [[o.x, o.y, z, z]], z * 0.2, out(seg(t, 0.3 + o.luck, 0.9 + o.luck)) * (0.22 + 0.14 * Math.cos(((t - this.length) / (this.length - this.ready)) * 2 * Math.PI * (o.luck > 0.5 ? 2 : 1) + (o.luck > 0.3 ? 0 : Math.PI)))); }
 
     // La lune : ses carreaux se posent du centre au bord, le rang s'y allume avec l'antenne.
-    const { x: mx, y: my, d } = P.moon, across = R.plus ? 19 : 14, m = d / across, glyph = new Map(), put = (name, dx, dy) => GLYPHS[name].split(' ').forEach((row, r) => [...row].forEach((c, i) => c === '#' && glyph.set(`${i + dx},${r + dy}`, 1)));
-    const gw = R.plus ? 15 : 8, dx = Math.round((across - gw) / 2), dy = Math.round((across - 10) / 2); put(R.glyph, dx, dy); if (R.plus) put('+', dx + 9, dy);
+    const { x: mx, y: my, d } = P.moon, { across, dy } = lune(R), m = d / across, glyph = new Map(), put = (name, dx, dy) => GLYPHS[name].split(' ').forEach((row, r) => [...row].forEach((c, i) => c === '#' && glyph.set(`${i + dx},${r + dy}`, 1)));
+    const gw = R.plus ? 15 : 8, dx = Math.round((across - gw) / 2); put(R.glyph, dx, dy); if (R.plus) put('+', dx + 9, dy);
     const disc = [], letter = [];
     for (let r = 0; r < across; r++) for (let c = 0; c < across; c++) {
       const away = Math.hypot(c + 0.5 - across / 2, r + 0.5 - across / 2) / (across / 2), mark = glyph.has(`${c},${r}`); if (away > 1.02 && !mark) continue;
-      const q = spring(seg(t, 0.25 + away * 0.45, 0.85 + away * 0.45)), z = m * 0.84 * q, on = mark ? out(seg(t, HIT + 0.1 + r * 0.03, HIT + 0.4 + r * 0.03)) : 0, box = (z) => [mx + (c + 0.5) * m - z / 2, my + (r + 0.5) * m - z / 2, z, z];
+      const q = spring(seg(t, 0.25 + away * 0.45, 0.85 + away * 0.45)), z = m * 0.84 * q, on = mark ? out(seg(t, ligne(r), ligne(r) + 0.3)) : 0, box = (z) => [mx + (c + 0.5) * m - z / 2, my + (r + 0.5) * m - z / 2, z, z];
       if (away <= 1.02 && q > 0 && on < 1) disc.push(box(z)); if (on > 0) letter.push(box(m * 0.84 * mix(0.5, 1, on)));
     }
     s.cells(K.astre, disc, m * 0.17); s.cells(C.encre, letter, m * 0.17);
@@ -224,10 +245,11 @@ export default {
     names.forEach((x, i) => s.text(x, spots[i].x + spots[i].w / 2, sol + 10 + size * 1.5, { size, weight: i === P.at ? 600 : 500, color: i === P.at ? C.encre : C.sourd, align: 'center', alpha: out(seg(t, 0.1 + i * 0.07, 0.5 + i * 0.07)) }));
 
     s.head(F.period, t);
-    s.count(F.hero, P.heroX - P.size * 0.05, L.base, t - 0.03, { size: P.size, weight: 600, tight: -0.055 });
+    // Le montant et le multiple se posent ensemble, avec le dernier étage.
+    s.count(F.hero, P.heroX - P.size * 0.05, L.base, t - 0.03, { size: P.size, weight: 600, tight: -0.055, over: HIT - 0.18 });
     s.text(P.what, P.heroX, P.capY, { size: L.cap, color: C.sourd, part: seg(t, 0.3, 0.85) });
     const q = t - 0.6, S = P.side, sx = S.right ? S.x + P.sideW : S.x, align = S.right ? 'right' : 'left';
-    if (P.has) s.mark(P.value, sx, S.base, q, { size: P.big, align }); else s.text(P.value, sx, S.base, { size: P.big, weight: 600, tight: -0.035, align, part: seg(q, 0, 0.6) });
+    if (P.has) s.mark(P.value, sx, S.base, q, { size: P.big, align, over: HIT - 0.8 }); else s.text(P.value, sx, S.base, { size: P.big, weight: 600, tight: -0.035, align, part: seg(q, 0, 0.6) });
     s.text(P.words, sx, format === 'large' ? P.capY : S.base + L.words * 1.95, { size: L.words, color: C.sourd, align, part: seg(q, 0.2, 0.75) });
     s.foot(t, Math.sin(Math.PI * seg(t, HIT, HIT + 0.6)));
   },

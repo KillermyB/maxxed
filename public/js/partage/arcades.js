@@ -1,7 +1,7 @@
 // Les arcades : une galerie de pierre, la nuit, ouverte sur une planète. Chaque lumière au sol est une part égale de mes tokens, et chaque outil y a ses villes.
 // La galerie est un vrai volume, calculé rayon par rayon une seule fois par format, à côté de la page (galerie.js) : l'épaisseur des arches, les ombres des colonnes et le reflet du dallage tombent juste.
 import * as f from '../format.js';
-import { chance, clamp, mix, out, seg, spring } from './toile.js';
+import { chance, clamp, mix, out, seg, spring, TAILLES } from './toile.js';
 import { split } from './multiple.js';
 import { bottom, title, top } from './craie.js';
 import { decor, fbm, LAYOUT, low, place, rim, smooth } from './galerie.js';
@@ -60,6 +60,22 @@ function lights(L, n, w) {
   }
   return list.sort((a, b) => a.far - b.far);
 }
+/** Les lumières d'une carte, dans l'ordre où elles s'allument, chacune à la couleur de son outil. Le dessin et le son lisent la même liste. */
+const cities = (F, format) => ((F.arcades ??= {})[format] ??= (() => {
+  const L = LAYOUT[format], list = lights(L, Math.max(1, Math.ceil(F.rawTokens / unitFor(F.rawTokens))), TAILLES[format][0]), shares = split(F.share.map((x) => ({ ...x, v: x.tokens })), list.length);
+  // Chaque outil a ses régions : le même nombre de lumières, mais voisines.
+  const order = list.map((b, i) => [fbm(b.x / (L.u * 0.95) + 3, b.y / (L.u * 0.5) + 5, 2) + 0.075 * chance(i + 70), b]).sort((a, b) => a[0] - b[0]);
+  order.forEach(([, b], i) => { b.cls = shares.find((x) => i >= x.a && i < x.z)?.cls; }); return list;
+})());
+
+// Les instants, communs au dessin et au son. p : le rang d'une lumière, de 0 (l'horizon) à 1 (nos pieds).
+/** Le compteur part à OFF et monte en OVER ; son dernier chiffre finit de rouler à POSE. */
+const OFF = 0.05, OVER = 2.4, POSE = OFF + 0.15 + OVER + 0.065;
+/** Une lumière s'allume à lit(p) et atteint sa taille PLEIN plus tard : la dernière arrive avec le nombre. */
+const PLEIN = 0.252, lit = (p) => 0.2 + (POSE - PLEIN - 0.2) * p ** 0.85;
+/** L'onde du second mouvement passe sur une lumière à crest(p). */
+const crest = (p) => 4.9 + 1.2 * p;
+
 const lamps = new Map();
 /** Une lueur peinte une fois par couleur, puis recopiée. hot : le cœur blanchit, comme une vraie lampe sur une photo. */
 function lamp(color) {
@@ -77,23 +93,20 @@ export default {
   /** Le décor à l'échelle k, calculé avant une fabrication : elle ne fige pas la page et n'a jamais d'image incomplète. */
   prepare(format, k) { const q = parts(k); return Promise.all(['globe', 'galerie', 'rais'].map((name) => new Promise((ok) => (painted.has(keyOf(name, format, q[name])) || alone ? ok() : order(name, format, q[name], q.small, ok))))); },
   /** Une nef : le jour se lève sur un accord tenu, les villes tintent en venant vers nous, puis une onde les traverse. */
-  sons(F, k) {
-    const count = Math.min(26, Math.max(6, Math.round(Math.sqrt(Math.max(1, Math.ceil(F.rawTokens / unitFor(F.rawTokens)))) * 1.4))), up = (n, far) => note(Math.round(mix(12, 0, n / count)) + (far ? 3 : 0));
-    k.nappe(0.2, 7.8, [-10, -5, -3, 0, 2].map((x) => note(x)), { gain: 0.05, env: (x) => (x < 0.29 ? 0.06 + 0.94 * (x / 0.29) ** 2 : 1 - 0.62 * ((x - 0.29) / 0.71)), wet: 0.8 });
-    k.souffle(0.2, 2.3, { env: (x) => x ** 2 * (1 - x) * 5, f: (x) => mix(240, 2600, x), gain: 0.07, wet: 0.6, pan: [-0.3, 0.3] });
-    for (let i = 0; i < count; i++) k.verre(0.4 + 1.9 * (i / count) ** 0.85, { f: up(i), gain: mix(0.026, 0.045, i / count), fall: 0.3, pan: (k.random() * 2 - 1) * 0.8, wet: 1.1 });
-    const end = k.nombre(0.05, 2.4, { gain: 0.04 }); k.arrivee(end, [-10, -5, -2, 0, 3, 5], { gain: 0.055, fall: 1.5, sol: 1 });
-    for (let i = 0; i < count; i += 2) k.verre(4.75 + 1.25 * (i / count), { f: up(i, true), gain: 0.015, fall: 0.24, pan: (k.random() * 2 - 1) * 0.8, wet: 1.2 });
+  sons(F, k, format) {
+    // Chaque verre a sa lumière : il tinte quand elle atteint sa taille, puis quand l'onde passe dessus, de son côté de l'image.
+    const P = cities(F, format), w = TAILLES[format][0], count = Math.min(26, P.length, Math.max(6, Math.round(Math.sqrt(P.length) * 1.4))), up = (n, far) => note(Math.round(mix(12, 0, n / count)) + (far ? 3 : 0));
+    const of = (i) => { const at = Math.floor((i / count) * P.length); return { p: at / P.length, pan: (P[at].x / w * 2 - 1) * 0.8 }; }, full = (POSE - 0.2) / 7.8;
+    k.nappe(0.2, 7.8, [-10, -5, -3, 0, 2].map((x) => note(x)), { gain: 0.05, env: (x) => (x < full ? 0.06 + 0.94 * (x / full) ** 2 : 1 - 0.62 * ((x - full) / (1 - full))), wet: 0.8 });
+    k.souffle(0.2, POSE - 0.2, { env: (x) => x ** 2 * (1 - x) * 5, f: (x) => mix(240, 2600, x), gain: 0.07, wet: 0.6, pan: [-0.3, 0.3] });
+    for (let i = 0; i < count; i++) { const { p, pan } = of(i); k.verre(lit(p) + PLEIN, { f: up(i), gain: mix(0.026, 0.045, i / count), fall: 0.3, pan, wet: 1.1 }); }
+    k.nombre(OFF, OVER, { gain: 0.04 }); k.arrivee(POSE, [-10, -5, -2, 0, 3, 5], { gain: 0.055, fall: 1.5, sol: 1 });
+    for (let i = 0; i < count; i += 2) { const { p, pan } = of(i); k.verre(crest(p), { f: up(i, true), gain: 0.015, fall: 0.24, pan, wet: 1.2 }); }
   },
   draw(s, F, t) {
-    const { w, h, wide, format, g } = s, L = LAYOUT[format], q = parts(s.k), u = unitFor(F.rawTokens), n = Math.max(1, Math.ceil(F.rawTokens / u)), dawn = out(seg(t, -0.2, 2.4)), move = out(seg(t, -0.2, 3.8)), cut = low(L);
+    const { w, h, wide, format, g } = s, L = LAYOUT[format], q = parts(s.k), u = unitFor(F.rawTokens), dawn = 1 - (1 - seg(t, -0.3, POSE)) ** 2.5, move = out(seg(t, -0.2, 3.8)), cut = low(L);
     const lay = (name) => { const [x, W, H] = place(name, format), c = piece(name, format, q[name], q.small, s.later); if (c) g.drawImage(c, x, 0, W, H); };
-    const P = ((F.arcades ??= {})[format] ??= (() => {
-      const list = lights(L, n, w), shares = split(F.share.map((x) => ({ ...x, v: x.tokens })), list.length);
-      // Chaque outil a ses régions : le même nombre de lumières, mais voisines.
-      const order = list.map((b, i) => [fbm(b.x / (L.u * 0.95) + 3, b.y / (L.u * 0.5) + 5, 2) + 0.075 * chance(i + 70), b]).sort((a, b) => a[0] - b[0]);
-      order.forEach(([, b], i) => { b.cls = shares.find((x) => i >= x.a && i < x.z)?.cls; }); return list;
-    })());
+    const P = cities(F, format);
     /** Le dehors, d'un seul tenant : il sert aussi au reflet dans le dallage. */
     const outside = (dim, all) => {
       lay('globe');
@@ -101,8 +114,8 @@ export default {
       g.globalCompositeOperation = 'lighter'; const unit = L.u * 0.062 * Math.min(1.5, Math.sqrt(900 / Math.max(200, P.length)) * 1.04);
       P.forEach((b, i) => {
         // Les villes s'allument depuis l'aube, vers nous ; plus tard, une onde les traverse dans le même sens.
-        const k = spring(t - 0.35 - 1.9 * (i / P.length) ** 0.85); if (k <= 0) return;
-        const wave = Math.max(0, 1 - Math.abs(i / P.length - (seg(t, 4.6, 6.4) * 1.5 - 0.25)) / 0.22), beat = 1 + 0.16 * Math.sin(t * (1.4 + chance(i)) + i * 2.4) + 0.5 * wave * wave, r = unit * b.size * k; g.globalAlpha = clamp(dim * mix(0.72, 1, b.z) * beat); g.drawImage(lamp(s.ink[b.cls] ?? DA.encre), b.x - r, b.y - r, 2 * r, 2 * r);
+        const p = i / P.length, k = spring(t - lit(p)); if (k <= 0) return;
+        const wave = Math.max(0, 1 - Math.abs(t - crest(p)) / 0.264) ** 2, beat = 1 + 0.16 * Math.sin(t * (1.4 + chance(i)) + i * 2.4) + 0.5 * wave, r = unit * b.size * k * (1 + 0.3 * wave); g.globalAlpha = clamp(dim * mix(0.72, 1, b.z) * beat); g.drawImage(lamp(s.ink[b.cls] ?? DA.encre), b.x - r, b.y - r, 2 * r, 2 * r);
       });
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
       // L'aube, au milieu de l'horizon.
@@ -129,7 +142,7 @@ export default {
 
     top(s, F, t);
     const o = { font: 'titre', weight: 500, tight: -0.032 }, size = s.fit(F.hero, w - 2 * s.mx, { ...o, size: L.size });
-    s.count(F.hero, w / 2, L.base, t - 0.05, { ...o, size, align: 'center', over: 2.4 });
+    s.count(F.hero, w / 2, L.base, t - OFF, { ...o, size, align: 'center', over: OVER });
     const say = F.amounts ? `${F.guessed ? 'estimés ' : ''}au tarif API, ${F.tokens} tokens` : `tokens avec ${F.names || 'mes agents'}`;
     title(s, say, w / 2, L.sub, { size: s.fit(say, w - 2 * s.mx, { ...o, tight: 0, weight: 400, size: L.cap }), weight: 400, tight: 0, color: DA.sourd, align: 'center', part: seg(t, 0.35, 0.9) });
     const items = F.who.map((x) => ({ name: x.name, color: s.ink[x.cls] })), key = `1 lumière = ${f.tokens(u)}${u < 1e6 ? '' : ' de'} tokens`;

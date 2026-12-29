@@ -11,6 +11,12 @@ const LAYOUT = {
   haut: { deck: 1150, land: 1570, up: 400, max: 16, y: 510, size: 196, small: 42, tag: 34 },
 };
 const CIEL = [[0, 12, 14, 32], [0.34, 24, 28, 66], [0.62, 66, 52, 84], [0.86, 150, 92, 78], [1, 190, 112, 78]];
+/** Les instants que le dessin et le son partagent. L'étincelle part à DEPART et traverse en COURSE secondes ; à POSE le total est en place ; à VENT la rafale entre par la gauche. */
+const DEPART = 0.42, COURSE = 1.6, POSE = 2.58, VENT = 4.7;
+/** Un feu couve 0,03 s dans sa vasque et en sort quand l'étincelle passe dessus. */
+const prend = (i, n) => DEPART + (COURSE * (i + 0.5)) / n - 0.03;
+/** La rafale vue de loin, de 0 à 1 : ce qu'elle couche de feux à gauche, au milieu et à droite. */
+const rafale = (t) => (gust(t, 0, VENT) + gust(t, 0.5, VENT) + gust(t, 1, VENT)) / 2.4;
 
 /** L'aqueduc : n arches égales. Le ciel passe dans les ouvertures. */
 function bridge(s, L, n) {
@@ -39,15 +45,16 @@ export default {
   /** L'étincelle court de gauche à droite, chaque feu prend sur sa note, et tous grondent ensemble quand le total se pose. */
   sons(F, k, format) {
     const sum = (b) => Object.values(b.by).reduce((n, v) => n + v.cost, 0), bars = F.bars(LAYOUT[format].max), cost = (F.oneDay ? bars : since(bars, (b) => sum(b) > 0)).map(sum), n = cost.length, most = Math.max(...cost) || 1, lit = cost.flatMap((c, i) => (c > 0 ? [i] : []));
-    k.souffle(0.2, 7.8, { env: (x) => 0.25 + 0.75 * bell(x * 7.8 + 0.2, 4.6, 6.6), f: (x) => 300 + 280 * bell(x * 7.8 + 0.2, 4.6, 6.6), gain: 0.032, pan: [-0.4, 0.4] });
-    k.souffle(0.42, 1.6, { env: (x) => bell(x, 0, 1) ** 0.5, f: (x) => 3200 + 500 * Math.sin(x * 90), q: 1.8, gain: 0.05, pan: [-0.85, 0.85] });
-    for (const [at, j] of spaced(lit.map((i) => 0.52 + (1.6 * i) / n), 0.05)) {
+    k.souffle(0.2, 7.8, { env: () => 0.25, f: () => 300, gain: 0.032 });
+    k.souffle(VENT, 2.4, { env: (x) => rafale(VENT + 2.4 * x), f: (x) => 300 + 280 * rafale(VENT + 2.4 * x), gain: 0.032, pan: [-0.6, 0.6] });
+    k.souffle(DEPART, COURSE, { env: (x) => bell(x, 0, 1) ** 0.5, f: (x) => 3200 + 500 * Math.sin(x * 90), q: 1.8, gain: 0.05, pan: [-0.85, 0.85] });
+    for (const [at, j] of spaced(lit.map((i) => prend(i, n) + 0.02), 0.05)) {
       const i = lit[j], big = cost[i] / most, pan = mix(-0.75, 0.75, (i + 0.5) / n);
       k.souffle(at, 0.42, { env: (x) => Math.sin(Math.PI * x ** 0.4) ** 2, f: (x) => mix(420, 1500, x) * mix(1.3, 0.8, big), gain: mix(0.022, 0.06, big), pan }); k.lame(at + 0.02, { f: note(Math.round(mix(-5, 6, i / n))), gain: mix(0.025, 0.055, big), fall: 0.2, pan });
     }
-    k.feu(0.6, 7.4, (t) => 0.75 * seg(t, 0.6, 2.4) * (1 + 0.6 * bell(t, 4.7, 6.6)), { gain: 0.018, rate: [6, 17] });
+    k.feu(0.6, 7.4, (t) => 0.75 * seg(t, 0.6, 2.4) * (1 + 0.6 * rafale(t)), { gain: 0.013, rate: [6, 17] });
     k.nappe(0.5, 3.6, [-10, -5, -3].map((x) => note(x)), { gain: 0.05, env: (x) => (x < 0.6 ? (x / 0.6) ** 1.8 : (1 - (x - 0.6) / 0.4) ** 2) });
-    k.elan(2.58, 1, { gain: 0.05 }); k.arrivee(2.58, [-5, -2, 0, 3, 5], { gain: 0.055 });
+    k.elan(POSE, 1, { gain: 0.05 }); k.arrivee(POSE, [-5, -2, 0, 3, 5], { gain: 0.055 });
   },
   draw(s, F, t) {
     const { w, h, wide, format, g } = s, L = LAYOUT[format], e = wide ? 1 : 1.45, sum = (b) => Object.values(b.by).reduce((n, v) => n + v.cost, 0), bars = F.bars(L.max), list = F.oneDay ? bars : since(bars, (b) => sum(b) > 0), n = list.length, cost = list.map(sum), most = Math.max(...cost) || 1, best = cost.indexOf(most), slot = w / n, k = seg(t, -0.15, 1.9);
@@ -59,12 +66,12 @@ export default {
     const r = Math.min(slot * 0.27, 26 * e), cup = bowl(r, Math.min(e, r / 9)), wideFire = clamp((slot * 0.86) / (L.up * 0.5), 0.2, 0.62);
     list.forEach((b, i) => {
       if (!(cost[i] > 0)) return;
-      const x = (i + 0.5) * slot, q = Math.max(0, spring(t - 0.5 - (1.6 * i) / n)), high = Math.max(slot * 0.34, L.up * (cost[i] / most) ** 0.8) * q;
-      fire(g, x, L.deck - r * 0.5, high, t, i * 1.7, { width: Math.min(0.62, (slot * 0.92) / Math.max(1, high), Math.max(wideFire, 0.46)), sparks: slot > 60 && i !== best, slim: slot < 90, wind: 0.34 * gust(t, i / n) });
+      const x = (i + 0.5) * slot, q = Math.max(0, spring(t - prend(i, n))), high = Math.max(slot * 0.34, L.up * (cost[i] / most) ** 0.8) * q;
+      fire(g, x, L.deck - r * 0.5, high, t, i * 1.7, { width: Math.min(0.62, (slot * 0.92) / Math.max(1, high), Math.max(wideFire, 0.46)), sparks: slot > 60 && i !== best, slim: slot < 90, wind: 0.34 * gust(t, i / n, VENT) });
       g.save(); g.translate(x, L.deck); trace(g, cup); g.restore();
     });
     // Une étincelle court sur le tablier et les allume l'un après l'autre.
-    const run = (t - 0.42) / 1.6, lit = Math.sin(Math.PI * clamp(run)) ** 0.4;
+    const run = (t - DEPART) / COURSE, lit = Math.sin(Math.PI * clamp(run)) ** 0.4;
     if (run > 0 && run < 1) {
       const x = run * w, y = L.deck - r * 0.9 - 5 * e * Math.abs(Math.sin(run * 40)); halo(g, x, y, 46 * e, 0.9 * lit);
       for (let i = 0; i < 9; i++) { g.globalAlpha = lit * (1 - i / 9); g.fillStyle = i < 2 ? '#fbe4d3' : BRAISE; const z = 4.4 * e * (1 - i / 11); g.beginPath(); g.arc(x - i * 6.5 * e, y + Math.sin(i * 1.9 + t * 30) * i * 0.7 * e, z, 0, 7); g.fill(); } g.globalAlpha = 1;
@@ -77,8 +84,8 @@ export default {
       title(s, said, clamp((best + 0.5) * slot, s.mx + half, w - s.mx - half), L.deck - L.up * 1.12 - L.tag * 0.9 + (1 - q) * 8, { size: L.tag, tight: -0.01, align: 'center', alpha: q, color: BRAISE });
     }
     top(s, F, t);
-    // Le total monte avec les feux : chaque journée allumée s'y ajoute.
-    const each = tally(cost, (i) => 0.5 + (1.6 * i) / n, 0.5), rise = (x) => 0.45 * pace(x - 0.2, 2.5) + 0.55 * each(x);
+    // Le total monte avec les feux : chaque journée allumée s'y ajoute. Le dernier chiffre finit de rouler à POSE.
+    const each = tally(cost, (i) => prend(i, n), 0.5), rise = (x) => 0.45 * pace(x - 0.2, POSE - 0.25) + 0.55 * each(x);
     reading(s, F.amounts ? `Mes tokens au tarif API${F.guessed ? ', estimés' : ''}` : 'Mes tokens', F.hero, w / 2, L.y, t, { size: L.size, small: L.small, rise });
     bottom(s, F, t);
   },

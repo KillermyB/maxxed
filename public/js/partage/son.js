@@ -103,8 +103,8 @@ export function atelier(seconds, start = 0) {
       const units = Math.min(400, Math.max(1, Math.floor(goal))), times = Array.from({ length: units }, (_, i) => when(rise, Math.min(0.999, (i + 1) / Math.max(units, Math.min(400, goal))), from, to));
       for (const [at, i] of spaced(times, 0.062)) { const p = (i + 1) / units; k.cran(at, { f: mix(f[0], f[1], p), gain: gain * mix(0.6, 1, p), pan }); }
     },
-    /** Le grand nombre d'une carte, qui monte en `over` secondes à partir de `off`, comme count le dessine. Rend l'instant où il se pose. */
-    nombre(off, over, { steps = 26, ...o } = {}) { const rise = (t) => pace(t - off - 0.15, over); k.compte(rise, steps, off, off + 0.15 + over, { gain: 0.03, ...o }); return when(rise, 0.985, off, off + 0.15 + over); },
+    /** Le grand nombre d'une carte, qui monte en `over` secondes à partir de `off`, comme count le dessine. Rend l'instant où son dernier chiffre est en place. */
+    nombre(off, over, { steps = 26, ...o } = {}) { const rise = (t) => pace(t - off - 0.15, over); k.compte(rise, steps, off, off + 0.15 + over, { gain: 0.03, ...o }); return off + 0.19 + over; },
     /** L'arrivée : tout se retient un instant, puis le sol, l'accord et un éclat tombent ensemble. */
     arrivee(at, notes, { gain = 0.06, sol = 1, eclat = 1, fall = 0.9, creux = 0.35, body = 'lame' } = {}) {
       dips.push([at, creux]); if (sol) k.grave(at, { gain: gain * 3 * sol }); k.accord(at, notes.map((x) => note(x)), { gain, fall, body });

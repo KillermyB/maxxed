@@ -1,6 +1,6 @@
 // La balance : d'un côté ce que je paie, de l'autre ce que mes tokens auraient coûté. Elle penche du côté du feu quand les abonnements sont remboursés.
 import * as f from '../format.js';
-import { bell, clamp, pace, seg, mix, spring, tally } from './toile.js';
+import { clamp, pace, seg, mix, spring, tally, TAILLES } from './toile.js';
 import { arc, bottom, camera, country, croquis, DA, fire, gust, reading, sky, soil, top, trace } from './craie.js';
 import { note } from './son.js';
 
@@ -51,24 +51,34 @@ const coin = (s, L, i, n) => croquis(`piece ${s.format} ${i} ${n}`, ({ line, tic
   }
 });
 
+/** Les instants que le dessin et le son partagent : le feu prend et la barre part avec lui, le plateau est au plus bas, les nombres sont au bout. */
+const FEU = 1.05, BALANT = 3.7, BAS = FEU + Math.PI / BALANT, POSE = 2.9;
+/** Le temps d'une chute, et celui qu'un chiffre met à se caler après son cap. */
+const CHUTE = 0.2, CALE = 0.06;
 /** Le multiple monte avec le feu : à peine pendant que les pièces tombent, puis en grand. */
-const won = (x) => 0.12 * pace(x - 0.15, 1.1) + 0.88 * pace(x - 0.8, 2.05);
-/** Quand chaque pièce part de haut : elle touche la pile un cinquième de seconde plus tard. */
+const won = (x) => 0.12 * pace(x - 0.15, 1.1) + 0.88 * pace(x - 0.8, POSE - 0.85);
+/** Quand chaque pièce part de haut : elle touche la pile une CHUTE plus tard. */
 const chutes = (F) => { const n = clamp(Math.round(3 + 3 / Math.max(0.5, F.ratio)), 3, 7); return Array.from({ length: n }, (_, i) => 0.3 + (0.5 * i) / n); };
+
+/** De quel côté on entend ce qui est en x. */
+const cote = (format, x) => 0.7 * ((2 * x) / TAILLES[format][0] - 1);
 
 export default {
   id: 'balance', theme: 'promethee', palette: DA, name: 'Balance', pitch: 'Mes abonnements face à mes tokens', length: 8, ready: 3.6,
   fits: (F) => F.ratio > 0 && !F.alone, says: (F) => (F.ratio >= 1 ? `×${f.fold(F.ratio)}` : f.pct(F.ratio)),
   /** Le vent, les pièces une à une, le feu qui prend et l'emporte, et l'accord quand le nombre se pose. */
-  sons(F, k) {
-    const high = clamp(F.ratio / 3), win = F.ratio >= 1, force = (t) => seg(t, 1.05, 2.4) * mix(0.5, 1, high) * mix(0.5, 1, won(t)) * (1 + 0.5 * bell(t, 4.7, 6.4));
-    k.souffle(0.2, 7.8, { env: (x) => 0.3 + 0.7 * bell(x * 7.8 + 0.2, 4.5, 6.6), f: (x) => 320 + 260 * bell(x * 7.8 + 0.2, 4.5, 6.6), gain: 0.022, pan: [-0.3, 0.3] });
-    chutes(F).forEach((at, i, all) => k.piece(at + 0.2, { pitch: 1 + 0.07 * i, gain: 0.08 + (i === all.length - 1 ? 0.02 : 0), pan: -0.35 }));
-    k.souffle(0.98, 0.9, { env: (x) => Math.sin(Math.PI * x ** 0.55) ** 2, f: (x) => mix(260, 1300, x), gain: 0.07, pan: 0.3 });
-    k.feu(1.05, 6.95, force, { gain: 0.028, pan: 0.35 });
-    k.nappe(1.1, 2.9, (win ? [-10, -5, -2] : [-10, -6]).map((n) => note(n)), { gain: 0.08, env: (x) => (x < 0.62 ? (x / 0.62) ** 1.5 : (1 - (x - 0.62) / 0.38) ** 2) });
-    k.compte((t) => won(t - 0.05), win ? F.ratio : F.ratio * 100, 0.05, 2.9, { gain: 0.08, pan: -0.15 }); k.elan(2.86, 1.1, { gain: 0.1, pan: 0.2 });
-    k.arrivee(2.86, win ? [-5, -2, 0, 3, 5] : [-5, -2, 0], { gain: 0.055, sol: win ? 1 : 0.5, eclat: win ? 1 : 0.4 });
+  sons(F, k, format) {
+    const L = LAYOUT[format], [left, right, middle] = [L.x - L.arm, L.x + L.arm, L.at[0]].map((x) => cote(format, x)), high = clamp(F.ratio / 3), win = F.ratio >= 1, land = POSE + CALE, wind = (t) => 0.8 * gust(t);
+    const force = (t) => seg(t, FEU, 2.4) * mix(0.5, 1, high) * mix(0.5, 1, won(t)) * (1 + 0.5 * wind(t));
+    k.souffle(0.2, 7.8, { env: (x) => 0.3 + 0.7 * wind(x * 7.8 + 0.2), f: (x) => 320 + 260 * wind(x * 7.8 + 0.2), gain: 0.022, pan: [-0.3, 0.3] });
+    chutes(F).forEach((at, i, all) => k.piece(at + CHUTE, { pitch: 1 + 0.07 * i, gain: 0.08 + (i === all.length - 1 ? 0.02 : 0), pan: left }));
+    // Le feu prend et la barre bascule : un seul souffle, éteint quand le plateau est au plus bas.
+    k.souffle(FEU, BAS - FEU, { env: (x) => Math.sin(Math.PI * x ** 0.55) ** 2, f: (x) => mix(260, 1300, x), gain: 0.07, pan: right });
+    k.feu(FEU, 8 - FEU, force, { gain: 0.028, pan: right });
+    k.nappe(land - 1.8, 2.9, (win ? [-10, -5, -2] : [-10, -6]).map((n) => note(n)), { gain: 0.08, env: (x) => (x < 0.62 ? (x / 0.62) ** 1.5 : (1 - (x - 0.62) / 0.38) ** 2) });
+    // Un cran quand le chiffre se cale ; le dernier attend l'accord.
+    k.compte((t) => (t < land ? Math.min(0.998, won(t - 0.05 - CALE)) : 1), win ? F.ratio : F.ratio * 100, 0.05, land, { gain: 0.08, pan: middle }); k.elan(land, 1.1, { gain: 0.1, pan: middle });
+    k.arrivee(land, win ? [-5, -2, 0, 3, 5] : [-5, -2, 0], { gain: 0.055, sol: win ? 1 : 0.5, eclat: win ? 1 : 0.4 });
   },
   draw(s, F, t) {
     const { w, h, wide, format, g } = s, L = LAYOUT[format], e = wide ? 1 : 1.45, k = seg(t, -0.15, 1.7);
@@ -76,18 +86,18 @@ export default {
     camera(s, t, L.land, 0.02, () => { trace(g, country(s, 'balance', { land: L.land, far: wide ? 74 : 120, clouds: wide ? 6 : 5, stars: 60, seed: 40, ridge: '#241a20', valleys: [-1, 1].map((u) => [L.x + u * L.arm, L.pan * 0.72]), free: [[L.at[0] - L.room / 2, L.at[1] - L.size * 1.2, L.room, L.size * 1.35], [L.x - L.arm * 1.5, L.y - 60 * e, L.arm * 3, L.land - L.y]] }), k);
     trace(g, soil(s, 'balance', { top: L.land + 12, bottom: h, n: wide ? 50 : 64, seed: 21, free: [[L.x - 130 * e, L.land, 260 * e, L.foot - L.land + 8]] }), k); });
     camera(s, t, L.land, 0.05, () => {
-    // Les pièces tombent une à une et la font pencher de leur côté ; puis le feu prend, et l'emporte s'il vaut plus. L'angle final suit le multiple.
-    const falls = chutes(F), n = falls.length, step = (x, slow, fast) => (x > 0 ? 1 - Math.exp(-slow * x) * Math.cos(fast * x) : 0);
-    const coins = tally(falls.map(() => 1), (i) => falls[i] + 0.12, 0.16);
-    const rest = clamp(Math.log2(F.ratio) * 0.075, -0.2, 0.2), first = -0.11, x = Math.max(0, t - 1.2), paid = falls.reduce((m, at) => m + step(t - at - 0.2, 4.5, 9) / n, 0), wind = gust(t);
-    const tilt = first * paid + (rest - first) * step(x, 2, 3.7) + 0.004 * Math.sin(t * 1.3) + 0.016 * Math.sin(t * 4.2) * wind, end = (u) => [L.x + u * L.arm * Math.cos(tilt), L.y + u * L.arm * Math.sin(tilt)], lag = (rest - first) * Math.exp(-1.6 * x) * Math.sin(3.7 * x) * 0.4 - 0.05 * wind;
+    // Les pièces tombent une à une et la font pencher de leur côté, à chaque choc ; puis le feu prend, et l'emporte s'il vaut plus. L'angle final suit le multiple. soft : partir sans à-coup.
+    const falls = chutes(F), n = falls.length, step = (x, slow, fast, soft = 0) => (x > 0 ? 1 - Math.exp(-slow * x) * (Math.cos(fast * x) + soft * (slow / fast) * Math.sin(fast * x)) : 0);
+    const coins = tally(falls.map(() => 1), (i) => falls[i] + CHUTE, 0.14);
+    const rest = clamp(Math.log2(F.ratio) * 0.075, -0.2, 0.2), first = -0.11, x = Math.max(0, t - FEU), paid = falls.reduce((m, at) => m + step(t - at - CHUTE, 4.5, 9) / n, 0), wind = gust(t);
+    const tilt = first * paid + (rest - first) * step(x, 2, BALANT, 1) + 0.004 * Math.sin(t * 1.3) + 0.016 * Math.sin(t * 4.2) * wind, end = (u) => [L.x + u * L.arm * Math.cos(tilt), L.y + u * L.arm * Math.sin(tilt)], lag = (rest - first) * Math.exp(-1.6 * x) * (1 - Math.exp(-6 * x)) * Math.sin(BALANT * x) * 0.4 - 0.05 * wind;
     trace(g, post(s, L), k);
     const hang = (u, load) => { const [px, py] = end(u); g.save(); g.translate(px, py); g.rotate(lag); trace(g, pan(s, L, true), k); load(); trace(g, pan(s, L, false), k); g.restore(); };
-    hang(-1, () => falls.forEach((at, i) => { const q = seg(t, at, at + 0.2); if (q <= 0) return; const down = t > 0.02 ? (1 - q * q) * L.drop * 0.95 : 0; g.save(); g.globalAlpha = clamp(q * 4); g.translate(0, -down); trace(g, coin(s, L, i, n), Math.max(k, q)); g.restore(); }));
-    hang(1, () => fire(g, 0, L.drop + 4 * e, L.blaze * mix(0.5, 1, clamp(F.ratio / 3)) * Math.max(0, spring((t - 1.05) * 0.62)) * mix(0.62, 1, won(t - 0.05)), t, 2, { width: 0.56, wind: 0.26 * wind }));
+    hang(-1, () => falls.forEach((at, i) => { const q = seg(t, at, at + CHUTE); if (q <= 0) return; const down = t > 0.02 ? (1 - q * q) * L.drop * 0.95 : 0; g.save(); g.globalAlpha = clamp(q * 4); g.translate(0, -down); trace(g, coin(s, L, i, n), Math.max(k, q)); g.restore(); }));
+    hang(1, () => fire(g, 0, L.drop + 4 * e, L.blaze * mix(0.5, 1, clamp(F.ratio / 3)) * Math.max(0, spring((t - FEU) * 0.62)) * mix(0.62, 1, won(t - 0.05)), t, 2, { width: 0.56, wind: 0.26 * wind }));
     g.save(); g.translate(L.x, L.y); g.rotate(tilt); trace(g, beam(s, L), k); g.restore();
     // Sous chaque plateau, ce qu'il pèse.
-    if (F.amounts) for (const [u, name, v, from, rise] of [[-1, 'Payé', F.paid, 0.3, (x) => coins(x + 0.3)], [1, F.guessed ? 'Valeur estimée' : 'Valeur', F.covered, 0.85, (x) => pace(x, 2.05)]]) { const [px, py] = end(u); reading(s, name, f.cost(v), px, py + L.drop + L.pan * 0.4 + L.under, t - from, { size: L.tag, small: L.tag * 0.5, max: L.arm * 1.7, rise }); }
+    if (F.amounts) for (const [u, name, v, from, rise] of [[-1, 'Payé', F.paid, 0.3, (x) => coins(x + 0.3)], [1, F.guessed ? 'Valeur estimée' : 'Valeur', F.covered, FEU, (x) => pace(x, POSE - FEU)]]) { const [px, py] = end(u); reading(s, name, f.cost(v), px, py + L.drop + L.pan * 0.4 + L.under, t - from, { size: L.tag, small: L.tag * 0.5, max: L.arm * 1.7, rise }); }
     });
 
     top(s, F, t);

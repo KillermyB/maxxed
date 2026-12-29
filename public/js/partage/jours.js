@@ -1,6 +1,6 @@
 // Les jours : une seule chaîne, une perle par jour, qui serpente du premier au dernier. L'histoire est la régularité, pas l'argent.
 import * as f from '../format.js';
-import { PIC, bell, mix, out, seg, spring, tally } from './toile.js';
+import { PIC, TAILLES, bell, mix, out, seg, spring, tally } from './toile.js';
 import { sourceClass } from '../sources.js';
 import { note, spaced } from './son.js';
 
@@ -16,49 +16,60 @@ export function grid(n, w, h, by = 1) {
 /** Une ligne sur deux repart en sens inverse : deux jours qui se suivent se touchent toujours. */
 export const place = (i, cols) => { const row = Math.floor(i / cols), at = i % cols; return [row % 2 ? cols - 1 - at : at, row]; };
 
+/** Où la chaîne se pose dans l'image, pour le dessin comme pour le son : à droite du texte dans le format large, dessous dans les autres. Le bord des perles s'aligne sur les marges. */
+function plan(beat, format) {
+  const n = beat.days.length, R = { large: { x: 548, y: 128, w: 676, h: 454 }, carre: { x: 72, y: 478, w: 936, h: 416 }, haut: { x: 72, y: 1024, w: 936, h: 626 } }[format];
+  const weekly = beat.unit === 'semaine', shift = weekly ? (f.parseDay(beat.days[0].date).getDay() + 6) % 7 : 0, cell = (i) => place(i + shift, cols);
+  const { cols, rows, size } = grid(n + shift, R.w, R.h, weekly ? 7 : 1), most = size * 0.4, gap = (room, k) => (k > 1 ? Math.min((room - 2 * most) / (k - 1), size * 1.3) : 0), sx = gap(R.w, cols), sy = gap(R.h, rows);
+  const x0 = (format === 'large' ? R.x + R.w - most - sx * (cols - 1) : R.x + most), y0 = R.y + (R.h - sy * (rows - 1)) / 2, home = (i) => { const [c, r] = cell(i); return [x0 + sx * c, y0 + sy * r]; };
+  return { R, weekly, cell, cols, size, most, x0, home, heart: beat.best ? Math.round((beat.best.from + beat.best.to) / 2) : 0 };
+}
+/** Les instants communs au dessin et au son. Un ressort touche son but 0,252 s après son départ : c'est là que la perle, la gaine et l'étiquette se posent. */
+const POSE = 0.252, GAINE = 2.3, SERRE = GAINE + POSE, ONDE = 1.3, PILULE = 2.6;
+const born = (i, n) => 0.18 + (1.85 * i) / Math.max(1, n - 1), pouls = (i, n) => 4.675 + (1.2 * i) / n;
+
 const WORDS = f.english ? { heure: ['hour', 'hours'], jour: ['day', 'days'], semaine: ['week', 'weeks'] } : { heure: ['heure', 'heures'], jour: ['jour', 'jours'], semaine: ['semaine', 'semaines'] };
 
 export default {
   id: 'jours', theme: 'rythme', name: 'Jours', pitch: 'Ma régularité, jour après jour', length: 7.5, ready: 4,
   /** Un boulier : chaque jour actif enfile sa perle, et la plus longue série tinte quand elle s'entoure. */
-  sons(F, k) {
-    const { days, best } = F.rhythm, n = days.length, on = days.flatMap((d, i) => (d.cost > 0 ? [i] : [])), born = (i) => 0.18 + (1.85 * i) / Math.max(1, n - 1); let run = 0;
+  sons(F, k, format = 'large') {
+    const { days, best } = F.rhythm, n = days.length, on = days.flatMap((d, i) => (d.cost > 0 ? [i] : [])), { R, home, heart } = plan(F.rhythm, format), side = (x) => mix(-0.6, 0.6, x / TAILLES[format][0]), pan = (i) => side(home(i)[0]), from = pan(heart); let run = 0;
     const climb = days.map((d) => (run = d.cost > 0 ? run + 1 : 0)), top = Math.max(1, ...climb);
     // La note monte tant que la série tient, et retombe à chaque trou.
-    for (const [at, j] of spaced(on.map(born), 0.058)) { const i = on[j], u = climb[i] / top, pan = 0.35 + 0.4 * Math.sin(i * 0.7); k.carreau(at + 0.05, { f: note(Math.round(mix(0, 10, u))), gain: mix(0.035, 0.06, u), fall: 0.04, pan }); k.lame(at + 0.05, { f: note(Math.round(mix(-5, 5, u))), gain: mix(0.014, 0.034, u), fall: 0.16, pan }); }
-    k.nappe(0.3, 3.5, [-10, -5, -3].map((x) => note(x)), { gain: 0.042, env: (x) => (x < 0.62 ? (x / 0.62) ** 2 : (1 - (x - 0.62) / 0.38) ** 2) });
-    k.elan(2.52, 1, { gain: 0.06, pan: 0.3 }); k.arrivee(2.52, [-5, -2, 0, 3, 5], { gain: 0.055 }); if (best) k.bulle(2.68, { f: 420, gain: 0.05, pan: -0.4 });
-    k.souffle(2.62, 1.2, { f: (x) => mix(2200, 500, x), gain: 0.045, pan: [0.2, 0.7] });
-    for (const [at, j] of spaced(on.map((i) => 4.65 + 1.2 * (i / n)), 0.1)) k.verre(at, { f: note(Math.round(mix(5, 14, on[j] / n))), gain: 0.012, fall: 0.15, pan: mix(-0.1, 0.8, on[j] / n) });
+    for (const [at, j] of spaced(on.map((i) => born(i, n) + POSE), 0.058)) { const i = on[j], u = climb[i] / top; k.carreau(at, { f: note(Math.round(mix(0, 10, u))), gain: mix(0.035, 0.06, u), fall: 0.04, pan: pan(i) }); k.lame(at, { f: note(Math.round(mix(-5, 5, u))), gain: mix(0.014, 0.034, u), fall: 0.16, pan: pan(i) }); }
+    k.nappe(0.3, (SERRE - 0.3) / 0.62, [-10, -5, -3].map((x) => note(x)), { gain: 0.042, env: (x) => (x < 0.62 ? (x / 0.62) ** 2 : (1 - (x - 0.62) / 0.38) ** 2) });
+    k.elan(SERRE, 1, { gain: 0.06, pan: from }); k.arrivee(SERRE, [-5, -2, 0, 3, 5], { gain: 0.055 }); if (best) k.bulle(PILULE + POSE, { f: 420, gain: 0.05, pan: { large: -0.4, carre: 0.35, haut: -0.25 }[format] });
+    // L'onde est forte près du record, puis s'éteint vers le bord le plus loin.
+    const [l, z] = [side(R.x), side(R.x + R.w)]; k.souffle(SERRE, ONDE, { env: (x) => Math.sin(Math.PI * Math.sqrt(x)) ** 2, f: (x) => mix(2200, 500, x), gain: 0.045, pan: [from, from - l > z - from ? l : z] });
+    for (const [at, j] of spaced(on.map((i) => pouls(i, n)), 0.1)) k.verre(at, { f: note(Math.round(mix(5, 14, on[j] / n))), gain: 0.012, fall: 0.15, pan: pan(on[j]) });
   },
   draw(s, F, t) {
     const { w, h, C, wide, format, g } = s, beat = F.rhythm, days = beat.days, n = days.length, [one, many] = WORDS[beat.unit];
-    // La chaîne à droite du texte dans le format large, dessous dans les autres. Le bord des perles s'aligne sur les marges.
-    const R = { large: { x: 548, y: 128, w: 676, h: 454 }, carre: { x: 72, y: 478, w: 936, h: 416 }, haut: { x: 72, y: 1024, w: 936, h: 626 } }[format];
-    const weekly = beat.unit === 'semaine', shift = weekly ? (f.parseDay(days[0].date).getDay() + 6) % 7 : 0, cell = (i) => place(i + shift, cols);
-    const { cols, rows, size } = grid(n + shift, R.w, R.h, weekly ? 7 : 1), most = size * 0.4, gap = (room, k) => (k > 1 ? Math.min((room - 2 * most) / (k - 1), size * 1.3) : 0), sx = gap(R.w, cols), sy = gap(R.h, rows);
-    const x0 = (wide ? R.x + R.w - most - sx * (cols - 1) : R.x + most), y0 = R.y + (R.h - sy * (rows - 1)) / 2;
+    const { R, weekly, cell, cols, size, most, x0, home, heart } = plan(beat, format);
     const costs = days.map((d) => d.cost).filter((c) => c > 0).sort((a, b) => a - b), ref = costs[Math.floor(costs.length * 0.95)] || 1;
     const date = (d) => (n > 300 ? f.dayYear(d.date) : F.when(d));
-    const when = (i) => 0.18 + (1.85 * i) / Math.max(1, n - 1);
+    const when = (i) => born(i, n);
 
     s.head(F.period, t);
     // Une onde part du record et pousse les perles ; les liens les suivent.
-    const top = beat.best, ring = seg(t, 2.6, 3.9), reach = Math.hypot(R.w, R.h) * 1.1;
-    const home = (i) => { const [c, r] = cell(i); return [x0 + sx * c, y0 + sy * r]; }, from = home(top ? Math.round((top.from + top.to) / 2) : 0);
+    const top = beat.best, ring = seg(t, SERRE, SERRE + ONDE), reach = Math.hypot(R.w, R.h) * 1.1, from = home(heart);
+    const swell = (i) => bell(t, pouls(i, n) - 0.175, pouls(i, n) + 0.175);
     const beads = days.map((d, i) => {
       let [x, y] = home(i);
+      // La perle sort de celle d'avant et file à sa place : le fil s'étire avec elle, il ne surgit pas d'un coup.
+      if (i && d.cost > 0 && days[i - 1].cost > 0) { const go = out(seg(t, when(i), when(i) + POSE)), [a, b] = home(i - 1); x = mix(a, x, go); y = mix(b, y, go); }
       if (ring > 0 && ring < 1) { const dx = x - from[0], dy = y - from[1], far = Math.hypot(dx, dy) || 1, band = Math.max(0, 1 - Math.abs(far - ring * reach) / (most * 2.6)) * (1 - ring); x += (dx / far) * band * most * 0.4; y += (dy / far) * band * most * 0.4; }
       const parts = Object.entries(d.by).filter(([, v]) => v.cost > d.cost * 0.08).sort(([, a], [, z]) => z.cost - a.cost).map(([key, v]) => [s.ink[sourceClass(key)], v.cost / d.cost]);
       // Puis un pouls suit la chaîne, du premier jour au dernier.
-      const pulse = 1 + 0.26 * bell(t, 4.5 + 1.2 * (i / n), 4.85 + 1.2 * (i / n));
+      const pulse = 1 + 0.26 * swell(i);
       return { x, y, parts, r: d.cost > 0 ? pulse * most * mix(0.34, 1, Math.min(1, Math.sqrt(d.cost / ref))) * Math.max(0, spring(t - when(i))) : 0, on: d.cost > 0, color: parts[0]?.[0] };
     });
 
-    // Le record : une gaine citron autour de son morceau de chaîne.
-    if (top && t > 2.5) {
-      const q = spring(t - 2.5), wrap = (e) => { g.lineWidth = 2 * e; g.beginPath(); for (let i = top.from; i <= top.to; i++) g[i > top.from ? 'lineTo' : 'moveTo'](beads[i].x, beads[i].y); if (top.from === top.to) g.lineTo(beads[top.from].x + 0.01, beads[top.from].y); g.stroke(); };
-      const edge = Math.max(2.5, size * 0.045) * Math.min(1, q), e = size * mix(0.6, 0.475, q);
+    // Le record : une gaine citron autour de son morceau de chaîne. Elle s'ouvre avec le pouls, sinon la perle la recouvre.
+    if (top && t > GAINE) {
+      const q = spring(t - GAINE), wrap = (e) => { g.lineWidth = 2 * e; g.beginPath(); for (let i = top.from; i <= top.to; i++) g[i > top.from ? 'lineTo' : 'moveTo'](beads[i].x, beads[i].y); if (top.from === top.to) g.lineTo(beads[top.from].x + 0.01, beads[top.from].y); g.stroke(); };
+      const edge = Math.max(2.5, size * 0.045) * Math.min(1, q), e = size * (mix(0.6, 0.475, q) + 0.104 * Math.max(...days.slice(top.from, top.to + 1).map((_, j) => swell(top.from + j))));
       g.lineCap = g.lineJoin = 'round';
       g.strokeStyle = PIC; wrap(e); g.strokeStyle = C.fond; wrap(e - edge);
     }
@@ -88,7 +99,8 @@ export default {
     // Le texte se lit de haut en bas, sur une seule marge. Dans le carré, les détails passent à droite du nombre.
     const left = s.mx, split = format === 'carre', room = wide ? x0 - most - left - 40 : w - 2 * left, hero = f.int(beat.active), o = { weight: 600, tight: -0.05 };
     const big = s.fit(hero, split ? room * 0.55 : room, { ...o, size: { large: 236, carre: 236, haut: 400 }[format] }), base = { large: 124, carre: 178, haut: 268 }[format] + big * 0.72;
-    s.count(hero, left - big * 0.04, base, t, { ...o, size: big, rise: tally(days.map((d) => +(d.cost > 0)), when, 0.14) });
+    // Le chiffre tourne quand sa perle se pose.
+    s.count(hero, left - big * 0.04, base, t, { ...o, size: big, rise: tally(days.map((d) => +(d.cost > 0)), (i) => when(i) + 0.12, 0.1) });
     const u = { size: { large: 46, carre: 46, haut: 76 }[format], weight: 600, tight: -0.03 }, phrase = `${beat.active < 2 ? one : many}${beat.apart ? (beat.active < 2 ? ' mesuré' : ' mesurés') : ''} sur ${beat.unit === 'heure' ? 24 : f.int(beat.of)}`, y1 = base + u.size * 1.3;
     u.size = s.fit(phrase, split ? room * 0.55 : room, u); s.text(phrase, left, y1, { ...u, part: seg(t, 0.4, 0.9) });
     const lines = [`avec ${F.names || 'mes agents'}`, beat.streak > 1 && beat.streak < beat.of && `${f.int(beat.streak)} ${many} d’affilée`, `${F.hero}${F.amounts ? (F.guessed ? ' estimés' : '') + (beat.apart ? ', cloud compris' : ' au tarif API') : ' de tokens'}`].filter(Boolean);
@@ -98,10 +110,10 @@ export default {
     const tab = { size: plain * 0.92, weight: 600, tight: -0.02 }; if (best) tab.size = s.fit(best, (split ? room * 0.62 : room) - plain, tab);
     if (split) {
       lines.toReversed().forEach((x, i) => say(x, lines.length - 1 - i, y1 - plain * 1.45 * i));
-      if (best) s.pill(best, w - left, y1 - plain * (1.45 * lines.length + 0.35), t - 2.6, { size: tab.size, align: 'right' });
+      if (best) s.pill(best, w - left, y1 - plain * (1.45 * lines.length + 0.35), t - PILULE, { size: tab.size, align: 'right' });
     } else {
       lines.forEach((x, i) => say(x, i, y1 + plain * (1.75 + 1.45 * i)));
-      if (best) s.pill(best, left, y1 + plain * (1.95 + 1.45 * lines.length), t - 2.6, { size: tab.size, align: 'left' });
+      if (best) s.pill(best, left, y1 + plain * (1.95 + 1.45 * lines.length), t - PILULE, { size: tab.size, align: 'left' });
       if (wide && F.who.length > 1) s.legend(F.who.map((x) => ({ name: x.name, color: s.ink[x.cls] })), left, R.y + R.h - 2, t - 0.9, { size: 20, max: room });
     }
     s.foot(t, Math.sin(Math.PI * seg(t, 2.6, 3.2)));

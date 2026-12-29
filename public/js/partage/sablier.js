@@ -1,7 +1,7 @@
 // Le sablier : mon focus coule d'en haut et nourrit le feu de mes tokens. Réservé à qui a relié Promethee.
 // Comme pour « Focus », aucun titre de session n'arrive jusqu'ici : seulement des durées.
 import * as f from '../format.js';
-import { chance, clamp, inout, mix, out, seg, bell } from './toile.js';
+import { chance, clamp, mix, out, seg, bell } from './toile.js';
 import { arc, bottom, BRAISE, camera, country, croquis, DA, fire, noise, reading, sky, soil, spell, top, trace } from './craie.js';
 import { note } from './son.js';
 
@@ -42,6 +42,15 @@ function sand(g, L, level, t, e) {
   g.stroke(); g.restore();
   g.strokeStyle = '#fbe4d3'; g.lineWidth = 2 * e; g.beginPath(); g.moveTo(L.x - glass(L, level), y0); g.quadraticCurveTo(L.x, y0 + dip * 2, L.x + glass(L, level), y0); g.stroke();
 }
+/** Les instants que le dessin et le son partagent : il touche le sol, rebondit, le filet atteint le fond, les nombres se posent. */
+const POSE = 0.88, REBOND = POSE + Math.PI / 17, TOUCHE = 1.02, FIN = 2.6;
+/** Son angle : un demi-tour, il finit sur un coin, tombe à plat, puis se balance un rien. */
+function angle(t) {
+  if (t >= POSE) return 0.03 * Math.exp(-6 * (t - POSE)) * Math.sin(17 * (t - POSE));
+  const x = seg(t, -0.05, POSE), y = 2 - 2 * x; return -Math.PI * (x < 0.5 ? 1 - 8 * x ** 4 : (0.88 * y ** (4 / 0.88) + 0.12 * y * (2 - y)) / 2);
+}
+/** Le feu prend quand le filet touche le fond ; plus tard, il enfle un instant. */
+const burning = (t) => out(seg(t, TOUCHE, 2.9)), swell = (t) => Math.sin(Math.PI * seg(t, 4.8, 6.2)) ** 2;
 /** Le chiffre : ce qu'une heure de focus coûte en tokens ; sans token, le focus seul. */
 function told(F) {
   const { focus } = F, hours = focus.seconds / 3600;
@@ -54,41 +63,44 @@ export default {
   id: 'sablier', theme: 'promethee', palette: DA, name: 'Sablier', pitch: 'Ce que coûte une heure de focus', length: 8, ready: 3.6,
   fits: (F) => !!F.focus, says: (F) => told(F).join(', '),
   /** Il se retourne, touche le sol, le sable coule, et le feu qu'il nourrit monte avec le nombre. */
-  sons(F, k) {
-    const burn = (t) => out(seg(t, 0.95, 2.9)) * (1 + 0.35 * Math.sin(Math.PI * seg(t, 4.8, 6.2)) ** 2);
-    k.souffle(0.2, 0.74, { env: (x) => Math.sin(Math.PI * x ** 1.2) ** 1.5, f: (x) => mix(260, 900, bell(x, 0, 1)), gain: 0.16, pan: [-0.4, 0.3] });
-    k.bloc(0.89, { f: 105, gain: 0.24 }); k.carreau(0.9, { f: 390, gain: 0.05, fall: 0.03 }); k.carreau(1.07, { f: 420, gain: 0.018, fall: 0.025 });
-    k.sable(0.8, 7.2, (t) => seg(t, 0.8, 1) * (1 - 0.45 * seg(t, 2.6, 4)), { gain: 0.042, pan: 0.12 });
-    if (F.focus.cost > 0) { k.souffle(1, 0.8, { env: (x) => Math.sin(Math.PI * x ** 0.5) ** 2, f: (x) => mix(260, 1100, x), gain: 0.045 }); k.feu(1, 7, burn, { gain: 0.016 }); }
+  sons(F, k, format) {
+    const burn = (t) => burning(t) * (1 + 0.35 * swell(t)), pan = format === 'large' ? 0.2 : 0, turn = (x) => x ** 0.63;
+    // Le souffle est au plus fort quand il tourne le plus vite, et finit sur le choc.
+    k.souffle(0.2, POSE - 0.2, { env: (x) => Math.sin(Math.PI * turn(x)) ** 2.2, f: (x) => mix(260, 900, bell(turn(x), 0, 1)), gain: 0.09, pan: [pan - 0.35, pan + 0.25] });
+    k.bloc(POSE + 0.005, { f: 105, gain: 0.24, pan }); k.carreau(POSE + 0.01, { f: 390, gain: 0.05, fall: 0.03, pan }); k.carreau(REBOND + 0.005, { f: 420, gain: 0.018, fall: 0.025, pan });
+    k.sable(POSE, 8 - POSE, (t) => seg(t, POSE, TOUCHE) * (1 - 0.45 * seg(t, 2.6, 4)), { gain: 0.042, pan });
+    if (F.focus.cost > 0) { k.souffle(TOUCHE, 0.8, { env: (x) => Math.sin(Math.PI * x ** 0.5) ** 2, f: (x) => mix(260, 1100, x), gain: 0.045, pan }); k.feu(TOUCHE, 8 - TOUCHE, burn, { gain: 0.016, pan }); }
     k.nappe(0.9, 3.4, [-10, -5, -2].map((x) => note(x)), { gain: 0.05, env: (x) => (x < 0.56 ? (x / 0.56) ** 1.8 : (1 - (x - 0.56) / 0.44) ** 2) });
-    const end = k.nombre(0.05, 2.7, { gain: 0.032, steps: 22, pan: -0.2 }); k.elan(end, 1, { gain: 0.05 }); k.arrivee(end, [-5, -2, 0, 3, 5], { gain: 0.055 });
+    // Le dernier chiffre roule encore un instant après FIN : l'accord tombe quand il se pose.
+    const end = FIN + 0.05; k.nombre(0.05, FIN - 0.2, { gain: 0.032, steps: 22, pan: format === 'large' ? -0.35 : 0 }); k.elan(end, 1, { gain: 0.05 }); k.arrivee(end, [-5, -2, 0, 3, 5], { gain: 0.055 });
   },
   draw(s, F, t) {
-    const { w, h, wide, format, g } = s, L = LAYOUT[format], e = wide ? 1 : 1.45, { focus } = F, k = seg(t, -0.15, 1.7), burn = out(seg(t, 0.95, 2.9));
+    const { w, h, wide, format, g } = s, L = LAYOUT[format], e = wide ? 1 : 1.45, { focus } = F, k = seg(t, -0.15, 1.7), burn = burning(t);
     sky(s, 'sablier', CIEL.map(([p, ...c]) => [p * (L.land / h), ...c]).concat([[1, 4, 5, 10]]));
     camera(s, t, L.land, 0.02, () => { trace(g, country(s, 'sablier', { land: L.land, far: wide ? 84 : 130, clouds: wide ? 6 : 5, stars: 60, seed: 140, ridge: '#1f1822', free: [[L.at[0] - L.room / 2, L.at[1] - L.size * 1.25, L.room, L.size * 1.45], wide ? [L.x - L.r * 1.5, L.a - 40, w, L.z - L.a] : [0, L.a - 50, w, L.z - L.a]] }), k);
     trace(g, soil(s, 'sablier', { top: L.land + 14, bottom: h, n: wide ? 46 : 60, seed: 81, free: [[L.x - L.r * 1.6, L.land, L.r * 3.2, L.z - L.land + 40 * e]] }), k); });
     // On le retourne : il se soulève, fait un demi-tour et se repose. Le sable repart d'en haut.
-    const mid = mix(L.a, L.z, 0.5), /* en l'air, il s'éloigne un peu : ses coins ne passent pas sur le chiffre */ spin = Math.PI * (1 - inout(seg(t, -0.05, 0.9))), lift = Math.sin(spin) * (Math.hypot((L.z - L.a) / 2 + 20 * e, L.r * 1.46) - (L.z - L.a) / 2 - 20 * e), nod = t > 0.88 ? 0.03 * Math.exp(-6 * (t - 0.88)) * Math.sin(17 * (t - 0.88)) : 0;
+    // Penché, il s'appuie sur son coin ; en l'air, il s'éloigne un peu : ses coins ne passent pas sur le chiffre.
+    const mid = mix(L.a, L.z, 0.5), lean = angle(t), tilt = Math.min(Math.abs(lean), Math.PI - Math.abs(lean)), half = (L.z - L.a) / 2 + 20 * e, wing = L.r * 1.462, z = t < POSE ? 1 - (wide ? 0.05 : 0.2) * Math.sin(tilt) : 1, lift = z * Math.hypot(half, wing) * Math.cos(Math.max(0, Math.atan2(wing, half) - tilt)) - half;
     camera(s, t, L.land, 0.05, () => {
-    g.save(); g.translate(L.x, mid - lift); g.rotate(-spin + nod); { const z = 1 - (wide ? 0.05 : 0.2) * Math.sin(spin); g.scale(z, z); } g.translate(-L.x, -mid);
+    g.save(); g.translate(L.x, mid - lift); g.rotate(lean); g.scale(z, z); g.translate(-L.x, -mid);
     trace(g, body(s, L)); sand(g, L, mix(0.1, 0.24, burn), t, e);
     // Le filet, puis le feu qu'il nourrit.
-    const foot = L.z - 6 * e, surge = 1 + 0.13 * Math.sin(Math.PI * seg(t, 4.8, 6.2)) ** 2, high = (foot - mid) * 0.72 * burn * surge, end = mix(mid - 6 * e, foot - high * 0.8, seg(t, 0.8, 1.02));
-    if (t > 0.8) { g.strokeStyle = BRAISE; g.lineWidth = 2.6 * e; g.setLineDash([9 * e, 5 * e]); g.lineDashOffset = -t * 90 * e; g.beginPath(); g.moveTo(L.x, mid - 6 * e); g.lineTo(L.x + (noise(t * 3, 1) - 0.5) * 2, end); g.stroke(); g.setLineDash([]); }
+    const foot = L.z - 6 * e, surge = 1 + 0.13 * swell(t), high = (foot - mid) * 0.72 * burn * surge, end = mix(mid - 6 * e, foot - high * 0.8, seg(t, POSE, TOUCHE) ** 1.5);
+    if (t > POSE) { g.strokeStyle = BRAISE; g.lineWidth = 2.6 * e; g.setLineDash([9 * e, 5 * e]); g.lineDashOffset = -t * 90 * e; g.beginPath(); g.moveTo(L.x, mid - 6 * e); g.lineTo(L.x + (noise(t * 3, 1) - 0.5) * 2, end); g.stroke(); g.setLineDash([]); }
     if (focus.cost > 0 && burn > 0) { g.save(); g.beginPath(); for (const [i, [x, y]] of [...edge(L, 0.5, 1, -1), ...edge(L, 1, 0.5, 1)].entries()) if (i) g.lineTo(x, y); else g.moveTo(x, y); g.clip(); fire(g, L.x, foot, high, t, 4, { width: 0.72 }); g.restore(); }
     trace(g, frame(s, L), k); g.restore();
     // Un peu de poussière quand il touche le sol.
-    const puff = seg(t, 0.86, 1.5); if (puff > 0 && puff < 1) { g.fillStyle = DA.encre; for (let i = 0; i < 14; i++) { const side = i % 2 ? 1 : -1, far = L.r * (1.46 + (0.15 + 0.55 * chance(i + 5)) * out(puff)), y = L.z + 18 * e - 26 * e * chance(i + 40) * Math.sin(Math.PI * puff); g.globalAlpha = 0.6 * (1 - puff) * (0.4 + 0.6 * chance(i + 70)); g.fillRect(L.x + side * far, y, mix(5, 15, chance(i + 90)) * e, 1.7 * e); } g.globalAlpha = 1; }
+    const puff = seg(t, POSE, 1.52); if (puff > 0 && puff < 1) { g.fillStyle = DA.encre; for (let i = 0; i < 14; i++) { const side = i % 2 ? 1 : -1, far = L.r * (1.46 + (0.15 + 0.55 * chance(i + 5)) * out(puff)), y = L.z + 18 * e - 26 * e * chance(i + 40) * Math.sin(Math.PI * puff); g.globalAlpha = 0.6 * (1 - puff) * (0.4 + 0.6 * chance(i + 70)); g.fillRect(L.x + side * far, y, mix(5, 15, chance(i + 90)) * e, 1.7 * e); } g.globalAlpha = 1; }
     });
 
     top(s, F, t);
-    const [name, figure] = told(F); reading(s, name, figure, L.at[0], L.at[1], t - 0.05, { size: L.size, small: L.small, max: L.room, over: 2.7 });
+    const [name, figure] = told(F); reading(s, name, figure, L.at[0], L.at[1], t - 0.05, { size: L.size, small: L.small, max: L.room, over: FIN - 0.2 });
     if (name === 'Mon focus') return void bottom(s, F, t);
     // À côté de chaque ampoule, son total.
     const o = { size: L.tag, small: L.tag * 0.5, align: 'left', max: w - s.mx * 0.6 - L.x - L.r - L.side * 0.3 }, x = L.x + L.r * 1.26 + 40 * e;
-    if (wide) { reading(s, 'Focus', spell(focus.seconds), x, mix(L.a, L.z, 0.27), t - 0.95, { ...o, over: 1.9 }); reading(s, focus.guessed && F.amounts ? 'Tokens, estimés' : 'Tokens', F.amounts ? f.cost(focus.cost) : f.tokens(focus.tokens), x, mix(L.a, L.z, 0.8), t - 0.95, { ...o, over: 1.9 }); }
-    else { const c = { ...o, align: 'center', max: L.x - L.r * 1.46 - 50 }, left = (L.x - L.r * 1.46) / 2 + 14, y = mix(L.a, L.z, format === 'haut' ? 0.5 : 0.46); reading(s, 'Focus', spell(focus.seconds), left, y, t - 0.95, { ...c, over: 1.9 }); reading(s, focus.guessed && F.amounts ? 'Tokens, estimés' : 'Tokens', F.amounts ? f.cost(focus.cost) : f.tokens(focus.tokens), w - left, y, t - 0.95, { ...c, over: 1.9 }); }
+    if (wide) { reading(s, 'Focus', spell(focus.seconds), x, mix(L.a, L.z, 0.27), t - 0.95, { ...o, over: FIN - 1.1 }); reading(s, focus.guessed && F.amounts ? 'Tokens, estimés' : 'Tokens', F.amounts ? f.cost(focus.cost) : f.tokens(focus.tokens), x, mix(L.a, L.z, 0.8), t - 0.95, { ...o, over: FIN - 1.1 }); }
+    else { const c = { ...o, align: 'center', max: L.x - L.r * 1.46 - 50 }, left = (L.x - L.r * 1.46) / 2 + 14, y = mix(L.a, L.z, format === 'haut' ? 0.5 : 0.46); reading(s, 'Focus', spell(focus.seconds), left, y, t - 0.95, { ...c, over: FIN - 1.1 }); reading(s, focus.guessed && F.amounts ? 'Tokens, estimés' : 'Tokens', F.amounts ? f.cost(focus.cost) : f.tokens(focus.tokens), w - left, y, t - 0.95, { ...c, over: FIN - 1.1 }); }
     bottom(s, F, t);
   },
 };
