@@ -1,0 +1,30 @@
+name: Essai son
+on:
+  push:
+    branches: ['essai-son']
+permissions:
+  contents: read
+jobs:
+  son:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 26
+      - shell: bash
+        run: |
+          set +e +o pipefail
+          node outils/demo.mjs "$RUNNER_TEMP/demo" --promethee --port 4796 > demo.log 2>&1 &
+          for i in $(seq 90); do U=$(grep -Eo "http://127[^ ]+cle=[A-Za-z0-9_-]+" demo.log | tail -1); [ -n "$U" ] && break; sleep 1; done; sleep 10
+          export DEMO="$U" BIN="C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"; node outils/essai-son-cdp.mjs "file:///$(cygpath -m "$PWD")/outils/essai-son.mjs"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: son-${{ matrix.os }}
+          path: son.json
