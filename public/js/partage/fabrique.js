@@ -109,13 +109,13 @@ export async function video(design, data, o, { onProgress = () => {}, signal } =
   const sounds = settings && o.sound !== false ? await sound(design, s.F, o.format, signal) : null;
   // Trois chemins : l'encodeur du Mac, le même sans la carte graphique, puis l'enregistrement pendant que le dessin joue.
   for (const extra of settings ? [{}, { hardwareAcceleration: 'prefer-software' }] : []) {
-    try { return { ...about(), blob: await encode(c, g, s, k, design, { ...settings, ...extra }, onProgress, signal, sounds) }; }
+    try { return { ...about(), mute: !!o.sound && !sounds, blob: await encode(c, g, s, k, design, { ...settings, ...extra }, onProgress, signal, sounds) }; }
     catch (e) { if (signal?.aborted) throw e; if (!(e instanceof Stalled) && extra.hardwareAcceleration) break; onProgress(0); }
   }
   if (!recordable()) throw new Error('Ce Mac ne sait pas fabriquer de vidéo MP4. Le GIF et l’image marchent quand même.');
   // Enregistré en vrai temps, le dessin doit suivre : il reste en 720p.
   if (k > 1) { await design.prepare?.(o.format, 1); c = canvasOf(s.w, s.h); g = c.getContext('2d'); }
-  return { ...about(), blob: await record(c, g, s, design, o.format, onProgress, signal) };
+  return { ...about(), mute: !!o.sound, blob: await record(c, g, s, design, o.format, onProgress, signal) };
 }
 
 /** Sans WebCodecs : le dessin joue une fois, en vrai temps, et le navigateur l'enregistre. */

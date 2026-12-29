@@ -1110,6 +1110,7 @@ export const EN = {
     'La fabrication a échoué. {0}': 'Couldn’t make the file. {0}',
     'Essaie le GIF.': 'Try the GIF.',
     'Essaie un autre format.': 'Try another format.',
+    'Vidéo prête, {0}, mais sans son : cette machine n’a pas réussi à l’écrire.': 'Video ready, {0}, but without sound: this machine couldn’t write it.',
     '{0}, {1}. Il ne reste qu’à copier la phrase.': '{0}, {1}. All that’s left is copying the line.',
     'Image copiée.': 'Image copied.',
     'La copie est refusée ici, enregistre plutôt l’image.': 'Copying isn’t allowed here, save the image instead.',
