@@ -171,6 +171,14 @@ try {
   check('vidéo : « avec son »', /avec son/.test(await text(p))); check('aperçu : muet au départ', await parle() === 'false' && await p.js('voix.length') === 0, await parle());
   await clicSon(); const joue = await p.js("(async () => { const v = voix[0]; if (!v) return 'aucun son'; const t = v.currentTime; await new Promise((r) => setTimeout(r, 500)); return `${v.state}, ${v.joues} lecture, avance de ${(v.currentTime - t).toFixed(2)} s`; })()");
   check('haut-parleur : la carte se joue', await parle() === 'true' && /[1-9]\d* lecture/.test(joue), joue); shot('haut-parleur'); await clicSon(); check('haut-parleur : se coupe', await parle() === 'false', await parle());
+  // « Le son » décoché : la vidéo enregistrée n'a plus de piste de son, et le haut-parleur s'en va.
+  const piste = (f) => existsSync(join(proofs, f)) ? (readFileSync(join(proofs, f)).includes('mp4a') ? 'avec son' : 'sans son') : 'pas de fichier';
+  check('« Le son » coché : la vidéo a un son', piste('carte.mp4') === 'avec son', piste('carte.mp4'));
+  const coche = () => p.js("[...document.querySelectorAll('dialog[open] label')].find((e) => e.textContent.trim() === 'Le son')?.querySelector('input')?.checked ?? null");
+  for (let turn = 0; turn < 3 && await coche() !== false; turn++) { await press(p, main, 'Le son', 3000); await wait(900); }
+  check('« Le son » se décoche', await coche() === false && /sans son/.test(await text(p)), String(await coche())); check('« Le son » décoché : plus de haut-parleur', await p.js("!document.querySelector('dialog[open] .partage-boutons button')?.getClientRects().length")); shot('son-coupe');
+  await exports('muet', [MP4]); check('« Le son » décoché : la vidéo est muette', piste('carte-muet.mp4') === 'sans son', piste('carte-muet.mp4'));
+  for (let turn = 0; turn < 3 && await coche() !== true; turn++) { await press(p, main, 'Le son', 3000); await wait(900); } check('« Le son » se recoche', await coche() === true);
   const design = () => p.js("document.querySelector('[name=partage-dessin]:checked')?.parentElement.textContent.trim() ?? ''");
   for (let turn = 0; turn < 3 && !await until(async () => (await p.js("[...document.querySelectorAll('dialog[open] label')].filter((e) => e.getClientRects().length).map((e) => e.textContent.trim()).join('|')")).includes('Arcades'), 1500); turn++) await press(p, main, 'Promethee', 3000);
   for (const c of ['Arcades', 'Balance', 'Constellation', 'Aqueduc']) {
