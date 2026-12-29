@@ -126,6 +126,7 @@ func film(_ kind: String, _ ext: String, _ button: String, _ set: String) {
     check("\(kind), \(set) : enregistré", until(20) { made(ext) != nil }, made(ext)?.lastPathComponent ?? ""); wait(1)
     if let f = made(ext) { try? FileManager.default.moveItem(at: f, to: proof.appendingPathComponent("carte-\(set).\(ext)")) }
     launch(); wait(2) // le Finder est passé devant pour montrer le fichier
+    if ext == "mp4" { print("   message :", page("mais sans son", nil, 3) != nil ? "sans son, dit à l'écran" : page("Il ne reste", nil, 3) != nil ? "prête, avec son" : "aucun"); shot("message-video") }
 }
 let gif = "Enregistrer le GIF", mp4 = "Enregistrer la vidéo"
 choose("GIF"); check("GIF : pas de « Où je poste »", radios(app, "Partout").isEmpty && page("Promethee ajoute lui-même", nil, 1) == nil)
