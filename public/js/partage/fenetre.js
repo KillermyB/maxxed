@@ -82,7 +82,7 @@ export async function openShare(data) {
     const [w, hh] = sizeOf(choice.kind, options()), known = made?.key === key() ? weight(made.blob.size) : null;
     facts.replaceChildren(...[{ video: 'MP4', gif: 'GIF', image: 'PNG' }[choice.kind], `${w} × ${hh}`, moving() && `${number(seconds())} s`, choice.kind === 'video' ? (options().sound ? 'avec son' : 'sans son') : choice.kind === 'gif' && 'en boucle', known].filter(Boolean).map((x) => h('span', null, x)));
     save.textContent = SAVE[choice.kind]; copy.hidden = choice.kind !== 'image'; pitch.textContent = design().pitch;
-    note.textContent = !way ? 'La vidéo demande macOS 13.3 ou plus récent. Le GIF et l’image marchent ici.' : way === 'direct' && choice.kind === 'video' ? `Ce Mac enregistre la vidéo en la jouant : compte ${number(seconds())} s, fenêtre ouverte.` : choice.kind === 'video' && !voice ? (inWindows ? 'Ce PC ne sait pas écrire le son : la vidéo part sans lui.' : 'Le son demande macOS 26 ou plus récent : ici, la vidéo part sans lui.') : '';
+    note.textContent = !way ? 'La vidéo demande macOS 13.3 ou plus récent. Le GIF et l’image marchent ici.' : way === 'direct' && choice.kind === 'video' ? `Ce Mac enregistre la vidéo en la jouant : compte ${number(seconds())} s, fenêtre ouverte.` : choice.kind === 'video' && !voice ? 'Le son demande macOS 26 ou plus récent : ici, la vidéo part sans lui.' : '';
     canvas.setAttribute('aria-label', `Aperçu, ${design().name} : ${design().says?.(film.F) ?? `${film.F.hero} ${film.F.unit}`}`);
   };
   const radios = (legend, name, list, value, apply, off, cls = null) => h('fieldset', null, h('legend', { class: cls }, legend), h('div', { class: 'segment' }, list.map(([k, label]) => h('label', null, h('input', { type: 'radio', name, value: k, checked: k === value, disabled: k === off, onchange: () => apply(k) }), h('span', null, label)))));
@@ -140,7 +140,7 @@ export async function openShare(data) {
       if (!made) return;
     }
     describe(); deliver(made.blob, `${fileName(design().id, made.F, options().place)}.${made.ext}`);
-    msg.textContent = `${READY[kind]}, ${weight(made.blob.size)}. Il ne reste qu’à copier la phrase.`;
+    msg.textContent = made.mute ? `Vidéo prête, ${weight(made.blob.size)}, mais sans son : cette machine n’a pas réussi à l’écrire.` : `${READY[kind]}, ${weight(made.blob.size)}. Il ne reste qu’à copier la phrase.`;
     words.closest('fieldset').scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }); // sur un petit écran, elle est sous le bouton
   }
   async function copyImage() {
