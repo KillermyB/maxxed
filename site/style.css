@@ -402,6 +402,19 @@ html.swap::view-transition-old(astre){mix-blend-mode:normal;animation:couche 200
 @media(max-width:760px){.barre-mots [data-t=news]{display:none}}
 /* Écran en hauteur : le titre prend la largeur, la page ne s'étire pas */
 @media(max-aspect-ratio:1/1){.hero{min-height:0}.une{margin-top:clamp(48px,11vw,110px)}.titre{font-size:10.3cqw}.affiche,.fin .affiche{margin-top:7cqw}.article{padding-bottom:36px}}
+/* Téléphone tenu droit : la question, le mot, une phrase, et la réponse dès le premier écran */
+.bref,.ex-tel{display:none}
+@media(max-width:600px) and (max-aspect-ratio:1/1){
+  .hero{padding-bottom:0}.une{margin-top:26px;padding-top:0}.hero .affiche{margin-top:5.5cqw}
+  .article{margin-top:20px;padding-bottom:0;gap:18px}.article p{display:none}.article .bref{display:block;font-size:17px;line-height:1.42}.bref span{display:block;margin-top:4px;color:var(--muted)}
+  .agir{flex-direction:row;align-items:center;gap:16px}.agir .actions{order:-1;flex:none}.agir .sp{display:none}.agir .xb{height:48px;padding:0 24px;font-size:16px}
+  .article .fil{display:block;flex:1;min-width:0;font-size:14px;line-height:1.35}
+  #app{padding-top:24px}
+  .app .chiffres{order:-3;width:100%;margin:0;display:grid;grid-template-columns:auto 1fr;gap:18px 28px}.app .plans{order:-2;margin:0;padding:16px 0 20px}
+  .app .chiffres>div{flex-direction:column;align-items:flex-start;gap:3px}.app .chiffres .gros{font-size:clamp(28px,8.6vw,38px)}.app .chiffres dt{font-size:14px;color:var(--muted)}
+  .app .chiffres>:nth-child(3){order:-1;grid-column:1/-1;flex-direction:row;align-items:center;gap:16px}.app .chiffres .badge{font-size:clamp(56px,18.5vw,84px)}.app .chiffres>:nth-child(3) dt{font-size:17px;color:var(--ink)}
+  .ex-tel{display:block;margin-top:3px;font-size:13px;font-weight:400;color:var(--muted)}
+}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:1ms!important;animation-delay:0ms!important;animation-iteration-count:1!important;transition-duration:1ms!important;transition-delay:0ms!important}}
 @media(prefers-reduced-motion:reduce){.fin .affiche{padding-bottom:0}}
 @media(max-width:380px){.galerie{padding:12px 10px 16px}.seg.themes button{padding:0 9px}.dots-head{flex-wrap:wrap;gap:0 10px}.plans li{gap:8px}.plans li>span{font-size:12px}.plans li>b{min-width:36px}.signe{font-size:13px;gap:8px}.signe p a{margin-left:10px}.myrak svg{width:80px;top:6px}}

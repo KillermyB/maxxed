@@ -13,6 +13,7 @@ const EN = {
   b1: "Mac and Windows", b2: "Free", cta: "Install", free: "Free", mit: "MIT license", open: "Open source", news: "<a href=\"/whats-new\">What’s new</a>",
   fin: "And you,<br>what’s your number?",
   fil1: "At $100 a month, already", fil2: "since you got here", q: "How much do you get<br>out of your AI plan?",
+  p0: "Maxxed prices your Claude Code and Codex requests at API rates, and tells you how many times over your plan has paid for itself. <span>Free, open source.</span>",
   p1: "Every month, you pay the same price. Behind it, each request to Claude Code or Codex burns tokens, and those tokens have a public rate.",
   p2: "Maxxed reads that usage on your computer, prices it at API rates and gives you one number: how many times over your plans have paid for themselves.",
   s1: "How it works", s2: "The multiple", s3: "Today’s cost", s4: "Quotas", s11: "Sharing", s5: "Analysis", s6: "Install", s7: "Questions", s8: "First launch",
@@ -1012,5 +1013,5 @@ const enter = new IntersectionObserver((list) => list.forEach((e) => {
   clearTimeout(timer); timer = setTimeout(() => { batch = 0; }, 120);
 }), { rootMargin: "0px 0px -6% 0px" });
 $$("[data-enter]").forEach((el) => enter.observe(el));
-once($("#demo"), () => preview(26), 0.15);
+once($("#demo .chiffres"), () => preview(26), 0.15);
 }
