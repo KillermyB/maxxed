@@ -13,7 +13,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/apercu-sombre.webp">
-  <img src="docs/images/apercu-clair.webp" alt="L'aperçu de Maxxed sur trente jours : 1 569 $ au tarif API, 118 $ d'abonnements, soit douze fois leur prix, et l'usage jour par jour.">
+  <img src="docs/images/apercu-clair.webp" alt="L'aperçu de Maxxed sur trente jours : plus de 1 500 $ au tarif API, 118 $ d'abonnements, soit douze fois leur prix, et l'usage jour par jour.">
 </picture>
 
 <p align="center"><sub>Toutes les images de cette page viennent de données inventées.</sub></p>
