@@ -72,6 +72,7 @@ export const promethee = () => call('promethee');
 export const connectPromethee = () => call('promethee/connect', { method: 'POST' });
 export const syncPromethee = () => call('promethee/sync', { method: 'POST' });
 export const saveNote = (note) => call('promethee', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) });
+export const saveNoteProjects = (noteProjects) => call('promethee', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ noteProjects }) });
 export const unlinkPromethee = () => call('promethee', { method: 'DELETE' });
 export const total = () => call('total');
 export const limits = () => call('limits');

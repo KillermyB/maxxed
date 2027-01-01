@@ -150,8 +150,15 @@ export function openFocus(store, pricing, busy) {
     return { range, totals: done(all, found.size), daily, sessions };
   }
 
+  /** Les projets d'un jour, du plus cher au moins cher, sous les noms choisis dans l'app. Mesurés seulement ; ce qui n'a pas de projet n'en est pas un. */
+  function projects(date) {
+    const groups = store.get('groups', {}), by = new Map();
+    for (const r of load().costs.get(date) ?? []) if (!/^Sans projet$|\(hors projet\)$/.test(r.project)) add(by, Object.hasOwn(groups, r.project) ? groups[r.project] : r.project, r.cost);
+    return ranked(by).map(([name]) => name);
+  }
+
   return {
-    read,
+    read, projects,
     /** Prépare tous les jours en laissant répondre le service : le premier affichage de « Tout » n'attend pas. */
     async warm() { for (const day of load().focus.keys()) { if (busy()) return; uses(load(), day); await new Promise(setImmediate); } },
   };

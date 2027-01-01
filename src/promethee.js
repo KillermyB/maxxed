@@ -8,22 +8,24 @@ import { openMcp } from './promethee/mcp.js';
 
 const MIN = 60_000, DAY = 864e5;
 const SPAN = 92 * DAY, PAGES = 100, SLICES = 45; // plage permise par Promethee ; bornes des boucles de lecture, dix ans en une fois
+const NAMED = 5; // projets nommés dans le bilan, du plus cher au moins cher ; les autres sont comptés
 const MORNING = 4; // heure à partir de laquelle la veille est finie : une session peut passer minuit
 const SYMBOL = { USD: '$', CHF: 'CHF', EUR: '€' }, SP = '\u00a0';
 
-/** « Maxxed : 3 h 10 de focus, 142 $ de tokens pendant ce temps (45 $/h), 180 $ sur la journée. » Ni projet, ni titre. null sans focus. */
-export function report({ seconds, cost, perHour, dayCost }, { displayCurrency, fxRate, language }) {
+/** « Maxxed : 3 h 10 de focus, 142 $ de tokens pendant ce temps (45 $/h), 180 $ sur la journée. » Jamais de titre ; le nom des projets seulement si la personne l'a choisi. null sans focus. */
+export function report({ seconds, cost, perHour, dayCost }, { displayCurrency, fxRate, language }, projects = []) {
   const minutes = Math.round(seconds / 60);
   if (!minutes) return null;
+  const names = projects.slice(0, NAMED).map((p) => { const all = [...p.replace(/[\p{Cc}\s]+/gu, ' ').trim()]; return all.length > 60 ? all.slice(0, 59).join('') + '…' : all.join(''); }), more = projects.length - names.length;
   if (language === 'en') {
     const sign = displayCurrency === 'CHF' ? `CHF${SP}` : SYMBOL[displayCurrency], hours = Math.floor(minutes / 60);
     const money = (usd) => { const v = usd * fxRate; return sign + new Intl.NumberFormat('en-US', v >= 10 || !v ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v); };
     const time = [hours && `${hours}h`, (minutes % 60 || !hours) && `${minutes % 60}m`].filter(Boolean).join(SP);
-    return `Maxxed: ${time} of focus, ${money(cost)} of tokens during that time${perHour ? ` (${money(perHour)}/h)` : ''}, ${money(dayCost)} over the day.`;
+    return `Maxxed: ${time} of focus, ${money(cost)} of tokens during that time${perHour ? ` (${money(perHour)}/h)` : ''}, ${money(dayCost)} over the day.${names.length ? ` Projects: ${names.join(', ')}${more ? ` and ${more} more` : ''}.` : ''}`;
   }
   const money = (usd) => { const v = usd * fxRate; return new Intl.NumberFormat('fr-FR', v >= 10 || !v ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v) + SP + SYMBOL[displayCurrency]; };
   const time = minutes < 60 ? `${minutes}${SP}min` : `${Math.floor(minutes / 60)}${SP}h${SP}${String(minutes % 60).padStart(2, '0')}`;
-  return `Maxxed${SP}: ${time} de focus, ${money(cost)} de tokens pendant ce temps${perHour ? ` (${money(perHour)}/h)` : ''}, ${money(dayCost)} sur la journée.`;
+  return `Maxxed${SP}: ${time} de focus, ${money(cost)} de tokens pendant ce temps${perHour ? ` (${money(perHour)}/h)` : ''}, ${money(dayCost)} sur la journée.${names.length ? ` Projets${SP}: ${names.join(', ')}${more ? ` et ${more} autre${more > 1 ? 's' : ''}` : ''}.` : ''}`;
 }
 
 /** Une session telle qu'on la garde, ou null si elle n'a pas de sens. Le titre est du texte libre : une ligne, bornée. */
@@ -59,7 +61,7 @@ export function openPromethee({ store, settings, pricing, scan, now = Date.now }
     trace: db.prepare('SELECT state FROM focus_notes WHERE day=?'), claim: db.prepare('INSERT OR IGNORE INTO focus_notes VALUES (?,?,?)'),
     mark: db.prepare('UPDATE focus_notes SET state=?, at=? WHERE day=?'), written: db.prepare("SELECT MAX(day) day FROM focus_notes WHERE state='écrit'"),
   };
-  // { lastSync, oldest : jusqu'où l'historique est lu, note, noteFrom : premier jour du bilan }
+  // { lastSync, oldest : jusqu'où l'historique est lu, note, noteFrom : premier jour du bilan, noteProjects : le nom des projets y est }
   const kept = () => store.get('promethee', {}), keep = (patch) => store.set('promethee', { ...kept(), ...patch });
   /** Jusqu'où l'historique doit remonter : la veille du premier usage mesuré, qui recule quand une analyse, un import ou un nouvel agent en apporte. */
   const goal = () => {
@@ -133,6 +135,7 @@ export function openPromethee({ store, settings, pricing, scan, now = Date.now }
 
   // Ce qui part dans une note est mesuré : rien du cloud, dont le montant et l'heure sont estimés.
   const day = (date) => focus.read(new URLSearchParams({ from: date, to: date, cloud: 0 }), new Date(now())).totals;
+  const summary = (date) => report(day(date), settings(), kept().noteProjects === true ? focus.projects(date) : []);
 
   /** Le bilan de la veille : une seule tentative par jour. Une réponse perdue ne se renvoie pas, mieux vaut un bilan en moins qu'en double. */
   async function daily(still) {
@@ -140,7 +143,7 @@ export function openPromethee({ store, settings, pricing, scan, now = Date.now }
     const wanted = () => kept().note === true && date >= kept().noteFrom;
     if (!wanted() || today.getHours() < MORNING || (scan().lastScan ?? 0) < midnight) return;
     store.refresh();
-    const trace = st.trace.get(date)?.state, text = report(day(date), settings());
+    const trace = st.trace.get(date)?.state, text = summary(date);
     if (trace ? trace !== 'envoi' : !text) return;
     // Un autre Mac a pu l'écrire, ou celui-ci juste avant de s'arrêter. Sans droit de lecture, seule la trace compte.
     const found = await call('list_notes', { from_ms: midnight - 2 * DAY, to_ms: midnight + DAY }).then((r) => mentions(r, date), (e) => { if (e.refused) return false; throw e; });
@@ -164,7 +167,7 @@ export function openPromethee({ store, settings, pricing, scan, now = Date.now }
   function state() {
     const c = auth.link(), k = kept();
     return { status: auth.waiting() ? 'attente' : !c ? 'off' : c.access ? 'on' : 'expire', since: c?.since ?? null, lastSync: k.lastSync ?? null, sessions: st.count.get().n,
-      error, note: k.note === true, apercu: c ? report(day(localDay(new Date(now()))), settings()) : null, lastNote: st.written.get().day };
+      error, note: k.note === true, noteProjects: k.noteProjects === true, apercu: c ? summary(localDay(new Date(now()))) : null, lastNote: st.written.get().day };
   }
 
   const page = (title, text) => `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Maxxed</title>
@@ -195,6 +198,13 @@ export function openPromethee({ store, settings, pricing, scan, now = Date.now }
       if (on && !auth.link()) throw fail(409, 'Relie d’abord Promethee.');
       // Le bilan commence le jour où il est activé : rien n'est écrit pour les jours d'avant.
       if (on !== (kept().note === true)) keep({ note: on, ...(on && { noteFrom: localDay(new Date(now())) }) });
+      return state();
+    },
+    /** Le nom des projets dans le bilan : coupé tant que la personne ne l'a pas demandé, un nom peut être privé. */
+    setNoteProjects(on) {
+      if (typeof on !== 'boolean') throw fail(400, 'Réglage « noteProjects » illisible.');
+      if (!auth.link()) throw fail(409, 'Relie d’abord Promethee.');
+      if (on !== (kept().noteProjects === true)) keep({ noteProjects: on });
       return state();
     },
     forget() { auth.forget(); wipe(); return state(); },

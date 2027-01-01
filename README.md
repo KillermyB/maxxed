@@ -151,7 +151,7 @@ Pour relier ton compte :
 2. Clique sur « Relier mon compte » : la page de connexion de Promethee s'ouvre dans ton navigateur.
 3. Connecte-toi, accepte, puis reviens dans Maxxed. Tes sessions arrivent toutes seules.
 
-Maxxed lit tes sessions de focus (titre, horaires, durée) et les garde sur ton ordinateur. Il n'écrit rien, sauf si tu actives le bilan : une ligne par jour dans ta note, avec ton temps de focus et des montants, sans projet ni titre. Il lit alors tes notes des trois derniers jours, pour ne pas l'écrire deux fois. « Délier », dans l'onglet Promethee, efface la connexion et les sessions gardées. Tout est décrit dans [docs/PROMETHEE.md](docs/PROMETHEE.md).
+Maxxed lit tes sessions de focus (titre, horaires, durée) et les garde sur ton ordinateur. Il n'écrit rien, sauf si tu actives le bilan : une ligne par jour dans ta note, avec ton temps de focus et des montants, sans titre, et sans nom de projet sauf si tu le demandes. Il lit alors tes notes des trois derniers jours, pour ne pas l'écrire deux fois. « Délier », dans l'onglet Promethee, efface la connexion et les sessions gardées. Tout est décrit dans [docs/PROMETHEE.md](docs/PROMETHEE.md).
 
 Cette liaison n'est pas un produit officiel de Promethee.
 

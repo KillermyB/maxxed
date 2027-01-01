@@ -472,6 +472,8 @@ export const EN = {
     ', lues {0}': ', read {0}',
     'Gérer': 'Manage',
     'Ajouter un bilan à ma note du jour': 'Add a summary to my daily note',
+    'Avec le nom des projets': 'With project names',
+    'Cinq au plus, en commençant par le plus cher. Si d’autres voient ta note, ils les verront aussi.': 'Five at most, starting with the most expensive. If others can see your note, they’ll see them too.',
     'Une ligne par jour, pour la veille, dans Promethee. Rien les jours sans focus.': 'One line per day, for the day before, in Promethee. Nothing on days without focus.',
     'Il reprendra quand la connexion sera rétablie.': 'It will resume once the connection is back.',
     'Texte exact, si la journée s’arrêtait maintenant :': 'Exact text, if the day ended now:',

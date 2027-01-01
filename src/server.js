@@ -313,7 +313,7 @@ const api = {
   'GET /api/status': (_, q) => { if (q.get('vue')) watched = Date.now(); return status.scanning && !status.lastScan ? status : { ...state(), error: tell(q.get('vue')) }; },
   'POST /api/rescan': () => { present = null; rescan(); return status; },
   'GET /api/promethee': promethee.state,
-  'PUT /api/promethee': async (req) => promethee.setNote((await readJson(req))?.note),
+  'PUT /api/promethee': async (req) => { const body = await readJson(req); return body && 'noteProjects' in body ? promethee.setNoteProjects(body.noteProjects) : promethee.setNote(body?.note); },
   'DELETE /api/promethee': promethee.forget,
   'POST /api/promethee/connect': () => promethee.connect(server.address().port),
   'POST /api/promethee/sync': promethee.refresh,

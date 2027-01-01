@@ -92,6 +92,8 @@ export const accountLine = (ctx) => live(h('summary', { 'data-fk': 'gerer' }), c
 export const noteBox = (ctx, example) => live(h('div', { class: 'promethee' }), ctx, (p, act, msg) => [
   h('div', { class: 'bilan-choix' }, h('label', { class: 'bascule' }, h('input', { type: 'checkbox', role: 'switch', checked: !!p.note, disabled: p.status !== 'on', 'data-fk': 'bilan', 'aria-describedby': 'bilan-aide', onchange: act(() => api.saveNote(!p.note)) }), h('span', null, 'Ajouter un bilan à ma note du jour')),
     h('p', { class: 'note', id: 'bilan-aide' }, p.status === 'on' ? 'Une ligne par jour, pour la veille, dans Promethee. Rien les jours sans focus.' : 'Il reprendra quand la connexion sera rétablie.')),
+  p.note && h('div', { class: 'bilan-choix' }, h('label', { class: 'bascule' }, h('input', { type: 'checkbox', role: 'switch', checked: !!p.noteProjects, disabled: p.status !== 'on', 'data-fk': 'bilan-projets', 'aria-describedby': 'bilan-projets-aide', onchange: act(() => api.saveNoteProjects(!p.noteProjects)) }), h('span', null, 'Avec le nom des projets')),
+    h('p', { class: 'note', id: 'bilan-projets-aide' }, 'Cinq au plus, en commençant par le plus cher. Si d’autres voient ta note, ils les verront aussi.')),
   msg, h('figure', { class: 'bilan' }, h('figcaption', null, p.apercu ? 'Texte exact, si la journée s’arrêtait maintenant :' : 'Pas encore de focus aujourd’hui. Par exemple :'), h('blockquote', null, p.apercu ?? example)),
   p.lastNote && h('p', { class: 'note' }, `Dernier bilan ajouté à la note du ${f.dayYear(p.lastNote.slice(0, 10))}.`),
 ]);

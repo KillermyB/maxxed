@@ -145,7 +145,7 @@ De nouveaux tarifs sont écrits d'un coup dans le dossier de données, puis l'an
 Rien tant que la personne n'a pas cliqué sur « Relier » : aucune requête. Ensuite, `src/promethee.js` et `src/promethee/` parlent à `https://mcp.promethee.io` et au serveur de connexion de Promethee (`https://qnnqnfitlaffcadtunuk.supabase.co` ou `https://auth.promethee.io`). Ces adresses sont fixées dans le code ; une autre, ou une redirection, arrête tout.
 
 - **Quand** : à la connexion, puis toutes les 10 min si une fenêtre est à l'écran, toutes les heures sinon, et à la demande (`POST /api/promethee/sync`). Une lecture de plus si le premier usage connu recule.
-- **Ce qui part** : le jeton de la personne, `User-Agent: Maxxed`, les dates à lire. Si elle active le bilan, une ligne par jour avec un temps et des montants, ajoutée à la note de la veille. Ni projet, ni titre, ni modèle.
+- **Ce qui part** : le jeton de la personne, `User-Agent: Maxxed`, les dates à lire. Si elle active le bilan, une ligne par jour avec un temps et des montants, ajoutée à la note de la veille. Ni titre, ni modèle ; le nom des projets du jour seulement si elle l'active aussi.
 - **Limites** : 15 s et 4 Mo par réponse. Un jeton refusé est renouvelé une fois ; s'il l'est encore, la connexion est à refaire.
 - **Couper** : `DELETE /api/promethee` efface la connexion et tout ce qui a été lu.
 - **Tests et démos** : `TMT_PROMETHEE` remplace le service, par une adresse de ce Mac seulement (`outils/faux-promethee.mjs`) ; `TMT_PROMETHEE_TIMEOUT` change le délai, en ms.

@@ -14,9 +14,13 @@ Une fois relié, Maxxed croise tes sessions de focus avec tes tokens, mesurés s
 
 La première lecture remonte jusqu'à ton premier usage connu sur ce Mac, dix ans au plus. Les suivantes ne relisent que les trois derniers jours.
 
-Maxxed n'envoie à Promethee ni projet, ni titre, ni conversation, ni nom de modèle. Sans le bilan, il n'envoie que des dates de début et de fin de lecture. Le bilan contient un temps et des montants :
+Maxxed n'envoie à Promethee ni titre, ni conversation, ni nom de modèle, et aucun nom de projet sauf si tu le demandes. Sans le bilan, il n'envoie que des dates de début et de fin de lecture. Le bilan contient un temps et des montants :
 
 > Maxxed : 3 h 10 de focus, 142 $ de tokens pendant ce temps (45 $/h), 180 $ sur la journée.
+
+Si tu actives aussi « Avec le nom des projets », coupé au départ, la ligne finit par ceux du jour, sous les noms affichés dans Maxxed : cinq au plus, du plus cher au moins cher, puis le nombre des autres.
+
+> … 180 $ sur la journée. Projets : Site, Application et 2 autres.
 
 Ces montants sont ceux mesurés sur ce Mac, sans le cloud. Il ajoute toujours, il ne remplace jamais ta note. Il commence le jour où tu l'actives, sans rattraper les jours d'avant, et n'écrit rien un jour sans focus. Si la réponse de Promethee se perd en route, Maxxed ne renvoie pas le bilan : il peut en manquer un, il n'y en aura pas deux.
 

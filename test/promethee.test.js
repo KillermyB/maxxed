@@ -390,6 +390,14 @@ test('bilan : la veille, une fois, dans la devise affichée, et jamais deux', as
   const off = await start(); off.app.setNote(false); await next(off, '2026-06-10T08:00');
   assert.ok(!off.state.calls.some((c) => /note/.test(c.name)));
 
+  // Le nom des projets : absent par défaut, puis sur demande, du plus cher au moins cher, sous les noms choisis dans l'app.
+  const named = [['Petit', 1], ['Secret', 90], ['Site\nweb', 40], ['Sans projet', 60], ['Codex (hors projet)', 50], ['D', 4], ['E', 3], ['F', 2], ['Ancien', 30]].map(([project, c], i) => ({ ...event('2026-06-09T10:00', c), id: `n${i}`, project }));
+  const shy = await start({ events: named }); assert.doesNotMatch(shy.app.state().apercu, /Projets|Secret/); await next(shy, '2026-06-10T08:00'); assert.doesNotMatch(sent(shy)[0].text, /Projets|Secret/);
+  const open = await start({ events: named }); open.store.set('groups', { Ancien: 'Secret' }); assert.throws(() => open.app.setNoteProjects('oui'), /illisible/);
+  const line = open.app.setNoteProjects(true).apercu; assert.match(line, / Projets\u00a0: Secret, Site web, D, E, F et 1 autre\.$/); assert.ok(mentions(line, '2026-06-09'));
+  open.boot(); await next(open, '2026-06-10T08:00'); assert.equal(sent(open)[0].text, line); assert.doesNotMatch(open.app.setNoteProjects(false).apercu ?? '', /Projets/);
+  assert.match(report({ seconds: 3600, cost: 1, perHour: 1, dayCost: 1 }, { displayCurrency: 'USD', fxRate: 1, language: 'en' }, ['A', 'B', 'C', 'D', 'E', 'F', 'G']), / Projects: A, B, C, D, E and 2 more\.$/);
+
   assert.ok(mentions({ notes: [{ day_ms: at('2026-06-09T00:00'), body: { text } }] }, '2026-06-09'));
   assert.ok(!mentions({ notes: [{ date: '2026-06-08', text }] }, '2026-06-09'));
 });

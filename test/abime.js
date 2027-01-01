@@ -12,7 +12,7 @@ import { plant } from './journaux.js';
 
 export const pricing = loadPricing(PRICING_FILE);
 const price = (e) => costOf(pricing, e), settings = { subscriptions: [{ provider: 'anthropic', label: 'Claude', monthlyUsd: 100 }], others: [] };
-const WHOLE = new URLSearchParams({ from: '2020-01-01', to: '2026-12-31', cloud: '1' });
+const WHOLE = new URLSearchParams({ from: '2020-01-01', to: '2029-12-31', cloud: '1' });
 const sane = (v, path = '') => { if (typeof v === 'number') { if (!Number.isFinite(v)) throw new Error(`nombre impossible : ${path} = ${v}`); } else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) sane(x, `${path}.${k}`); return v; };
 
 /** Tout ce que la page demande, sur cette base. Une panne ici se voit à l'écran. */
