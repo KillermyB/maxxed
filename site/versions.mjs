@@ -6,6 +6,20 @@
    « ia » et « maj » sont dessinés dans la page. date : celle de la publication sur GitHub, en temps universel. */
 export const versions = [
   {
+    v: "1.23.0", date: "2027-01-01T16:37:37Z",
+    visuel: { genre: "capture", nom: "1.23.0" },
+    fr: { titre: "Tes projets dans ton bilan Promethee", points: [
+      "**Le nom des projets** : le bilan ajouté à ta note Promethee peut nommer ceux du jour. Dans l’onglet Promethee, active « Avec le nom des projets », sous « Ajouter un bilan à ma note du jour ».",
+      "**Cinq au plus** : du plus cher au moins cher, sous les noms que tu leur as donnés dans Maxxed. Les autres sont comptés.",
+      "**Coupé au départ** : sans ce choix, aucun nom de projet n’est envoyé. Le texte exact s’affiche juste en dessous. Si d’autres voient ta note, ils verront aussi ces noms.",
+    ] },
+    en: { titre: "Your projects in your Promethee summary", points: [
+      "**Project names**: the summary added to your Promethee note can name the day’s projects. In the Promethee tab, turn on “With project names”, under “Add a summary to my daily note”.",
+      "**Five at most**: starting with the most expensive, under the names you gave them in Maxxed. The others are counted.",
+      "**Off to begin with**: unless you turn it on, no project name is sent. The exact text shows just below. If others can see your note, they’ll see these names too.",
+    ] },
+  },
+  {
     v: "1.22.0", date: "2026-12-29T00:56:56Z",
     visuel: { genre: "capture", nom: "1.22.0" },
     fr: { titre: "Tes vidéos ont du son", points: [
